@@ -4,7 +4,7 @@ title: Prefab Streams DSL
 status: To Do
 assignee: []
 created_date: '2026-03-27 11:14'
-updated_date: '2026-03-27 17:16'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -421,3 +421,7 @@ StateStore<OrderId, OrderState> orderStore(DynamoDbClient dynamo) {
 <!-- SECTION:PLAN:END -->
 
 <!-- SECTION:PLAN:END -->
+
+## Archive note
+
+Archived on 2026-11-29 during the backlog reorganisation. Epic delivered through the Streams milestones: backend-neutral DSL (TASK-338), Kafka backend, in-process engine with Postgres/MongoDB state (TASK-360/361/362), Pub/Sub and SNS/SQS backends (TASK-341/342), test harness (TASK-300) and tracing (TASK-302). Remaining operators are tracked in TASK-206, TASK-209, TASK-210, TASK-213, TASK-217 and TASK-363.

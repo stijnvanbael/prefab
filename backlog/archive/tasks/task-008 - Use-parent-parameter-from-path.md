@@ -4,7 +4,7 @@ title: Use parent parameter from path
 status: To Do
 assignee: []
 created_date: '2025-10-10 13:33'
-updated_date: '2026-11-21 18:10'
+updated_date: '2026-11-29 12:00'
 labels:
   - rest
 dependencies: []
@@ -35,3 +35,7 @@ and to the `Location` header, and cover it in the generated test client. Then ad
 - [ ] #2 The Location header of a created child includes the parent path
 - [ ] #3 The showcase covers a child requested under the wrong parent
 <!-- AC:END -->
+
+## Archive note
+
+Archived on 2026-11-29 during the backlog reorganisation. Delivered by TASK-355: child endpoints are scoped to the parent path (404 under another parent) and the Location header includes the parent path.

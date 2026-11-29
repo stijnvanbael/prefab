@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-04-10 05:00'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F527refactor"
 dependencies: []
@@ -33,3 +33,7 @@ The refactoring introduces a shared `FileWriter` interface (or abstract class) w
 - [ ] #3 All writer classes (HttpWriter, ApplicationWriter, PersistenceWriter, TestClientWriter, plugin writers) depend on the FileWriter interface rather than the concrete classes where appropriate
 - [ ] #4 All existing annotation-processor tests continue to pass after the refactoring
 <!-- AC:END -->
+
+## Archive note
+
+Archived on 2026-11-29 during the backlog reorganisation. Delivered: `FileOutput` is the shared interface of `JavaFileWriter`, `TestJavaFileWriter` and `OutputTargetFileOutput`.

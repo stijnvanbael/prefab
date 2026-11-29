@@ -4,7 +4,7 @@ title: 'Generate mothers for requests, events, and nested objects'
 status: To Do
 assignee: []
 created_date: '2026-04-01 17:11'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -41,3 +41,7 @@ This same annotation value is then propagated to:
 - [ ] #10 The annotation processor raises a clear compiler error if an @Example value cannot be parsed as the target field type (e.g. @Example("not-a-number") on an int field), failing the build and pinpointing the offending element.
 - [ ] #11 When @Example is present on an aggregate field, the annotation processor propagates a @Schema(example=...) annotation to the corresponding field in the generated REST response record (e.g. PersonResponse), so the example value appears in OpenAPI / Swagger UI for GET responses.
 <!-- AC:END -->
+
+## Archive note
+
+Archived on 2026-11-29 during the backlog reorganisation. Delivered: `@Example` and generated object mothers with `mother()` and `builder()` for requests, events and nested types (generated-artefacts.md §6.10). Union branch disambiguation remains in TASK-221.

@@ -63,12 +63,12 @@ class AssertionWriter {
         var subjectType = ClassName.get(responsePackage, responseTypeName);
         var assertName = responseTypeName + "Assert";
         var assertFields = Stream.concat(
-                        manifest.fields().stream(),
+                        manifest.responseFields().stream(),
                         manifest.methodsWith(Computed.class).stream()
                                 .map(method -> VariableManifest.ofMethod(method, context.processingEnvironment())))
                 .toList();
         if (writeAssertClass(responsePackage, assertName, subjectType, assertFields, manifest.type().asElement())) {
-            manifest.fields().forEach(field -> writeNestedAssertFor(field.type(), manifest.type().asElement()));
+            manifest.responseFields().forEach(field -> writeNestedAssertFor(field.type(), manifest.type().asElement()));
             manifest.methodsWith(Computed.class).stream()
                     .map(method -> TypeManifest.of(method.getReturnType(), context.processingEnvironment()))
                     .forEach(type -> writeNestedAssertFor(type, manifest.type().asElement()));

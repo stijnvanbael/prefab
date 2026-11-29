@@ -1,0 +1,21 @@
+---
+id: m-9
+title: "Thymeleaf frontend"
+---
+
+## Description
+
+A server-rendered Thymeleaf frontend generated from Prefab metadata: list, detail, create/update forms, actions and
+navigation for every aggregate and `@ViewOf` view, so a back-office or line-of-business UI exists as soon as the domain
+model compiles.
+
+Two non-negotiable qualities:
+
+- **Fully themable**: all styling flows from documented design tokens; a theme can be swapped by configuration or by
+  adding a theme artifact, including dark mode, without touching templates.
+- **Every view fully customizable**: any generated page, fragment or field widget can be overridden by the
+  application, from changing one field's widget up to replacing a whole page, without forking the generator and
+  without losing the generated parts that were not overridden.
+
+Builds on the frontend extension contract of the "Custom frontends" milestone (TASK-413). Security, tenant scoping,
+validation and paging come from the generated services, never re-implemented in templates.

@@ -498,7 +498,7 @@ return one result per source row. For computed or enriched views, see
 | `INTERNAL` | Generate in-process service operations and records, but no aggregate HTTP endpoint or HTTP test method. |
 | `INHERIT` | On an operation annotation, use the aggregate's exposure setting. |
 
-`Exposure` is the visibility gate; the planned TASK-127 `endpoints` attribute selects transport strategies. Views
+`Exposure` is the only visibility gate; there is no per-transport selection attribute yet. Views
 and `ViewCommands` define separate HTTP surfaces and must set their own endpoint security.
 
 **Programmatic queries:** for every `@GetList` aggregate Prefab also generates an `<Aggregate>Query` class (in the

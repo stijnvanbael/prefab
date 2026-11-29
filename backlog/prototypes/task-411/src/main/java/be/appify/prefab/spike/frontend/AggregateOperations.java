@@ -25,7 +25,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
  * application layer. In the target design this lives in the annotation processor and is handed to every frontend.
  *
  * <p>The prototype covers aggregates without a parent and operations without path variables; those add parameters to
- * the service signature and are listed in decision-015 as part of the full model.
+ * the service signature and are listed in decision-016 as part of the full model.
  */
 public final class AggregateOperations {
 

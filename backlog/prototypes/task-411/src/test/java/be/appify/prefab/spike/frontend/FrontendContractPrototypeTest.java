@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Generates REST and the prototype tools frontend from the same aggregates in one compilation. The generated tools
  * compile against the generated service, which proves that the operation model plus the service are enough for a
- * frontend; the assertions show what is shared and where REST still holds logic of its own (decision-015).
+ * frontend; the assertions show what is shared and where REST still holds logic of its own (decision-016).
  */
 class FrontendContractPrototypeTest {
 

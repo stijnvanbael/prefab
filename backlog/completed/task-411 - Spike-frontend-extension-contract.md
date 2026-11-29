@@ -1,7 +1,7 @@
 ---
 id: TASK-411
 title: 'Spike: frontend extension contract'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29 12:00'
 updated_date: '2026-11-29 20:30'
@@ -71,7 +71,7 @@ Tenant scoping, audit fields, transactions, events and `Optional`-based lookup a
 no change. Views take a `Principal` parameter supplied by the controller; that is an explicit service argument,
 not hidden logic, and stays.
 
-Options for exposure selection that were weighed (detail in decision-015): a closed `endpoints = {REST, MCP}` enum
+Options for exposure selection that were weighed (detail in decision-016): a closed `endpoints = {REST, MCP}` enum
 (TASK-127), new `Exposure` values, per-frontend `@Generate(plugin = ...)` toggles, and an open `frontends` attribute
 validated against the frontends on the processor path. The first two cannot name third-party frontends; toggles
 only work per aggregate and per plugin class.
@@ -79,16 +79,42 @@ only work per aggregate and per plugin class.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The contract is recorded as an ADR, including exposure selection and defaults for one and for several frontends
-- [ ] #2 A prototype shows two frontends (REST and a minimal second one) generated from the same aggregate, sharing one service and its security
-- [ ] #3 Gaps in the current generated service layer (logic that lives only in controllers today) are listed with follow-up tasks
-- [ ] #4 TASK-412, TASK-127, TASK-413 and TASK-414 are updated to match the decision
+- [x] #1 The contract is recorded as an ADR, including exposure selection and defaults for one and for several frontends
+- [x] #2 A prototype shows two frontends (REST and a minimal second one) generated from the same aggregate, sharing one service and its security
+- [x] #3 Gaps in the current generated service layer (logic that lives only in controllers today) are listed with follow-up tasks
+- [x] #4 TASK-412, TASK-127, TASK-413 and TASK-414 are updated to match the decision
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Input from TASK-042 (decision-015), to take into account in the contract:
+- **ADR**: [decision-016](../decisions/decision-016%20-%20Frontend-extension-contract.md) records the contract: the
+  generated application layer (services, request records, query objects) is shared and owned by the processor;
+  frontends are plugin modules that read an immutable operation model and call the services. Exposure selection is
+  an open `frontends` attribute on `@Aggregate`, the operation annotations and `@ViewOf`, with `Frontend` id
+  constants; `INTERNAL` always wins, an operation's selection replaces the aggregate's, and without a selection each
+  frontend applies its default policy (REST, GraphQL, Thymeleaf: all public operations; MCP: explicit only), which an
+  application can override with `-Aprefab.frontend.<id>.default`. One frontend therefore behaves exactly as today.
+  Rejected: the closed `endpoints` enum, new `Exposure` values, `@Generate` toggles as the main mechanism,
+  configuration-only selection, a generated secured facade, frontends calling REST controllers.
+- **Prototype**: `backlog/prototypes/task-411` (non-reactor; `mvn -f backlog/prototypes/task-411/pom.xml test`
+  after installing the processor). A `ToolsFrontendPlugin` uses only the prototype `AggregateOperations` model and
+  `FrontendSelection` to generate `<Aggregate>Tools` next to the unchanged REST controller. 14 tests pass: the tools
+  compile against the generated service, both frontends render identical `@PreAuthorize` rules from one
+  `@Security`, selection and `INTERNAL` behave as decided, and the gaps G1, G2 and G4 are pinned. Security is shared
+  as a declaration rendered by every frontend; moving enforcement into the service is TASK-424 because it affects
+  in-process callers.
+- **Gaps and follow-ups** (AC #3): G1 authorization (TASK-424), G2 validation (TASK-425), G3 parent scoping
+  (TASK-426), G4 list defaults and page limit (TASK-427), G6/G7 `MultipartFile` and `SseEmitter` in the application
+  layer (TASK-428), G8 error vocabulary (TASK-429), G9 REST-only consumers plus the model, hook and selection
+  (TASK-430), G10 operation-level `@Doc` (TASK-431). G5 (response records) is decided in the ADR: representation is
+  frontend-owned.
+- **Related tasks** (AC #4): TASK-412, TASK-127, TASK-413 and TASK-414 now reference the decision, their frontend id
+  and default policy, and depend on the gap tasks they need.
+- `annotation-reference.md` no longer points app developers at the abandoned `endpoints` attribute. No public
+  behaviour changed, so no cheat sheet, recipe or benchmark update is needed.
+
+Input from TASK-042 (decision-015, response field omission), recorded before the ADR and absorbed by it:
 
 - **Response model**: a frontend builds its output from `ClassManifest.responseFields()`, never `fields()`; `@Omit`
   fields are excluded. The check lives in the manifest, so it holds for every frontend.
@@ -98,4 +124,8 @@ Input from TASK-042 (decision-015), to take into account in the contract:
   controller conventions and should be a shared service-layer rule.
 - **Gap, open**: the mapping from aggregate to response (`toResponse`/`from`) is generated inside the REST
   controller package (`infrastructure.http`), so a second frontend has no shared output model to start from.
+
+How the ADR absorbs this input: the operation model's result fields are `ClassManifest.responseFields()`; the
+`SortRestrictions` check and the general "which properties may a client sort and filter by" rule belong with the
+list defaults in the service (TASK-427); the `toResponse` gap is G5.
 <!-- SECTION:NOTES:END -->

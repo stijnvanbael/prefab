@@ -1,6 +1,6 @@
 # TASK-411 frontend contract prototype
 
-This standalone, non-reactor prototype backs [decision-015](../../decisions/decision-015%20-%20Frontend-extension-contract.md).
+This standalone, non-reactor prototype backs [decision-016](../../decisions/decision-016%20-%20Frontend-extension-contract.md).
 It generates two frontends from the same aggregate in one compilation:
 
 - **REST**, by the unchanged Prefab annotation processor;
@@ -66,4 +66,6 @@ mvn -f backlog/prototypes/task-411/pom.xml test
 
 This is deliberately not registered in the root Maven reactor and is not a production module or a proposed public
 API. Out of scope: parents, path variables, binary parts, views, streaming and polymorphic aggregates, which the
-full operation model in decision-015 covers.
+full operation model in decision-016 covers. The tools return the aggregate itself for brevity; a real frontend must
+build its output from `ClassManifest.responseFields()` so that `@Omit` fields never leave the server (decision-015 on
+response field omission).

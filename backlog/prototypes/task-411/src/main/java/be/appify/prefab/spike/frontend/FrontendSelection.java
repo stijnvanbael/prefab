@@ -4,7 +4,7 @@ import be.appify.prefab.core.annotations.Exposure;
 import java.util.Set;
 
 /**
- * Decides whether a frontend exposes an operation (decision-015, "Exposure selection").
+ * Decides whether a frontend exposes an operation (decision-016, "Exposure selection").
  *
  * <ol>
  *   <li>{@link Exposure#INTERNAL} exposes the operation on no frontend.</li>

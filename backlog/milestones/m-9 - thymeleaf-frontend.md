@@ -17,5 +17,5 @@ Two non-negotiable qualities:
   application, from changing one field's widget up to replacing a whole page, without forking the generator and
   without losing the generated parts that were not overridden.
 
-Builds on the frontend extension contract of the "Custom frontends" milestone (TASK-413). Security, tenant scoping,
+Builds on the frontend extension contract of the "Custom frontends" milestone (TASK-411). Security, tenant scoping,
 validation and paging come from the generated services, never re-implemented in templates.

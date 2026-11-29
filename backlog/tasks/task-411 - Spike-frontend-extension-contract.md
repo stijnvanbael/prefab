@@ -41,3 +41,18 @@ Define the contract between the generated application layer and a frontend plugi
 - [ ] #3 Gaps in the current generated service layer (logic that lives only in controllers today) are listed with follow-up tasks
 - [ ] #4 TASK-412, TASK-127, TASK-413 and TASK-414 are updated to match the decision
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Input from TASK-042 (decision-015), to take into account in the contract:
+
+- **Response model**: a frontend builds its output from `ClassManifest.responseFields()`, never `fields()`; `@Omit`
+  fields are excluded. The check lives in the manifest, so it holds for every frontend.
+- **Gap found, now closed for sorting**: client-provided `Pageable` sort reached the repository unchecked, so a
+  frontend could sort by any property. The generated list service now rejects sorting by an omitted field
+  (`SortRestrictions`). The general rule "which properties may a client sort and filter by" still lives only in
+  controller conventions and should be a shared service-layer rule.
+- **Gap, open**: the mapping from aggregate to response (`toResponse`/`from`) is generated inside the REST
+  controller package (`infrastructure.http`), so a second frontend has no shared output model to start from.
+<!-- SECTION:NOTES:END -->

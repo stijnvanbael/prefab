@@ -79,7 +79,7 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 
 | Package | Types |
 |---|---|
-| `core.annotations` | `@Aggregate`, `@Event`, `@EventHandler`, `@ByReference`, `@Multicast`, `@RepositoryMixin`, `@Computed`, `@TenantId`, `Exposure` |
+| `core.annotations` | `@Aggregate`, `@Event`, `@EventHandler`, `@ByReference`, `@Multicast`, `@RepositoryMixin`, `@Computed`, `@Omit`, `@TenantId`, `Exposure` |
 | `core.annotations.rest` | `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Filter`, `@Parent`, `@Security`, `@Autocomplete`, `@SortOrder`, `@Download` |
 | `core.service` | `Reference` |
 | `core.domain` | `EventPublisher`, `Binary` |
@@ -101,6 +101,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
 | Autocomplete / type-ahead | `@Autocomplete` |
 | A read-only derived value in responses | `@Computed` on a public no-arg method |
+| Keep a stored field (password hash, internal score) out of every response | `@Omit` on the field; clients can't filter, sort or send it either (`@Omit(writeOnly = true)` lets clients send it) |
 | A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update(path = "/pay", method = "POST")` on a method that returns the new state |
 | Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child |
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
@@ -139,6 +140,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 - Do **not** put `@Create` on the `@Aggregate` record itself; annotate the constructor (a public static factory
   method for `@AsyncCommit`). On the type it is a compile error.
 - Do **not** hand-write request/response DTOs. Use the generated `Create…Request` and `…Response` records.
+- Do **not** hide a field by writing a second record or a `@ViewOf` view without it. Put `@Omit` on the field.
 - Do **not** use deprecated `PublishesEvents.publish(...)` / `DomainEventPublisher.publish(...)`.
 - Do **not** add setters, `getX()` accessors or mutable fields. Records are immutable; accessors are `name()`.
 - Do **not** add `@SuppressWarnings("prefab.handwritten")` or `-- prefab:manual` to make a warning go away.

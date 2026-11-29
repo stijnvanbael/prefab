@@ -1,6 +1,7 @@
 package be.appify.prefab.example.showcase.customer;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.Omit;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.GetById;
 import be.appify.prefab.core.annotations.rest.GetList;
@@ -9,6 +10,7 @@ import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -22,6 +24,7 @@ import org.springframework.data.annotation.Version;
  * @param lastName  last name
  * @param email     contact address
  * @param active    whether the customer can still place orders
+ * @param internalNote note of the shop staff about the customer; stored, but never returned to clients
  */
 @Aggregate
 @GetById
@@ -32,7 +35,8 @@ public record Customer(
         @NotBlank @Size(max = 100) String firstName,
         @NotBlank @Size(max = 100) String lastName,
         @NotBlank @Email @Size(max = 255) String email,
-        boolean active
+        boolean active,
+        @Omit String internalNote
 ) {
     private static final EventPublisher<CustomerRegistered> REGISTERED = EventPublisher.bind(CustomerRegistered.class);
     private static final EventPublisher<CustomerDeactivated> DEACTIVATED = EventPublisher.bind(CustomerDeactivated.class);
@@ -50,7 +54,7 @@ public record Customer(
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 255) String email
     ) {
-        this(Reference.create(), 0L, firstName, lastName, email, true);
+        this(Reference.create(), 0L, firstName, lastName, email, true, "");
         REGISTERED.publish(new CustomerRegistered(id, firstName, lastName));
     }
 
@@ -65,6 +69,17 @@ public record Customer(
             return this;
         }
         DEACTIVATED.publish(new CustomerDeactivated(id));
-        return new Customer(id, version, firstName, lastName, email, false);
+        return new Customer(id, version, firstName, lastName, email, false, internalNote);
+    }
+
+    /**
+     * Records a note about the customer for the shop staff. The note is not part of any response.
+     *
+     * @param note the note, replacing the previous one
+     * @return the customer with the note
+     */
+    @Update(path = "/internal-note", method = "PUT")
+    public Customer annotate(@NotNull @Size(max = 500) String note) {
+        return new Customer(id, version, firstName, lastName, email, active, note);
     }
 }

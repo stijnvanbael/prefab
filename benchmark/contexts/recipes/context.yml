@@ -35,6 +35,8 @@ copy:
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductAuditIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerIntegrationTest.java
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerIntegrationTest.java
+  - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerInternalNoteIntegrationTest.java
+    to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerInternalNoteIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/ordering/OrderIntegrationTest.java
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/ordering/OrderIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/ordering/OrderCancellationOnDeactivationIntegrationTest.java

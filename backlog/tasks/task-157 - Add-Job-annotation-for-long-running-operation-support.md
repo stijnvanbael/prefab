@@ -4,6 +4,7 @@ title: Add @Job annotation for long-running operation support
 status: To Do
 assignee: []
 created_date: '2026-05-06 21:39'
+updated_date: '2026-11-29 12:00'
 labels:
   - feature
   - annotation-processor
@@ -89,7 +90,7 @@ public record Task(
 
 Marks the field that represents job completion progress (0–100). Must be `int`
 or `Integer`. Used by the generated polling endpoint to populate the
-`X-Job-Progress` response header and by the `@Stream` integration to emit
+`X-Job-Progress` response header and by the `@Streaming` integration to emit
 typed progress events.
 
 ### New field annotation: `@JobLog`
@@ -160,9 +161,9 @@ public Task complete() { ... }
 public Task fail(String reason) { ... }
 ```
 
-### 4. Integration with `@Stream` (optional, when both present)
+### 4. Integration with `@Streaming` (optional, when both present)
 
-When `@Job` and `@Stream` are both present on the same aggregate, the processor
+When `@Job` and `@Streaming` are both present on the same aggregate, the processor
 generates a built-in `GET /tasks/{id}/stream` SSE endpoint (no user-defined
 method required) that:
 
@@ -173,8 +174,8 @@ method required) that:
 - Emits `event: complete` or `event: failed` terminal frame and closes the
   emitter when `@JobTerminal` transition fires
 
-This removes the need for `@Stream` on a user-defined method for the standard
-progress-tracking use case. The user-defined `@Stream` variant (see companion
+This removes the need for `@Streaming` on a user-defined method for the standard
+progress-tracking use case. The user-defined `@Streaming` variant (see companion
 task) is still available for custom streaming scenarios.
 
 ## Acceptance Criteria
@@ -187,7 +188,7 @@ task) is still available for custom streaming scenarios.
 - [ ] `JobPlugin.writeController()` generates `GET /{id}/status` endpoint
 - [ ] Generated status response record: `JobStatusResponse(String id, String status, int progressPercent, boolean terminal)`
 - [ ] `X-Job-Progress` header set on generated `@GetById` response when `@JobProgress` field is present
-- [ ] When `@Job` and `@Stream` both present: `GET /{id}/stream` SSE endpoint generated automatically (no user method required)
+- [ ] When `@Job` and `@Streaming` both present: `GET /{id}/stream` SSE endpoint generated automatically (no user method required)
 - [ ] SSE stream emits `progress`, `log` (if `@JobLog` present), `complete`, and `failed` event types
 - [ ] SSE stream closes automatically on `@JobTerminal` transition
 - [ ] Processor error `@Job requires @AsyncCommit` if `@Job` is present without `@AsyncCommit`
@@ -199,7 +200,7 @@ task) is still available for custom streaming scenarios.
 
 ## Implementation Notes
 
-- The `@Job` + `@Stream` SSE integration works by subscribing to Spring
+- The `@Job` + `@Streaming` SSE integration works by subscribing to Spring
   `ApplicationEvent`s published by the generated `@Update` service methods
   (Prefab already publishes these). No additional plumbing is required in  
   user code.

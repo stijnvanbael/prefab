@@ -4,7 +4,7 @@ title: Response caching (@Cached) for GET endpoints
 status: To Do
 assignee: []
 created_date: '2026-04-09 15:29'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -57,5 +57,5 @@ The `ttl` attribute on `@Cached` is used to register a `CaffeineSpec` or `RedisC
 - [ ] #6 Add a @Cached(condition = "...") attribute (SpEL expression) passed through to @Cacheable(condition=...) for cases where caching should be conditional
 - [ ] #7 The annotation processor emits a warning (not an error) if @Cached is placed on an aggregate that has no @GetById and no @GetList annotation, since there would be nothing to cache
 - [ ] #8 Add annotation-processor unit tests for the CachingPlugin following the pattern of existing plugin tests
-- [ ] #9 README updated with a 'Caching' section documenting the annotation, TTL configuration, and cache backend selection
+- [ ] #9 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added (living-document rule); configuration.md documents TTL and cache backend selection
 <!-- AC:END -->

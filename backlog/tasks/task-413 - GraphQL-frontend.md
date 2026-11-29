@@ -1,0 +1,34 @@
+---
+id: TASK-413
+title: GraphQL frontend
+status: To Do
+assignee: []
+created_date: '2026-11-29 12:00'
+updated_date: '2026-11-29 12:00'
+labels:
+  - frontend
+  - feature
+  - new-module
+milestone: m-8
+dependencies:
+  - TASK-411
+priority: medium
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Add an optional `prefab-graphql` frontend that exposes aggregates through Spring for GraphQL: a generated schema,
+queries from `@GetById`/`@GetList` (with Prefab filters, sorting and paging as arguments), mutations from
+`@Create`/`@Update`/`@Delete`, and `Reference<T>` fields resolvable to the referenced type with batched loading.
+Subscriptions from `@Streaming` are optional and decided in the analysis.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A generated GraphQL schema and controllers delegate to the shared services; validation errors and authorization failures map to GraphQL errors
+- [ ] #2 Filters, sorting and cursor or offset paging follow one documented convention
+- [ ] #3 Reference fields resolve with a constant number of queries per request (data loader), respecting tenant and security rules
+- [ ] #4 A GraphQL test client is generated, and the showcase exposes at least two aggregates over GraphQL with integration tests
+- [ ] #5 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added
+<!-- AC:END -->

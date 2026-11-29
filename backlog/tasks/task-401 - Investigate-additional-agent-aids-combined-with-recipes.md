@@ -4,6 +4,7 @@ title: Investigate additional agent aids combined with recipes
 status: To Do
 assignee: []
 created_date: '2026-11-27 09:00'
+updated_date: '2026-11-29 12:00'
 labels:
   - agents
   - testing
@@ -15,7 +16,7 @@ references:
   - backlog/docs/benchmark.md
   - backlog/completed/task-392 - Record-the-local-Qwen-baseline-across-documentation-contexts.md
   - backlog/tasks/task-350 - Deliver-version-matched-agent-guidance-to-Prefab-application-projects.md
-  - backlog/tasks/task-127 - MCP-Model-Context-Protocol-support-and-optional-REST-module.md
+  - backlog/tasks/task-127 - MCP-frontend-expose-aggregate-operations-as-MCP-tools.md
 priority: medium
 type: task
 ---
@@ -39,7 +40,7 @@ Candidates seen in TASK-392 and earlier runs:
 - **Reading `target/prefab/agent-context.md` first**, made more prominent or inlined after each compile.
 - **On-demand reference docs** (annotation reference, troubleshooting) copied next to the recipes instead of loaded
   into CLAUDE.md: the full docs cost 3x the tokens when always loaded.
-- **Tools**: a Prefab MCP server or skill that answers "how do I ..." and "what was generated" (TASK-127), and a
+- **Tools**: a Prefab MCP server or skill that answers "how do I ..." and "what was generated" (a development aid, distinct from the MCP frontend of TASK-127), and a
   scaffold command (TASK-378).
 - **Better diagnostics** as an aid: wrong imports and misplaced annotations were read as missing features
   (TASK-398 is one instance).

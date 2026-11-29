@@ -4,7 +4,7 @@ title: Make Avro payloads self-describing on Pub/Sub and SNS/SQS
 status: To Do
 assignee: []
 created_date: '2026-09-07 06:34'
-updated_date: '2026-11-20 19:48'
+updated_date: '2026-11-29 12:00'
 labels:
   - bug
   - events
@@ -12,6 +12,7 @@ labels:
   - pubsub
   - sns-sqs
   - coverage-gap
+milestone: m-7
 dependencies:
   - TASK-274
 priority: medium

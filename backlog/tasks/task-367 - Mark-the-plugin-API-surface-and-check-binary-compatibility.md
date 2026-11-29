@@ -7,7 +7,8 @@ created_date: '2026-11-23 12:00'
 labels:
   - annotation-processor
   - dx
-dependencies: []
+dependencies:
+  - TASK-051
 priority: low
 ---
 

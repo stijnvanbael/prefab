@@ -2,7 +2,7 @@
 id: decision-015
 title: Pluggable serialization format contract
 date: '2026-11-29'
-status: proposed
+status: accepted
 related_tasks:
   - TASK-407
   - TASK-408
@@ -12,6 +12,7 @@ related_tasks:
   - TASK-126
   - TASK-180
   - TASK-275
+  - TASK-423
 ---
 
 ## Context

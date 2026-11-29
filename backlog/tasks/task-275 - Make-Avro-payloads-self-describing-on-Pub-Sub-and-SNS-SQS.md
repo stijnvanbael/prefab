@@ -4,7 +4,7 @@ title: Make Avro payloads self-describing on Pub/Sub and SNS/SQS
 status: To Do
 assignee: []
 created_date: '2026-09-07 06:34'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-11-29 16:00'
 labels:
   - bug
   - events
@@ -24,6 +24,10 @@ priority: medium
 `PubSubDeserializer.deserializeAvro` and `SqsDeserializer.deserializeAvro` construct `new GenericDatumReader<GenericRecord>()` with no schema and then call `read(null, decoder)`. The matching serializers write bare Avro binary with no writer schema and no schema id (`PubSubSerializer`, and `SnsSerializer`, which base64-encodes the payload). Binary Avro cannot be decoded without the writer schema, so this path cannot work for real payloads and it blocks Avro schema evolution on those transports (TASK-274).
 
 Make the payload self-describing - either the Confluent wire format (magic byte plus registry schema id, reusing the registry client already present on the Kafka path) or Avro single-object encoding (`C3 01` plus CRC-64-AVRO fingerprint) resolved against a fingerprint-to-schema map built from the generated `*SchemaFactory` beans - and decode against a reader schema so the same resolution behaviour as Kafka applies.
+
+Decision-015 sets the rule: the payload is self-describing or its schema identity travels in format metadata,
+transports stamp `prefab-content-type`, and SNS base64-encodes because the Avro format is `binary()`. Implement the
+encoding in the Avro format, not in the transports. If TASK-408 has not landed yet, keep it easy to move there.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-04-18 08:59'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 16:00'
 labels:
   - refactoring
   - architecture
@@ -20,6 +20,10 @@ ordinal: 140000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The plugin architecture has a separation-of-concerns violation: AVSC/Avro-specific concerns bleed into unrelated plugins (MotherPlugin, EventSchemaDocumentationPlugin, ConsumerWriterSupport) and into PrefabContext itself. MotherPlugin checks isAvscGeneratedRecord() to pick the right source element. EventSchemaDocumentationPlugin has its own resolveAvscEvents()/isAvscInterface() logic. ConsumerWriterSupport has hasAvscEventWithoutConcreteType() and @Avsc-specific branching. EventPlatformPluginSupport.isAvscGeneratedRecord() is a static helper called by any plugin that must treat AVSC-generated records differently. PrefabContext.eventElements() couples the shared context to Avsc-specific scanning. The root cause is that no abstraction lets AvscPlugin/AvroPlugin contribute their generated types to the rest of the system without the rest of the system having to know about @Avsc at all.
+
+Decision-015 sets the shape: `SerializationFormatPlugin.contributeEvents` contributes schema-first records, and
+`PrefabContext.recordsOf(contract)` / `contractOf(record)` replace the `@Avsc` checks in shared code. TASK-408 does
+this where the two overlap; whatever is left after TASK-408 is done here.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

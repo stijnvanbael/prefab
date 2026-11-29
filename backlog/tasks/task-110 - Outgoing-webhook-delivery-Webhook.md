@@ -4,7 +4,7 @@ title: Outgoing webhook delivery (@Webhook)
 status: To Do
 assignee: []
 created_date: '2026-04-09 15:30'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -48,5 +48,5 @@ The framework maintains a `webhook_subscription` table (auto-migrated by Prefab)
 - [ ] #7 Generate a webhook_delivery_log table (id, subscription_id, event_type, payload, attempt, status, response_code, delivered_at) and a GET /webhooks/deliveries endpoint for observability
 - [ ] #8 A @Webhook annotation on a class that is not also annotated with @Event produces a clear compiler error
 - [ ] #9 Add annotation-processor unit tests and an integration test for the WebhookDeliveryService using a WireMock stub as the target URL
-- [ ] #10 README updated with an 'Outgoing webhooks' section describing @Webhook, the subscription API, HMAC verification, and retry configuration
+- [ ] #10 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added (living-document rule); configuration.md documents retry properties
 <!-- AC:END -->

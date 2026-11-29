@@ -4,6 +4,7 @@ title: Support independently versioned REST endpoint contracts
 status: To Do
 assignee: []
 created_date: '2026-11-16 15:43'
+updated_date: '2026-11-29 12:00'
 labels: [rest, feature]
 dependencies: []
 priority: medium
@@ -13,7 +14,7 @@ priority: medium
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Allow old and new REST contracts to coexist while sharing domain behavior, rather than duplicating aggregates for each API version. Investigate existing custom paths/adapters first and select one explicit default versioning strategy.
 
-Related: TASK-179 (compatibility policy) and TASK-127 (exposure strategies). TASK-301 versions events, not HTTP endpoints.
+Related: TASK-179 (compatibility policy) and TASK-411 (frontend extension contract; versions may apply to other frontends too). TASK-301 versions events, not HTTP endpoints.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

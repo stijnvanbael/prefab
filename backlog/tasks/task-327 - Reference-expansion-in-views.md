@@ -4,7 +4,9 @@ title: Expand Reference fields in frontend views without N+1
 status: To Do
 assignee: []
 created_date: '2026-11-17 10:00'
+updated_date: '2026-11-29 12:00'
 labels: [feature, persistence, bff]
+milestone: m-9
 dependencies: [TASK-326]
 priority: medium
 ---

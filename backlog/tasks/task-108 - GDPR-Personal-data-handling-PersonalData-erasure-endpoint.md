@@ -4,7 +4,7 @@ title: 'GDPR / Personal data handling (@PersonalData, erasure endpoint)'
 status: To Do
 assignee: []
 created_date: '2026-04-09 15:29'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -49,5 +49,5 @@ Fields marked `subjectId = true` are used to locate all records for a given data
 - [ ] #6 The annotation processor emits a PersonalDataReport – a generated Markdown file (META-INF/personal-data-report.md) listing every aggregate, field, and its @PersonalData annotation metadata, to serve as a lightweight data map for compliance documentation
 - [ ] #7 A compile error is raised if @PersonalData(subjectId=true) is absent from an aggregate that has other @PersonalData fields (there must be exactly one subject-id field per aggregate)
 - [ ] #8 Add annotation-processor unit tests and an integration test for the erasure and export endpoints following the pattern of existing tests
-- [ ] #9 README updated with a 'GDPR / Personal data' section documenting the annotations, generated endpoints, ErasureStrategy options, and configuration properties
+- [ ] #9 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added (living-document rule); configuration.md lists the properties
 <!-- AC:END -->

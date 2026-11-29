@@ -4,7 +4,7 @@ title: Data export endpoints (CSV and Excel)
 status: To Do
 assignee: []
 created_date: '2026-04-09 15:28'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -53,5 +53,5 @@ The generated endpoint:
 - [ ] #7 The generated export endpoint obeys the same @Security rules as the corresponding @GetList endpoint
 - [ ] #8 An @Export annotation without a corresponding @GetList on the same aggregate produces a clear compiler error
 - [ ] #9 Add annotation-processor unit tests for the ExportPlugin following the pattern of existing plugin tests
-- [ ] #10 README updated with an 'Export' section showing the annotations and an example download URL
+- [ ] #10 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added (living-document rule)
 <!-- AC:END -->

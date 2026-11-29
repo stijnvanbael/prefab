@@ -4,7 +4,7 @@ title: Add Apache Pulsar support
 status: To Do
 assignee: []
 created_date: '2026-03-31 07:33'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-29 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -32,5 +32,5 @@ The guiding principle is Prefab's philosophy of **start high, dive deep when you
 - [ ] #9 Add `prefab-pulsar` as a module in the root `pom.xml`
 - [ ] #10 Add an `examples/pulsar` module (or extend an existing example) that demonstrates publishing and consuming domain events over Pulsar, including a `docker-compose.yml` for a local Pulsar standalone broker
 - [ ] #11 Add integration tests for `PulsarPlugin` code generation (following the pattern in `KafkaPluginTest`) and runtime integration tests using Testcontainers (`apachepulsar/pulsar` image)
-- [ ] #12 README / module documentation updated to describe `prefab-pulsar`, including required dependencies, configuration properties (`spring.pulsar.client.service-url`, topic naming), and a quick-start example
+- [ ] #12 modules.md, configuration.md, feature guide, cheat sheet and recipe describe `prefab-pulsar` (dependencies, `spring.pulsar.client.service-url`, topic naming), and the in-memory test bus and a Prefab Streams backend are either supported or tracked as follow-up tasks
 <!-- AC:END -->

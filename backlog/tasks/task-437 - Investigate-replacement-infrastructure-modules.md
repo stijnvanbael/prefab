@@ -4,7 +4,7 @@ title: Investigate replacement infrastructure modules
 status: In Progress
 assignee: []
 created_date: '2026-11-30 15:59'
-updated_date: '2026-11-30 17:12'
+updated_date: '2026-11-30 17:22'
 labels:
   - infrastructure
   - spike
@@ -166,6 +166,24 @@ tested. Recording only successful resource creation is not "app running."
   [CloudFormation change sets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html)
   and [drift detection](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html).
   These are starting points, not proof of safe provider-neutral planning or non-destructive cloud deployment.
+
+### Phase 2: bounded credential-free Docker configuration probe
+
+`backlog/prototypes/task-437/` contains two **non-deployable** Docker YAML fixtures derived from the real
+showcase variant's PostgreSQL and Kafka dependencies. The enterprise fixture declares one app service and
+references an external network, database/broker endpoints and external secret; the mixed fixture adds only an
+application-owned PostgreSQL service, private network and persistent volume. Both parsed successfully with
+`docker stack config -c <fixture>` (exit 0), and neither output contained secret *values*. This verifies the
+referenced-versus-owned shape of these files and illustrates Spring Boot `configtree:` secret-file binding; it
+does not validate external references, actual Docker Compose behavior, image availability, networking, data
+retention, failure redaction or health. No images were pulled or started. Docker Compose is absent here and
+the application image is deliberately a nonexistent placeholder. The existing in-memory readiness test (one
+passed) is a separate baseline, not a Docker deployment proof. Therefore AC #7 and #10 remain open.
+
+Next investigation gate: validate an explicit metadata/configuration contract and lifecycle/secret behavior
+against a *real* provider dry-run or approved Docker Compose environment before accepting an ADR or declaring
+any provider implementation-ready. Test failure and missing-binding paths as well as successful plans. Do not
+silently replace unavailable enterprise services.
 <!-- SECTION:ANALYSIS:END -->
 
 ## Implementation Plan
@@ -191,9 +209,10 @@ mostly pre-provisioned enterprise environments as an equal design input, with ex
 least-privilege access and a strict boundary between externally owned resources and Prefab-created additions.
 Investigate this in the same spike rather than selecting a separate provisioning architecture in advance.
 
-Spike started 2026-11-30: inventory and source-backed feasibility questions are recorded above. The task is In
-Progress; no replacement provider or deprecation behavior has been implemented. Cloud and Docker provisioning
-remain untested. This machine has no `gcloud`, `aws`, Terraform or OpenTofu executable, and its Docker installation
-does not include Compose. Do not install tools or pull disallowed container images merely to create an artificial
-cloud-readiness claim.
+Spike started 2026-11-30: inventory, source-backed feasibility questions and a static Docker configuration probe
+are recorded above. The task is In Progress; no replacement provider or deprecation behavior has been implemented.
+Cloud and Docker provisioning remain untested. This machine has no `gcloud`, `aws`, Terraform or OpenTofu executable,
+and its Docker installation does not include Compose. Do not install tools or pull disallowed container images
+merely to create an artificial cloud-readiness claim. TASK-438 tracks immediate risks for users of the still
+published legacy Terraform module.
 <!-- SECTION:NOTES:END -->

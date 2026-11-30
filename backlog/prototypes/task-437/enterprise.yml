@@ -1,0 +1,24 @@
+# Investigation fixture only: the showcase variant needs PostgreSQL and Kafka.
+# All referenced resources, including the Docker secret, are externally owned.
+services:
+  showcase:
+    image: crazcoresupwep004.azurecr.io/example/showcase:spike-placeholder
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.internal:5432/showcase
+      SPRING_DATASOURCE_USERNAME: showcase
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka.internal:9092
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+    networks:
+      - enterprise-app
+    secrets:
+      - source: db-password
+        target: spring.datasource.password
+
+networks:
+  enterprise-app:
+    external: true
+
+secrets:
+  db-password:
+    external: true
+    name: showcase-db-password

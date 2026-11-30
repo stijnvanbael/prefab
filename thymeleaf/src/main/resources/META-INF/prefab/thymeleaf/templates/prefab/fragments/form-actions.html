@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<p th:fragment="actions(screen)" class="prefab-form-actions">
+    <button type="submit" th:text="${screen.submit()}">Save</button>
+    <a th:if="${screen.up().isPresent()}" th:href="${screen.up().get().href()}">Cancel</a>
+</p>
+</body>
+</html>

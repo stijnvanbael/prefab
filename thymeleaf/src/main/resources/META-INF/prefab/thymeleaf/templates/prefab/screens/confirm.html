@@ -6,12 +6,9 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-confirm">
-    <h1 th:text="${screen.title()}">Delete item</h1>
-    <p th:text="${screen.message()}">Are you sure?</p>
-    <form method="post" th:action="${screen.action()}">
-        <button type="submit" class="prefab-danger" th:text="${screen.submit()}">Delete</button>
-        <a th:href="${screen.cancel().href()}" th:text="${screen.cancel().text()}">Cancel</a>
-    </form>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'heading', 'prefab/fragments/page-heading')} :: heading(${screen.title()})}"></th:block>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'message', 'prefab/fragments/confirm-message')} :: message(${screen})}"></th:block>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'actions', 'prefab/fragments/confirm-actions')} :: actions(${screen})}"></th:block>
 </main>
 </body>
 </html>

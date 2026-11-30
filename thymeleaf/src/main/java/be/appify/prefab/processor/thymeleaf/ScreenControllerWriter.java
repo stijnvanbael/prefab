@@ -29,6 +29,8 @@ import be.appify.prefab.thymeleaf.ScreenQuery;
 import be.appify.prefab.thymeleaf.ScreenRoute;
 import be.appify.prefab.thymeleaf.ScreenRouteProvider;
 import be.appify.prefab.thymeleaf.ScreenRow;
+import be.appify.prefab.thymeleaf.ScreenTemplateManifest;
+import be.appify.prefab.thymeleaf.ScreenTemplateProvider;
 import be.appify.prefab.thymeleaf.ScreenViews;
 import be.appify.prefab.thymeleaf.Screens;
 import com.palantir.javapoet.AnnotationSpec;
@@ -42,8 +44,10 @@ import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -89,6 +93,7 @@ final class ScreenControllerWriter {
         var provider = isChildSectionProvider(screen);
         var choices = isReferenceChoiceProvider(screen);
         type.addSuperinterface(ScreenRouteProvider.class);
+        type.addSuperinterface(ScreenTemplateProvider.class);
         if (provider) {
             type.addSuperinterface(ChildSectionProvider.class);
         }
@@ -108,6 +113,7 @@ final class ScreenControllerWriter {
         }
         type.addMethod(constructor(screen));
         type.addMethod(routeMethod(screen));
+        type.addMethod(templateManifestMethod(screen));
         if (inNavigation(screen)) {
             type.addMethod(entriesMethod(screen));
         }
@@ -148,6 +154,38 @@ final class ScreenControllerWriter {
                         screen.plural(), screen.list().isPresent(),
                         screen.detail().isPresent() && screen.idAccessor().isPresent())
                 .build();
+    }
+
+    private MethodSpec templateManifestMethod(Screen screen) {
+        var kinds = new ArrayList<String>();
+        screen.list().ifPresent(ignored -> kinds.add("list"));
+        screen.detail().ifPresent(ignored -> kinds.add("detail"));
+        if (screen.forms().stream().anyMatch(form -> form.request().isPresent())) {
+            kinds.add("form");
+        }
+        if (screen.forms().stream().anyMatch(form -> form.kind() == ScreenForm.Kind.DELETE)) {
+            kinds.add("confirm");
+        }
+        var fields = new LinkedHashMap<String, String>();
+        screen.fields().forEach(field -> fields.putIfAbsent(field.name(), model.classification().rawName(field.type())));
+        screen.forms().stream().filter(form -> form.request().isPresent())
+                .flatMap(form -> form.operation().input().fields().stream())
+                .forEach(field -> fields.putIfAbsent(field.name(), model.classification().rawName(field.type())));
+        var kindsCode = kinds.stream().map(kind -> CodeBlock.of("$S", kind)).collect(CodeBlock.joining(", "));
+        var fieldEntries = fields.entrySet().stream()
+                .map(entry -> CodeBlock.of("$T.entry($S, $S)", Map.class, entry.getKey(), entry.getValue()))
+                .collect(CodeBlock.joining(", "));
+        var requests = screen.forms().stream().filter(form -> form.request().isPresent())
+                .map(form -> CodeBlock.of("$T.class", form.request().orElseThrow())).collect(CodeBlock.joining(", "));
+        var code = CodeBlock.builder().add("$T.of(SCREEN, $T.of($L), $T.ofEntries($L)",
+                ScreenTemplateManifest.class, SET, kindsCode, java.util.Map.class, fieldEntries);
+        if (!requests.isEmpty()) {
+            code.add(", $L", requests);
+        }
+        code.add(")");
+        return MethodSpec.methodBuilder("templateManifest").addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC).returns(ScreenTemplateManifest.class)
+                .addStatement("return $L", code.build()).build();
     }
 
     // The link follows the access rule of the list: a user who may not list the items does not see the link
@@ -298,6 +336,8 @@ final class ScreenControllerWriter {
         screen.createForm().ifPresent(form -> chain.add(".withCreate(new $T($S, $N + $S))", ScreenLink.class,
                 "New " + screen.singular().toLowerCase(Locale.ROOT), BASE, form.segment()));
         method.addStatement("model.addAttribute($S, $L)", "screen", chain.build());
+        method.addStatement("model.addAttribute($S, SCREEN)", "prefabScreenType")
+                .addStatement("model.addAttribute($S, $S)", "prefabScreenKind", "list");
         return method.addStatement("return views.list(SCREEN)").build();
     }
 
@@ -349,6 +389,8 @@ final class ScreenControllerWriter {
         }
         method.addStatement(chain.build());
         method.addStatement("model.addAttribute($S, screen)", "screen");
+        method.addStatement("model.addAttribute($S, SCREEN)", "prefabScreenType")
+                .addStatement("model.addAttribute($S, $S)", "prefabScreenKind", "detail");
         return method.addStatement("return views.detail(SCREEN)").build();
     }
 
@@ -420,10 +462,9 @@ final class ScreenControllerWriter {
     private CodeBlock field(Screen screen, OperationField field) {
         var access = CodeBlock.of("item.$N()", field.name());
         var type = model.classification().typeOf(field.type());
-        if (isOwnId(screen, field)) {
-            return CodeBlock.of("$T.text($S, idOf(item))", ScreenField.class, field.name());
-        }
-        return switch (type) {
+        var creation = isOwnId(screen, field)
+                ? CodeBlock.of("$T.text($S, idOf(item))", ScreenField.class, field.name())
+                : switch (type) {
             case TEXT -> CodeBlock.of("$T.text($S, $L)", ScreenField.class, field.name(), access);
             case NUMBER -> CodeBlock.of("$T.number($S, $L)", ScreenField.class, field.name(), access);
             case BOOLEAN -> CodeBlock.of("$T.bool($S, $L)", ScreenField.class, field.name(), access);
@@ -440,6 +481,8 @@ final class ScreenControllerWriter {
                             : CodeBlock.of("null"));
             case OBJECT -> CodeBlock.of("$T.object($S, $L)", ScreenField.class, field.name(), access);
         };
+        return CodeBlock.of("$L.withJavaType($S).withScreen(SCREEN)", creation,
+                model.classification().rawName(field.type()));
     }
 
     // The id of an aggregate is a reference to itself: show it as text instead of a link to the page that is open

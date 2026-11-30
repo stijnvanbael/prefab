@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav th:fragment="pagination(screen)" th:if="${screen.paged()}" aria-label="Pagination" class="prefab-pagination">
+    <a th:if="${screen.previous().isPresent()}" rel="prev" th:href="${screen.previous().get()}">Previous</a>
+    <span>Page <span th:text="${screen.pageNumber()}">1</span> of <span th:text="${screen.totalPages()}">1</span></span>
+    <a th:if="${screen.next().isPresent()}" rel="next" th:href="${screen.next().get()}">Next</a>
+</nav>
+</body>
+</html>

@@ -2547,9 +2547,20 @@ used by the pickers.
 detail screen shows, so the user needs the read access of the item as well as the access of the update. A field that the
 screens never show (`@Omit`) is never prefilled. A form that only has a file input is not prefilled.
 
-**Templates.** Besides `list` and `detail`, a screen has the kinds `form` and `confirm`
-(`prefab/screens/{type}/form.html`). The inputs are `prefab/inputs/{text,number,boolean,date,time,date-time,enum,reference,binary,group,list}`
-and share the fragments `prefab/fragments/{field,label,field-description,flash}`.
+**Templates.** Whole pages can be replaced at `templates/prefab/screens/{type}/{kind}.html`; page kinds are
+`list`, `detail`, `form` and `confirm`. Resolution is application > selected theme >
+`META-INF/prefab/thymeleaf/templates/prefab/**`. For smaller changes, replace a named slot at
+`prefab/fragments/screens/{type}/{kind}/{slot}.html`: list (`heading`, `filters`, `table`, `pagination`), detail
+(`heading`, `actions`, `fields`, `children`), form (`heading`, `errors`, `fields`, `actions`), or confirm
+(`heading`, `message`, `actions`). The slot keeps the built-in fragment name and arguments.
+
+Display widgets define `value(field)` under `prefab/widgets/fields/{type}/{field-path}.html` or
+`prefab/widgets/types/{fully.qualified.JavaType}.html`; form inputs use `input(field)` under the matching
+`prefab/inputs/fields/` or `prefab/inputs/types/` path. Nested paths use dots and collection elements use `[]`.
+Application wins over theme, which wins over Prefab defaults; within a layer a field widget wins over a type widget.
+New fields keep the shared default. Generated screen manifests validate application and theme paths at startup and
+report removed fields, fragments, screen kinds and Java types. See the [Thymeleaf override recipe](recipes/thymeleaf-overrides.md)
+and [extension point guide §8.12](extension-points.md#812-thymeleaf-page-fragment-and-widget-overrides).
 
 ### Application shell and navigation
 
@@ -2702,4 +2713,3 @@ Not covered yet (follow-up tasks): overriding fragments and
 widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and tenant scoping (TASK-421), showcase
 integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), hiding actions the current user may not run, and
 links from an aggregate's detail screen to the forms of its `ViewCommands`.
-

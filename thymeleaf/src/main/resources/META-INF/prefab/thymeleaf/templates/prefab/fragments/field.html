@@ -3,7 +3,7 @@
 <body>
 <!-- One input of a form, rendered by prefab/inputs/<kind>. -->
 <div class="prefab-field" th:fragment="field(field)" th:classappend="${field.invalid()} ? 'prefab-field-invalid'">
-    <th:block th:replace="~{${'prefab/inputs/' + field.input()} :: input(${field})}"></th:block>
+    <th:block th:replace="~{${#prefab.input(prefabScreenType, field.path(), field.javaType(), 'prefab/inputs/' + field.input())} :: input(${field})}"></th:block>
 </div>
 </body>
 </html>

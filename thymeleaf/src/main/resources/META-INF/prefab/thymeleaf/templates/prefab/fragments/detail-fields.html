@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<dl th:fragment="fields(screen)" class="prefab-fields">
+    <th:block th:each="field : ${screen.fields()}">
+        <dt th:text="${field.label()}">Name</dt>
+        <dd>
+            <th:block th:replace="~{prefab/widgets/value :: value(${field})}"></th:block>
+        </dd>
+    </th:block>
+</dl>
+</body>
+</html>

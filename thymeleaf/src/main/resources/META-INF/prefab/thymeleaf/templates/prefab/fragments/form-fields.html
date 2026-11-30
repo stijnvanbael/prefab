@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="fields(fields)">
+    <th:block th:each="field : ${fields}">
+        <th:block th:replace="~{prefab/fragments/field :: field(${field})}"></th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

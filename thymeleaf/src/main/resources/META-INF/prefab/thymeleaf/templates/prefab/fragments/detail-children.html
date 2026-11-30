@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="children(screen)">
+    <section th:each="child : ${screen.children()}" th:aria-labelledby="${'children-' + childStat.index}"
+             class="prefab-children">
+        <h2 th:id="${'children-' + childStat.index}" th:text="${child.list().title()}">Children</h2>
+        <p th:if="${child.list().empty()}" role="status" class="prefab-empty-state">There is nothing to show yet.</p>
+        <th:block th:unless="${child.list().empty()}">
+            <th:block th:replace="~{prefab/fragments/table :: table(${child.list()})}"></th:block>
+        </th:block>
+        <p th:if="${child.truncated() or child.list().empty()}">
+            <a th:href="${child.list().basePath()}">
+                <span th:if="${child.truncated()}">View all <span th:text="${child.list().totalItems()}">6</span></span>
+                <span th:unless="${child.truncated()}">Open the list</span>
+            </a>
+        </p>
+    </section>
+</th:block>
+</body>
+</html>

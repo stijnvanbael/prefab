@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="filters(screen)" th:if="${!screen.filters().isEmpty()}" method="get"
+      th:action="${screen.basePath()}" role="search" aria-label="Filters" class="prefab-filters">
+    <th:block th:each="filter : ${screen.filters()}">
+        <th:block th:replace="~{prefab/fragments/filter :: filter(${filter})}"></th:block>
+    </th:block>
+    <input type="hidden" name="size" th:if="${screen.query().size() != 20}" th:value="${screen.query().size()}">
+    <input type="hidden" name="sort" th:if="${screen.query().sort().isPresent()}"
+           th:value="${screen.query().sort().get()}">
+    <button type="submit">Apply filters</button>
+    <a th:if="${screen.clear().isPresent()}" th:href="${screen.clear().get()}">Clear filters</a>
+</form>
+</body>
+</html>

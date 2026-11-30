@@ -5,6 +5,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.springframework.core.io.DefaultResourceLoader;
 
 /**
  * What the shared layout shows around a page: the application title, the navigation, the breadcrumbs and the current
@@ -17,6 +18,7 @@ public class PrefabShell {
     private final Navigation navigation;
     private final Breadcrumbs breadcrumbs;
     private final PrefabThemes theme;
+    private final TemplateOverrides overrides;
 
     /**
      * Creates the shell with the built-in theme.
@@ -26,7 +28,8 @@ public class PrefabShell {
      * @param breadcrumbs builds the trail of a page
      */
     public PrefabShell(PrefabThymeleafProperties properties, Navigation navigation, Breadcrumbs breadcrumbs) {
-        this(properties, navigation, breadcrumbs, PrefabThemes.builtIn());
+        this(properties, navigation, breadcrumbs, PrefabThemes.builtIn(),
+                new TemplateOverrides(new DefaultResourceLoader()));
     }
 
     /**
@@ -43,10 +46,30 @@ public class PrefabShell {
             Breadcrumbs breadcrumbs,
             PrefabThemes theme
     ) {
+        this(properties, navigation, breadcrumbs, theme, new TemplateOverrides(new DefaultResourceLoader()));
+    }
+
+    /**
+     * Creates the shell and the explicit resolver for named fragments and widgets.
+     *
+     * @param properties the configured title and home path
+     * @param navigation the navigation links
+     * @param breadcrumbs the breadcrumb builder
+     * @param theme the selected theme
+     * @param overrides the application/theme template override resolver
+     */
+    public PrefabShell(
+            PrefabThymeleafProperties properties,
+            Navigation navigation,
+            Breadcrumbs breadcrumbs,
+            PrefabThemes theme,
+            TemplateOverrides overrides
+    ) {
         this.properties = properties;
         this.navigation = navigation;
         this.breadcrumbs = breadcrumbs;
         this.theme = theme;
+        this.overrides = overrides;
     }
 
     /**
@@ -127,6 +150,21 @@ public class PrefabShell {
          */
         public Optional<String> user() {
             return Optional.ofNullable(request.getUserPrincipal()).map(Principal::getName);
+        }
+
+        /** Resolves a screen-specific named fragment before its shared fallback. */
+        public String fragment(String screen, String kind, String name, String fallback) {
+            return overrides.fragment(screen, kind, name, fallback);
+        }
+
+        /** Resolves a field-specific then Java-type-specific widget across application, theme and defaults. */
+        public String widget(String screen, String field, String javaType, String fallback) {
+            return overrides.widget(screen, field, javaType, fallback);
+        }
+
+        /** Resolves a form field-specific then Java-type-specific input template. */
+        public String input(String screen, String field, String javaType, String fallback) {
+            return overrides.input(screen, field, javaType, fallback);
         }
     }
 }

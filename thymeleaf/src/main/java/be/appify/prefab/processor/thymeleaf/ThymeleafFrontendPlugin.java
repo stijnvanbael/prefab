@@ -86,6 +86,19 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
                 `th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}"` (with `<main id="main">`), plus a \
                 `NavigationContributor` bean returning `NavigationEntry.of(key, label, path)`.
                 """);
+        out.append("""
+
+                ### Customize generated screen templates
+
+                - Replace one page under `templates/prefab/screens/<fully.qualified.Type>/<kind>.html`, or a named \
+                slot under `templates/prefab/fragments/screens/<type>/<kind>/<slot>.html`.
+                - Replace a display widget under `templates/prefab/widgets/fields/<type>/<field-path>.html` or \
+                `widgets/types/<fully.qualified.JavaType>.html`; form inputs use the equivalent `prefab/inputs/` paths.
+                - Resolution is application > selected theme > Prefab defaults; field-specific widgets win within each \
+                layer. Startup reports stale page, fragment and field/type paths.
+                - Eject a default page with `java -cp <path-to-prefab-thymeleaf.jar> \
+                be.appify.prefab.thymeleaf.TemplateEjector <fully.qualified.Type> <list|detail|form|confirm> src/main/resources`.
+                """);
         return Optional.of(out.toString());
     }
 

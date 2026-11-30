@@ -35,6 +35,6 @@ public class Forms {
      * @return the page
      */
     public FormPage page(String screen, FormDefinition definition, String action) {
-        return new FormPage(views.form(screen), definition, action, choices, validator);
+        return new FormPage(views.form(screen), screen, definition, action, choices, validator);
     }
 }

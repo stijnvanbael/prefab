@@ -10,6 +10,7 @@ import java.util.Optional;
  *
  * @param path       the name under which the input is submitted, such as {@code name}, {@code address.street} or
  *                   {@code lines[0].sku}; it is also what validation errors are keyed by
+ * @param javaType   the fully qualified raw Java type of the input
  * @param label      the readable name of the field
  * @param kind       how the field is offered for input
  * @param inputType  the HTML {@code type} of the {@code input} element, such as {@code text} or {@code email}
@@ -24,6 +25,7 @@ import java.util.Optional;
  */
 public record FormField(
         String path,
+        String javaType,
         String label,
         InputKind kind,
         String inputType,
@@ -43,6 +45,25 @@ public record FormField(
         options = List.copyOf(options);
         errors = List.copyOf(errors);
         children = List.copyOf(children);
+    }
+
+    /** Compatibility constructor for callers that do not supply declared type metadata. */
+    public FormField(
+            String path,
+            String label,
+            InputKind kind,
+            String inputType,
+            boolean required,
+            Map<String, String> attributes,
+            String value,
+            List<FormOption> options,
+            List<String> errors,
+            List<FormField> children,
+            Optional<String> help,
+            Optional<String> example
+    ) {
+        this(path, Object.class.getName(), label, kind, inputType, required, attributes, value, options, errors,
+                children, help, example);
     }
 
     /**
@@ -154,7 +175,7 @@ public record FormField(
      * @return the field with those errors
      */
     public FormField withErrors(List<String> newErrors) {
-        return new FormField(path, label, kind, inputType, required, attributes, value, options, newErrors, children,
-                help, example);
+        return new FormField(path, javaType, label, kind, inputType, required, attributes, value, options, newErrors,
+                children, help, example);
     }
 }

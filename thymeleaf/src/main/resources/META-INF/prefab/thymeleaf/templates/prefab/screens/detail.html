@@ -6,40 +6,10 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-detail">
-    <h1 th:text="${screen.title()}">Item</h1>
-
-    <div th:if="${!screen.actions().isEmpty()}" class="prefab-actions" role="group" aria-label="Actions">
-        <th:block th:each="action : ${screen.actions()}">
-            <form th:if="${action.post()}" method="post" th:action="${action.href()}">
-                <button type="submit" th:text="${action.label()}">Run</button>
-            </form>
-            <a th:unless="${action.post()}" th:href="${action.href()}" th:text="${action.label()}">Edit</a>
-        </th:block>
-    </div>
-
-    <dl class="prefab-fields">
-        <th:block th:each="field : ${screen.fields()}">
-            <dt th:text="${field.label()}">Name</dt>
-            <dd>
-                <th:block th:replace="~{prefab/widgets/value :: value(${field})}"></th:block>
-            </dd>
-        </th:block>
-    </dl>
-
-    <section th:each="child : ${screen.children()}" th:aria-labelledby="${'children-' + childStat.index}"
-             class="prefab-children">
-        <h2 th:id="${'children-' + childStat.index}" th:text="${child.list().title()}">Children</h2>
-        <p th:if="${child.list().empty()}" role="status" class="prefab-empty-state">There is nothing to show yet.</p>
-        <th:block th:unless="${child.list().empty()}">
-            <th:block th:replace="~{prefab/fragments/table :: table(${child.list()})}"></th:block>
-        </th:block>
-        <p th:if="${child.truncated() or child.list().empty()}">
-            <a th:href="${child.list().basePath()}">
-                <span th:if="${child.truncated()}">View all <span th:text="${child.list().totalItems()}">6</span></span>
-                <span th:unless="${child.truncated()}">Open the list</span>
-            </a>
-        </p>
-    </section>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'heading', 'prefab/fragments/page-heading')} :: heading(${screen.title()})}"></th:block>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'actions', 'prefab/fragments/detail-actions')} :: actions(${screen})}"></th:block>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'fields', 'prefab/fragments/detail-fields')} :: fields(${screen})}"></th:block>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'children', 'prefab/fragments/detail-children')} :: children(${screen})}"></th:block>
 </main>
 </body>
 </html>

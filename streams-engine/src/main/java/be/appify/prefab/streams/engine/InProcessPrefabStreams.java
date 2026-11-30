@@ -690,8 +690,10 @@ public final class InProcessPrefabStreams implements PrefabStreams {
             if (!now.isBefore(nextCleanup)) {
                 repository.cleanupExpired(now, inboxRetention);
                 nextCleanup = now.plus(Duration.ofMinutes(1));
+                relayOutbox();
+            } else if (!punctuations.isEmpty()) {
+                relayOutbox();
             }
-            relayOutbox();
         } catch (RuntimeException failure) {
             LOGGER.log(System.Logger.Level.ERROR, "Streams engine maintenance failed", failure);
         }

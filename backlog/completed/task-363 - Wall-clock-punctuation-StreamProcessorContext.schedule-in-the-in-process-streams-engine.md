@@ -139,6 +139,8 @@ Postgres and Mongo, and document the Kafka semantic differences and any required
   changed.
 - Verified the in-memory application configuration publishes scheduled output before and after the test state reset.
   Slow callbacks calculate the next due interval from completion time and skip intervening occurrences.
+- Keep the original one-minute outbox recovery cadence for topologies without scheduled callbacks; the faster
+  maintenance cadence remains necessary for scheduled callbacks and cross-instance outbox handoff.
 - Postgres and MongoDB repository contract tests require containers.
 <!-- SECTION:NOTES:END -->
 

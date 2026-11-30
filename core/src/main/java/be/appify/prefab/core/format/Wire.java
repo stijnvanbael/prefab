@@ -13,6 +13,7 @@ import java.util.Map;
 public final class Wire {
     private static final Wire PUB_SUB = new Wire(Transport.PUB_SUB, Map.of());
     private static final Wire SNS_SQS = new Wire(Transport.SNS_SQS, Map.of());
+    private static final Wire STATE = new Wire(Transport.STATE, Map.of());
 
     private final Transport transport;
     private final Map<String, Object> clientProperties;
@@ -52,6 +53,16 @@ public final class Wire {
     }
 
     /**
+     * The wire of state stores that the in-process engine keeps in a database. There is no broker, so a payload is
+     * written without transport metadata and read back with a known target type.
+     *
+     * @return the wire
+     */
+    public static Wire state() {
+        return STATE;
+    }
+
+    /**
      * The transport of this wire.
      *
      * @return the transport
@@ -76,6 +87,8 @@ public final class Wire {
         /** Google Cloud Pub/Sub. */
         PUB_SUB,
         /** AWS SNS and SQS. */
-        SNS_SQS
+        SNS_SQS,
+        /** The state stores of the in-process engine. */
+        STATE
     }
 }

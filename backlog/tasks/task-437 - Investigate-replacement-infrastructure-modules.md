@@ -106,7 +106,8 @@ cost/cleanup plan. Do not assume Kubernetes, Terraform or another orchestration 
   `firestore.tf` selects `FIRESTORE_NATIVE`, **not** Firestore's MongoDB-compatibility data access mode; the current
   mapping cannot be assumed to run `prefab-mongodb`. Ordinary Pub/Sub subscriptions use a `-subscription`
   suffix rather than the documented per-handler runtime name; verify actual runtime pairing in a later test.
-  These are inventory findings, not changes to the supported legacy module.
+  These are inventory findings, not changes to the supported legacy module. TASK-438 separately tracks the
+  legacy secret/state, IAM and public-access risks while that module remains published.
 - User-facing contract: `backlog/docs/modules.md` documents the optional compile-time Terraform module and
   explicitly warns it generates configuration rather than provisioning. The root POM includes the module;
   no example POM opts into it, and there is no GCP `terraform plan` example. The GCP tests and generated `.tf`

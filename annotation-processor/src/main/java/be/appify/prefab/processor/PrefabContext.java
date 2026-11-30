@@ -1,6 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Avsc;
+import be.appify.prefab.core.annotations.StreamState;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Events;
@@ -341,6 +342,19 @@ public class PrefabContext {
      */
     public Stream<TypeElement> eventElementsFromCurrentCompilation() {
         return eventElements();
+    }
+
+    /**
+     * Returns the types annotated with {@code @StreamState} that belong to the currently compiled module.
+     *
+     * @return stream of local state types
+     */
+    public Stream<TypeElement> streamStateElementsFromCurrentCompilation() {
+        return roundEnvironment.getElementsAnnotatedWith(StreamState.class)
+                .stream()
+                .filter(TypeElement.class::isInstance)
+                .map(TypeElement.class::cast)
+                .filter(this::isFromCurrentCompilation);
     }
 
     /**

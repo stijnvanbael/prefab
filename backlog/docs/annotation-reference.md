@@ -1045,6 +1045,32 @@ public sealed interface UserEvent permits UserEvent.Created, UserEvent.Updated {
 
 ---
 
+### `@StreamState`
+
+Selects the serialization format in which Prefab Streams stores a state type, on a record or class.
+
+| Attribute | Type | Default | Description |
+|---|---|---|---|
+| `format` | `Class<? extends SerializationFormat>` | `JsonFormat` | The format of the state. The format module must be on the annotation processor path. |
+
+```java
+@StreamState(format = AvroFormat.class)
+public record RunningTotal(Reference<Customer> customer, BigDecimal total) implements Keyed<Reference<Customer>> {
+    @Override
+    public Reference<Customer> key() {
+        return customer;
+    }
+}
+```
+
+It selects the values (and, on Kafka, the keys) of the state stores and changelog topics that Prefab Streams creates
+for the type, and the rows of the Postgres and MongoDB stores of the in-process engine. Without it state stays JSON,
+also when the type is an `@Event` in another format. Stores that Kafka Streams rebuilds straight from a topic use the
+format of that topic; a conflicting `@StreamState` fails when the topology is built. The processor rejects a format
+that needs transport metadata to decode (`SerializationFormatPlugin.requiresMetadata()`), because stores carry none.
+Changing the format of an existing store needs a store reset. Details:
+[state formats](feature-guides.md#state-formats-streamstate).
+
 ### `@Avsc`
 
 **Package:** `be.appify.prefab.core.annotations`

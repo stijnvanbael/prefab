@@ -1,6 +1,5 @@
 package be.appify.prefab.streams.kafka.testing;
 
-import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -172,7 +171,7 @@ public class AutoRegisterPrefabStreamTestDecorator<K, V extends Keyed<K>> implem
 
     @Override
     public StreamDefinition to(Class<? super V> type) {
-        eventRegistry.register(appId + "-" + toKebabCase(type.getSimpleName()), type, JsonFormat.class);
+        eventRegistry.register(appId + "-" + toKebabCase(type.getSimpleName()), type, AutoRegisterPrefabStreamsTestDecorator.formatOf(type));
         return delegate.to(type);
     }
 

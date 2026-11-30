@@ -8,6 +8,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.processor.format.SerializationFormatPlugin;
+import be.appify.prefab.processor.format.StreamStateFormats;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
@@ -55,13 +56,16 @@ public class AvroPlugin implements SerializationFormatPlugin {
 
     @Override
     public void writeAdditionalFiles(List<ClassManifest> manifests) {
-        var events = context.eventElements()
+        var eventTypes = context.eventElements()
                 .filter(e -> EventPlatformPluginSupport.isAvscGeneratedRecord(e)
                         || EventFormats.uses(e, AvroFormat.class, context))
                 .flatMap(element -> EventBindings.typesOf(element, context))
                 .filter(type -> EventPlatformPluginSupport.isAvscGeneratedRecord(type.asElement())
-                        || EventFormats.formatOf(type, context).equals(AvroFormat.class.getName()))
-                .toList();
+                        || EventFormats.formatOf(type, context).equals(AvroFormat.class.getName()));
+        var stateTypes = context.streamStateElementsFromCurrentCompilation()
+                .filter(element -> StreamStateFormats.uses(element, AvroFormat.class, context))
+                .map(element -> TypeManifest.of(element.asType(), context.processingEnvironment()));
+        var events = Stream.concat(eventTypes, stateTypes).distinct().toList();
         events.forEach(this::writeConvertersIfNotWritten);
         allNestedTypes(events).forEach(this::writeNestedTypeIfNotWritten);
         sealedSubtypes(events).forEach(this::writeConvertersIfNotWritten);

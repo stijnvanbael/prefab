@@ -181,3 +181,14 @@ The runtime contract differs from the sketch above in three places, all forced b
 `SerializationFormatPlugin` has `formatType()` and `customType(type)` for now. `validate`, `contributeEvents`,
 `asyncApiSchema`, `validateEvolution` and `requiresMetadata` arrive with the work that needs them (TASK-126, TASK-409,
 TASK-410); Avro and `@Avsc` awareness in shared processor code is untouched here.
+
+## Implementation notes (TASK-410)
+
+- `@StreamState(format)` is in `be.appify.prefab.core.annotations`; `SerializationFormatPlugin.requiresMetadata()` exists and
+  the processor rejects such a format for state. The Avro plugin generates for `@StreamState` types too.
+- Kafka state stores register the changelog topic with the format only, never the state type; global stores that mirror their
+  topic fail on a conflicting `@StreamState`. The engine stores a JSON envelope `{type, encoding: format-v1, format, payload}`,
+  so a stored row always names the format that wrote it.
+- `TracedValueSerde` was made unambiguous (plain payloads that start with the marker are wrapped in an envelope without origins)
+  instead of rejecting formats.
+- Source and sink keys keep the shared key shape in every format; keys of stores follow the format.

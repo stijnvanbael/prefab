@@ -4,16 +4,21 @@ title: Generate Amazon AWS infrastructure as code
 status: To Do
 assignee: []
 created_date: '2026-04-09 17:10'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-30 18:00'
 labels:
   - "\U0001F4E6feature"
-dependencies: []
+dependencies:
+  - TASK-437
 ordinal: 133000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Historical proposal, blocked by TASK-437.** Do not implement the Terraform-only, compile-time criteria below in
+parallel with the replacement infrastructure work. Reconcile the useful AWS resource and integration requirements
+with TASK-443 after the provider contract and decision-019 recommendation are reviewed.
+
 Prefab applications need to be deployed somewhere. Rather than leaving developers to hand-craft cloud infrastructure from scratch, Prefab should generate all the necessary Terraform modules to provision a production-ready Amazon Web Services environment tailored to the exact set of Prefab modules the application uses.
 
 The annotation processor inspects the project's Prefab module dependencies and domain model at build time and emits a `terraform/aws/` directory containing fully parameterised, ready-to-apply Terraform configurations for every required AWS resource.

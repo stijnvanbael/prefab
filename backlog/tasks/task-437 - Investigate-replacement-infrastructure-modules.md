@@ -4,7 +4,7 @@ title: Investigate replacement infrastructure modules
 status: In Progress
 assignee: []
 created_date: '2026-11-30 15:59'
-updated_date: '2026-11-30 17:22'
+updated_date: '2026-11-30 18:00'
 labels:
   - infrastructure
   - spike
@@ -70,7 +70,7 @@ cost/cleanup plan. Do not assume Kubernetes, Terraform or another orchestration 
 - [ ] #6 Define preview/confirmation semantics, idempotency, drift and resource ownership/import, concurrent execution, partial-failure recovery and safe teardown. Include cost visibility, default protection of persistent data and externally owned resources, and explicit consent for destructive changes.
 - [ ] #7 Supply a bounded feasibility proof for the recommended approach using a representative Prefab application and at least one target, with reproducible commands, dependency measurements and readiness evidence. Use local or credential-free mocked/dry-run experiments unless live-cloud work is explicitly authorized; label unverified cloud assumptions. Propose provider contract/smoke tests and synthetic-secret leakage checks across success and failure paths. On this machine, never pull/start images outside `crazcoresupwep004.azurecr.io/`, including helper images; record blocked experiments.
 - [ ] #8 Record the recommendation, alternatives, evidence, limitations and open decisions in an ADR. Define a staged deprecation/migration path for `prefab-terraform`, including existing generated configurations and resource/state ownership, with no silent resource recreation or destructive migration.
-- [ ] #9 Create or refine thin follow-up tasks in milestone m-10 for the shared contract, local Docker, GCP, Azure, AWS and Terraform deprecation/migration as justified by the findings. Reconcile TASK-119, TASK-120 and TASK-182 rather than leaving contradictory active requirements or duplicating delivery work. Include dependencies, measurable acceptance criteria, examples, focused verification and all applicable living-document updates; do not mark provider delivery complete based on this spike.
+- [x] #9 Create or refine thin follow-up tasks in milestone m-10 for the shared contract, local Docker, GCP, Azure, AWS and Terraform deprecation/migration as justified by the findings. Reconcile TASK-119, TASK-120 and TASK-182 rather than leaving contradictory active requirements or duplicating delivery work. Include dependencies, measurable acceptance criteria, examples, focused verification and all applicable living-document updates; do not mark provider delivery complete based on this spike.
 - [ ] #10 Extend the four-target matrix and proposed configuration/commands to cover existing enterprise infrastructure as well as clean-slate bootstrap. Define per-resource reuse versus explicit creation, required identifiers/endpoints, compatibility and least-privilege permission checks, enterprise policy/private-network constraints and existing secret-store/identity integration without copying secret values. Referenced resources remain externally owned: no implicit import, modification, rotation or deletion, including on failure or teardown. Missing/incompatible/inaccessible bindings fail explicitly without creating replacements or weakening security. Include reproducible credential-free fixtures or dry-run evidence for a mostly pre-provisioned environment and a mixed reuse/create environment, demonstrating readiness wiring, scoped planned changes and preservation of externally owned resources.
 <!-- AC:END -->
 
@@ -145,15 +145,155 @@ addition needs a separate explicit creation request and a scoped deployment iden
 private DNS and network reachability, runtime configuration, HTTP health and an actual artifact build/deploy must be
 tested. Recording only successful resource creation is not "app running."
 
+### Phase 3: provider-native tooling and contract (2026-11-30)
+
+The best-fit direction is **opt-in, provider-specific infrastructure modules invoked explicitly outside normal
+compilation**, using provider-native tools and keeping cloud SDKs out of application runtime dependencies. It avoids
+a mandatory Terraform binary and avoids a cross-cloud resource abstraction that would conceal real service gaps.
+Keep the common contract limited to explicit ownership, preflight, preview/approval, readiness and teardown rules;
+resource definitions and service-specific options remain provider-owned. Do not copy the current annotation-processor
+hook into a provisioning lifecycle. A later optional application-capability manifest may reuse stable Prefab metadata,
+but must not infer resource creation from the full compile/test classpath.
+
+Candidate module boundaries are a small provider-neutral configuration/validation/lifecycle module plus opt-in,
+separately packaged Docker, GCP, Azure and AWS provider adapters/assets. Provider selection must not pull the other
+providers' tooling or dependencies into the selected module or application runtime. Invocation packaging (an
+explicit Maven goal versus a separate Prefab CLI) remains open; either must be manually invoked and must not be
+bound to compile/package. The existing processor SPI is provisional and is not the provisioning extension point.
+The versioned user-owned configuration is the source of ownership and secret references; any generated capability
+manifest is advisory and must be based on stable Prefab metadata, not dependency presence. Illustrative invocation:
+`prefab infra preflight --config infra.yaml --target gcp`, then provider-native preview, followed by a separately
+approved apply. These command names are not a public interface.
+
+| Target | Candidate native path | Reuse and create boundary | Current caveat / evidence gap |
+|---|---|---|---|
+| Docker | Docker Compose; external executable/plugin, not a Maven or application dependency | Compose `external` resources and endpoint/secret-file bindings are read-only references; explicitly declared services/volumes are app-owned | Docker is installed but Compose is not. Stack parsing proved YAML shape only, not Compose behavior or runtime. Compose secret files are mounts, not encrypted-at-rest storage. |
+| GCP | Optional Cloud Infrastructure Manager (Infra Manager) for declarative preview/apply/state, plus a separate Cloud Run build/deploy step | Use provider identifiers/data lookups for external resources and declare only requested resources as managed. GCP project, billing and initial authorization remain prerequisites | Infra Manager is managed, but requires Terraform configuration and familiarity with Terraform; no local Terraform executable is required. Its managed state/revision records still need sensitive-state review. It does not deploy the application. Pure `gcloud` commands avoid HCL but are imperative and have not demonstrated an equivalent safe preview/drift workflow. This is the material Terraform-free GCP gap. |
+| Azure | Azure CLI with Bicep and ARM `what-if`/deployment | Bicep `existing` declarations and parameters can reference enterprise resource IDs without adding them to the deployment; new resources are declared in the deployment | Requires `az` and the Bicep CLI component; CLI/template versions and organization policy are external prerequisites. No authorized what-if has been run here. |
+| AWS | AWS CLI and CloudFormation templates/change sets | Pass external ARNs/IDs as inputs and reference them; a change set applies only the stack's declared resources. CloudFormation resource import is a separate explicit ownership transfer and must never be automatic | Requires AWS CLI v2 and account/role bootstrap. Change sets and drift detection are stack-scoped; no credentialed plan or import-boundary experiment has been run here. |
+
+#### Capability mapping: proposed first slices, not service-equivalence promises
+
+| Prefab capability | Local Docker | GCP | Azure | AWS |
+|---|---|---|---|---|
+| Application compute and HTTP | Compose service; host port is explicit | Cloud Run; request private ingress unless public ingress is explicitly approved | Container Apps; request internal ingress unless public ingress is explicitly approved | ECS/Fargate service; create a public load balancer only when explicitly approved |
+| PostgreSQL | Explicit app-owned container with persistent volume, or external endpoint | Cloud SQL PostgreSQL | Azure Database for PostgreSQL Flexible Server | Amazon RDS for PostgreSQL |
+| MongoDB API | Approved compatible image or external endpoint | Firestore Enterprise edition with MongoDB-compatible data access mode, not the existing writer's `FIRESTORE_NATIVE` output | Cosmos DB MongoDB API/version selected explicitly | Amazon DocumentDB |
+| Kafka | Existing broker endpoint or explicitly approved broker image; do not presume another broker is API-equivalent | Existing/partner Kafka endpoint unless a separately operated broker is explicitly requested; no supported managed Kafka mapping is established by this spike | Event Hubs Kafka endpoint is a candidate, but Kafka Streams is documented as preview on Premium/Dedicated tiers; validate the app's exact client/API/features | Amazon MSK |
+| Provider event services | No implied translation from Kafka to another broker | Pub/Sub | Event Hubs | SNS/SQS; separate Prefab SNS/SQS integration, not a transparent Kafka substitute |
+| Secret/runtime identity | External local file mount with OS protections; no secret value in Compose YAML | Secret Manager reference and workload identity | Key Vault reference and managed identity | Secrets Manager reference and task role |
+
+Before creating or reusing a persistence or broker resource, validate the selected Prefab module's exact driver,
+protocol operations, versions, TLS/authentication and feature set. MongoDB compatibility is not MongoDB identity:
+Firestore's MongoDB mode has edition/data-access requirements, DocumentDB documents functional differences, and
+Cosmos DB exposes version-specific feature support. Likewise, Azure's Kafka endpoint has tier/feature constraints
+and Pub/Sub or SNS/SQS are different application contracts from Kafka. Unsupported or unverified combinations must
+fail preflight or require an explicitly configured external service; never create a substitute silently.
+
+#### Proposed ownership, configuration and lifecycle contract
+
+Configuration is an explicit, versioned, user-owned input (illustrative shape only; not a public schema):
+
+```yaml
+apiVersion: prefab.dev/infrastructure/v1
+target: gcp
+application:
+  image: registry.example/team/orders:2026.12
+  readinessUrl: https://orders.internal.example/actuator/health/readiness
+resources:
+  network:
+    mode: existing
+    id: projects/example/global/networks/private-apps
+  registry:
+    mode: existing
+    id: projects/example/locations/us-central1/repositories/apps
+  postgres:
+    mode: existing
+    endpoint: 10.20.0.5:5432
+    secretRef: projects/example/secrets/orders-db-password/versions/7
+  compute:
+    mode: create
+    cpu: 1
+    memory: 512Mi
+    ingress: private
+```
+
+`mode: existing` requires a provider-native identifier and, where required, an endpoint/region. It is inspected with
+read-only permissions, not imported, changed, rotated or deleted; missing, inaccessible, incompatible, policy-blocked
+or unreachable bindings are errors. `mode: create` is an explicit request to create and own that resource and must
+state its material sizing, network exposure and persistence/retention choices. Omitted optional resources are not
+created. Compute is an app-owned deployment only when explicitly selected; an externally deployed application mode
+must return artifact/configuration outputs without applying compute changes. A mixed configuration is valid and must
+show only the requested additions in preview. Secret fields accept provider-native references (or protected local
+file paths), never secret values. No fallback from an unavailable binding to a public or newly provisioned resource.
+
+The proposed command lifecycle is: (1) package/build the application artifact; (2) `preflight` validates required
+provider tools, identity, resource IDs, policy, permissions, private connectivity and module/service compatibility;
+(3) use the provider's native preview/change set to report creates, updates, deletes, ownership, exposure and cost
+where available; (4) `apply` requires a separate explicit approval and acts only on resources owned by this
+deployment; (5) deploy or publish the application using runtime secret references and workload identity; (6) poll
+the configured readiness endpoint and report failure without tearing down data; (7) `destroy` requires a new
+plan/approval, excludes external resources, and retains persistent data by default. Compose has no equivalent
+provider-native plan: `docker compose config` is static normalization, not a prediction of runtime changes. A
+Docker adapter must show the exact owned project/services/volumes and require explicit apply approval, while clearly
+labeling change prediction as limited. These semantics are proposed, not implemented or verified.
+Repeated apply must be idempotent and serialized per deployment state. Partial failure leaves the successful owned
+resources inspectable for re-plan/retry; no automatic broad rollback or cleanup. Secret values must not enter plans,
+shell arguments, generated source, logs, build outputs or command results. Provider-managed secret generation must
+not emit values; any state holding sensitive values must be protected and its backups/retention/access reviewed.
+
+Candidate command choreography (illustrative, not runnable until resource templates and a compatible Prefab
+application image exist):
+
+| Target | Validate/preview/apply | Build, deploy and readiness |
+|---|---|---|
+| Docker | `docker compose -f compose.yaml config` is static validation only; after reviewing the exact app-owned project/resources and approving, `docker compose -f compose.yaml up --build --wait` | Build only from approved/local sources; use Compose health checks and verify `http://localhost:<published-port>/actuator/health/readiness`. Do not run this in the current environment because Compose is missing and its images are disallowed by local policy. |
+| GCP | `gcloud infra-manager previews create projects/<project>/locations/<location>/previews/<id> --service-account projects/<identity-project>/serviceAccounts/<service-account> --gcs-source gs://<bucket>/<configuration>`; inspect the preview, then `gcloud infra-manager deployments apply projects/<project>/locations/<location>/deployments/<deployment> --service-account projects/<identity-project>/serviceAccounts/<service-account> --gcs-source gs://<bucket>/<configuration>` | After the registry exists, `gcloud builds submit --tag <region>-docker.pkg.dev/<project>/<repository>/<app>:<tag> .`, then `gcloud run deploy <app> --image <image> --region <region> --ingress internal --no-allow-unauthenticated`; verify the readiness URL from a network location that can reach the private service. Infra Manager and Cloud Run ownership must be split explicitly to avoid dual management. |
+| Azure | `az deployment group what-if --resource-group <group> --template-file infra/main.bicep --parameters @infra/parameters.json`; after reviewing changes, `az deployment group create --resource-group <group> --template-file infra/main.bicep --parameters @infra/parameters.json` | Once ACR exists, `az acr build --registry <registry> --image <app>:<tag> .`, then `az containerapp update --name <app> --resource-group <group> --image <registry>.azurecr.io/<app>:<tag>` for an explicitly app-owned app; poll its configured readiness URL. |
+| AWS | `aws cloudformation create-change-set --stack-name <stack> --change-set-name <change-set> --template-body file://infra/template.yaml --change-set-type CREATE`, inspect with `aws cloudformation describe-change-set --stack-name <stack> --change-set-name <change-set>`, then execute with `aws cloudformation execute-change-set --stack-name <stack> --change-set-name <change-set>` only after approval | Once ECR exists, authenticate with `aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com`, build/push the image, register the task definition from a file containing secret references only, update only the explicitly app-owned ECS service, then poll its configured readiness URL. |
+
+These are command-shape examples, not proof of end-to-end provisioning. GCP's commands and options are grounded in the
+Infra Manager preview/deployment docs; Azure/AWS commands show their native preview/change-set lifecycle. Docker's
+static config command is not a plan. Resource
+schemas, executable CLI versions, quoting on Windows, role definitions, image pipeline details, readiness polling
+and failure recovery still need a runnable example per provider. The GCP `gcloud run deploy` example intentionally
+separates application deployment from Infra Manager resource state; the chosen owner and drift rules need an ADR.
+
+#### Tool and dependency cost comparison
+
+The existing Terraform artifact still measures **162 unique Maven artifact nodes in its module dependency tree,
+including 74 compile/provided nodes**; this is the only measured Java dependency baseline. With provider-native CLI
+execution, the target design adds **zero provider SDK artifacts to the application's runtime classpath**; Java
+dependency counts for any future standalone orchestration module are not measured yet and must be measured from its
+actual POM before implementation. External tool contracts are one Docker Compose installation (local), one `gcloud`
+installation (GCP), one `az` installation with Bicep (Azure), and one AWS CLI v2 installation (AWS); only the
+provider selected for a deployment should be required. These tools are independently versioned and maintained by
+their vendors. Exact package download/disk sizes are platform/release-specific and are not available from this
+machine for Docker Compose, gcloud or AWS CLI; no size estimate is claimed. This machine has Azure CLI and Docker
+CLI, but neither Compose nor gcloud/AWS CLI; Terraform/OpenTofu are absent.
+
+Direct Java SDK/API provisioning would remove the external CLI requirement but adds at least three separately
+versioned cloud SDK surfaces plus custom authentication, idempotency, planning, locking, drift and state handling.
+The SDK dependency graph and distribution sizes have not been measured, so this spike does not claim that approach
+is smaller. Infra Manager is the only GCP path found here with documented declarative preview and managed state;
+it uses Terraform configuration and therefore is an optional GCP-specific compromise, not a Terraform-free path.
+Plain gcloud commands remain a candidate only if a bounded experiment proves safe preview, ownership and recovery.
+Provider-native templates are the preferred investigation path for Azure/AWS because they expose native preview
+semantics; do not claim these are uniformly cross-cloud or fully verified.
+
 ### Primary references checked
 
 - [GCP Deployment Manager deprecation](https://docs.cloud.google.com/deployment-manager/docs/deprecations):
   support ended April 2026, so do not adopt it as a new declarative option.
+- [Google Cloud Infrastructure Manager overview](https://docs.cloud.google.com/infrastructure-manager/docs/overview):
+  managed Terraform-based deployments support preview/revisions/state but do not deploy applications.
 - [Firestore editions and data access modes](https://docs.cloud.google.com/firestore/native/docs/editions-overview),
   [MongoDB mode differences](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/behavior-differences),
   [Amazon DocumentDB differences](https://docs.aws.amazon.com/documentdb/latest/developerguide/functional-differences.html),
   [Azure Cosmos DB MongoDB feature support](https://learn.microsoft.com/en-us/azure/cosmos-db/mongodb/feature-support-60):
   compatibility claims require the application's operations and tests.
+- [Azure Event Hubs Kafka support](https://learn.microsoft.com/en-us/azure/event-hubs/azure-event-hubs-apache-kafka-overview):
+  Kafka Streams support is currently public preview and limited to Premium/Dedicated tiers.
 - [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/) and
   [external networking](https://docs.docker.com/compose/how-tos/networking/#use-a-pre-existing-network);
   [Cloud Run secret references](https://cloud.google.com/run/docs/configuring/services/secrets),
@@ -184,16 +324,28 @@ Next investigation gate: validate an explicit metadata/configuration contract an
 against a *real* provider dry-run or approved Docker Compose environment before accepting an ADR or declaring
 any provider implementation-ready. Test failure and missing-binding paths as well as successful plans. Do not
 silently replace unavailable enterprise services.
+
+The provider-native comparison, illustrative resource contract, lifecycle proposal and command choreography are
+recorded in Phase 3. Decision-019 captures the proposed architecture and keeps the GCP Terraform-syntax trade-off
+open. Follow-up slices TASK-439 through TASK-444 now depend on this spike; TASK-444 also depends on TASK-438 so
+legacy security issues are handled before module removal. TASK-119, TASK-120 and TASK-182 remain historical inputs
+until the spike's recommendation is reviewed; no original Terraform-only acceptance criteria should be implemented
+in parallel with the replacement.
 <!-- SECTION:ANALYSIS:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Inventory the current Terraform and local-run paths and record findings here.
-2. Compare tooling and complete the four-target capability, dependency and bootstrap/reuse matrices.
-3. Evaluate secrets and lifecycle failure modes before selecting an approach.
-4. Run a bounded feasibility proof and enterprise reuse/mixed-mode fixtures, capture evidence and distinguish verified behavior from assumptions.
+2. Compare tooling and complete the four-target capability, dependency and bootstrap/reuse matrices. (In progress:
+   provider paths and contract shape recorded; exact package size/SDK graphs remain unmeasured.)
+3. Evaluate secrets and lifecycle failure modes before selecting an approach. (Proposed semantics recorded; no
+   failure-path secret-leakage experiment yet.)
+4. Run a bounded feasibility proof and enterprise reuse/mixed-mode fixtures, capture evidence and distinguish
+   verified behavior from assumptions. (Static Docker Stack parse only; Compose/runtime readiness remains blocked.)
 5. Write the ADR and re-slice the milestone, including reconciliation of the historical Terraform proposals.
+   (Proposed ADR and TASK-439 through TASK-444 created; legacy task dependencies/reconciliation still need final
+   review.)
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -215,4 +367,13 @@ Cloud and Docker provisioning remain untested. This machine has no `gcloud`, `aw
 and its Docker installation does not include Compose. Do not install tools or pull disallowed container images
 merely to create an artificial cloud-readiness claim. TASK-438 tracks immediate risks for users of the still
 published legacy Terraform module.
+
+Continuation (2026-11-30): compared provider-native paths and recorded the explicit reuse/create contract, security
+and lifecycle proposals, representative commands, compatibility constraints and measured dependency limits above.
+Decision-019 is proposed, not accepted; GCP Infra Manager retains Terraform configuration as an optional trade-off.
+Added contract, provider and migration follow-up tasks TASK-439 through TASK-444. TASK-119, TASK-120 and TASK-182
+now depend on this spike and explicitly prohibit parallel implementation of their historical Terraform-only criteria.
+Acceptance criteria #2-#8 and #10 remain open: no Compose or cloud apply/preview was run, no readiness check was
+performed on the Docker target, exact external package sizes and new SDK graphs are unmeasured, and secret
+failure-path scans are not implemented.
 <!-- SECTION:NOTES:END -->

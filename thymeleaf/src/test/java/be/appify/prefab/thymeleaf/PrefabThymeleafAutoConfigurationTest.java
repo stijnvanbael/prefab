@@ -30,6 +30,31 @@ class PrefabThymeleafAutoConfigurationTest {
     }
 
     @Test
+    void resolvesTheSelectedThemeBetweenTheApplicationAndTheDefaults() {
+        runner.withPropertyValues("prefab.thymeleaf.theme=test-theme").run(context -> {
+            var application = context.getBean("prefabApplicationTemplateResolver", SpringResourceTemplateResolver.class);
+            var theme = context.getBean("prefabThemeTemplateResolver", SpringResourceTemplateResolver.class);
+            var defaults = context.getBean("prefabDefaultTemplateResolver", SpringResourceTemplateResolver.class);
+
+            assertThat(application.getOrder()).isLessThan(theme.getOrder());
+            assertThat(theme.getOrder()).isLessThan(defaults.getOrder());
+            assertThat(theme.getPrefix()).isEqualTo("classpath:/META-INF/prefab/themes/test-theme/templates/");
+            assertThat(context.getBean(PrefabThemes.class).id()).isEqualTo("test-theme");
+        });
+    }
+
+    @Test
+    void usesTheBuiltInThemeUnlessConfigured() {
+        runner.run(context -> assertThat(context.getBean(PrefabThemes.class).id()).isEqualTo("default"));
+    }
+
+    @Test
+    void failsTheStartupNamingTheThemeWhenItIsUnknown() {
+        runner.withPropertyValues("prefab.thymeleaf.theme=midnight").run(context -> assertThat(context)
+                .hasFailed().getFailure().rootCause().hasMessageContaining("Unknown prefab.thymeleaf.theme 'midnight'"));
+    }
+
+    @Test
     void claimsOnlyTheLogicalNamesUnderPrefabSoTheApplicationsOwnTemplatesAreUnaffected() {
         runner.run(context -> {
             var resolver = context.getBean("prefabDefaultTemplateResolver", SpringResourceTemplateResolver.class);
@@ -86,6 +111,18 @@ class PrefabThymeleafAutoConfigurationTest {
                             .isEqualTo(new PrefabThymeleafProperties.Item("Catalog", 2, null, false));
                     assertThat(properties.navigation().items().get("orders").hidden()).isTrue();
                 });
+    }
+
+    @Test
+    void bindsTheThemeAndTheApplicationsStylesheets() {
+        runner.withPropertyValues("prefab.thymeleaf.theme=test-theme", "prefab.thymeleaf.stylesheets[0]=/css/brand.css")
+                .run(context -> {
+                    var properties = context.getBean(PrefabThymeleafProperties.class);
+
+                    assertThat(properties.theme()).isEqualTo("test-theme");
+                    assertThat(properties.stylesheets()).containsExactly("/css/brand.css");
+                });
+        runner.run(context -> assertThat(context.getBean(PrefabThymeleafProperties.class).stylesheets()).isEmpty());
     }
 
     @Test

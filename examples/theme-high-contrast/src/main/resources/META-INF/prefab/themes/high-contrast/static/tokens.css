@@ -1,0 +1,55 @@
+/*
+ * The tokens of the high-contrast theme. A file with the same name as one of Prefab replaces it, so this lists every
+ * token that components.css reads. Text keeps a contrast of at least 7:1 and borders and focus at least 3:1 in both
+ * schemes; the test of this module checks it.
+ */
+:root {
+    color-scheme: light dark;
+
+    --prefab-color-bg: #ffffff;
+    --prefab-color-fg: #000000;
+    --prefab-color-muted: #2b2b2b;
+    --prefab-color-surface: #f0f0f0;
+    --prefab-color-highlight: #d4d4d4;
+    --prefab-color-divider: #000000;
+    --prefab-color-border: #000000;
+
+    --prefab-color-accent: #00307a;
+    --prefab-color-accent-contrast: #ffffff;
+    --prefab-color-focus: #000000;
+    --prefab-color-danger: #7a0000;
+    --prefab-color-danger-contrast: #ffffff;
+
+    --prefab-font-family: system-ui, sans-serif;
+    --prefab-font-size: 1.125rem;
+    --prefab-font-size-small: 1rem;
+    --prefab-line-height: 1.6;
+    --prefab-font-weight-strong: 700;
+
+    --prefab-gap: 1.25rem;
+    --prefab-gap-small: 0.625rem;
+    --prefab-radius: 0;
+    --prefab-border-width: 2px;
+    --prefab-content-width: 72rem;
+    --prefab-target-size: 3rem;
+
+    --prefab-focus-width: 4px;
+    --prefab-focus-offset: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --prefab-color-bg: #000000;
+        --prefab-color-fg: #ffffff;
+        --prefab-color-muted: #e6e6e6;
+        --prefab-color-surface: #141414;
+        --prefab-color-highlight: #333333;
+        --prefab-color-divider: #ffffff;
+        --prefab-color-border: #ffffff;
+        --prefab-color-accent: #9fcbff;
+        --prefab-color-accent-contrast: #000000;
+        --prefab-color-focus: #ffdd33;
+        --prefab-color-danger: #ffa49c;
+        --prefab-color-danger-contrast: #000000;
+    }
+}

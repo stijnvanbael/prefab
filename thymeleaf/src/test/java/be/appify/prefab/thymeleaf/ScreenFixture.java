@@ -50,18 +50,24 @@ final class ScreenFixture {
 
     ScreenFixture() {
         this(new PrefabThymeleafProperties(
-                "Application", "/ui", true, new PrefabThymeleafProperties.Navigation(List.of(), Map.of())));
+                "Application", "/ui", "default", List.of(), true, new PrefabThymeleafProperties.Navigation(List.of(), Map.of())));
     }
 
     ScreenFixture(PrefabThymeleafProperties properties, NavigationContributor... contributors) {
+        this(properties, PrefabThemes.builtIn(), contributors);
+    }
+
+    ScreenFixture(PrefabThymeleafProperties properties, PrefabThemes theme, NavigationContributor... contributors) {
         var context = new GenericWebApplicationContext(new MockServletContext());
         context.refresh();
         engine = new SpringTemplateEngine();
         engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
                 context, ScreenTemplateLocations.APPLICATION, PrefabThymeleafAutoConfiguration.APPLICATION_ORDER));
         engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
+                context, theme.templateLocation(), PrefabThymeleafAutoConfiguration.THEME_ORDER));
+        engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
                 context, ScreenTemplateLocations.DEFAULTS, PrefabThymeleafAutoConfiguration.DEFAULTS_ORDER));
-        views = new ScreenViews(context);
+        views = new ScreenViews(context, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
         var categoryScreens = new CategoryScreenController(categories, views, new ChildSections(List::of), null);
         var choices = new ReferenceChoices(() -> List.of(categoryScreens));
         var forms = new Forms(views, choices, Optional.of(Validation.buildDefaultValidatorFactory().getValidator()));
@@ -87,7 +93,7 @@ final class ScreenFixture {
         }, properties.navigation());
         var breadcrumbs = new Breadcrumbs(() -> screenControllers.stream().map(ScreenRouteProvider::route).toList(),
                 navigation, properties.homePath());
-        shell = new PrefabShell(properties, navigation, breadcrumbs);
+        shell = new PrefabShell(properties, navigation, breadcrumbs, theme);
         engine.addDialect(new PrefabShellDialect(shell));
         var resolver = new ThymeleafViewResolver();
         resolver.setTemplateEngine(engine);

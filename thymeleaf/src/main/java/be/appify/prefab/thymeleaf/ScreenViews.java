@@ -1,5 +1,6 @@
 package be.appify.prefab.thymeleaf;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.core.io.ResourceLoader;
@@ -15,6 +16,7 @@ public class ScreenViews {
     private static final String PREFIX = "prefab/screens/";
 
     private final ResourceLoader resources;
+    private final List<String> locations;
     private final Map<String, Boolean> overrides = new ConcurrentHashMap<>();
 
     /**
@@ -23,7 +25,18 @@ public class ScreenViews {
      * @param resources finds the templates of the application
      */
     public ScreenViews(ResourceLoader resources) {
+        this(resources, ScreenTemplateLocations.OVERRIDABLE);
+    }
+
+    /**
+     * Creates the resolver for an application that selected a theme.
+     *
+     * @param resources the loader of the resources
+     * @param locations where a type-specific page can come from, in order of precedence: application, then theme
+     */
+    public ScreenViews(ResourceLoader resources, List<String> locations) {
         this.resources = resources;
+        this.locations = List.copyOf(locations);
     }
 
     /**
@@ -91,7 +104,7 @@ public class ScreenViews {
 
     // A type-specific page can only come from the application or a theme; the defaults ship none
     private boolean exists(String name) {
-        return ScreenTemplateLocations.OVERRIDABLE.stream()
+        return locations.stream()
                 .anyMatch(location -> resources.getResource(location + name + ".html").exists());
     }
 }

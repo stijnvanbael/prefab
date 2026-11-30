@@ -2566,15 +2566,92 @@ itself, named by its navigation entry, or by its path when it has none. A page u
 
 **Landing page and home path.** `prefab.thymeleaf.home-path` (default `/ui`) is where the header title and the first
 breadcrumb lead. Prefab serves the landing page there; set `prefab.thymeleaf.landing=false` to map your own page at that
-path (or replace `prefab/screens/landing.html`). Override `prefab/fragments/{layout,header,breadcrumbs,shell-style}` to
-change the shell; the stylesheet fragment is the place to adapt colors until themes land (TASK-418). Hrefs are paths
-without the context path; the shell adds the context path with `@{...}`.
+path (or replace `prefab/screens/landing.html`). Override `prefab/fragments/{layout,header,breadcrumbs,styles}` to
+change the shell; to change colors or fonts use a [theme](#themes) instead. Hrefs are paths without the context path; the
+shell adds the context path with `@{...}`.
 
 The shell is responsive without JavaScript: the navigation wraps and stacks on narrow screens, every link is a normal
 focusable link with a visible focus outline, the skip link jumps to `<main id="main">`, and the breadcrumbs are an ordered
 list in a labelled `<nav>`.
 
-Not covered yet (follow-up tasks): themes (TASK-418), overriding fragments and
+### Themes
+
+Every color, font, spacing, radius and focus style of the screens is a CSS custom property (a *token*) in
+`META-INF/prefab/thymeleaf/static/tokens.css`; `components.css` styles the components from those tokens and contains no
+literal color. No template has a `<style>` element, a `style` attribute or a color, so the pages work under a
+Content-Security-Policy that forbids inline styles, and nothing needs npm or Sass.
+
+| Token group | Custom properties |
+|---|---|
+| Colors | `--prefab-color-{bg,fg,muted,surface,highlight,divider,border,accent,accent-contrast,focus,danger,danger-contrast}` |
+| Typography | `--prefab-font-{family,size,size-small,weight-strong}`, `--prefab-line-height` |
+| Spacing and shape | `--prefab-gap`, `--prefab-gap-small`, `--prefab-radius`, `--prefab-border-width`, `--prefab-content-width`, `--prefab-target-size` |
+| Focus | `--prefab-focus-width`, `--prefab-focus-offset` |
+
+**Light and dark.** The tokens carry a light set and, inside `@media (prefers-color-scheme: dark)`, a dark set, so the
+screens follow the user's browser or operating system preference with no JavaScript and no setting. Configuration selects
+the theme, not the appearance. A theme supplies both sets, or only the light one if it wants no dark appearance.
+
+**Changing a few colors.** Add a stylesheet to the application and list it; it is linked after the theme's, so it only
+needs the tokens it changes:
+
+```css
+/* src/main/resources/static/css/brand.css */
+:root { --prefab-color-accent: #7a1f5c; --prefab-color-focus: #7a1f5c; }
+@media (prefers-color-scheme: dark) { :root { --prefab-color-accent: #e8a6d0; --prefab-color-focus: #e8a6d0; } }
+```
+
+```yaml
+prefab:
+  thymeleaf:
+    stylesheets: [/css/brand.css]
+```
+
+**What the pages link.** Every page links `/prefab/theme/tokens.css`, `/prefab/theme/components.css`, the extra
+stylesheets of the selected theme and then `prefab.thymeleaf.stylesheets`. A resource handler serves
+`/prefab/theme/**` from exactly three places, the first that has the file wins: the application's
+`src/main/resources/static/prefab/theme/`, the selected theme's `static/` directory and Prefab's own stylesheets. It
+exposes nothing else of the classpath. An application can therefore replace `tokens.css` or `components.css`, or one image
+of a theme, with a file of the same name. If the application uses Spring Security, permit `/prefab/theme/**` for
+anonymous users, or the login page loses its styles.
+
+**A theme is a jar.** Select it with `prefab.thymeleaf.theme` (default `default`) and add the jar as a dependency:
+
+```yaml
+prefab:
+  thymeleaf:
+    theme: high-contrast
+```
+
+A theme lives under `META-INF/prefab/themes/<id>/` (`<id>`: lowercase letters, digits and hyphens):
+
+```
+META-INF/prefab/themes/high-contrast/
+├── theme.properties        # required: name, description, stylesheets=high-contrast.css (extra files under static/)
+├── static/                 # served at /prefab/theme/**: tokens.css, stylesheets, images, fonts
+│   ├── tokens.css          # replaces Prefab's tokens.css
+│   ├── high-contrast.css   # extra stylesheet, linked after components.css
+│   └── images/mark.svg
+└── templates/prefab/       # same logical names as Prefab's templates, for example fragments/flash.html
+```
+
+Templates resolve in this order: the application's `templates/prefab/**`, the selected theme's, Prefab's defaults, so an
+application override always wins over the theme. The startup fails with a message naming the id when the selected theme is
+not on the classpath, when its id is invalid, or when two jars define the same id. Only the selected theme's files are
+served. `theme.properties` needs no dependency on Prefab; a theme module only needs resources. Create one with a plain
+jar module whose `src/main/resources` holds the tree above; publish it like any library.
+
+[`examples/theme-high-contrast`](../../examples/theme-high-contrast) is a complete second theme (black and white, 7:1
+text contrast, a thicker focus ring, an image and a template override), verified by `HighContrastThemeTest`.
+
+**Accessibility.** The default theme meets WCAG 2.2 AA for contrast, focus visibility and form labelling, and
+`ThemeAccessibilityTest` checks it: every text pair of tokens has at least 4.5:1 and borders and focus at least 3:1 in the
+light and dark set, every focus outline is visible, no template or component style hard-codes a color, and every input
+of the forms and filters has a label. A theme keeps these properties by keeping the contrast of the token pairs it
+redefines; its own test can run `ThemeAccessibility.contrastViolations(...)` from the `prefab-thymeleaf` test-jar on its
+token files, as the example does.
+
+Not covered yet (follow-up tasks): overriding fragments and
 widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and tenant scoping (TASK-421), showcase
 integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), hiding actions the current user may not run, and
 links from an aggregate's detail screen to the forms of its `ViewCommands`.

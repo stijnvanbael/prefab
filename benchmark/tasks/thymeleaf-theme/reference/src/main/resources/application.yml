@@ -1,0 +1,4 @@
+prefab:
+  thymeleaf:
+    stylesheets:
+      - /css/brand.css

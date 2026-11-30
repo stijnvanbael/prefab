@@ -6,7 +6,7 @@ import java.util.List;
 public final class ScreenTemplateLocations {
     /** The application's templates; they win over everything else. */
     public static final String APPLICATION = "classpath:/templates/";
-    /** The shared pages, fragments and widgets of Prefab. */
+    /** The shared pages, fragments and widgets of Prefab; they come last. */
     public static final String DEFAULTS = "classpath:/META-INF/prefab/thymeleaf/templates/";
     /** The locations an application can override, in order of precedence. */
     public static final List<String> OVERRIDABLE = List.of(APPLICATION);

@@ -1,0 +1,8 @@
+title: Give the browser screens the brand color of the application
+category: thymeleaf-screens
+modules: [postgres, thymeleaf]
+notes: >
+  Exercises theming of the Thymeleaf frontend (decision-017, TASK-418). The starter is the read-only book screens; the
+  reference adds one stylesheet that redefines the accent tokens (light and dark) and links it with
+  `prefab.thymeleaf.stylesheets`. The hidden test reads the rendered HTML and the served stylesheets, so it does not
+  depend on how many files the solution uses, but it requires that Prefab's own tokens and components stay linked.

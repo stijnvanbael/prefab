@@ -136,6 +136,13 @@ Kafka. Variants that cannot decode Avro list `AVRO` as unsupported and leave the
 bare Avro binary without a writer schema (TASK-275), so `showcase-pubsub` and `showcase-sns-sqs` declare that gap and
 include the slice once it is fixed.
 
+## Theme example
+
+[`theme-high-contrast`](theme-high-contrast) is not an application but a Thymeleaf theme packaged as a jar: it replaces the
+design tokens, adds a stylesheet and an image and overrides one template. `HighContrastThemeTest` selects it by id, fetches
+its files over HTTP and checks its token contrast. See
+[Feature Guides 7.22](../backlog/docs/feature-guides.md#themes).
+
 ## Technology coverage
 
 Not every feature works on every stack. A variant lists what it lacks in

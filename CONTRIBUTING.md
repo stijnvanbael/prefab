@@ -74,7 +74,7 @@ annotation-processor/src/main/java/be/appify/prefab/processor/
 # Full build — skips integration tests
 mvn install -DskipTests
 
-# Full build including all tests
+# Full build including all tests (only for cross-cutting changes or explicit full verification)
 mvn verify
 ```
 
@@ -115,6 +115,27 @@ mvn test
 ---
 
 ## Running the Tests
+
+Run the smallest checks that cover the change, locally and in CI. Select individual test classes for narrow fixes
+and affected modules for broader changes; include downstream consumers when production code changes. Build prerequisites
+without running their tests when required. Do not run full-reactor tests for documentation, instructions or isolated
+module changes. Shared build changes or genuinely cross-cutting impact can justify a full run.
+
+CI keeps the `build` check on every PR and push to `main`, but selects verification using
+`.github/scripts/ci_plan.py`. It reads reactor dependencies (including parents and processor paths), expands production
+changes to downstream modules, and includes showcase variants that copy changed showcase sources/tests. Test-only changes
+stay in their module unless those tests are shared (copied showcase tests or exported test JARs). Prerequisites are installed with tests skipped before affected modules
+are verified. Documentation changes run the recipe/workspace contract tests, while contributor-only changes skip Maven.
+Release guards run for release inputs; root build configuration, CI selector changes, missing diff history and unknown
+paths conservatively trigger full verification. Superseded runs on the same ref are cancelled. Start the CI workflow
+manually for an explicit full run; the Release workflow still builds the full release reactor.
+
+Check or preview CI selection without Maven (Python 3.10+):
+
+```bash
+python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+python3 .github/scripts/ci_plan.py --base origin/main --head HEAD --pull-request
+```
 
 ### Unit tests (fast, no Docker required)
 
@@ -316,7 +337,7 @@ The entry point is [backlog/docs/developer-guide.md](backlog/docs/developer-guid
 3. **Write tests first** (TDD). The full test suite must remain green.
 4. **Commit in small, focused increments** with conventional-commit messages.
 5. **Update `backlog/docs/`** if your change affects any documented feature or extension point.
-6. **Rebase on the latest `main`** (`git fetch origin main && git rebase origin/main`) and re-run the
-   full test suite.
+6. **Rebase on the latest `main`** (`git fetch origin main && git rebase origin/main`) and re-run focused
+   checks covering the changed behaviour and affected consumers. Reserve the full suite for justified cross-cutting changes.
 7. **Open a pull request** against `main` — include a brief description of *why* the change is needed
    and a reference to the backlog task ID.

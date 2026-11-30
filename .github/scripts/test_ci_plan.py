@@ -1,0 +1,224 @@
+import contextlib
+import io
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import ci_plan
+
+
+ROOT = Path(__file__).resolve().parents[2]
+VARIANTS = {
+    "examples/showcase-inmemory", "examples/showcase-mongodb",
+    "examples/showcase-pubsub", "examples/showcase-sns-sqs",
+}
+
+
+class PlanTest(unittest.TestCase):
+    def scope(self, *paths):
+        return ci_plan.plan(ROOT, paths)
+
+    def modules(self, *paths):
+        return set(filter(None, self.scope(*paths)["modules"].split(",")))
+
+    def test_instruction_and_backlog_changes_skip_maven_and_release(self):
+        for path in (
+            "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "readme.md",
+            ".github/copilot-instructions.md", ".agents/skills/devops-engineer/SKILL.md",
+            "backlog/tasks/task-435.md", "backlog/completed/task-435.md",
+        ):
+            with self.subTest(path=path):
+                result = self.scope(path)
+                self.assertEqual("", result["modules"])
+                self.assertFalse(result["documentation"])
+                self.assertFalse(result["release"])
+                self.assertFalse(result["full"])
+
+    def test_documentation_only_checks_contracts(self):
+        result = self.scope("backlog/docs/recipes/aggregate-rest-crud.md")
+        self.assertEqual("", result["modules"])
+        self.assertTrue(result["documentation"])
+        self.assertFalse(result["release"])
+
+    def test_isolated_production_module_does_not_run_unrelated_tests(self):
+        self.assertEqual(
+            {"streams-sns-sqs", "examples/showcase-sns-sqs"},
+            self.modules("streams-sns-sqs/src/main/java/Changed.java"),
+        )
+
+    def test_production_changes_include_transitive_consumers(self):
+        modules = self.modules("streams/src/main/java/Changed.java")
+        self.assertTrue({"streams", "streams-engine", "streams-kafka", "examples/showcase"} <= modules)
+        self.assertNotIn("benchmark", modules)
+        self.assertNotIn("annotation-processor", modules)
+
+    def test_test_only_changes_do_not_retest_consumers(self):
+        self.assertEqual({"core"}, self.modules("core/src/test/java/ChangedTest.java"))
+        self.assertEqual({"core"}, self.modules("core/src/test/resources/fixture.json"))
+        self.assertEqual({"core"}, self.modules("core/src/test/resources/fixture.md"))
+
+    def test_exported_test_jar_changes_include_fixture_consumers(self):
+        self.assertEqual(
+            {"streams-engine", "streams-kafka", "streams-postgres", "streams-mongodb", "streams-sns-sqs"},
+            self.modules("streams-engine/src/test/java/SharedFixture.java"),
+        )
+
+    def test_annotation_processor_changes_verify_generated_consumers(self):
+        result = self.scope("annotation-processor/src/main/java/Changed.java")
+        modules = set(result["modules"].split(","))
+        self.assertTrue(VARIANTS | {"annotation-processor", "avro-processor", "examples/showcase"} <= modules)
+        self.assertTrue(result["documentation"])
+
+    def test_showcase_shared_sources_and_tests_include_variants(self):
+        for source in ("main/java/Changed.java", "test/java/ChangedTest.java", "avro-test/java/ChangedTest.java"):
+            with self.subTest(source=source):
+                result = self.scope("examples/showcase/src/" + source)
+                self.assertTrue(VARIANTS | {"examples/showcase"} <= set(result["modules"].split(",")))
+                self.assertTrue(result["documentation"])
+                self.assertFalse(result["full"])
+
+    def test_variant_test_change_does_not_select_other_variants(self):
+        result = self.scope("examples/showcase-inmemory/src/test/java/ChangedTest.java")
+        self.assertEqual("examples/showcase-inmemory", result["modules"])
+        self.assertTrue(result["documentation"])
+
+    def test_parent_changes_include_children_and_inherited_consumers(self):
+        self.assertTrue(
+            VARIANTS | {"examples/showcase-variant-parent"}
+            <= self.modules("examples/showcase-variant-parent/pom.xml"),
+        )
+        self.assertTrue(VARIANTS <= self.modules("security/src/main/java/Changed.java"))
+        self.assertTrue(self.scope("security/pom.xml")["release"])
+
+    def test_benchmark_changes_run_benchmark_once(self):
+        for path in ("benchmark/src/main/java/Changed.java", "benchmark/contexts/recipes/context.yml"):
+            with self.subTest(path=path):
+                result = self.scope(path, "backlog/docs/recipes/index.md")
+                self.assertEqual("benchmark", result["modules"])
+                self.assertFalse(result["documentation"])
+                self.assertFalse(result["release"])
+
+    def test_release_changes_do_not_select_maven(self):
+        for path in ("release.sh", "release/ReleaseBundle.java", "release/central-artifacts.txt",
+                     ".github/workflows/release.yml"):
+            with self.subTest(path=path):
+                result = self.scope(path)
+                self.assertEqual("", result["modules"])
+                self.assertTrue(result["release"])
+
+    def test_shared_build_and_unknown_paths_fail_closed(self):
+        for path in ("pom.xml", ".mvn/maven.config", ".github/workflows/ci.yml",
+                     ".github/scripts/ci_plan.py", ".github/workflows/new.yml", "new-build-tool.sh"):
+            with self.subTest(path=path):
+                result = self.scope(path)
+                self.assertTrue(result["full"])
+                self.assertEqual(set(ci_plan.reactor(ROOT)), set(result["modules"].split(",")))
+                self.assertTrue(result["release"])
+                self.assertTrue(result["reasons"])
+
+    def test_explicit_full_and_empty_diff(self):
+        self.assertTrue(ci_plan.plan(ROOT, [], full=True)["full"])
+        self.assertEqual("", ci_plan.plan(ROOT, [])["modules"])
+
+    def test_union_is_deterministic(self):
+        paths = ["benchmark/src/test/java/Test.java", "streams/src/test/java/Test.java"]
+        self.assertEqual(self.scope(*paths), self.scope(*reversed(paths)))
+        self.assertEqual("benchmark,streams", self.scope(*paths)["modules"])
+
+
+class ReactorTest(unittest.TestCase):
+    def test_parent_and_processor_paths_are_edges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, body in {
+                ".": "<artifactId>parent</artifactId><modules><module>processor</module><module>app</module></modules>",
+                "processor": "<artifactId>processor</artifactId>",
+                "app": """<artifactId>app</artifactId>
+                    <parent><groupId>local</groupId><artifactId>processor</artifactId></parent>
+                    <build><plugins><plugin><configuration><annotationProcessorPaths>
+                    <path><groupId>local</groupId><artifactId>processor</artifactId></path>
+                    </annotationProcessorPaths></configuration></plugin></plugins></build>""",
+            }.items():
+                target = root / name
+                target.mkdir(exist_ok=True)
+                (target / "pom.xml").write_text(
+                    '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>local</groupId>'
+                    + body + "</project>", encoding="utf-8",
+                )
+            self.assertEqual({"processor"}, ci_plan.reactor(root)["app"])
+
+
+class GitDiffTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.git("init", "--quiet")
+        self.git("config", "user.name", "CI selection test")
+        self.git("config", "user.email", "ci-test@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.autocrlf", "false")
+        self.write("original.txt")
+        self.base = self.commit()
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, stderr=subprocess.PIPE, text=True).strip()
+
+    def write(self, name):
+        (self.root / name).write_text(name, encoding="utf-8")
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def test_renames_deletions_spaces_and_multiple_commits(self):
+        self.git("mv", "original.txt", "renamed file.txt")
+        self.commit()
+        self.write("added.txt")
+        head = self.commit()
+        self.assertEqual(
+            {"original.txt", "renamed file.txt", "added.txt"},
+            set(ci_plan.changed_paths(self.root, self.base, head)),
+        )
+        (self.root / "added.txt").unlink()
+        head = self.commit()
+        self.assertEqual(["added.txt"], ci_plan.changed_paths(self.root, "HEAD~1", head))
+
+    def test_pull_request_uses_merge_base_not_target_branch_tip(self):
+        self.git("checkout", "--quiet", "-b", "feature")
+        self.write("feature.txt")
+        head = self.commit()
+        self.git("checkout", "--quiet", "--detach", self.base)
+        self.write("main-only.txt")
+        base = self.commit()
+        self.assertEqual(["feature.txt"], ci_plan.changed_paths(self.root, base, head, pull_request=True))
+
+    def test_missing_and_zero_base_require_full_run(self):
+        for base in ("", "0" * 40, "missing-revision"):
+            self.assertIsNone(ci_plan.changed_paths(self.root, base, "HEAD"))
+
+    def test_unrelated_histories_require_full_run(self):
+        self.git("checkout", "--quiet", "--orphan", "unrelated")
+        self.write("unrelated.txt")
+        head = self.commit()
+        self.assertIsNone(ci_plan.changed_paths(self.root, self.base, head, pull_request=True))
+
+
+class CommandTest(unittest.TestCase):
+    def test_github_outputs_and_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output, summary = Path(directory) / "output", Path(directory) / "summary"
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}), \
+                    patch("sys.argv", ["ci_plan.py", "--base", ""]), contextlib.redirect_stdout(io.StringIO()):
+                ci_plan.main()
+            self.assertIn("full=true\n", output.read_text(encoding="utf-8"))
+            self.assertIn("modules=", output.read_text(encoding="utf-8"))
+            self.assertIn("Diff history unavailable", summary.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

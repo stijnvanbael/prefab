@@ -117,7 +117,8 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 | Require login, role or authority | `security = @Security(role = "ADMIN")` on the operation annotation |
 | Audit who/when | `AuditInfo audit` field (or `@CreatedAt`, `@CreatedBy`, `@LastModifiedAt`, `@LastModifiedBy`) |
 | Multi-tenancy | `@TenantId` field |
-| Store a file | `Binary` field, `@Download` for the endpoint |
+| Store a file | `Binary` field, `@Download` for the endpoint. Requests hold a `BinaryUpload` (`BinaryUpload.of(name, type, bytes)` when calling the service directly), not a `MultipartFile` |
+| Push live updates to clients | `@EventHandler @ByReference @Streaming` instance method; subscribe other consumers to the generated `{Aggregate}StreamPublisher` |
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |
 | Rename a column, set a default | `@DbRename`, `@DbDefaultValue` |
 | Hide an aggregate's HTTP endpoints | `@Aggregate(exposure = Exposure.INTERNAL)` |

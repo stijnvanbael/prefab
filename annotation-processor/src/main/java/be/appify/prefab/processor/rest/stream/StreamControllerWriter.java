@@ -2,6 +2,7 @@ package be.appify.prefab.processor.rest.stream;
 
 import be.appify.prefab.core.annotations.rest.Streaming;
 import be.appify.prefab.core.problem.NotFoundException;
+import be.appify.prefab.core.stream.SseStreams;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.TypeManifest;
@@ -24,8 +25,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.pathParameterAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
-import static be.appify.prefab.processor.rest.stream.SseRegistryWriter.sseRegistryClassName;
-import static be.appify.prefab.processor.rest.stream.SseRegistryWriter.sseRegistrySimpleName;
+import static be.appify.prefab.processor.rest.stream.StreamPublisherWriter.streamPublisherClassName;
+import static be.appify.prefab.processor.rest.stream.StreamPublisherWriter.streamPublisherSimpleName;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 /** Writes SSE controller endpoints for the @{code @Streaming} annotation (pull and push models). */
@@ -135,17 +136,17 @@ class StreamControllerWriter {
     }
 
     /**
-     * Adds the SSE connect endpoint for the push model plus an {@code @Autowired} registry field.
+     * Adds the SSE connect endpoint for the push model plus an {@code @Autowired} stream publisher field.
      *
      * @param manifest   the aggregate manifest
      * @param builder    the controller TypeSpec builder
      * @param annotation the @{code @Streaming} annotation
      */
     void addPushStreamEndpoint(ClassManifest manifest, TypeSpec.Builder builder, Streaming annotation) {
-        var registryClassName = sseRegistryClassName(manifest);
-        var registryFieldName = uncapitalize(sseRegistrySimpleName(manifest));
+        var publisherClassName = streamPublisherClassName(manifest);
+        var publisherFieldName = uncapitalize(streamPublisherSimpleName(manifest));
 
-        builder.addField(FieldSpec.builder(registryClassName, registryFieldName, Modifier.PRIVATE)
+        builder.addField(FieldSpec.builder(publisherClassName, publisherFieldName, Modifier.PRIVATE)
                 .addAnnotation(Autowired.class)
                 .build());
 
@@ -161,10 +162,7 @@ class StreamControllerWriter {
         guardParent(methodBuilder, manifest);
         methodBuilder.addStatement("service.getById(id).orElseThrow(() -> new $T(id))",
                 NotFoundException.class);
-        methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
-        methodBuilder.addStatement("$L.register(id, emitter)", registryFieldName);
-        methodBuilder.addStatement("emitter.onCompletion(() -> $L.remove(id))", registryFieldName);
-        methodBuilder.addStatement("emitter.onTimeout(() -> $L.remove(id))", registryFieldName);
+        methodBuilder.addStatement("var emitter = $T.subscribe($L, id)", SseStreams.class, publisherFieldName);
         if (annotation.heartbeatSeconds() > 0) {
             methodBuilder.addStatement("$L(emitter, $L)", SCHEDULE_HEARTBEAT, annotation.heartbeatSeconds());
         }

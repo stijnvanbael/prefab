@@ -1,9 +1,11 @@
 package be.appify.prefab.core.binary;
 
 import be.appify.prefab.core.domain.Binary;
+import be.appify.prefab.core.domain.BinaryUpload;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ServerErrorException;
 
 import java.io.FileInputStream;
@@ -14,6 +16,15 @@ public class BinaryControllerUtil {
 
     private BinaryControllerUtil() {
         // Utility class
+    }
+
+    /**
+     * Adapt an uploaded multipart file to the transport-neutral upload the application layer works with.
+     * @param file the uploaded file
+     * @return the upload
+     */
+    public static BinaryUpload toUpload(MultipartFile file) {
+        return new MultipartBinaryUpload(file);
     }
 
     /**

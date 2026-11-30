@@ -1,5 +1,7 @@
 package be.appify.prefab.test;
 
+import be.appify.prefab.core.binary.BinaryControllerUtil;
+import be.appify.prefab.core.domain.BinaryUpload;
 import java.io.IOException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
@@ -45,6 +47,31 @@ public class TestUtil {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
+        }
+    }
+
+    /**
+     * Converts a MultipartFile to the transport-neutral upload that request records hold.
+     *
+     * @param file the MultipartFile to convert
+     * @return the upload
+     */
+    public static BinaryUpload upload(MultipartFile file) {
+        return BinaryControllerUtil.toUpload(file);
+    }
+
+    /**
+     * Converts an upload to a MockMultipartFile that is sent as the given request part.
+     *
+     * @param partName the name of the multipart request part
+     * @param upload   the upload to convert
+     * @return the converted MockMultipartFile
+     */
+    public static MockMultipartFile mockMultipartFile(String partName, BinaryUpload upload) {
+        try (var content = upload.content()) {
+            return new MockMultipartFile(partName, upload.name(), upload.contentType(), content.readAllBytes());
+        } catch (IOException e) {
+            throw new RuntimeException("Could not read upload: " + upload.name(), e);
         }
     }
 }

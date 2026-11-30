@@ -763,7 +763,9 @@ are supported:
   via reactive subscribe (for `Flux<T>`) and forwards each element as an SSE frame.
 - **Push model**: annotate an `@EventHandler @ByReference` method. Each time the event fires for a
   given aggregate instance, the event payload is pushed to any SSE client currently connected for
-  that instance via a generated `{Aggregate}SseRegistry`.
+  that instance (the service publishes to a generated, transport-neutral `{Aggregate}StreamPublisher`
+  (`be.appify.prefab.core.stream.StreamPublisher`) that the REST controller subscribes an SSE emitter to; other
+  frontends can subscribe to it too).
 
 | Attribute          | Type        | Default     | Description                                                                                                                                                    |
 |--------------------|-------------|-------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|

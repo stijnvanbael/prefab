@@ -5,6 +5,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.rest.TestClientArguments;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -114,7 +115,7 @@ class UpdateTestClientWriter {
                 update.operationName(),
                 idAndParentAndPathVarArgs,
                 bodyType,
-                individualParams.stream().map(ParameterSpec::name).collect(Collectors.joining(", ")));
+                TestClientArguments.of(individualParams));
         return method.build();
     }
 
@@ -179,9 +180,10 @@ class UpdateTestClientWriter {
     ) {
         requestParts.forEach(part -> {
             if (part.type().equals(ClassName.get(MultipartFile.class))) {
-                method.addStatement("var $LMock = $T.mockMultipartFile(request.$L())",
+                method.addStatement("var $LMock = $T.mockMultipartFile($S, request.$L())",
                         part.name(),
                         TEST_UTIL,
+                        part.name(),
                         part.name());
             } else {
                 method.addStatement(
@@ -384,7 +386,7 @@ class UpdateTestClientWriter {
                         delegateTarget,
                         parentArg,
                         bodyType,
-                        individualParams.stream().map(ParameterSpec::name).collect(Collectors.joining(", ")))
+                        TestClientArguments.of(individualParams))
                 .build();
     }
 

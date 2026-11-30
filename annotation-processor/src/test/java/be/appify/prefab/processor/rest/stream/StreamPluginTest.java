@@ -5,6 +5,8 @@ import com.google.testing.compile.Compilation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
@@ -88,32 +90,54 @@ class StreamPluginTest {
     }
 
     @Test
-    @DisplayName("Push model: SseRegistry class is generated")
-    void pushModel_generatesSseRegistry() {
+    @DisplayName("Push model: a transport-neutral stream publisher is generated in the application layer")
+    void pushModel_generatesStreamPublisher() {
         assertThat(pushCompilation).succeeded();
         assertThat(pushCompilation)
-                .generatedSourceFile("stream.push.infrastructure.http.ChatSessionSseRegistry")
-                .isNotNull();
+                .generatedSourceFile("stream.push.application.ChatSessionStreamPublisher")
+                .contentsAsUtf8String()
+                .contains("extends StreamPublisher");
     }
 
     @Test
-    @DisplayName("Push model: service method includes SSE push logic")
-    void pushModel_serviceMethodIncludesSsePush() {
+    @DisplayName("Push model: service method publishes to the stream publisher")
+    void pushModel_serviceMethodPublishesToStreamPublisher() {
         assertThat(pushCompilation).succeeded();
         assertThat(pushCompilation)
                 .generatedSourceFile("stream.push.application.ChatSessionService")
                 .contentsAsUtf8String()
-                .contains("ChatSessionSseRegistry");
+                .contains("chatSessionStreamPublisher.publish(");
     }
 
     @Test
-    @DisplayName("Push model: terminal=done generates emitter.complete() call")
-    void pushModel_terminalFieldGeneratesCompleteCall() {
+    @DisplayName("Push model: terminal=done marks the published message as terminal")
+    void pushModel_terminalFieldMarksMessageTerminal() {
         assertThat(pushCompilation).succeeded();
         assertThat(pushCompilation)
                 .generatedSourceFile("stream.push.application.ChatSessionService")
                 .contentsAsUtf8String()
-                .contains("emitter.complete()");
+                .contains("new StreamMessage(\"token\", event.token(), event.done())");
+    }
+
+    @Test
+    @DisplayName("Push model: the application layer does not depend on Spring MVC")
+    void pushModel_applicationLayerHasNoSpringMvcTypes() {
+        assertThat(pushCompilation).succeeded();
+        List.of("stream.push.application.ChatSessionService", "stream.push.application.ChatSessionStreamPublisher")
+                .forEach(file -> assertThat(pushCompilation)
+                        .generatedSourceFile(file)
+                        .contentsAsUtf8String()
+                        .doesNotContain("SseEmitter"));
+    }
+
+    @Test
+    @DisplayName("Push model: the controller subscribes an SSE emitter to the stream publisher")
+    void pushModel_controllerSubscribesToStreamPublisher() {
+        assertThat(pushCompilation).succeeded();
+        assertThat(pushCompilation)
+                .generatedSourceFile("stream.push.infrastructure.http.ChatSessionController")
+                .contentsAsUtf8String()
+                .contains("SseStreams.subscribe(chatSessionStreamPublisher, id)");
     }
 
     @Test

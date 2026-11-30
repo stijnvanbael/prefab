@@ -653,6 +653,10 @@ file. An upload that violates them, a missing part, or a malformed multipart req
 `StorageService` (from `prefab-core`) handles actual file storage. Configure a backend (local, S3, GCS) via
 Spring Boot auto-configuration.
 
+The generated request record holds a transport-neutral `BinaryUpload` rather than a Spring `MultipartFile`, so the
+service layer does not depend on Spring MVC. Call the service from your own code with
+`BinaryUpload.of("contract.pdf", "application/pdf", bytes)`.
+
 ---
 
 ## 7.8 Async Commit Pattern
@@ -836,14 +840,27 @@ public record Session(
 
 Prefab generates:
 
-- `GET /sessions/{id}/stream` SSE connect endpoint — registers an `SseEmitter` in
-  `SessionSseRegistry`, sets up `onCompletion`/`onTimeout` cleanup, and starts the heartbeat.
-- `SessionSseRegistry` — a `@Component` backed by a `ConcurrentHashMap<String, SseEmitter>`.
+- `GET /sessions/{id}/stream` SSE connect endpoint — subscribes an `SseEmitter` to `SessionStreamPublisher`
+  (it unsubscribes on completion, timeout or error) and starts the heartbeat.
+- `SessionStreamPublisher` — a `@Component` in the `application` package that extends `StreamPublisher`
+  (`be.appify.prefab.core.stream`). It is transport-neutral: any frontend subscribes with
+  `subscribe(id, message -> ...)` and receives a `StreamMessage(event, data, terminal)`; the service never touches an
+  SSE type.
 - An augmented `onTokenEmitted` service method that:
     1. Applies the `@ByReference` update and saves the aggregate (standard event-handler logic).
-    2. Pushes `event.token()` (field matching `event = "token"`) as the SSE data payload.
-    3. Calls `emitter.complete()` when `event.done() == true` (field matching `terminal = "done"`),
-       cleanly closing the SSE connection.
+    2. Publishes `event.token()` (field matching `event = "token"`) as the message data.
+    3. Marks the message terminal when `event.done() == true` (field matching `terminal = "done"`), which closes
+       every subscription of that aggregate (the SSE connection completes).
+
+Another frontend or an in-process consumer subscribes the same way:
+
+```java
+var subscription = sessionStreamPublisher.subscribe(sessionId, message -> render(message.event(), message.data()));
+subscription.cancel();
+```
+
+Subscriptions are in memory and see only messages published after they were made. A subscriber that throws is
+cancelled without affecting the others.
 
 ### Choosing the right model
 

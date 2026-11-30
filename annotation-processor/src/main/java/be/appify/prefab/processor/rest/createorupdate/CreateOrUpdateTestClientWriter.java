@@ -5,13 +5,13 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.rest.TestClientArguments;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
 import java.util.List;
-import java.util.stream.Collectors;
 import javax.lang.model.element.Modifier;
 import org.springframework.http.MediaType;
 
@@ -86,9 +86,7 @@ class CreateOrUpdateTestClientWriter {
             ClassName bodyType,
             List<ParameterSpec> individualBodyParams
     ) {
-        var bodyParamNames = individualBodyParams.stream()
-                .map(ParameterSpec::name)
-                .collect(Collectors.joining(", "));
+        var bodyParamNames = TestClientArguments.of(individualBodyParams);
         return MethodSpec.methodBuilder("create" + manifest.simpleName())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(String.class)

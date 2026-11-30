@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Item</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-detail">
+    <nav aria-label="Breadcrumb" th:if="${screen.list().isPresent() or screen.parent().isPresent()}">
+        <a th:if="${screen.parent().isPresent()}" th:href="${screen.parent().get().href()}"
+           th:text="${screen.parent().get().text()}">Parent</a>
+        <a th:if="${screen.list().isPresent()}" th:href="${screen.list().get().href()}"
+           th:text="${screen.list().get().text()}">Items</a>
+    </nav>
+    <h1 th:text="${screen.title()}">Item</h1>
+
+    <dl class="prefab-fields">
+        <th:block th:each="field : ${screen.fields()}">
+            <dt th:text="${field.label()}">Name</dt>
+            <dd>
+                <th:block th:replace="~{prefab/widgets/value :: value(${field})}"></th:block>
+            </dd>
+        </th:block>
+    </dl>
+
+    <section th:each="child : ${screen.children()}" th:aria-labelledby="${'children-' + childStat.index}"
+             class="prefab-children">
+        <h2 th:id="${'children-' + childStat.index}" th:text="${child.list().title()}">Children</h2>
+        <p th:if="${child.list().empty()}" role="status" class="prefab-empty-state">There is nothing to show yet.</p>
+        <th:block th:unless="${child.list().empty()}">
+            <th:block th:replace="~{prefab/fragments/table :: table(${child.list()})}"></th:block>
+        </th:block>
+        <p th:if="${child.truncated() or child.list().empty()}">
+            <a th:href="${child.list().basePath()}">
+                <span th:if="${child.truncated()}">View all <span th:text="${child.list().totalItems()}">6</span></span>
+                <span th:unless="${child.truncated()}">Open the list</span>
+            </a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

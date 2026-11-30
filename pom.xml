@@ -42,6 +42,7 @@
         <module>async-api</module>
         <module>security</module>
         <module>openapi</module>
+        <module>thymeleaf</module>
         <module>terraform</module>
         <module>benchmark</module>
     </modules>
@@ -172,6 +173,11 @@
             <dependency>
                 <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-openapi</artifactId>
+                <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-thymeleaf</artifactId>
                 <version>${prefab.version}</version>
             </dependency>
             <dependency>

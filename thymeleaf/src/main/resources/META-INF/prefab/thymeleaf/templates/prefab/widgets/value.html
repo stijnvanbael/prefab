@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Picks the widget of a field by its type: prefab/widgets/<type>. -->
+<th:block th:fragment="value(field)">
+    <th:block th:if="${field.present()}">
+        <th:block th:replace="~{${'prefab/widgets/' + field.widget()} :: value(${field})}"></th:block>
+    </th:block>
+    <th:block th:unless="${field.present()}">
+        <span class="prefab-empty"><span aria-hidden="true">&mdash;</span><span class="prefab-visually-hidden">No value</span></span>
+    </th:block>
+</th:block>
+</body>
+</html>

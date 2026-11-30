@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="prefab-filter" th:fragment="filter(filter)">
+    <label th:for="${'filter-' + filter.name()}">
+        <span th:text="${filter.label()}">Name</span>
+        <small th:text="${filter.hint()}">contains</small>
+    </label>
+    <select th:if="${filter.widget().dropDown()}" th:id="${'filter-' + filter.name()}" th:name="${filter.name()}">
+        <option value="">Any</option>
+        <option th:each="choice : ${filter.choices()}" th:value="${choice}" th:text="${filter.optionLabel(choice)}"
+                th:selected="${filter.selected(choice)}">Choice
+        </option>
+    </select>
+    <input th:unless="${filter.widget().dropDown()}" th:id="${'filter-' + filter.name()}" th:name="${filter.name()}"
+           th:type="${filter.widget().inputType()}" th:value="${filter.value()}"
+           th:attr="step=${filter.widget().name() == 'NUMBER' ? 'any' : null}">
+</div>
+</body>
+</html>

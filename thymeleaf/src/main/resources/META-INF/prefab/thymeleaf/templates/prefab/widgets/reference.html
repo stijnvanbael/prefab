@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="value(field)">
+    <a th:if="${field.href().isPresent()}" th:href="${field.href().get()}" th:text="${field.text()}">id</a>
+    <span th:unless="${field.href().isPresent()}" th:text="${field.text()}">id</span>
+</th:block>
+</body>
+</html>

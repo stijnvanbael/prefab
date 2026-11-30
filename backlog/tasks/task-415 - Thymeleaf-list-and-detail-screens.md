@@ -1,10 +1,10 @@
 ---
 id: TASK-415
 title: Thymeleaf list and detail screens
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-11-30 12:00'
 labels:
   - frontend
   - thymeleaf

@@ -33,10 +33,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -49,7 +53,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @ConditionalOnClass(SnsTemplate.class)
 public class SqsUtil implements SqsSubscriptions, DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(SqsUtil.class);
-    private static final Duration POLLER_STOP_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration WORKER_IDLE_TIMEOUT = Duration.ofSeconds(30);
 
     private final String deadLetterQueueName;
     private final Integer maxRetries;
@@ -348,36 +352,34 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     }
 
     private <T> SqsSubscription startPolling(SqsSubscriptionRequest<T> request, String queueUrl) {
-        var active = new ActiveSubscription(request, queueUrl, new AtomicReference<>());
-        active.poller().set(newPoller(active));
+        var active = new ActiveSubscription(
+                request, queueUrl, daemonExecutor("sqs-poller-" + request.queueName()),
+                daemonExecutor("sqs-worker-" + request.queueName()), new AtomicLong(), new AtomicReference<>());
+        active.poller().submit(() -> poll(active));
         activeSubscriptions.add(active);
         return () -> {
-            stopPolling(active);
             activeSubscriptions.remove(active);
+            stop(active);
         };
     }
 
-    private ExecutorService newPoller(ActiveSubscription active) {
-        var pollingExecutor = Executors.newSingleThreadExecutor(r -> {
-            var thread = new Thread(r, "sqs-poller-" + active.request().queueName());
+    private static ExecutorService daemonExecutor(String threadName) {
+        return Executors.newSingleThreadExecutor(r -> {
+            var thread = new Thread(r, threadName);
             thread.setDaemon(true);
             return thread;
         });
-        pollingExecutor.submit(() -> poll(active, pollingExecutor));
-        return pollingExecutor;
     }
 
-    private <T> void poll(ActiveSubscription active, ExecutorService pollingExecutor) {
+    private <T> void poll(ActiveSubscription active) {
         @SuppressWarnings("unchecked")
         var request = (SqsSubscriptionRequest<T>) active.request();
-        var queueUrl = active.queueUrl();
-        // The executor's shutdown flag is checked as well: a retry back-off that is interrupted may clear the
-        // thread's interrupt status, which would otherwise leave a stopped poller running.
-        while (!Thread.currentThread().isInterrupted() && !pollingExecutor.isShutdown()) {
+        while (!Thread.currentThread().isInterrupted() && !active.poller().isShutdown()) {
             try {
+                var generation = active.generation().get();
                 var messages = sqsClient.receiveMessage(
                         ReceiveMessageRequest.builder()
-                                .queueUrl(queueUrl)
+                                .queueUrl(active.queueUrl())
                                 .maxNumberOfMessages(10)
                                 .waitTimeSeconds(20)
                                 .messageAttributeNames("All")
@@ -385,10 +387,11 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                                 .build()
                 ).get().messages();
                 for (var message : messages) {
-                    if (pollingExecutor.isShutdown()) {
-                        return;
+                    if (active.generation().get() != generation) {
+                        // A reset purged the queue: the rest of this batch is stale.
+                        break;
                     }
-                    processMessage(request, queueUrl, message);
+                    processCancellable(active, request, message, generation);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -398,32 +401,63 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
         }
     }
 
-    private void stopPolling(ActiveSubscription active) {
-        var pollingExecutor = active.poller().get();
-        pollingExecutor.shutdownNow();
+    /**
+     * Handles the message on a worker thread of its own, so that a reset can interrupt a handler that is stuck in its
+     * retry back-off without interrupting the polling thread. Interrupting a pending long poll does not cancel it on
+     * the broker: the abandoned request would still receive the next message and hide it until its visibility
+     * timeout expires.
+     */
+    private <T> void processCancellable(
+            ActiveSubscription active, SqsSubscriptionRequest<T> request, Message message, long generation
+    ) throws InterruptedException {
+        var task = active.worker().submit(() -> processMessage(request, active.queueUrl(), message));
+        active.inFlight().set(task);
+        if (active.generation().get() != generation) {
+            task.cancel(true);
+        }
         try {
-            if (!pollingExecutor.awaitTermination(POLLER_STOP_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
-                log.warn("SQS poller for queue [{}] did not stop in time", active.request().queueName());
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            task.get();
+        } catch (CancellationException e) {
+            log.debug("Discarded SQS message [{}] of queue [{}] because the subscription was reset",
+                    message.messageId(), request.queueName());
+        } catch (ExecutionException e) {
+            log.error("Error processing SQS message [{}] of queue [{}]", message.messageId(), request.queueName(), e);
+        } finally {
+            active.inFlight().set(null);
         }
     }
 
+    private void stop(ActiveSubscription active) {
+        active.poller().shutdownNow();
+        active.worker().shutdownNow();
+    }
+
     /**
-     * Gives every subscription a clean slate, for test isolation. Stops all pollers (interrupting any retry
-     * back-off), purges every subscribed queue and resumes polling.
+     * Gives every subscription a clean slate, for test isolation: interrupts the handlers that are processing a
+     * message, waits until they are done and purges every subscribed queue. Polling is never stopped.
      * <p>
      * Tests clean their persistence before each test, while queues keep messages published by earlier tests. Such a
-     * stale message targets rows that no longer exist, so its handler fails and is retried inline on the single
-     * polling thread, starving the valid events that follow. Production processing semantics (retry, redelivery,
+     * stale message targets rows that no longer exist, so its handler fails and is retried inline on the queue's
+     * single worker, starving the valid events that follow. Production processing semantics (retry, redelivery,
      * dead-letter) are unchanged; this only drops messages that were not processed yet.
      */
     public void resetSubscriptions() {
         var snapshot = List.copyOf(activeSubscriptions);
-        snapshot.forEach(this::stopPolling);
+        snapshot.forEach(active -> active.generation().incrementAndGet());
+        snapshot.forEach(this::interruptInFlight);
         snapshot.forEach(this::purgeQuietly);
-        snapshot.forEach(active -> active.poller().set(newPoller(active)));
+    }
+
+    private void interruptInFlight(ActiveSubscription active) {
+        Optional.ofNullable(active.inFlight().get()).ifPresent(task -> task.cancel(true));
+        try {
+            // The worker is single-threaded: once this no-op runs, the interrupted handler has returned.
+            active.worker().submit(() -> { }).get(WORKER_IDLE_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.warn("SQS worker for queue [{}] did not become idle: {}", active.request().queueName(), e.getMessage());
+        }
     }
 
     private void purgeQuietly(ActiveSubscription active) {
@@ -436,11 +470,14 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
         }
     }
 
-    /** A running subscription, retained so test isolation can stop, purge and restart its poller. */
+    /** A running subscription, retained so test isolation can interrupt its handler and purge its queue. */
     private record ActiveSubscription(
             SqsSubscriptionRequest<?> request,
             String queueUrl,
-            AtomicReference<ExecutorService> poller) {}
+            ExecutorService poller,
+            ExecutorService worker,
+            AtomicLong generation,
+            AtomicReference<Future<?>> inFlight) {}
 
     <T> void processMessage(SqsSubscriptionRequest<T> request, String queueUrl, Message message) {
         var metadata = request.messageConsumer().map(ignored -> metadataOf(message));
@@ -547,7 +584,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
      */
     @Override
     public void destroy() {
-        activeSubscriptions.forEach(active -> active.poller().get().shutdownNow());
+        activeSubscriptions.forEach(this::stop);
     }
 
     private static String truncate(String body, int maxLength) {

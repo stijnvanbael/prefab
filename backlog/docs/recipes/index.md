@@ -21,6 +21,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Choose which frontends expose an operation | [Choose frontends](choose-frontends.md) |
 | Browse aggregates in a browser | [Thymeleaf screens](thymeleaf-screens.md) |
 | Create, edit and delete aggregates in a browser | [Thymeleaf forms](thymeleaf-forms.md) |
+| Add an own page or navigation links to the browser screens | [Thymeleaf shell](thymeleaf-shell.md) |
 | Secure generated endpoints | [Endpoint security](endpoint-security.md) |
 | Run the app locally without infrastructure | [Run an application locally](run-app-locally.md) |
 | Scope data to a tenant | [Multi-tenancy](multi-tenancy.md) |

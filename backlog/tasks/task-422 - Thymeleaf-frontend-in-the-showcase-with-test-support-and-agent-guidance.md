@@ -34,3 +34,9 @@ screens, a showcase UI covering every screen type, and the guidance required by 
 - [ ] #3 modules.md, the feature guide, the cheat sheet, a recipe and the per-project agent context describe the frontend
 - [ ] #4 A benchmark task asks an agent to customize a generated screen
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md). The TASK-414 prototype under `backlog/prototypes/task-414` is deliberately smaller than this showcase integration: it verifies shared Thymeleaf template composition, application > theme > default resolution, and config-based theme choice with operation-shaped `Product` and child `ProductVariant` fixtures. This task must prove the generated controllers/services, security, validation, real static-resource handling, theme jar packaging and browser enhancement in the showcase; do not treat prototype fixtures as production generation behavior.
+<!-- SECTION:NOTES:END -->

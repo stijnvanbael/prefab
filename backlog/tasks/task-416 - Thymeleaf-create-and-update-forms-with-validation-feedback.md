@@ -32,3 +32,9 @@ operations.
 - [ ] #5 `ViewOf` forms (`@ViewOf` + `@Create`) and `ViewCommands` render as forms too
 - [ ] #6 Successful operations redirect (post/redirect/get) with a flash message
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md): shared templates render generated request metadata; no aggregate-specific HTML is generated. Bind create/update posts to the operation input and invoke the generated service directly. Service-level validation from TASK-425 is authoritative; map its constraint violations to field/form feedback while redisplaying submitted values. Use ordinary POST/redirect/GET and do not require JavaScript. Reference pickers must obey the same operation authorization and tenant scope as other frontend routes.
+<!-- SECTION:NOTES:END -->

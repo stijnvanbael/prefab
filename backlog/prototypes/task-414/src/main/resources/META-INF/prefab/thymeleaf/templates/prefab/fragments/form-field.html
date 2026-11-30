@@ -1,0 +1,9 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="field">
+    <label th:for="${field.name}" th:text="${field.label}">Label</label>
+    <div th:replace="~{${field.widgetTemplate} :: input}"></div>
+</div>
+</body>
+</html>

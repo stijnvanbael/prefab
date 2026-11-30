@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" th:href="${themeCss}">
+</head>
+<body>
+<header th:replace="~{prefab/fragments/header :: header}"></header>
+<span th:replace="~{prefab/fragments/theme-marker :: marker}"></span>
+<main data-prefab-page="product-variant-detail">
+    <section th:replace="~{prefab/screens/detail-content :: content}"></section>
+</main>
+</body>
+</html>

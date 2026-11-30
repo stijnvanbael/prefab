@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" th:href="${themeCss}">
+</head>
+<body>
+<header th:replace="~{prefab/fragments/header :: header}"></header>
+<span th:replace="~{prefab/fragments/theme-marker :: marker}"></span>
+<main>
+    <h1 th:replace="~{prefab/fragments/title :: title}"></h1>
+    <table>
+        <thead><tr><th th:each="column : ${columns}" th:text="${column}">Column</th></tr></thead>
+        <tbody>
+        <tr th:each="row : ${rows}">
+            <td th:each="value : ${row}" th:text="${value}">Value</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

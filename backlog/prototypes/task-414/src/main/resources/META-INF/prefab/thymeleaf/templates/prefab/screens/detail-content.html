@@ -1,0 +1,14 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="content">
+    <h1 th:replace="~{prefab/fragments/title :: title}">Detail</h1>
+    <dl>
+        <th:block th:each="field : ${fields}">
+            <dt th:text="${field.label}">Field</dt>
+            <dd th:text="${field.value}">Value</dd>
+        </th:block>
+    </dl>
+</section>
+</body>
+</html>

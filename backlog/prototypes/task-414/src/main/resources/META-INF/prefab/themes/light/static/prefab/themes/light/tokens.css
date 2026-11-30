@@ -1,0 +1,6 @@
+:root {
+    color-scheme: light;
+    --prefab-color-canvas: #ffffff;
+    --prefab-color-text: #202124;
+    --prefab-space-unit: 0.25rem;
+}

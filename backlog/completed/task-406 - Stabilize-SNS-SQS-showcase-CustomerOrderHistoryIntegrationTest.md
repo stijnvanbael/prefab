@@ -34,13 +34,15 @@ stale event hits a `@Multicast` handler whose projection is gone, throws, and `S
 (1 s backoff x 1.5, 5 retries) on the queue's single polling thread, then leaves it on the queue until its visibility
 timeout expires so it is redelivered. Valid events behind it wait, and awaitility times out.
 
-Fix: `SqsUtil.resetSubscriptions()` keeps every running subscription (request, queue URL, current poller), stops the
-pollers (`shutdownNow` interrupts the retry back-off; waits for termination), purges each queue and starts new pollers.
-The handle returned by `subscribe` stops the current poller, so it stays valid across a reset. The poll loop also checks
-the executor's shutdown flag, because an interrupted back-off can clear the interrupt status. New prefab-test
-`SnsTestExecutionListener` (ordered before persistence cleanup and `TestSqsSubscriberExecutionListener`, containers mode
-only) calls it before each test; registered in `META-INF/spring.factories`. Queues, topic subscriptions and the DLQ
-redrive policy are untouched, so production retry/dead-letter semantics are unchanged.
+Fix: `SqsUtil.resetSubscriptions()` bumps a per-subscription generation (so the rest of an already received batch is
+discarded), interrupts the handler that is processing a message, waits until it is idle and purges each queue. Handlers
+run on a per-subscription worker thread so the interrupt never hits the polling thread. First attempt (CI failure, all
+tests timed out): stopping the pollers and starting new ones. Interrupting a pending long poll does not cancel it in
+LocalStack, so the abandoned request received the next message and hid it for the visibility timeout (30 s, longer than
+the 20 s awaits). Polling therefore must never be restarted. New prefab-test `SnsTestExecutionListener` (ordered before
+persistence cleanup and `TestSqsSubscriberExecutionListener`, containers mode only) calls the reset before each test;
+registered in `META-INF/spring.factories`. Queues, topic subscriptions and the DLQ redrive policy are untouched, so
+production retry/dead-letter semantics are unchanged.
 
 Tests: `SqsUtilResetSubscriptionsTest`, `SnsTestExecutionListenerTest`. Not run locally: the showcase integration test
 (no Docker daemon in the session); left to CI. Docs: `backlog/docs/configuration.md` (Test isolation). No annotation,

@@ -12,6 +12,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
@@ -77,8 +78,10 @@ public class GetListPlugin extends RestOperationPlugin {
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest).ifPresent(getList -> {
             if (filtersAreValid(manifest)) {
-                builder.addMethod(serviceWriter.getListMethod(manifest));
-                builder.addMethod(serviceWriter.getListByQueryMethod(manifest, getList));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.getListMethod(manifest), manifest.simpleName()));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.getListByQueryMethod(manifest, getList), manifest.simpleName()));
             }
         });
     }
@@ -202,7 +205,8 @@ public class GetListPlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetList.class).stream().findFirst().ifPresent(ignored ->
-                builder.addMethod(serviceWriter.getListMethod(manifest)));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.getListMethod(manifest), manifest.simpleName())));
     }
 
     @Override

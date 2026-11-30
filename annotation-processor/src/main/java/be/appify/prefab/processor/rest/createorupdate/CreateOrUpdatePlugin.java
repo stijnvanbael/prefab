@@ -12,6 +12,7 @@ import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.create.CreateRequestRecordWriter;
 import be.appify.prefab.processor.rest.update.UpdateManifest;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
 import java.util.List;
 import java.util.Optional;
@@ -62,7 +63,8 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     @Override
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).forEach(pair ->
-                builder.addMethod(serviceWriter.createOrUpdateMethod(manifest, pair, context)));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context,
+                        serviceWriter.createOrUpdateMethod(manifest, pair, context), manifest.simpleName())));
     }
 
     @Override

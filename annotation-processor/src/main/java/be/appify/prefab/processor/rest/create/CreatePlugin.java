@@ -11,6 +11,7 @@ import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
@@ -66,10 +67,12 @@ public class CreatePlugin extends RestOperationPlugin {
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.forEach(factory ->
-                builder.addMethod(asyncServiceWriter.createMethod(manifest, factory, context())));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        asyncServiceWriter.createMethod(manifest, factory, context()), manifest.simpleName())));
         if (asyncFactories.isEmpty()) {
             createConstructorOf(manifest).ifPresent(createConstructor ->
-                    builder.addMethod(serviceWriter.createMethod(manifest, createConstructor, context())));
+                    builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                            serviceWriter.createMethod(manifest, createConstructor, context()), manifest.simpleName())));
         }
     }
 
@@ -187,10 +190,14 @@ public class CreatePlugin extends RestOperationPlugin {
         grouped.forEach((pathKey, entries) -> {
             if (isUnionGroup(entries)) {
                 entries.forEach(e -> createConstructorOf(e.getKey()).ifPresent(ctor ->
-                        builder.addMethod(serviceWriter.createMethodForPolymorphicUnion(manifest, e.getKey(), ctor, context()))));
+                        builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                                serviceWriter.createMethodForPolymorphicUnion(manifest, e.getKey(), ctor, context()),
+                                manifest.simpleName()))));
             } else {
                 entries.forEach(e -> createConstructorOf(e.getKey()).ifPresent(ctor ->
-                        builder.addMethod(serviceWriter.createMethodForPolymorphic(manifest, e.getKey(), ctor, context()))));
+                        builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                                serviceWriter.createMethodForPolymorphic(manifest, e.getKey(), ctor, context()),
+                                manifest.simpleName()))));
             }
         });
     }

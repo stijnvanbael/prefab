@@ -13,6 +13,7 @@ import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,7 +55,8 @@ public class UpdatePlugin extends RestOperationPlugin {
     @Override
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).forEach(update ->
-                builder.addMethod(updateServiceWriter.updateMethod(manifest, update, context())));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        updateServiceWriter.updateMethod(manifest, update, context()), manifest.simpleName())));
     }
 
     @Override
@@ -144,7 +146,9 @@ public class UpdatePlugin extends RestOperationPlugin {
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.subtypes().forEach(subtype ->
                 updateMethodsOf(subtype).forEach(update ->
-                        builder.addMethod(updateServiceWriter.updateMethodForPolymorphic(manifest, subtype, update, context()))));
+                        builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                                updateServiceWriter.updateMethodForPolymorphic(manifest, subtype, update, context()),
+                                manifest.simpleName()))));
     }
 
     @Override

@@ -8,6 +8,9 @@ import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
+import io.micrometer.observation.ObservationRegistry;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -45,7 +48,10 @@ class ApplicationWriter {
                 .addAnnotation(ClassName.get(Component.class))
                 .addAnnotation(TRANSACTIONAL);
         type.addField(loggerField(manifest.packageName() + ".application", serviceName));
-        var dependencies = collectDependencies(manifest);
+        var dependencies = new LinkedHashSet<>(collectDependencies(manifest));
+        if (context.configuration().observationsEnabled()) {
+            dependencies.add(ClassName.get(ObservationRegistry.class));
+        }
         dependencies.forEach(dependency -> type.addField(FieldSpec.builder(
                         dependency,
                         nameOf(dependency))
@@ -60,8 +66,10 @@ class ApplicationWriter {
         dependencies.forEach(
                 dependency -> constructor.addStatement("this.$N = $N", nameOf(dependency), nameOf(dependency)));
         type.addMethod(constructor.build());
-        manifest.parent().ifPresent(parent -> type.addMethod(belongsToParentMethod(
-                parent, uncapitalize(manifest.simpleName()) + "Repository")));
+        manifest.parent().ifPresent(parent -> type.addMethod(
+                ObservationCodeWriter.serviceMethod(context,
+                        belongsToParentMethod(parent, uncapitalize(manifest.simpleName()) + "Repository"),
+                        manifest.simpleName())));
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> plugin.writeService(manifest, type));
         fileWriter.writeFile(manifest.packageName(), serviceName, type.build());
@@ -79,7 +87,10 @@ class ApplicationWriter {
         type.addField(loggerField(manifest.packageName() + ".application", serviceName));
         type.addField(FieldSpec.builder(repositoryType, repositoryName, Modifier.PRIVATE, Modifier.FINAL).build());
 
-        var extraDependencies = collectPolymorphicExtraDependencies(manifest);
+        var extraDependencies = new LinkedHashSet<>(collectPolymorphicExtraDependencies(manifest));
+        if (context.configuration().observationsEnabled()) {
+            extraDependencies.add(ClassName.get(ObservationRegistry.class));
+        }
         extraDependencies.forEach(dep -> type.addField(FieldSpec.builder(dep, nameOf(dep), Modifier.PRIVATE, Modifier.FINAL).build()));
 
         var constructor = MethodSpec.constructorBuilder()
@@ -89,7 +100,9 @@ class ApplicationWriter {
         constructor.addStatement("this.$N = $N", repositoryName, repositoryName);
         extraDependencies.forEach(dep -> constructor.addStatement("this.$N = $N", nameOf(dep), nameOf(dep)));
         type.addMethod(constructor.build());
-        manifest.parent().ifPresent(parent -> type.addMethod(belongsToParentMethod(parent, repositoryName)));
+        manifest.parent().ifPresent(parent -> type.addMethod(
+                ObservationCodeWriter.serviceMethod(context, belongsToParentMethod(parent, repositoryName),
+                        manifest.simpleName())));
 
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> plugin.writePolymorphicService(manifest, type));

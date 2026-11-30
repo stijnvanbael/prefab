@@ -6,6 +6,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
 import java.util.Objects;
 import java.util.Optional;
@@ -50,9 +51,11 @@ public class DeletePlugin extends RestOperationPlugin {
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         typeDelete(manifest).ifPresentOrElse(ignored ->
-                        builder.addMethod(serviceWriter.deleteMethod(manifest)),
+                        builder.addMethod(ObservationCodeWriter.serviceMethod(context,
+                                serviceWriter.deleteMethod(manifest), manifest.simpleName())),
                 () -> deleteMethod(manifest, context).ifPresent(method ->
-                        builder.addMethod(serviceWriter.deleteMethod(manifest, method))));
+                        builder.addMethod(ObservationCodeWriter.serviceMethod(context,
+                                serviceWriter.deleteMethod(manifest, method), manifest.simpleName()))));
     }
 
     @Override
@@ -79,7 +82,8 @@ public class DeletePlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(Delete.class).stream().findFirst().ifPresent(ignored ->
-                builder.addMethod(serviceWriter.deleteMethodForPolymorphic(manifest)));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.deleteMethodForPolymorphic(manifest), manifest.simpleName())));
     }
 
     @Override

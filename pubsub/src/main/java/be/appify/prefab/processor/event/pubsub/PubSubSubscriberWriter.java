@@ -196,7 +196,7 @@ class PubSubSubscriberWriter {
         var topicReference = isExpression(topic) ? CodeBlock.of("topic") : CodeBlock.of("$S", topic);
         var eventHandlerConfig = owner.inheritedAnnotationsOfType(EventHandlerConfig.class).stream().findFirst().orElse(null);
         var subscribe = CodeBlock.of("""
-                        pubSub.subscribe(new $T($L, $L, $L, this::on$L)
+                        pubSub.subscribe(new $T($L, $L, $L, $L)
                         .withExecutor($T.newFixedThreadPool($L))$L)""",
                 ParameterizedTypeName.get(ClassName.get(SubscriptionRequest.class),
                         eventType.asTypeName()),
@@ -204,7 +204,9 @@ class PubSubSubscriberWriter {
                 eventType.parameters().isEmpty() ? subscriptionName(owner, eventName, topic)
                         : EventBindings.subscriptionName(owner, eventType, topicReference),
                 EventBindings.typeReference(eventType.asTypeName()),
-                eventName,
+                context.configuration().observationsEnabled()
+                        ? CodeBlock.of("event -> this.on$L(event, $L)", eventName, topicReference)
+                        : CodeBlock.of("this::on$L", eventName),
                 ClassName.get(Executors.class),
                 concurrency.matches("\\$\\{.+}") ? "Integer.parseInt(concurrency)" : concurrency,
                 deadLetterPolicy(eventHandlerConfig));

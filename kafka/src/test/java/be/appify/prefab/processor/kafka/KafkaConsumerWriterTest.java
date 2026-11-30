@@ -55,6 +55,28 @@ class KafkaConsumerWriterTest {
     }
 
     @Test
+    void enabledObservationsUseDeliveredKafkaTopic() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(
+                        sourceOf("kafka/multiple/User.java"),
+                        sourceOf("kafka/multiple/UserEvent.java"),
+                        sourceOf("kafka/multiple/UserExporter.java"));
+
+        assertThat(compilation).succeeded();
+        var source = generatedSourceOf(compilation, "kafka.multiple.infrastructure.kafka.UserExporterKafkaConsumer");
+        assertThat(source).contains("@Header(KafkaHeaders.RECEIVED_TOPIC) String topic");
+        assertThat(source).contains("Observation.createNotStarted(\"prefab.event.consume\", observationRegistry)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"aggregate\", \"UserExporter\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"event.type\", \"kafka.multiple.UserEvent\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"topic\", topic)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"success\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"error\")");
+        assertThat(source).contains("prefabObservation.error(error)");
+    }
+
+    @Test
     void noParentEventType() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())

@@ -1,6 +1,7 @@
 package be.appify.prefab.test.mongodb;
 
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -38,21 +39,20 @@ public class MongoDbTestAutoConfiguration {
     }
 
     /**
-     * Creates and starts a MongoDB test container. The {@link ServiceConnection} annotation allows Spring Boot to
+     * Creates and starts a MongoDB test container, or returns the one that another context of this JVM already started. The {@link ServiceConnection} annotation allows Spring Boot to
      * automatically configure the MongoDB connection details.
      *
      * @return a running MongoDB container
      */
-    @Bean
+    @Bean(destroyMethod = "")
     @ServiceConnection
     @ConditionalOnMissingBean(MongoDBContainer.class)
     MongoDBContainer mongoDBContainer(PropertyResolver propertyResolver) {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "mongodb", "prefab.test.mongodb.container-name");
-        TestContainerNameResolver.removeStaleContainer(containerName, MONGO_IMAGE);
-        return new MongoDBContainer(DockerImageName.parse(MONGO_IMAGE))
+        return SharedTestContainers.getOrStart(containerName, MONGO_IMAGE, () -> new MongoDBContainer(DockerImageName.parse(MONGO_IMAGE))
                 .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName));
+                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
     }
 
     /**

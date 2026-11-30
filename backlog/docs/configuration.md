@@ -169,6 +169,12 @@ Kafka also uses a reusable Docker network with the same default naming pattern s
 | LocalStack (SNS/SQS) | `localstack_<appName>` | ✅ | Configured with `.withReuse(true)` |
 | Pub/Sub Emulator | `pubsub_<appName>_<random suffix>` | ❌ | **Reuse disabled** to prevent state corruption; every Spring context gets its own emulator, which is destroyed with the context |
 
+Reuse across test runs needs `TESTCONTAINERS_REUSE_ENABLE=true` (or `testcontainers.reuse.enable=true` in
+`~/.testcontainers.properties`). Sharing a container between the Spring contexts of **one** test run does not: the
+Postgres, Kafka, Schema Registry, LocalStack and MongoDB containers are registered per container name in the JVM, so
+every cached context gets the container that is already running. Such a shared container is not stopped when one
+context is closed; Testcontainers' resource reaper removes it when the JVM ends (unless reuse is enabled).
+
 ### Configuration Properties
 
 Each container name can be customized via a `prefab.test.*` property. If not set, the default name is used.

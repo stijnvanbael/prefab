@@ -18,9 +18,6 @@ public class JsonFormat implements SerializationFormat {
     public static final String CONTENT_TYPE = "application/json";
 
     private final JsonMapper applicationMapper;
-    private final JsonMapper kafkaWriter = JacksonMapperUtils.enhancedJsonMapper();
-    private final JsonMapper kafkaReader = JacksonMapperUtils.enhancedJsonMapper().rebuild()
-            .addModule(new EventEvolutionModule()).build();
 
     /**
      * Constructs the format with the application's mapper.
@@ -31,9 +28,12 @@ public class JsonFormat implements SerializationFormat {
         this.applicationMapper = applicationMapper;
     }
 
-    /** Constructs the format with Spring Kafka's mapper as application mapper. */
+    /**
+     * Constructs the format with Spring Kafka's mapper as application mapper. Needs Spring Kafka on the classpath, so
+     * use {@link #JsonFormat(JsonMapper)} outside Kafka applications.
+     */
     public JsonFormat() {
-        this(JacksonMapperUtils.enhancedJsonMapper().rebuild().addModule(new EventEvolutionModule()).build());
+        this(KafkaMappers.READER);
     }
 
     @Override
@@ -49,13 +49,13 @@ public class JsonFormat implements SerializationFormat {
     @Override
     public Encoded encode(String topic, Object publication, Wire wire) {
         var value = publication instanceof TypedEvent<?> typed ? typed.value() : publication;
-        var mapper = wire.transport() == Wire.Transport.KAFKA ? kafkaWriter : applicationMapper;
+        var mapper = wire.transport() == Wire.Transport.KAFKA ? KafkaMappers.WRITER : applicationMapper;
         return Encoded.of(mapper.writeValueAsBytes(value));
     }
 
     @Override
     public Payload read(DecodeContext context) {
-        var mapper = context.wire().transport() == Wire.Transport.KAFKA ? kafkaReader : applicationMapper;
+        var mapper = context.wire().transport() == Wire.Transport.KAFKA ? KafkaMappers.READER : applicationMapper;
         return new JsonPayload(mapper, context);
     }
 
@@ -67,6 +67,19 @@ public class JsonFormat implements SerializationFormat {
     @Override
     public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
         return applicationMapper.readValue(bytes, keyType);
+    }
+
+    /**
+     * The mappers of the Kafka wire. Spring Kafka is an optional dependency of {@code prefab-core}, so these live in
+     * a holder class that is only loaded when a Kafka payload is encoded or decoded.
+     */
+    private static final class KafkaMappers {
+        static final JsonMapper WRITER = JacksonMapperUtils.enhancedJsonMapper();
+        static final JsonMapper READER = JacksonMapperUtils.enhancedJsonMapper().rebuild()
+                .addModule(new EventEvolutionModule()).build();
+
+        private KafkaMappers() {
+        }
     }
 
     private record JsonPayload(JsonMapper mapper, DecodeContext context) implements Payload {

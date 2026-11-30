@@ -158,6 +158,7 @@ public class PrefabProcessor extends AbstractProcessor {
         // Validate @Generate annotations eagerly to emit compile errors early
         validateGenerateAnnotationsEagerly(context, environment);
         validateComputedMethods(environment);
+        new OmittedFields(processingEnv).validate(environment);
         validateSecurityAnnotations(environment);
         validateNoTypeLevelCreateOnAggregates(environment);
         var writtenAggregates = writeAggregates(context, aggregates);

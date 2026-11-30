@@ -813,6 +813,62 @@ The `OrderResponse` record then contains a `total` field alongside the regular f
 
 ---
 
+### `@Omit`
+
+**Target:** `FIELD`, `RECORD_COMPONENT`
+**Package:** `be.appify.prefab.core.annotations`
+**Retention:** `RUNTIME`
+
+Keeps a field of an aggregate on the server: it is stored and available to domain logic, but it is never
+part of what Prefab sends to a client. Use it for password hashes, internal scores and embeddings instead of
+a `@ViewOf` view that merely leaves the field out.
+
+The omission is a property of the aggregate, not of REST. Every frontend leaves the field out of its
+responses. For the REST frontend that is the response record, its OpenAPI schema, the generated test clients
+and the response assertions. Persistence and events that declare the field are unchanged. A frontend decides
+what to expose with `ClassManifest.responseFields()`, never with `fields()`.
+
+A client must not be able to read the value indirectly, so these are compile errors on an omitted field:
+
+- `@Filter` or `@Autocomplete` on it (clients could infer the value from the results)
+- `@Id` on it
+- a default `@GetList(sorted = ...)` property that names it
+- a `@ViewOf` view with a component of that name
+
+A request that sorts by an omitted field is answered with `400 Bad Request` by the generated service, for
+every frontend.
+
+A `@Create` or `@Update` parameter with the same name as an omitted field is a compile error as well, so a
+client cannot set the field by accident. A parameter with another name, such as a raw `password` that the
+aggregate hashes, is always allowed. Only fields of an aggregate root or of a subtype of a sealed aggregate
+can be omitted. A component of a value object or an event is a compile error: those records are shared with
+persistence and messaging.
+
+| Attribute   | Type      | Default | Description                                                                                          |
+|-------------|-----------|---------|------------------------------------------------------------------------------------------------------|
+| `writeOnly` | `boolean` | `false` | `true` lets clients supply the field in `@Create`/`@Update` parameters of the same name; it is still never returned |
+
+```java
+@Aggregate
+@GetById
+public record User(
+        @Id Reference<User> id,
+        @Version long version,
+        String email,
+        @Omit String passwordHash
+) {
+    @Create
+    public User(String email, String password) {
+        this(Reference.create(), 0L, email, PasswordHasher.hash(password));
+    }
+}
+```
+
+`UserResponse` contains `email` but not `passwordHash`. Principal-dependent visibility is a separate topic
+(TASK-322).
+
+---
+
 ### `@Parent`
 
 **Target:** `FIELD`, `METHOD`
@@ -1706,6 +1762,7 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | `@Download`           | Field                     | SOURCE    | HTTP binary download endpoint                                                                                                                                                                                                                                         |
 | `@Streaming`          | Method                    | SOURCE    | SSE streaming endpoint                                                                                                                                                                                                                                                |
 | `@Computed`           | Method                    | RUNTIME   | Synthetic read-only field in REST responses                                                                                                                                                                                                                           |
+| `@Omit`               | Field, Record component   | RUNTIME   | Keeps a field out of every generated response (still stored)                                                                                                                                                                                                          |
 | `@Parent`             | Field, Method             | SOURCE    | Parent aggregate reference for nested paths                                                                                                                                                                                                                           |
 | `@Security`           | (attribute only)          | SOURCE    | Security settings for REST endpoints                                                                                                                                                                                                                                  |
 | `@Event`              | Type                      | CLASS     | Domain event for a messaging topic                                                                                                                                                                                                                                    |

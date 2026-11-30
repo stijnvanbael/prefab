@@ -226,6 +226,29 @@ public class ClassManifest {
         return fields;
     }
 
+    /**
+     * The fields a frontend may expose to a client: all fields except those omitted with
+     * {@link be.appify.prefab.core.annotations.Omit}.
+     *
+     * <p>Every frontend builds its representation of an aggregate from this list instead of {@link #fields()}, so a
+     * field that must never leave the server is left out of REST responses and of any other frontend alike.
+     * Persistence, events and domain logic keep using {@link #fields()}.</p>
+     *
+     * @return the fields that may be part of responses, in declaration order
+     */
+    public List<VariableManifest> responseFields() {
+        return fields.stream().filter(field -> !field.omittedFromResponses()).toList();
+    }
+
+    /**
+     * The names of the fields that are omitted from responses.
+     *
+     * @return the names of the omitted fields, in declaration order
+     */
+    public List<String> omittedFieldNames() {
+        return fields.stream().filter(VariableManifest::omittedFromResponses).map(VariableManifest::name).toList();
+    }
+
     public TypeManifest type() {
         return type;
     }

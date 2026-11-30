@@ -83,8 +83,8 @@ For each `@Create` constructor and `@Update` method, one request record is gener
 
 One response record:
 
-- `OrderResponse` — all fields of the aggregate, including `@Transient` fields, with `Reference<T>` serialized as
-  `String`
+- `OrderResponse` — all fields of the aggregate, including `@Transient` fields but without fields annotated with
+  [`@Omit`](annotation-reference.md#omit), with `Reference<T>` serialized as `String`
 
 Nested value objects (inner records) are also represented as nested response records.
 

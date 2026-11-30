@@ -145,7 +145,7 @@ class HttpWriter {
                             .addMember("description", "$S", d.value())
                             .build()));
         }
-        var recordParams = Stream.concat(manifest.fields().stream()
+        var recordParams = Stream.concat(manifest.responseFields().stream()
                                 .map(field -> {
                                     var paramBuilder = ParameterSpec.builder(
                                             field.type().asTypeName(),
@@ -260,7 +260,7 @@ class HttpWriter {
                         subtypeResponseClassName,
                         responseAccessors(subtype, "subtype"))
                 .build();
-        var recordParams = Stream.concat(subtype.fields().stream()
+        var recordParams = Stream.concat(subtype.responseFields().stream()
                         .map(field -> ParameterSpec.builder(field.type().asTypeName(), field.name()).build()),
                 computedParameters(subtype).stream()).toList();
         var builder = TypeSpec.recordBuilder(subtypeResponseName)
@@ -306,7 +306,7 @@ class HttpWriter {
 
     private String responseAccessors(ClassManifest manifest, String variableName) {
         return Stream.concat(
-                        manifest.fields().stream().map(VariableManifest::name),
+                        manifest.responseFields().stream().map(VariableManifest::name),
                         manifest.methodsWith(Computed.class).stream()
                                 .map(method -> method.getSimpleName().toString()))
                 .map(accessor -> "%s.%s()".formatted(variableName, accessor))

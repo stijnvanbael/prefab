@@ -39,3 +39,9 @@ Not to be confused with TASK-401's candidate "Prefab MCP server", which helps ag
 - [ ] #4 The showcase exposes at least two aggregates over MCP, covered by tests with an MCP client
 - [ ] #5 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from TASK-042: build tool output schemas from `ClassManifest.responseFields()` so `@Omit` fields never appear in MCP results. See decision-015.
+<!-- SECTION:NOTES:END -->

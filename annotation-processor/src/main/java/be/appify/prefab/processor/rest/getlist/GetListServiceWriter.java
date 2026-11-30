@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.getlist;
 import be.appify.prefab.core.annotations.rest.Filter;
 import be.appify.prefab.core.annotations.rest.GetList;
 import be.appify.prefab.core.annotations.rest.SortOrder;
+import be.appify.prefab.core.service.SortRestrictions;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.ClassManifest;
@@ -17,6 +18,7 @@ import com.palantir.javapoet.TypeName;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
@@ -46,6 +48,7 @@ class GetListServiceWriter {
                 method.addParameter(filterParamType(filter), filter.parameterName()));
         TypeName typeName = manifest.type().asTypeName();
         method.returns(ParameterizedTypeName.get(ClassName.get(Page.class), typeName));
+        rejectSortByOmittedFields(method, manifest.omittedFieldNames());
         var tenantField = manifest.tenantIdField();
         if (!filterProperties.isEmpty()) {
             if (tenantField.isEmpty()) {
@@ -291,6 +294,17 @@ class GetListServiceWriter {
         return method.build();
     }
 
+    /**
+     * The order of a result reveals the values it is ordered by, so a client must not be able to sort by a field that
+     * is omitted from responses. The guard sits in the service, so it holds for every frontend.
+     */
+    private static void rejectSortByOmittedFields(MethodSpec.Builder method, List<String> omittedFieldNames) {
+        if (!omittedFieldNames.isEmpty()) {
+            method.addStatement("$T.rejectSortBy(pageable, $T.of($L))", SortRestrictions.class, Set.class,
+                    omittedFieldNames.stream().map(name -> CodeBlock.of("$S", name)).collect(CodeBlock.joining(", ")));
+        }
+    }
+
     private static CodeBlock defaultSort(GetList getList) {
         if (getList.sorted().length == 0) {
             return CodeBlock.of("$T.unsorted()", Sort.class);
@@ -427,6 +441,10 @@ class GetListServiceWriter {
         manifest.parent().ifPresent(parent ->
                 method.addParameter(String.class, uncapitalize(parent.name()) + "Id"));
         method.addParameter(Pageable.class, "pageable");
+        rejectSortByOmittedFields(method, manifest.subtypes().stream()
+                .flatMap(subtype -> subtype.omittedFieldNames().stream())
+                .distinct()
+                .toList());
         method.addStatement("log.debug($S)", "Getting " + manifest.plural());
         manifest.parent().ifPresentOrElse(
                 parent -> method.addStatement("return $N.findBy$N($NId, pageable)",

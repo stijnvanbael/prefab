@@ -32,3 +32,9 @@ Subscriptions from `@Streaming` are optional and decided in the analysis.
 - [ ] #4 A GraphQL test client is generated, and the showcase exposes at least two aggregates over GraphQL with integration tests
 - [ ] #5 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from TASK-042: build the GraphQL types from `ClassManifest.responseFields()` and sort through the service, which rejects sorting by `@Omit` fields. See decision-015.
+<!-- SECTION:NOTES:END -->

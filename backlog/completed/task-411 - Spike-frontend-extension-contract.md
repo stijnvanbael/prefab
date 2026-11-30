@@ -114,7 +114,7 @@ only work per aggregate and per plugin class.
 - `annotation-reference.md` no longer points app developers at the abandoned `endpoints` attribute. No public
   behaviour changed, so no cheat sheet, recipe or benchmark update is needed.
 
-Input from TASK-042 (decision-015, response field omission), recorded before the ADR and absorbed by it:
+Input from TASK-042 (decision-018, response field omission), recorded before the ADR and absorbed by it:
 
 - **Response model**: a frontend builds its output from `ClassManifest.responseFields()`, never `fields()`; `@Omit`
   fields are excluded. The check lives in the manifest, so it holds for every frontend.

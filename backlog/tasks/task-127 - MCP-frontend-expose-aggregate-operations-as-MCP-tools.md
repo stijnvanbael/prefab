@@ -57,5 +57,5 @@ a starting point.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Note from TASK-042: build tool output schemas from `ClassManifest.responseFields()` so `@Omit` fields never appear in MCP results. See decision-015.
+Note from TASK-042: build tool output schemas from `ClassManifest.responseFields()` so `@Omit` fields never appear in MCP results. See decision-018.
 <!-- SECTION:NOTES:END -->

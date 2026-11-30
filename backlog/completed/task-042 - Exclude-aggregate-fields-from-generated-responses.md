@@ -51,7 +51,7 @@ Design (TASK-411 in mind: the rule must not be a REST-only feature):
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Decision recorded in decision-015. Summary of what was built:
+Decision recorded in decision-018. Summary of what was built:
 
 - `@Omit` (core, `RUNTIME`, `writeOnly` attribute) on aggregate fields and polymorphic subtype fields.
 - Frontend-neutral contract for TASK-411: `VariableManifest.omittedFromResponses()`/`writeOnly()` and
@@ -68,8 +68,8 @@ Decision recorded in decision-015. Summary of what was built:
   has omitted fields, so existing generated code is unchanged.
 - Findings: a client-chosen sort leaked ordering of omitted fields; a name-matching request parameter would have let
   clients set the field (the create request is built from constructor parameters). Both are covered.
-- Out of scope, follow-up TASK-423: omission inside value objects. `@Streaming` sources are hand-written and are not
-  covered; a hand-written controller returning the aggregate bypasses `@Omit` (documented in decision-015).
+- Out of scope, follow-up TASK-434: omission inside value objects. `@Streaming` sources are hand-written and are not
+  covered; a hand-written controller returning the aggregate bypasses `@Omit` (documented in decision-018).
 - Docs: annotation reference (`@Omit`), cheat sheet (intent row, do-not row, package list), recipe
   `omit-response-fields.md` (+ index, `benchmark/contexts/recipes` copy list), generated-artefacts 6.4, benchmark task
   `rest-omit-field` (`benchmark/run.sh validate` passes). The per-project agent context does not list fields, so

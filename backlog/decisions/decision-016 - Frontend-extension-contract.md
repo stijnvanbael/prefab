@@ -48,7 +48,7 @@ immutable, sealed model (`AggregateOperations.of(manifest)` in the prototype). E
 | Kind | create, async create, update (command name), async update, delete, get by id, list, download (field), stream (push or pull), autocomplete (field), view query, view command |
 | Service binding | service method name and its parameters by role: `ID`, `PARENT_ID`, `KEY` (today's path variables), `REQUEST`, `QUERY`, `PAGE`, `FILTER` |
 | Input | the generated request record or `<Aggregate>Query`, with field types, constraints, `@Doc` and `@Example` |
-| Result | id, aggregate (`Optional` = not found), view, page, binary, stream of events, autocomplete page, accepted (async), none; with the result fields: `ClassManifest.responseFields()` (never `fields()`, so `@Omit` fields never reach a frontend, decision-015 on response field omission) and `@Computed` values, with `@Doc` / `@Example` |
+| Result | id, aggregate (`Optional` = not found), view, page, binary, stream of events, autocomplete page, accepted (async), none; with the result fields: `ClassManifest.responseFields()` (never `fields()`, so `@Omit` fields never reach a frontend, decision-018 on response field omission) and `@Computed` values, with `@Doc` / `@Example` |
 | Access | `Access` from `@Security` (secured, authority, role) |
 | Exposure | resolved `PUBLIC` / `INTERNAL`, and the frontends declared on the operation and on the aggregate |
 | Documentation | aggregate `@Doc`, a default description per kind, an operation description once TASK-431 allows one |

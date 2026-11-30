@@ -34,7 +34,7 @@ model chosen in TASK-414.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Note from TASK-042: render screens from `ClassManifest.responseFields()`; `@Omit` fields must never appear in a screen, and are also rejected as filter, autocomplete and view fields. See decision-015.
+Note from TASK-042: render screens from `ClassManifest.responseFields()`; `@Omit` fields must never appear in a screen, and are also rejected as filter, autocomplete and view fields. See decision-018.
 
 Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md): generate the thin aggregate/view screen adapter from TASK-430 and render through shared list/detail templates; do not generate HTML per aggregate or call REST controllers. Use the frontend-owned result model from `responseFields()`. List state stays in URL query parameters. For child aggregates, retain the parent path and call the parent-scoped service operation; show child links from the parent's detail screen. Download and reference links are generated from operation metadata. Empty, not-found and error pages remain server rendered and work without JavaScript.
 <!-- SECTION:NOTES:END -->

@@ -49,5 +49,5 @@ subscribe to the transport-neutral stream of TASK-428.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Note from TASK-042: build the GraphQL types from `ClassManifest.responseFields()` and sort through the service, which rejects sorting by `@Omit` fields. See decision-015.
+Note from TASK-042: build the GraphQL types from `ClassManifest.responseFields()` and sort through the service, which rejects sorting by `@Omit` fields. See decision-018.
 <!-- SECTION:NOTES:END -->

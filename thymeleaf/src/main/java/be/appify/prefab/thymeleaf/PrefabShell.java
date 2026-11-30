@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * What the shared layout shows around a page: the application title, the navigation, the breadcrumbs and the current
@@ -15,6 +16,18 @@ public class PrefabShell {
     private final PrefabThymeleafProperties properties;
     private final Navigation navigation;
     private final Breadcrumbs breadcrumbs;
+    private final PrefabThemes theme;
+
+    /**
+     * Creates the shell with the built-in theme.
+     *
+     * @param properties  the configured title and home path
+     * @param navigation  the links of the main navigation
+     * @param breadcrumbs builds the trail of a page
+     */
+    public PrefabShell(PrefabThymeleafProperties properties, Navigation navigation, Breadcrumbs breadcrumbs) {
+        this(properties, navigation, breadcrumbs, PrefabThemes.builtIn());
+    }
 
     /**
      * Creates the shell.
@@ -22,11 +35,18 @@ public class PrefabShell {
      * @param properties  the configured title and home path
      * @param navigation  the links of the main navigation
      * @param breadcrumbs builds the trail of a page
+     * @param theme       the selected theme, which supplies the stylesheets
      */
-    public PrefabShell(PrefabThymeleafProperties properties, Navigation navigation, Breadcrumbs breadcrumbs) {
+    public PrefabShell(
+            PrefabThymeleafProperties properties,
+            Navigation navigation,
+            Breadcrumbs breadcrumbs,
+            PrefabThemes theme
+    ) {
         this.properties = properties;
         this.navigation = navigation;
         this.breadcrumbs = breadcrumbs;
+        this.theme = theme;
     }
 
     /**
@@ -70,6 +90,15 @@ public class PrefabShell {
          */
         public String homePath() {
             return properties.homePath();
+        }
+
+        /**
+         * The stylesheets of the page: those of the selected theme, then the application's own.
+         *
+         * @return the paths, without context path, in the order they are linked
+         */
+        public List<String> stylesheets() {
+            return Stream.concat(theme.stylesheets().stream(), properties.stylesheets().stream()).toList();
         }
 
         /**

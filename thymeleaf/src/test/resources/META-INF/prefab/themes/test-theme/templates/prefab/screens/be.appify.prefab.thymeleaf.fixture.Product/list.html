@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${screen.title()}">Items</title></head>
+<body><main id="main"><h1 class="themed-list">Themed list</h1></main></body>
+</html>

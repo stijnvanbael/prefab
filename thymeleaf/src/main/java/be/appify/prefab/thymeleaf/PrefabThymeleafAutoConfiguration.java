@@ -1,6 +1,7 @@
 package be.appify.prefab.thymeleaf;
 
 import jakarta.validation.Validator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,12 +20,13 @@ import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver;
 import org.thymeleaf.templatemode.TemplateMode;
 
 /**
- * Configures the Thymeleaf frontend: the template resolvers, the screen view names, the child section registry that the
+ * Configures the Thymeleaf frontend: the template resolvers, the theme, the screen view names, the child section registry that the
  * generated screen controllers use and the shell around the screens: navigation, breadcrumbs and the landing page.
  *
  * <p>Templates are resolved explicitly, not by classpath order: an application's {@code templates/prefab/**} comes
- * first and Prefab's shared templates under {@code META-INF/prefab/thymeleaf/templates/prefab/**} follow. Only logical
- * names under {@code prefab/} are claimed, so the application's own templates are unaffected.
+ * first, the selected theme's {@code META-INF/prefab/themes/<id>/templates/prefab/**} second and Prefab's shared
+ * templates under {@code META-INF/prefab/thymeleaf/templates/prefab/**} last. Only logical names under {@code prefab/}
+ * are claimed, so the application's own templates are unaffected.
  */
 @AutoConfiguration
 @ConditionalOnClass({SpringTemplateEngine.class, DispatcherServlet.class})
@@ -32,6 +34,7 @@ import org.thymeleaf.templatemode.TemplateMode;
 @EnableConfigurationProperties(PrefabThymeleafProperties.class)
 public class PrefabThymeleafAutoConfiguration {
     static final int APPLICATION_ORDER = 10;
+    static final int THEME_ORDER = 15;
     static final int DEFAULTS_ORDER = 20;
     private static final Set<String> PREFAB_TEMPLATES = Set.of("prefab/*");
 
@@ -44,6 +47,42 @@ public class PrefabThymeleafAutoConfiguration {
     @Bean
     SpringResourceTemplateResolver prefabApplicationTemplateResolver(ApplicationContext context) {
         return resolver(context, ScreenTemplateLocations.APPLICATION, APPLICATION_ORDER);
+    }
+
+    /**
+     * The selected theme; fails the startup when the theme is unknown or two jars define the same id.
+     *
+     * @param context    the application context that scans the classpath
+     * @param properties the configured theme id
+     * @return the theme
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    PrefabThemes prefabThemes(ApplicationContext context, PrefabThymeleafProperties properties) {
+        return PrefabThemes.select(context, properties.theme());
+    }
+
+    /**
+     * Serves the static files of the theme.
+     *
+     * @param theme the selected theme
+     * @return the resource handler configuration
+     */
+    @Bean
+    PrefabThemeResources prefabThemeResources(PrefabThemes theme) {
+        return new PrefabThemeResources(theme);
+    }
+
+    /**
+     * The resolver for the templates of the selected theme, which replace Prefab's but not the application's.
+     *
+     * @param context the application context that loads the templates
+     * @param theme   the selected theme
+     * @return the resolver
+     */
+    @Bean
+    SpringResourceTemplateResolver prefabThemeTemplateResolver(ApplicationContext context, PrefabThemes theme) {
+        return resolver(context, theme.templateLocation(), THEME_ORDER);
     }
 
     /**
@@ -61,12 +100,13 @@ public class PrefabThymeleafAutoConfiguration {
      * Resolves which template renders a screen.
      *
      * @param resources the loader of the application's resources
+     * @param theme     the selected theme, whose templates can replace one screen of a type
      * @return the resolver
      */
     @Bean
     @ConditionalOnMissingBean
-    ScreenViews screenViews(ResourceLoader resources) {
-        return new ScreenViews(resources);
+    ScreenViews screenViews(ResourceLoader resources, PrefabThemes theme) {
+        return new ScreenViews(resources, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
     }
 
     /**
@@ -157,12 +197,18 @@ public class PrefabThymeleafAutoConfiguration {
      * @param properties  the configured title and home path
      * @param navigation  the navigation links
      * @param breadcrumbs the breadcrumb builder
+     * @param theme       the selected theme
      * @return the shell
      */
     @Bean
     @ConditionalOnMissingBean
-    PrefabShell prefabShell(PrefabThymeleafProperties properties, Navigation navigation, Breadcrumbs breadcrumbs) {
-        return new PrefabShell(properties, navigation, breadcrumbs);
+    PrefabShell prefabShell(
+            PrefabThymeleafProperties properties,
+            Navigation navigation,
+            Breadcrumbs breadcrumbs,
+            PrefabThemes theme
+    ) {
+        return new PrefabShell(properties, navigation, breadcrumbs, theme);
     }
 
     /**

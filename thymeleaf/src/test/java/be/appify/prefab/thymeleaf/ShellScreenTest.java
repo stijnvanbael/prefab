@@ -104,7 +104,7 @@ class ShellScreenTest {
 
     @Test
     void usesTheConfiguredTitleHomePathGroupsAndOrder() throws Exception {
-        var configured = new ScreenFixture(new PrefabThymeleafProperties("Shop floor", "/ui", true,
+        var configured = new ScreenFixture(new PrefabThymeleafProperties("Shop floor", "/ui", "default", List.of(), true,
                 new PrefabThymeleafProperties.Navigation(List.of("Catalog"), Map.of(
                         "products", new PrefabThymeleafProperties.Item("Catalog", 1, null, false),
                         "categories", new PrefabThymeleafProperties.Item("Catalog", 2, null, false),

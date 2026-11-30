@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The message of the previous operation. Where the default relies on a border, this theme also spells it out. -->
+<div class="prefab-flash" role="status" th:fragment="flash" th:if="${flash != null}">
+    <p><span class="prefab-notice-label">Notice:</span> <span th:text="${flash.text()}">Saved.</span></p>
+</div>
+</body>
+</html>

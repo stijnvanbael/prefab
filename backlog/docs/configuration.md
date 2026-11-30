@@ -16,6 +16,8 @@
 | `prefab.dlt.retries.backoff-multiplier` | `1.5`   | Default exponential backoff multiplier                         |
 | `prefab.thymeleaf.title`                | `Application` | Thymeleaf frontend: the name in the header, a link to the landing page |
 | `prefab.thymeleaf.home-path`            | `/ui`   | Thymeleaf frontend: the landing page and the first breadcrumb  |
+| `prefab.thymeleaf.theme`                | `default` | Thymeleaf frontend: id of the theme; unknown or duplicate ids fail the startup ([themes](feature-guides.md#themes)) |
+| `prefab.thymeleaf.stylesheets`          | —       | Thymeleaf frontend: paths of the application's own stylesheets (`/css/brand.css`), linked after the theme's |
 | `prefab.thymeleaf.landing`              | `true`  | Thymeleaf frontend: serve the landing page; `false` to map an own page at `home-path` |
 | `prefab.thymeleaf.navigation.groups`    | —       | Thymeleaf frontend: headings of the navigation in order; others follow alphabetically |
 | `prefab.thymeleaf.navigation.items.<key>.{group,order,label,hidden}` | — | Thymeleaf frontend: group, position (default 100), link text or visibility of one entry; `<key>` is the last segment of its path (`products`) or the key of a `NavigationEntry` |

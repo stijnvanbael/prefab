@@ -1,0 +1,6 @@
+/* Additions of the high-contrast theme on top of Prefab's components. It uses tokens only, like components.css. */
+a { text-decoration-thickness: 0.125rem; text-underline-offset: 0.2em; }
+.prefab-nav a { text-decoration: underline; }
+.prefab-nav a[aria-current="page"] { outline: var(--prefab-border-width) solid var(--prefab-color-fg); }
+.prefab-brand::before { content: url("images/mark.svg") / ""; margin-right: var(--prefab-gap-small); }
+.prefab-notice-label { font-weight: var(--prefab-font-weight-strong); }

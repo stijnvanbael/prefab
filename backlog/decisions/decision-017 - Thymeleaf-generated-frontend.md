@@ -171,3 +171,24 @@ URLs are checked; serving those resources over HTTP belongs to TASK-418.
 - Breadcrumbs are derived from the request path and the registered routes, so a child's trail follows its `@Parent` path
   without extra generated code.
 
+## Implementation notes (TASK-418)
+
+- Tokens and component styles are static files, `META-INF/prefab/thymeleaf/static/{tokens,components}.css`, not an inline
+  fragment: the old `prefab/fragments/shell-style` is replaced by `prefab/fragments/styles`, which links the stylesheets
+  (a Content-Security-Policy can forbid inline styles). Token names are `--prefab-color-*`, `--prefab-font-*`,
+  `--prefab-gap*`, `--prefab-radius`, `--prefab-border-width`, `--prefab-target-size` and `--prefab-focus-*`.
+- A theme is discovered by its `META-INF/prefab/themes/<id>/theme.properties` (`name`, `description`, `stylesheets`). The
+  built-in `default` theme has a descriptor too, so a second jar that defines `default` fails like any duplicate. An unknown,
+  malformed or duplicate id fails startup naming the id (`PrefabThemes`).
+- The resolver order is application (10), selected theme (15), Prefab (20). A type-specific screen page
+  (`prefab/screens/{type}/{kind}`) may come from the application or the selected theme.
+- Static files are served at `/prefab/theme/**` by `PrefabThemeResources` from three fixed locations in order: the
+  application's `static/prefab/theme/`, the theme's `static/` and Prefab's `static/`. Only the selected theme is exposed.
+- `prefab.thymeleaf.stylesheets` lists the application's own stylesheets, linked last, so brand colors need no copy of the
+  tokens.
+- `ThemeAccessibilityTest` checks the default theme: contrast of every token pair in both schemes (text 4.5:1, borders and
+  focus 3:1), a visible `:focus-visible` outline, no literal color in templates or components, and a label for every input of
+  the forms and filters. The checker (`ThemeAccessibility`) ships in the module's test-jar, which the example theme
+  `examples/theme-high-contrast` uses with a 7:1 minimum. Automated checks do not replace a manual review of focus order,
+  zoom and screen readers.
+

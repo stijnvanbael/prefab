@@ -1,0 +1,64 @@
+/*
+ * Design tokens of the default Prefab theme. Every color, font, spacing, radius and focus style of components.css
+ * comes from one of these custom properties, so a theme (or an application) changes the look by redefining tokens.
+ *
+ * Light and dark values follow the user's preference (prefers-color-scheme). A token set keeps these contrast ratios
+ * (WCAG 2.2 AA), which ThemeAccessibilityTest checks:
+ *   text and *-contrast pairs   at least 4.5:1   fg, muted, accent, danger on bg, surface and highlight
+ *   borders and focus           at least 3:1     border and focus on bg and surface
+ */
+:root {
+    color-scheme: light dark;
+
+    /* Colors: surfaces and text */
+    --prefab-color-bg: #ffffff;              /* page background */
+    --prefab-color-fg: #1b1f24;              /* body text */
+    --prefab-color-muted: #4b535c;           /* secondary text */
+    --prefab-color-surface: #f3f5f8;         /* header, panels, table header */
+    --prefab-color-highlight: #dde3ea;       /* hovered or current navigation link */
+    --prefab-color-divider: #d0d7de;         /* decorative lines that carry no information */
+    --prefab-color-border: #6a737d;          /* borders of inputs and buttons (needs 3:1) */
+
+    /* Colors: interaction */
+    --prefab-color-accent: #0b5cad;          /* links and primary buttons */
+    --prefab-color-accent-contrast: #ffffff; /* text on an accent background */
+    --prefab-color-focus: #0b5cad;           /* focus outline (needs 3:1) */
+    --prefab-color-danger: #b42318;          /* errors and destructive actions */
+    --prefab-color-danger-contrast: #ffffff; /* text on a danger background */
+
+    /* Typography */
+    --prefab-font-family: system-ui, sans-serif;
+    --prefab-font-size: 1rem;
+    --prefab-font-size-small: 0.875rem;
+    --prefab-line-height: 1.5;
+    --prefab-font-weight-strong: 700;
+
+    /* Spacing and shape */
+    --prefab-gap: 1rem;                      /* the basic distance between blocks */
+    --prefab-gap-small: 0.5rem;
+    --prefab-radius: 0.375rem;
+    --prefab-border-width: 1px;
+    --prefab-content-width: 80rem;
+    --prefab-target-size: 2.5rem;            /* minimum height of buttons and inputs (WCAG 2.2: 24px at least) */
+
+    /* Focus */
+    --prefab-focus-width: 3px;
+    --prefab-focus-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --prefab-color-bg: #14181d;
+        --prefab-color-fg: #e6e9ed;
+        --prefab-color-muted: #a7b0ba;
+        --prefab-color-surface: #1d232a;
+        --prefab-color-highlight: #2e3742;
+        --prefab-color-divider: #38414b;
+        --prefab-color-border: #8b949e;
+        --prefab-color-accent: #6cb2ff;
+        --prefab-color-accent-contrast: #0a1f33;
+        --prefab-color-focus: #6cb2ff;
+        --prefab-color-danger: #ff8f85;
+        --prefab-color-danger-contrast: #2b0905;
+    }
+}

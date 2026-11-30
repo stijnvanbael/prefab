@@ -1,0 +1,12 @@
+/* The brand colors of the library. They replace the accent tokens of Prefab's theme; everything else stays. */
+:root {
+    --prefab-color-accent: #7a1f5c;
+    --prefab-color-focus: #7a1f5c;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --prefab-color-accent: #e8a6d0;
+        --prefab-color-focus: #e8a6d0;
+    }
+}

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!-- The stylesheets of the selected theme, in order: its tokens, the component styles, then the extra stylesheets of
+         its descriptor. Served from /prefab/theme/**; an application replaces any of them with a file of the same name
+         under static/prefab/theme/. Nothing is inlined, so a Content-Security-Policy can forbid inline styles. -->
+    <th:block th:fragment="styles">
+        <link rel="stylesheet" th:each="stylesheet : ${#prefab.stylesheets()}" th:href="@{${stylesheet}}">
+    </th:block>
+</head>
+<body></body>
+</html>

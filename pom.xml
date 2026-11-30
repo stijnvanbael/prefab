@@ -36,6 +36,7 @@
         <module>examples/showcase-pubsub</module>
         <module>examples/showcase-inmemory</module>
         <module>examples/showcase-sns-sqs</module>
+        <module>examples/theme-high-contrast</module>
         <module>kafka</module>
         <module>pubsub</module>
         <module>sns-sqs</module>

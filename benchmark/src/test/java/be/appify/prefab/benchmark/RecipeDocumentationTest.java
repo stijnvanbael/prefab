@@ -18,6 +18,7 @@ class RecipeDocumentationTest {
             PATHS.repository().resolve("examples/showcase-inmemory/src/test/java"),
             PATHS.repository().resolve("annotation-processor/src/test/java"),
             PATHS.repository().resolve("thymeleaf/src/test/java"),
+            PATHS.repository().resolve("examples/theme-high-contrast/src/test/java"),
             PATHS.repository().resolve("annotation-processor/src/test/resources/tenant/project/source"));
 
     @Test

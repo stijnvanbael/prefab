@@ -277,6 +277,40 @@ class InProcessPrefabStreamsTest {
     }
 
     @Test
+    void slowPunctuationSkipsIntervalsThatElapsedDuringTheCallback() {
+        var clock = new AdjustableClock(Instant.parse("2030-01-01T00:00:00Z"));
+        var engine = testEngine(new InMemoryStreamSource(), new InMemoryStreamSink(),
+                new InMemoryStreamStateRepository(),
+                new InMemoryTopologyTestHarness.InMemoryTopicResolver("punctuation-group"), clock);
+        var executions = new AtomicInteger();
+        engine.from(Word.class).process(new StreamProcessor<String, Word, String, Word>() {
+            @Override
+            public void process(StreamRecord<String, Word> record) {
+            }
+
+            @Override
+            public void initContext(StreamProcessorContext<String, Word> context) {
+                context.schedule(Duration.ofSeconds(1), now -> {
+                    if (executions.incrementAndGet() == 1) {
+                        clock.advance(Duration.ofSeconds(5));
+                    }
+                });
+            }
+        }).to("timer-output");
+
+        try (var topology = engine.start()) {
+            clock.advance(Duration.ofSeconds(1));
+            topology.runScheduledTasks();
+            topology.runScheduledTasks();
+            assertThat(executions).hasValue(1);
+
+            clock.advance(Duration.ofSeconds(1));
+            topology.runScheduledTasks();
+            assertThat(executions).hasValue(2);
+        }
+    }
+
+    @Test
     void scheduledOccurrencesRebalanceAfterJoiningAndLeavingMembers() {
         var now = Instant.parse("2030-01-01T00:00:00Z");
         var clock = new AdjustableClock(now);

@@ -7,6 +7,9 @@ import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.streams.PrefabStreams;
+import be.appify.prefab.streams.StreamProcessor;
+import be.appify.prefab.streams.StreamProcessorContext;
+import be.appify.prefab.streams.StreamRecord;
 import be.appify.prefab.streams.StreamDefinition;
 import be.appify.prefab.streams.engine.InMemoryStreamStateRepository;
 import be.appify.prefab.streams.engine.InProcessPrefabStreams;
@@ -14,6 +17,10 @@ import be.appify.prefab.test.inmemory.messaging.InMemoryEventBus;
 import be.appify.prefab.test.inmemory.messaging.InMemoryMessagingAutoConfiguration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.time.Duration;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
@@ -112,6 +119,26 @@ public class InMemoryStreamsAutoConfigurationTest {
             return streams.<String, Changed<Order>>from(ORDER_CHANGES)
                     .<Echoed<Order>>map(changed -> new Echoed<>(changed.id(), changed.payload()))
                     .to(ECHOED_ORDER_CHANGES);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class ScheduledTopology {
+        @Bean
+        StreamDefinition scheduledOrders(PrefabStreams streams) {
+            return streams.<String, Order>from(Order.class)
+                    .process(new StreamProcessor<String, Order, String, BigOrder>() {
+                        @Override
+                        public void process(StreamRecord<String, Order> record) {
+                        }
+
+                        @Override
+                        public void initContext(StreamProcessorContext<String, BigOrder> context) {
+                            context.schedule(Duration.ofMillis(500), now -> context.forward(
+                                    new StreamRecord<>("timer", new BigOrder("timer", 1), now, Map.of())));
+                        }
+                    })
+                    .to(BigOrder.class);
         }
     }
 
@@ -219,6 +246,19 @@ public class InMemoryStreamsAutoConfigurationTest {
         var repository = new InMemoryStreamStateRepository();
         runner.withBean(InMemoryStreamStateRepository.class, () -> repository).run(context ->
                 assertThat(context.getBean(InMemoryStreamStateRepository.class)).isSameAs(repository));
+    }
+
+    @Test
+    void scheduledOutputContinuesAfterInMemoryStateReset() {
+        runner.withUserConfiguration(ScheduledTopology.class).run(context -> {
+            var outputs = new LinkedBlockingQueue<Object>();
+            context.getBean(InMemoryEventBus.class).subscribe("streams-test.big-orders", "test",
+                    message -> outputs.add(be.appify.prefab.core.domain.TypedEvent.payload(message.decode())));
+
+            assertThat(outputs.poll(5, TimeUnit.SECONDS)).isEqualTo(new BigOrder("timer", 1));
+            context.getBean(StreamStateReset.class).reset();
+            assertThat(outputs.poll(5, TimeUnit.SECONDS)).isEqualTo(new BigOrder("timer", 1));
+        });
     }
 
     private static void publish(AssertableApplicationContext context, Object event) {

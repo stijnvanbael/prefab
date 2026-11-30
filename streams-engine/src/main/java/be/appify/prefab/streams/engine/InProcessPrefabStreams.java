@@ -761,8 +761,10 @@ public final class InProcessPrefabStreams implements PrefabStreams {
                             executeStages(continuation, message, transaction);
                         }
                     }
+                    var completedAt = clock.instant();
                     transaction.completeScheduledTask(
-                            active.lease, nextDue(active.lease.dueTime(), active.lease.interval(), now), now);
+                            active.lease, nextDue(active.lease.dueTime(), active.lease.interval(), completedAt),
+                            completedAt);
                     transaction.commit();
                     relayOutbox();
                     return;

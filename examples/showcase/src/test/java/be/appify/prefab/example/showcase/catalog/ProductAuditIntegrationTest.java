@@ -3,7 +3,6 @@ package be.appify.prefab.example.showcase.catalog;
 import be.appify.prefab.test.IntegrationTest;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -33,7 +32,7 @@ class ProductAuditIntegrationTest {
         var audit = products.getProductById(productId).audit();
         assertThat(audit.createdAt()).isAfterOrEqualTo(before);
         assertThat(audit.createdBy()).isEqualTo("test");
-        assertThat(audit.lastModifiedAt()).isCloseTo(audit.createdAt(), within(1, ChronoUnit.SECONDS));
+        assertThat(audit.lastModifiedAt()).isEqualTo(audit.createdAt());
         assertThat(audit.lastModifiedBy()).isEqualTo("test");
     }
 

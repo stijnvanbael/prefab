@@ -1,7 +1,7 @@
 ---
 id: TASK-358
 title: Use one timestamp for the audit fields of a new aggregate
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-21 18:10'
 labels:
@@ -25,6 +25,13 @@ Found while building the showcase catalog (TASK-337.03); `ProductAuditIntegratio
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 createdAt and lastModifiedAt of a new aggregate are equal, also inside AuditInfo
-- [ ] #2 ProductAuditIntegrationTest asserts equality
+- [x] #1 createdAt and lastModifiedAt of a new aggregate are equal, also inside AuditInfo
+- [x] #2 ProductAuditIntegrationTest asserts equality
 <!-- AC:END -->
+
+## Implementation notes
+
+- Updated the annotation processor to generate one `auditTimestamp` per creation path and reuse it for both
+  timestamp audit fields, including `AuditInfo`.
+- Covered REST create, create-or-update, and static event-handler creation paths.
+- Updated the showcase integration assertion and processor generation tests.

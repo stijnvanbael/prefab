@@ -5,6 +5,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.audit.AuditFields;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
+import java.time.Instant;
 import org.springframework.context.event.EventListener;
 
 import javax.lang.model.element.Modifier;
@@ -46,9 +47,10 @@ class StaticEventHandlerWriter {
     ) {
         if (needsAudit) {
             return method.addStatement(CodeBlock.builder()
-                    .add("$T.$L(event).map(aggregate -> new $T($L)).ifPresent(aggregate -> $L.save(aggregate))",
+                    .add("$T.$L(event).map(aggregate -> { var auditTimestamp = $T.now(); return new $T($L); }).ifPresent(aggregate -> $L.save(aggregate))",
                             targetType.asTypeName(),
                             eventHandler.methodName(),
+                            Instant.class,
                             targetType.asTypeName(),
                             AuditFields.createReconstructionArgs(manifest.fields()),
                             repositoryName)
@@ -74,6 +76,7 @@ class StaticEventHandlerWriter {
     ) {
         if (needsAudit) {
             method.addStatement("var aggregate = $T.$L(event)", targetType.asTypeName(), eventHandler.methodName());
+            AuditFields.addCreateTimestamp(method);
             method.addStatement("aggregate = new $T($L)", targetType.asTypeName(),
                     AuditFields.createReconstructionArgs(manifest.fields()));
             return method.addStatement("$L.save(aggregate)", repositoryName).build();

@@ -102,6 +102,26 @@ class AuditPluginTest {
     }
 
     @Test
+    void auditTimestampsShareOneCreationTimestamp() {
+        assertThat(contractCompilation).succeeded();
+        assertThat(contractCompilation)
+                .generatedSourceFile("rest.audit.application.ContractService")
+                .contentsAsUtf8String()
+                .contains("var auditTimestamp = Instant.now()");
+        assertThat(contractCompilation)
+                .generatedSourceFile("rest.audit.application.ContractService")
+                .contentsAsUtf8String()
+                .contains("new Contract(aggregate.id(), aggregate.version(), aggregate.title(), auditTimestamp,"
+                        + " auditContextProvider.currentUserId(), auditTimestamp,");
+        assertThat(invoiceCompilation).succeeded();
+        assertThat(invoiceCompilation)
+                .generatedSourceFile("rest.audit.application.InvoiceService")
+                .contentsAsUtf8String()
+                .contains("new AuditInfo(auditTimestamp, auditContextProvider.currentUserId(), auditTimestamp,"
+                        + " auditContextProvider.currentUserId())");
+    }
+
+    @Test
     void auditInfoCreatedFieldsArePreservedOnUpdate() {
         assertThat(invoiceCompilation).succeeded();
         assertThat(invoiceCompilation)

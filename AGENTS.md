@@ -36,7 +36,8 @@ markdown files in `backlog/` directly, keeping the same fields and format.
 Before doing any work, and again whenever you resume a session on an existing branch:
 
 1. `git fetch origin main && git rebase origin/main`, so you build on the latest code. Resolve conflicts by
-   keeping both sides' intent. Use `git push --force-with-lease` afterwards if the branch was already pushed.
+   keeping both sides' intent. Rebase frequently to avoid large conflicts. Use `git push --force-with-lease`
+   afterwards if the branch was already pushed.
 2. If the branch has an open pull request, subscribe to it (see "Watch the pull request").
 
 ### Branches and commits

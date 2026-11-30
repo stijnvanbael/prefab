@@ -1,10 +1,11 @@
 package be.appify.prefab.streams.kafka;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.streams.AggregationWindow;
 import be.appify.prefab.streams.JoinWindow;
@@ -741,21 +742,21 @@ public class KafkaPrefabStream<K, V extends Keyed<K>> implements PrefabStream<K,
 
         EventRegistry eventRegistry = serializer.eventRegistry();
         if (!eventRegistry.contains(topic)) {
-            eventRegistry.register(topic, resolveSerialization(runtimeType, eventRegistry));
+            eventRegistry.register(topic, resolveFormat(runtimeType, eventRegistry));
         }
         if (!eventRegistry.hasTypeForTopic(topic)) {
             eventRegistry.registerType(topic, runtimeType);
         }
     }
 
-    private Event.Serialization resolveSerialization(
+    private Class<? extends SerializationFormat> resolveFormat(
             Class<?> runtimeType,
             EventRegistry eventRegistry
     ) {
         return eventRegistry.tryTopicForType(runtimeType)
                 .filter(eventRegistry::contains)
-                .map(eventRegistry::serialization)
-                .orElse(Event.Serialization.JSON);
+                .<Class<? extends SerializationFormat>>map(eventRegistry::format)
+                .orElse(JsonFormat.class);
     }
 
     private void validateSameContext(KafkaPrefabStream<?, ?> other) {

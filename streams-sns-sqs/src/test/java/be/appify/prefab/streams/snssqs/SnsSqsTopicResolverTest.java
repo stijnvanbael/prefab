@@ -1,9 +1,9 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.streams.snssqs.StreamFixtures.CategoryTotal;
 import be.appify.prefab.streams.snssqs.StreamFixtures.Sale;
@@ -15,7 +15,7 @@ class SnsSqsTopicResolverTest {
 
     @Test
     void resolvesTheTopicRegisteredForAnEvent() {
-        registry.register("sales", Sale.class, Event.Serialization.JSON);
+        registry.register("sales", Sale.class, JsonFormat.class);
 
         assertThat(resolver.topicFor(Sale.class)).isEqualTo("sales");
     }
@@ -34,7 +34,7 @@ class SnsSqsTopicResolverTest {
 
     @Test
     void anAliasTakesPrecedenceOverTheRegistry() {
-        registry.register("sales", Sale.class, Event.Serialization.JSON);
+        registry.register("sales", Sale.class, JsonFormat.class);
         resolver.register(Sale.class, "renamed-sales");
 
         assertThat(resolver.topicFor(Sale.class)).isEqualTo("renamed-sales");

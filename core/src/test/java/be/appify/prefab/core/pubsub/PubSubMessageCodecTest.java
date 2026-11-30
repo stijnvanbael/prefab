@@ -1,5 +1,6 @@
 package be.appify.prefab.core.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -61,7 +62,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void roundTripsAnEventWithTypeAndVersionAttributes() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var received = new ArrayList<UserCreated>();
         var request = new SubscriptionRequest<>("users", "sub", UserCreated.class, received::add);
 
@@ -76,7 +77,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void stampsTheOrderingKeyOfTheEvent() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON, UserCreated::fullName);
+        registry.register("users", UserCreated.class, JsonFormat.class, UserCreated::fullName);
 
         var message = encoder.encode("users", new UserCreated("Ada"));
 
@@ -85,7 +86,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void leavesTheOrderingKeyEmptyWithoutAKeyExtractor() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var message = new PubSubMessageEncoder(new PubSubSerializer(json, registry, new DefaultConversionService()),
                 event -> Optional.empty()).encode("users", new UserCreated("Ada"));
 
@@ -94,7 +95,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void migratesAMessageWrittenWithAnOlderVersion() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var old = PubsubMessage.newBuilder()
                 .setData(ByteString.copyFromUtf8("{\"name\":\"ada\"}"))
                 .putAttributes(PubSubMessageEncoder.TYPE_ATTRIBUTE, UserCreated.class.getName())
@@ -109,8 +110,8 @@ class PubSubMessageCodecTest {
 
     @Test
     void carriesTheConcreteIdentityOfAGenericEvent() {
-        registry.register("shared", customers, Event.Serialization.JSON);
-        registry.register("shared", products, Event.Serialization.JSON);
+        registry.register("shared", customers, JsonFormat.class);
+        registry.register("shared", products, JsonFormat.class);
         var event = new Changed<>("id", new Customer("Alice"));
 
         var message = encoder.encode("shared", new TypedEvent<>(customers, event));
@@ -124,7 +125,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void ignoresAMessageWithAnUnknownEventType() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var unknown = PubsubMessage.newBuilder()
                 .setData(ByteString.copyFromUtf8("{}"))
                 .putAttributes(PubSubMessageEncoder.TYPE_ATTRIBUTE, "com.example.UnknownEvent")
@@ -138,7 +139,7 @@ class PubSubMessageCodecTest {
 
     @Test
     void ignoresAMessageWhoseEventIsNotASubtypeOfTheSubscribedType() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var message = encoder.encode("users", new UserCreated("Ada"));
 
         var decoded = decoder.decode(new SubscriptionRequest<>("users", "sub", Customer.class, e -> {

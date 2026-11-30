@@ -1,6 +1,6 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -60,7 +60,7 @@ class EventRegistryTest {
     @Test
     void typedEventResolvesItsRegisteredPartitioningKey() {
         var type = new EventType<GenericEvent<String>>() {};
-        registry.register("my-topic", type, Event.Serialization.JSON, GenericEvent::id);
+        registry.register("my-topic", type, JsonFormat.class, GenericEvent::id);
         var event = new GenericEvent<>("aggregate-1", "payload");
 
         assertTrue(registry.hasPartitioningKey(new TypedEvent<>(type, event)));

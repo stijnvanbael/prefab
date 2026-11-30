@@ -2,6 +2,7 @@ package be.appify.prefab.example.showcase.shipping;
 
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.AvscFile;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Event;
 
 /**
@@ -12,7 +13,7 @@ import be.appify.prefab.core.annotations.Event;
  * its {@code shipmentId} field as partitioning key, and fails at startup when the generated schema drifts from the
  * file. The Avro namespace equals this package, because the generated record lives next to this interface.</p>
  */
-@Event(topic = "showcase.shipment", serialization = Event.Serialization.AVRO)
+@Event(topic = "showcase.shipment", format = AvroFormat.class)
 @Avsc(files = @AvscFile(path = "avro/shipment-dispatched.avsc", keyProperty = "shipmentId"))
 public sealed interface ShipmentEvent permits ShipmentDispatched {
 }

@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
@@ -51,7 +52,7 @@ class PubSubStreamSourceTest {
 
     @Test
     void deliversMetadataAndUsesPublishTimeWhenEventTimeIsAbsent() {
-        registry.register("input", Entry.class, Event.Serialization.JSON);
+        registry.register("input", Entry.class, JsonFormat.class);
         var binding = new StreamSource.SourceBinding("source-test", "input", Entry.class, null);
         var input = PubsubMessage.newBuilder().setMessageId("broker-id").setData(ByteString.copyFromUtf8("{}"))
                 .setPublishTime(Timestamp.newBuilder().setSeconds(100).setNanos(123)).build();
@@ -68,7 +69,7 @@ class PubSubStreamSourceTest {
 
     @Test
     void usesPrefabIdentityAndEventTimeAndRequiresEngineAcknowledgement() {
-        registry.register("input", Entry.class, Event.Serialization.JSON);
+        registry.register("input", Entry.class, JsonFormat.class);
         var binding = new StreamSource.SourceBinding("source-test", "input", Entry.class, null);
         var input = PubsubMessage.newBuilder().setMessageId("broker-id").setData(ByteString.copyFromUtf8("{}"))
                 .putAttributes(MessageTracing.MESSAGE_ID_HEADER, "prefab-id")
@@ -87,8 +88,8 @@ class PubSubStreamSourceTest {
     void filtersOtherConcreteBindingsAndDecodesTombstones() {
         EventType<Changed<String>> strings = new EventType<>() {};
         EventType<Changed<Integer>> numbers = new EventType<>() {};
-        registry.register("shared", strings, Event.Serialization.JSON);
-        registry.register("shared", numbers, Event.Serialization.JSON);
+        registry.register("shared", strings, JsonFormat.class);
+        registry.register("shared", numbers, JsonFormat.class);
         var binding = new StreamSource.SourceBinding("global-values", "shared", Changed.class, strings.id());
         var received = new ArrayList<StreamMessage>();
         var request = subscribe(binding, (message, ack) -> { received.add(message); ack.acknowledge(); });
@@ -107,8 +108,8 @@ class PubSubStreamSourceTest {
 
     @Test
     void deserializesRegisteredSubtypesForAbstractSourceBindings() {
-        registry.register("shared", Base.class, Event.Serialization.JSON);
-        registry.register("shared", Created.class, Event.Serialization.JSON);
+        registry.register("shared", Base.class, JsonFormat.class);
+        registry.register("shared", Created.class, JsonFormat.class);
         var binding = new StreamSource.SourceBinding("source-base", "shared", Base.class, null);
         var input = PubsubMessage.newBuilder().setMessageId("id").setData(ByteString.copyFromUtf8("{}"))
                 .putAttributes("type", Created.class.getName())

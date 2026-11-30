@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.processor.PrefabProcessor;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,7 @@ class PubSubEventTypeRegistrarWriterTest {
         var source = generatedSourceOf(compilation, "pubsub.single.infrastructure.event.UserCreatedEventTypeRegistrar");
         assertThat(source).contains("@Component(\"pubsub_single_UserCreatedEventTypeRegistrar\")");
         assertThat(source).contains("implements EventRegistryCustomizer");
-        assertThat(source).contains("registry.register(\"user\", UserCreated.class, Event.Serialization.JSON");
+        assertThat(source).contains("registry.register(\"user\", UserCreated.class, JsonFormat.class");
     }
 
     @Test

@@ -1,64 +1,72 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
+import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
-import io.confluent.kafka.streams.serdes.avro.GenericAvroSerializer;
 import be.appify.prefab.core.versioning.EventVersions;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.apache.kafka.common.header.Headers;
-import java.util.concurrent.locks.ReentrantLock;
-import org.apache.avro.generic.GenericRecord;
 import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.core.convert.ConversionService;
-import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 
 /**
- * A Kafka serializer that dynamically chooses serialization based on the topic's serialization format. It uses an
- * {@link EventRegistry} to determine the serialization format for each topic and delegates to the appropriate serializer. For Avro
- * serialization, it converts the input object to a {@link GenericRecord} using a {@link ConversionService} before serialization.
+ * A Kafka serializer that encodes events with the {@link SerializationFormat} registered for the topic in the
+ * {@link EventRegistry}. It keeps type identity and version headers, stamps the content type of the format, and passes
+ * the metadata of the format through as headers. Strings and byte arrays are written as they are.
  */
 public class DynamicSerializer implements Serializer<Object> {
     private final StringSerializer stringSerializer = new StringSerializer();
-    private final JacksonJsonSerializer<Object> jsonSerializer = new JacksonJsonSerializer<>();
-    private final ConversionService conversionService;
+    private final SerializationFormats formats;
     private final EventRegistry eventRegistry;
-    private final Map<String, Object> producerProperties;
-    private final ReentrantLock avroSerializerLock = new ReentrantLock();
-    private GenericAvroSerializer avroSerializer;
+    private final Wire wire;
 
     /**
-     * Constructs a DynamicSerializer and configures the underlying JsonSerializer with the provided Kafka properties.
+     * Constructs a serializer that uses the given formats.
      *
-     * @param kafkaProperties the Kafka properties to configure the JsonSerializer
-     * @param conversionService the ConversionService to convert objects to GenericRecord for Avro serialization
-     * @param eventRegistry the EventRegistry that contains the serialization format for each topic
+     * @param kafkaProperties the Kafka properties of the producer
+     * @param formats         the format beans
+     * @param eventRegistry   the event registry that holds the format of each topic
+     */
+    public DynamicSerializer(
+            KafkaProperties kafkaProperties,
+            SerializationFormats formats,
+            EventRegistry eventRegistry
+    ) {
+        this.formats = formats;
+        this.eventRegistry = eventRegistry;
+        this.wire = Wire.kafka(kafkaProperties.buildProducerProperties());
+        formats.all().forEach(format -> format.prepare(wire));
+    }
+
+    /**
+     * Constructs a serializer with the built-in JSON and Avro formats.
+     *
+     * @param kafkaProperties   the Kafka properties of the producer
+     * @param conversionService converts events to Avro records
+     * @param eventRegistry     the event registry that holds the format of each topic
      */
     public DynamicSerializer(
             KafkaProperties kafkaProperties,
             ConversionService conversionService,
             EventRegistry eventRegistry
     ) {
-        this.conversionService = conversionService;
-        this.eventRegistry = eventRegistry;
-        this.producerProperties = kafkaProperties.buildProducerProperties();
-        jsonSerializer.configure(producerProperties, false);
-        if (eventRegistry.hasSerialization(Event.Serialization.AVRO)) {
-            this.avroSerializer = configuredAvroSerializer();
-        }
+        this(kafkaProperties,
+                SerializationFormats.of(new JsonFormat(), new AvroFormat(conversionService, eventRegistry)),
+                eventRegistry);
     }
 
     /**
      * Serialize the given data based on its type.
      *
-     * @param topic
-     *         the topic to which the data is being serialized
-     * @param data
-     *         the data to serialize
+     * @param topic the topic to which the data is being serialized
+     * @param data  the data to serialize
      * @return the serialized byte array
      */
     @Override
@@ -67,30 +75,16 @@ public class DynamicSerializer implements Serializer<Object> {
         if (data instanceof TypedEvent<?>) {
             throw new IllegalArgumentException("Generic event serialization requires headers for " + EventType.HEADER);
         }
-        switch (data) {
-            case null -> {
-                return null;
-            }
-            case String string -> {
-                return stringSerializer.serialize(topic, string);
-            }
-            case byte[] bytes -> {
-                return bytes;
-            }
-            default -> {
-                if (!eventRegistry.contains(topic)) {
-                    return jsonSerializer.serialize(topic, data);
-                }
-                return switch (eventRegistry.serialization(topic)) {
-                    case AVRO -> avroSerializer().serialize(topic, toGenericRecord(data));
-                    case JSON -> jsonSerializer.serialize(topic, data);
-                };
-            }
-        }
+        return switch (data) {
+            case null -> null;
+            case String string -> stringSerializer.serialize(topic, string);
+            case byte[] bytes -> bytes;
+            default -> encode(topic, data).payload();
+        };
     }
 
     /**
-     * Serialize the given data and stamp the version headers of the event on the record.
+     * Serialize the given data and stamp the identity, version and format headers of the event on the record.
      *
      * @param topic   the topic to which the data is being serialized
      * @param headers the headers of the record
@@ -99,61 +93,69 @@ public class DynamicSerializer implements Serializer<Object> {
      */
     @Override
     public byte[] serialize(String topic, Headers headers, Object data) {
-        var payload = ConcreteEventSupport.payloadFor(topic, data, eventRegistry);
+        ConcreteEventSupport.payloadFor(topic, data, eventRegistry);
         if (data instanceof TypedEvent<?> typed) {
             if (headers == null) {
                 throw new IllegalArgumentException("Generic event serialization requires " + EventType.HEADER);
             }
-            headers.remove(EventType.HEADER);
-            headers.add(EventType.HEADER, typed.type().id().getBytes(StandardCharsets.UTF_8));
-            EventVersions.headersFor(typed).forEach((name, value) -> {
-                headers.remove(name);
-                headers.add(name, value.getBytes(StandardCharsets.UTF_8));
-            });
-            return switch (eventRegistry.serialization(topic)) {
-                case JSON -> jsonSerializer.serialize(topic, payload);
-                case AVRO -> avroSerializer().serialize(topic, eventRegistry.toAvro(typed));
-            };
+            put(headers, EventType.HEADER, typed.type().id());
+            EventVersions.headersFor(typed).forEach((name, value) -> put(headers, name, value));
+            return stampedPayload(topic, headers, typed);
         }
-        if (headers != null && data != null && !(data instanceof String) && !(data instanceof byte[])) {
-            EventVersions.headersFor(data).forEach((name, value) -> {
-                headers.remove(name);
-                headers.add(name, value.getBytes(StandardCharsets.UTF_8));
-            });
+        if (data == null || data instanceof String || data instanceof byte[]) {
+            return serialize(topic, data);
         }
-        return serialize(topic, data);
+        if (headers == null) {
+            return serialize(topic, data);
+        }
+        EventVersions.headersFor(data).forEach((name, value) -> put(headers, name, value));
+        return stampedPayload(topic, headers, data);
     }
 
-    private GenericAvroSerializer avroSerializer() {
-        var serializer = avroSerializer;
-        if (serializer != null) {
-            return serializer;
-        }
-        avroSerializerLock.lock();
-        try {
-            if (avroSerializer == null) {
-                avroSerializer = configuredAvroSerializer();
-            }
-            return avroSerializer;
-        } finally {
-            avroSerializerLock.unlock();
-        }
+    private byte[] stampedPayload(String topic, Headers headers, Object publication) {
+        var encoded = formats.encode(eventRegistry.formatOrDefault(topic), topic, publication, wire);
+        encoded.metadata().forEach((name, value) -> put(headers, name, value));
+        return encoded.payload();
     }
 
-    private GenericAvroSerializer configuredAvroSerializer() {
-        var serializer = new GenericAvroSerializer();
-        serializer.configure(KafkaSchemaRegistrySupport.avroClientProperties(producerProperties, eventRegistry), false);
-        return serializer;
+    private SerializationFormat.Encoded encode(String topic, Object data) {
+        return formatFor(topic).encode(topic, data, wire);
     }
 
-    private GenericRecord toGenericRecord(Object data) {
-        return conversionService.convert(data, GenericRecord.class);
+    private SerializationFormat formatFor(String topic) {
+        return formats.get(eventRegistry.formatOrDefault(topic));
     }
 
+    private static void put(Headers headers, String name, String value) {
+        headers.remove(name);
+        headers.add(name, value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * The event registry of this serializer.
+     *
+     * @return the registry
+     */
     public EventRegistry eventRegistry() {
         return eventRegistry;
     }
 
+    /**
+     * The format beans of this serializer.
+     *
+     * @return the formats
+     */
+    public SerializationFormats formats() {
+        return formats;
+    }
+
+    /**
+     * Adapts this serializer to another value type.
+     *
+     * @param <T> the value type
+     * @return this serializer
+     */
+    @SuppressWarnings("unchecked")
     public <T> Serializer<T> adapt() {
         return (Serializer<T>) this;
     }

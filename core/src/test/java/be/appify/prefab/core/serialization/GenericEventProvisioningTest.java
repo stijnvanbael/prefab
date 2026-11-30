@@ -1,5 +1,6 @@
 package be.appify.prefab.core.serialization;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -25,12 +26,12 @@ class GenericEventProvisioningTest {
     void startupProvisionsEveryPublisherOnlyBindingAndFanOutTargetOnItsOwnPlatform() {
         var registry = new EventRegistry();
         var strings = new EventType<Changed<String>>() {};
-        registry.register("first", strings, Event.Serialization.JSON);
-        registry.register("second", strings, Event.Serialization.JSON);
-        registry.register("pubsub", new EventType<Changed<Integer>>() {}, Event.Serialization.JSON);
-        registry.register("sns", new EventType<Changed<Long>>() {}, Event.Serialization.JSON);
-        registry.register("second", new EventType<Changed<Double>>() {}, Event.Serialization.JSON);
-        registry.register("ordinary", String.class, Event.Serialization.JSON);
+        registry.register("first", strings, JsonFormat.class);
+        registry.register("second", strings, JsonFormat.class);
+        registry.register("pubsub", new EventType<Changed<Integer>>() {}, JsonFormat.class);
+        registry.register("sns", new EventType<Changed<Long>>() {}, JsonFormat.class);
+        registry.register("second", new EventType<Changed<Double>>() {}, JsonFormat.class);
+        registry.register("ordinary", String.class, JsonFormat.class);
         var kafka = mock(KafkaAdmin.class);
         var pubsub = mock(PubSubUtil.class);
         var sns = mock(SqsUtil.class);
@@ -59,7 +60,7 @@ class GenericEventProvisioningTest {
     @Test
     void ordinaryApplicationsDoNotChangeTopicProvisioning() {
         var registry = new EventRegistry();
-        registry.register("ordinary", String.class, Event.Serialization.JSON);
+        registry.register("ordinary", String.class, JsonFormat.class);
         var kafka = mock(KafkaAdmin.class);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(GenericEventProvisioningConfiguration.class))

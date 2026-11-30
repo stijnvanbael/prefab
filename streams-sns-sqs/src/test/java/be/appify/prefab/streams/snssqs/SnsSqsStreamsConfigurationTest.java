@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -7,7 +8,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsUtil;
@@ -95,8 +95,8 @@ class SnsSqsStreamsConfigurationTest {
     static class DeclaredTopology {
         static EventRegistry registry() {
             var registry = new EventRegistry();
-            registry.register("sales", Sale.class, Event.Serialization.JSON);
-            registry.register("category-totals", CategoryTotal.class, Event.Serialization.JSON);
+            registry.register("sales", Sale.class, JsonFormat.class);
+            registry.register("category-totals", CategoryTotal.class, JsonFormat.class);
             return registry;
         }
 

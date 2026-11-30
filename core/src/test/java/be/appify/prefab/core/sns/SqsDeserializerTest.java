@@ -1,6 +1,6 @@
 package be.appify.prefab.core.sns;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import be.appify.prefab.core.spring.JsonUtil;
@@ -20,7 +20,7 @@ class SqsDeserializerTest {
 
     @Test
     void deserializeThrowsUnknownEventTypeExceptionForUnregisteredTypeName() {
-        eventRegistry.register("test-topic", KnownEvent.class, Event.Serialization.JSON);
+        eventRegistry.register("test-topic", KnownEvent.class, JsonFormat.class);
 
         var snsEnvelope = """
                 {"Message":"{\\"field\\":\\"value\\"}", "Subject":"com.example.UnknownEvent"}
@@ -34,7 +34,7 @@ class SqsDeserializerTest {
 
     @Test
     void deserializeSucceedsForKnownRegisteredType() {
-        eventRegistry.register("test-topic", KnownEvent.class, Event.Serialization.JSON);
+        eventRegistry.register("test-topic", KnownEvent.class, JsonFormat.class);
         var className = KnownEvent.class.getName();
 
         var snsEnvelope = """
@@ -48,7 +48,7 @@ class SqsDeserializerTest {
 
     @Test
     void deserializeContinuesAfterUnknownEventType() {
-        eventRegistry.register("test-topic", KnownEvent.class, Event.Serialization.JSON);
+        eventRegistry.register("test-topic", KnownEvent.class, JsonFormat.class);
 
         var unknownEnvelope = """
                 {"Message":"{\\"field\\":\\"value\\"}", "Subject":"com.example.UnknownEvent"}

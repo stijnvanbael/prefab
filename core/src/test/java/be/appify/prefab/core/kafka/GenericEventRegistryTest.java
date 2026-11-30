@@ -1,6 +1,6 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.PublishTo;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -18,9 +18,9 @@ class GenericEventRegistryTest {
 
     @Test
     void isolatesBindingsAndAppliesFanOutWithinOneBinding() {
-        registry.register("strings", strings, Event.Serialization.JSON, Changed::id);
-        registry.register("strings-audit", strings, Event.Serialization.JSON, Changed::id);
-        registry.register("integers", integers, Event.Serialization.JSON, Changed::id);
+        registry.register("strings", strings, JsonFormat.class, Changed::id);
+        registry.register("strings-audit", strings, JsonFormat.class, Changed::id);
+        registry.register("integers", integers, JsonFormat.class, Changed::id);
         var event = new TypedEvent<>(strings, new Changed<>("key", "hello"));
 
         assertThat(registry.topicsForDispatch(event)).containsExactly("strings");
@@ -33,8 +33,8 @@ class GenericEventRegistryTest {
 
     @Test
     void resolvesOnlyRegisteredIdentitiesOnTheirConfiguredTopics() {
-        registry.register("strings", strings, Event.Serialization.JSON);
-        registry.register("integers", integers, Event.Serialization.JSON);
+        registry.register("strings", strings, JsonFormat.class);
+        registry.register("integers", integers, JsonFormat.class);
 
         assertThat(registry.concreteTypeFor("strings", strings.id())).isEqualTo(strings);
         assertThatThrownBy(() -> registry.concreteTypeFor("strings", integers.id()))
@@ -45,8 +45,8 @@ class GenericEventRegistryTest {
 
     @Test
     void explicitTopicAliasesDoNotChangeDefaultDispatch() {
-        registry.register("strings", strings, Event.Serialization.JSON);
-        registry.registerTopicAlias("alias", strings, Event.Serialization.JSON);
+        registry.register("strings", strings, JsonFormat.class);
+        registry.registerTopicAlias("alias", strings, JsonFormat.class);
         var event = new TypedEvent<>(strings, new Changed<>("key", "hello"));
 
         assertThat(registry.concreteTypeFor("alias", strings.id())).isEqualTo(strings);

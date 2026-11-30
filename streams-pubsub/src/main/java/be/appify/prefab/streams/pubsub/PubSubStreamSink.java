@@ -1,8 +1,9 @@
 package be.appify.prefab.streams.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSerializer;
 import be.appify.prefab.core.pubsub.PubSubUtil;
@@ -76,23 +77,23 @@ final class PubSubStreamSink implements StreamSink, AutoCloseable {
         if (publication instanceof TypedEvent<?> typed) {
             if (!registry.topicsForType(typed.type()).contains(topic)) {
                 var topics = registry.topicsForType(typed.type());
-                var serialization = serializationFor(topics);
-                registry.registerTopicAlias(topic, typed.type(), serialization);
+                var format = formatFor(topics);
+                registry.registerTopicAlias(topic, typed.type(), format);
             }
         } else {
             var valueType = publication.getClass();
-            var serialization = registry.contains(topic)
-                    ? registry.serialization(topic) : serializationFor(registry.topicsForType(valueType));
-            registry.registerTopicAlias(topic, valueType, serialization);
+            var format = registry.contains(topic)
+                    ? registry.format(topic) : formatFor(registry.topicsForType(valueType));
+            registry.registerTopicAlias(topic, valueType, format);
         }
     }
 
-    private Event.Serialization serializationFor(java.util.Set<String> topics) {
-        var formats = topics.stream().filter(registry::contains).map(registry::serialization).distinct().toList();
+    private Class<? extends SerializationFormat> formatFor(java.util.Set<String> topics) {
+        var formats = topics.stream().filter(registry::contains).<Class<? extends SerializationFormat>>map(registry::format).distinct().toList();
         if (formats.size() > 1) {
             throw new IllegalStateException("Output type has conflicting serialization formats: " + formats);
         }
-        return formats.isEmpty() ? Event.Serialization.JSON : formats.getFirst();
+        return formats.isEmpty() ? JsonFormat.class : formats.getFirst();
     }
 
     @SuppressWarnings("unchecked")

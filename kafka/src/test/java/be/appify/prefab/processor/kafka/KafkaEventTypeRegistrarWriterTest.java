@@ -1,7 +1,8 @@
 package be.appify.prefab.processor.kafka;
 
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.processor.PrefabProcessor;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class KafkaEventTypeRegistrarWriterTest {
         var source = generatedSourceOf(compilation, "kafka.single.infrastructure.event.UserCreatedEventTypeRegistrar");
         assertThat(source).contains("@Component(\"kafka_single_UserCreatedEventTypeRegistrar\")");
         assertThat(source).contains("implements EventRegistryCustomizer");
-        assertThat(source).contains("registry.register(\"prefab.user\", UserCreated.class, Event.Serialization.JSON");
+        assertThat(source).contains("registry.register(\"prefab.user\", UserCreated.class, JsonFormat.class");
     }
 
     @Test
@@ -57,7 +58,7 @@ class KafkaEventTypeRegistrarWriterTest {
         // topic injected via @Value, registered dynamically
         assertThat(source).contains("@Value(\"${topic.user.name}\") String[] userEventTopics");
         assertThat(source).contains("for (var topic : userEventTopics)");
-        assertThat(source).contains("registry.register(topic, UserEvent.class, Event.Serialization.JSON");
+        assertThat(source).contains("registry.register(topic, UserEvent.class, JsonFormat.class");
     }
 
     @Test
@@ -73,11 +74,11 @@ class KafkaEventTypeRegistrarWriterTest {
 
         var saleSrc = generatedSourceOf(compilation, "kafka.multitopic.infrastructure.event.SaleCreatedEventTypeRegistrar");
         assertThat(saleSrc).contains("@Component(\"kafka_multitopic_SaleCreatedEventTypeRegistrar\")");
-        assertThat(saleSrc).contains("registry.register(topic, Sale.Created.class, Event.Serialization.JSON)");
+        assertThat(saleSrc).contains("registry.register(topic, Sale.Created.class, JsonFormat.class)");
 
         var refundSrc = generatedSourceOf(compilation, "kafka.multitopic.infrastructure.event.RefundCreatedEventTypeRegistrar");
         assertThat(refundSrc).contains("@Component(\"kafka_multitopic_RefundCreatedEventTypeRegistrar\")");
-        assertThat(refundSrc).contains("registry.register(topic, Refund.Created.class, Event.Serialization.JSON)");
+        assertThat(refundSrc).contains("registry.register(topic, Refund.Created.class, JsonFormat.class)");
     }
 
     @Test
@@ -95,7 +96,7 @@ class KafkaEventTypeRegistrarWriterTest {
         assertThat(source).contains("@Value(\"${topic.user.secondary}\") String[] userEventTopics1");
         assertThat(source).contains("for (var topic : userEventTopics0)");
         assertThat(source).contains("for (var topic : userEventTopics1)");
-        assertThat(source).contains("registry.register(topic, UserEvent.class, Event.Serialization.JSON)");
+        assertThat(source).contains("registry.register(topic, UserEvent.class, JsonFormat.class)");
     }
 
     @Test
@@ -107,7 +108,7 @@ class KafkaEventTypeRegistrarWriterTest {
         var source = generatedSourceOf(compilation, "kafka.speltopic.infrastructure.event.UserEventEventTypeRegistrar");
         assertThat(source).contains("@Value(\"#{'${topic.user.names}'.split(',')}\") String[] userEventTopics0");
         assertThat(source).contains("@Value(\"prefab.${topic.env}.user\") String[] userEventTopics1");
-        assertThat(source).contains("registry.register(\"prefab.user.audit\", UserEvent.class, Event.Serialization.JSON)");
+        assertThat(source).contains("registry.register(\"prefab.user.audit\", UserEvent.class, JsonFormat.class)");
         assertThat(source).doesNotContain("registry.register(\"#{");
         assertThat(source).doesNotContain("registry.register(\"prefab.${");
     }
@@ -132,7 +133,7 @@ class KafkaEventTypeRegistrarWriterTest {
             var eventType = classLoader.loadClass("kafka.speltopic.UserEvent");
             assertThat(registry.topicsForType(eventType)).containsExactlyInAnyOrder(
                     "prefab.user.created", "prefab.user.updated", "prefab.test.user", "prefab.user.audit");
-            assertThat(registry.topicsWithSerialization(Event.Serialization.JSON)).containsExactlyInAnyOrder(
+            assertThat(registry.topicsWithFormat(JsonFormat.class)).containsExactlyInAnyOrder(
                     "prefab.user.created", "prefab.user.updated", "prefab.test.user", "prefab.user.audit");
             assertThat(registry.typeFor("prefab.user.updated")).isEqualTo(eventType);
         } finally {
@@ -165,7 +166,7 @@ class KafkaEventTypeRegistrarWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.createorupdate.infrastructure.event.MessageEventEventTypeRegistrar");
         assertThat(source).contains("@Component(\"kafka_createorupdate_MessageEventEventTypeRegistrar\")");
-        assertThat(source).contains("registry.register(topic, MessageEvent.class, Event.Serialization.JSON)");
+        assertThat(source).contains("registry.register(topic, MessageEvent.class, JsonFormat.class)");
     }
 
     @Test
@@ -178,7 +179,7 @@ class KafkaEventTypeRegistrarWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avsc.infrastructure.event.OrderCreatedEventEventTypeRegistrar");
         assertThat(source).contains("@Component(\"kafka_avsc_OrderCreatedEventEventTypeRegistrar\")");
-        assertThat(source).contains("registry.register(\"prefab.order\", OrderCreatedEvent.class, Event.Serialization.AVRO, event -> event.orderId())");
+        assertThat(source).contains("registry.register(\"prefab.order\", OrderCreatedEvent.class, AvroFormat.class, event -> event.orderId())");
     }
 
     @Test
@@ -202,7 +203,7 @@ class KafkaEventTypeRegistrarWriterTest {
                 .compile(sourceOf("kafka/synthetic/SyntheticOrderEvent.java"));
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.synthetic.infrastructure.event.SyntheticOrderEventEventTypeRegistrar");
-        assertThat(source).contains("registry.register(\"prefab.synthetic\", SyntheticOrderEvent.class, Event.Serialization.JSON, event -> event.tenantOrderKey())");
+        assertThat(source).contains("registry.register(\"prefab.synthetic\", SyntheticOrderEvent.class, JsonFormat.class, event -> event.tenantOrderKey())");
     }
 
     @Test
@@ -214,7 +215,7 @@ class KafkaEventTypeRegistrarWriterTest {
                         sourceOf("kafka/avscsynthetic/SyntheticOrderProcessor.java"));
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avscsynthetic.infrastructure.event.SyntheticOrderCreatedEventTypeRegistrar");
-        assertThat(source).contains("registry.register(\"prefab.synthetic.avsc\", SyntheticOrderCreated.class, Event.Serialization.AVRO, event -> event.tenantOrderKey())");
+        assertThat(source).contains("registry.register(\"prefab.synthetic.avsc\", SyntheticOrderCreated.class, AvroFormat.class, event -> event.tenantOrderKey())");
     }
 
     @Test

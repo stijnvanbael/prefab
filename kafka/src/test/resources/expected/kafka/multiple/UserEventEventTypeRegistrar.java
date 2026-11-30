@@ -1,5 +1,5 @@
 package kafka.multiple.infrastructure.event;
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import kafka.multiple.UserEvent;
@@ -15,7 +15,7 @@ public class UserEventEventTypeRegistrar implements EventRegistryCustomizer {
     @Override
     public void customize(EventRegistry registry) {
         for (var topic : userEventTopics) {
-            registry.register(topic, UserEvent.class, Event.Serialization.JSON, event -> event.id());
+            registry.register(topic, UserEvent.class, JsonFormat.class, event -> event.id());
         }
     }
 }

@@ -1,6 +1,7 @@
 package be.appify.prefab.example.showcase.payment;
 
 import be.appify.prefab.core.annotations.Decimal;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PartitioningKey;
 import be.appify.prefab.core.service.Reference;
@@ -11,10 +12,10 @@ import java.math.BigDecimal;
  * Everything that happens to a payment, serialized as Avro.
  *
  * <p>This is the code-first way to use Avro: the records are the source of truth and Prefab generates the Avro schema,
- * the converters and the registration in the schema registry from them. Only {@code serialization} differs from the
+ * the converters and the registration in the schema registry from them. Only {@code format} differs from the
  * JSON events of the other showcase aggregates; publishing and handling look the same.</p>
  */
-@Event(topic = "showcase.payment", serialization = Event.Serialization.AVRO)
+@Event(topic = "showcase.payment", format = AvroFormat.class)
 public sealed interface PaymentEvent permits PaymentEvent.Received, PaymentEvent.Refunded {
 
     /**

@@ -119,7 +119,7 @@ wall-clock punctuation (`StreamProcessorContext.schedule`, TASK-363).
 The optional sources in [`avro`](showcase/src/avro/java/be/appify/prefab/example/showcase) (with the schema in
 [`avro/resources`](showcase/src/avro/resources/avro)) and their tests in
 [`avro-test`](showcase/src/avro-test/java/be/appify/prefab/example/showcase) serialize two events as Avro. Serialization
-is chosen per event in source (`@Event(serialization = AVRO)`), so Avro cannot be a configuration-only variant; the
+is chosen per event in source (`@Event(format = AvroFormat.class)`), so Avro cannot be a configuration-only variant; the
 slice sits next to the JSON events and is compiled only by variants that include it.
 
 | Feature | Where | Test |

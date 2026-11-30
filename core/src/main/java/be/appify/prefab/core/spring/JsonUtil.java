@@ -18,6 +18,15 @@ public class JsonUtil {
     }
 
     /**
+     * The mapper behind this utility.
+     *
+     * @return the mapper
+     */
+    public JsonMapper mapper() {
+        return jsonMapper;
+    }
+
+    /**
      * Convert an object to its JSON string representation.
      * @param object the object to convert
      * @return JSON string representation of the object

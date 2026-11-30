@@ -1,6 +1,7 @@
 package be.appify.prefab.core.diagnostics;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import be.appify.prefab.core.kafka.KafkaConfiguration;
@@ -137,7 +138,7 @@ class StartupDiagnosticsTest {
     static class KafkaWithoutApplicationName {
         @Bean
         EventRegistryCustomizer events() {
-            return registry -> registry.register("orders", Event.Serialization.JSON);
+            return registry -> registry.register("orders", JsonFormat.class);
         }
     }
 
@@ -149,7 +150,7 @@ class StartupDiagnosticsTest {
     static class KafkaWithAvroWithoutRegistry {
         @Bean
         EventRegistryCustomizer events() {
-            return registry -> registry.register("orders", Event.Serialization.AVRO);
+            return registry -> registry.register("orders", AvroFormat.class);
         }
     }
 
@@ -160,7 +161,7 @@ class StartupDiagnosticsTest {
     static class SnsWithoutClient {
         @Bean
         EventRegistryCustomizer events() {
-            return registry -> registry.register("orders", Event.Serialization.JSON);
+            return registry -> registry.register("orders", JsonFormat.class);
         }
     }
 
@@ -171,7 +172,7 @@ class StartupDiagnosticsTest {
     static class PubSubWithoutProject {
         @Bean
         EventRegistryCustomizer events() {
-            return registry -> registry.register("orders", Event.Serialization.JSON);
+            return registry -> registry.register("orders", JsonFormat.class);
         }
     }
 

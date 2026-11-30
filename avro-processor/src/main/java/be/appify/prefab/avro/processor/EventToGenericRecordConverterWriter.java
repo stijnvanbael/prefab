@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.UUID;
 import javax.lang.model.element.ElementKind;
@@ -180,11 +179,7 @@ class EventToGenericRecordConverterWriter {
         var codeBlock = CodeBlock.builder();
         event.fields().forEach(field -> {
             if (field.type().isCustomType()) {
-                var pluginValue = context.plugins().stream()
-                        .map(plugin -> plugin.toAvroValueOf(field.type(), CodeBlock.of("event.$L()", field.name())))
-                        .filter(Optional::isPresent)
-                        .findFirst()
-                        .flatMap(opt -> opt);
+                var pluginValue = AvroCustomTypes.encode(context, field.type(), CodeBlock.of("event.$L()", field.name()));
                 if (pluginValue.isPresent()) {
                     codeBlock.addStatement("genericRecord.put($S, $L)", field.name(), pluginValue.get());
                 } else {
@@ -223,11 +218,7 @@ class EventToGenericRecordConverterWriter {
         } else if (type.is(List.class)) {
             return maybeNull(value, listType(value, schema, type));
         } else if (type.isCustomType()) {
-            return context.plugins().stream()
-                    .map(plugin -> plugin.toAvroValueOf(type, value))
-                    .filter(Optional::isPresent)
-                    .findFirst()
-                    .flatMap(opt -> opt)
+            return AvroCustomTypes.encode(context, type, value)
                     .orElseGet(() -> {
                         context.processingEnvironment().getMessager().printMessage(
                                 Diagnostic.Kind.WARNING,

@@ -1,6 +1,6 @@
 package be.appify.prefab.streams.kafka.testing;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -31,7 +31,7 @@ public class AutoRegisterPrefabStreamsTestDecorator implements PrefabStreams {
 
     @Override
     public <K, V extends Keyed<K>> PrefabStream<K, V> from(Class<V> type) {
-        eventRegistry.register(appId + "-" + toKebabCase(type.getSimpleName()), type, Event.Serialization.JSON);
+        eventRegistry.register(appId + "-" + toKebabCase(type.getSimpleName()), type, JsonFormat.class);
         return new AutoRegisterPrefabStreamTestDecorator<>(delegate.from(type), eventRegistry, this, appId);
     }
 
@@ -45,7 +45,7 @@ public class AutoRegisterPrefabStreamsTestDecorator implements PrefabStreams {
         if (eventRegistry.topicsForType(type).isEmpty()) {
             var declaration = be.appify.prefab.core.versioning.EventVersions.declarationFor(type);
             for (var topic : declaration.topic()) {
-                eventRegistry.register(topic, type, declaration.serialization());
+                eventRegistry.register(topic, type, EventRegistry.declaredFormat(declaration));
             }
         }
     }
@@ -59,7 +59,7 @@ public class AutoRegisterPrefabStreamsTestDecorator implements PrefabStreams {
     @Override
     public <KS, VS extends Keyed<KS>> Store<KS, VS> createStore(TypeReference<VS> type) {
         if (!(type.type() instanceof java.lang.reflect.ParameterizedType)) {
-            eventRegistry.register(appId + "-" + toStoreName(type.name()) + "-changelog", type.rawType(), Event.Serialization.JSON);
+            eventRegistry.register(appId + "-" + toStoreName(type.name()) + "-changelog", type.rawType(), JsonFormat.class);
         }
         return delegate.createStore(type);
     }
@@ -85,7 +85,7 @@ public class AutoRegisterPrefabStreamsTestDecorator implements PrefabStreams {
             Class<VS> storeType,
             Function<S, VS> mapper
     ) {
-        eventRegistry.register(appId + "-" + toKebabCase(sourceType.getSimpleName()), sourceType, Event.Serialization.JSON);
+        eventRegistry.register(appId + "-" + toKebabCase(sourceType.getSimpleName()), sourceType, JsonFormat.class);
         return track(delegate.globalStore(name, sourceType, storeType, mapper));
     }
 
@@ -96,7 +96,7 @@ public class AutoRegisterPrefabStreamsTestDecorator implements PrefabStreams {
             Class<V> storeType,
             GlobalStoreUpdater<KS, S, K, V> updater
     ) {
-        eventRegistry.register(appId + "-" + toKebabCase(sourceType.getSimpleName()), sourceType, Event.Serialization.JSON);
+        eventRegistry.register(appId + "-" + toKebabCase(sourceType.getSimpleName()), sourceType, JsonFormat.class);
         return track(delegate.declareGlobalStore(name, sourceType, storeType, updater));
     }
 

@@ -1,5 +1,5 @@
 package kafka.createorupdate.infrastructure.event;
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import kafka.createorupdate.MessageEvent;
@@ -15,7 +15,7 @@ public class MessageEventEventTypeRegistrar implements EventRegistryCustomizer {
     @Override
     public void customize(EventRegistry registry) {
         for (var topic : messageEventTopics) {
-            registry.register(topic, MessageEvent.class, Event.Serialization.JSON);
+            registry.register(topic, MessageEvent.class, JsonFormat.class);
         }
     }
 }

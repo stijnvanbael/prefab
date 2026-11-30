@@ -1,5 +1,6 @@
 package be.appify.prefab.core.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -54,8 +55,8 @@ class GenericPubSubJsonTest {
             new PubSubDeserializer(json, registry, new DefaultConversionService());
 
     GenericPubSubJsonTest() {
-        registry.register("shared", customers, Event.Serialization.JSON);
-        registry.register("shared", products, Event.Serialization.JSON);
+        registry.register("shared", customers, JsonFormat.class);
+        registry.register("shared", products, JsonFormat.class);
     }
 
     @Test

@@ -38,8 +38,10 @@ public class SnsMessageEncoder {
         if (event instanceof TypedEvent<?> typed) {
             headers.put(EventType.HEADER, typed.type().id());
         }
+        var message = serializer.encode(topic, event);
+        headers.putAll(message.attributes());
         return new SnsMessage(
-                serializer.serialize(topic, event),
+                message.payload(),
                 TypedEvent.payload(event).getClass().getName(),
                 headers);
     }

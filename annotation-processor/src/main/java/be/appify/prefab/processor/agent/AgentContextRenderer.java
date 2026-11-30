@@ -4,7 +4,9 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.processor.rest.AggregateEndpoints;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import java.util.ArrayList;
@@ -182,14 +184,18 @@ final class AgentContextRenderer {
         }
         out.append("## Events\n\n");
         events.forEach(event -> out.append("- `%s`%s%s\n".formatted(
-                displayName(event), topicsOf(event), serializationOf(event))));
+                displayName(event), topicsOf(event), formatOf(event, context))));
         out.append('\n');
     }
 
-    private static String serializationOf(TypeElement event) {
-        var avro = Arrays.stream(event.getAnnotationsByType(Event.class))
-                .anyMatch(annotation -> annotation.serialization() == Event.Serialization.AVRO);
-        return avro ? ", Avro" : "";
+    private static String formatOf(TypeElement event, PrefabContext context) {
+        var formats = EventFormats.formatsOf(event, context).stream()
+                .filter(format -> !format.equals(JsonFormat.class.getName()))
+                .map(format -> format.substring(format.lastIndexOf('.') + 1).replaceFirst("Format$", ""))
+                .distinct()
+                .sorted()
+                .toList();
+        return formats.isEmpty() ? "" : ", " + String.join(", ", formats);
     }
 
     private static String topicsOf(TypeElement event) {

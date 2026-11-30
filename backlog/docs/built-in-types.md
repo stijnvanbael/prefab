@@ -237,7 +237,7 @@ atomically before the `EventRegistry` bean is exposed to any consumer.
 public class MyCustomizer implements EventRegistryCustomizer {
     @Override
     public void customize(EventRegistry registry) {
-        registry.register("my-topic", EventType.of(MyEvent.class), Event.Serialization.JSON);
+        registry.register("my-topic", EventType.of(MyEvent.class), JsonFormat.class);
     }
 }
 ```

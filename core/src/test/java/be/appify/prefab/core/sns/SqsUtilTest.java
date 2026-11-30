@@ -1,6 +1,6 @@
 package be.appify.prefab.core.sns;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +48,7 @@ class SqsUtilTest {
     void topicForTypeResolvesPermittedSealedSubtype() {
         var eventRegistry = new EventRegistry();
         var sqsUtil = sqsUtil(eventRegistry);
-        eventRegistry.register("parent-topic", ParentEvent.class, Event.Serialization.JSON);
+        eventRegistry.register("parent-topic", ParentEvent.class, JsonFormat.class);
 
         // ChildEvent is a permitted subtype of sealed ParentEvent — registered automatically
         assertEquals("parent-topic", sqsUtil.topicForType(ChildEvent.class));
@@ -58,8 +58,8 @@ class SqsUtilTest {
     void topicForTypeThrowsWhenMultipleTopicsRegistered() {
         var eventRegistry = new EventRegistry();
         var sqsUtil = sqsUtil(eventRegistry);
-        eventRegistry.register("topic1", AmbiguousEvent.class, Event.Serialization.JSON);
-        eventRegistry.register("topic2", AmbiguousEvent.class, Event.Serialization.JSON);
+        eventRegistry.register("topic1", AmbiguousEvent.class, JsonFormat.class);
+        eventRegistry.register("topic2", AmbiguousEvent.class, JsonFormat.class);
 
         assertThrows(IllegalStateException.class, () -> sqsUtil.topicForType(AmbiguousEvent.class));
     }

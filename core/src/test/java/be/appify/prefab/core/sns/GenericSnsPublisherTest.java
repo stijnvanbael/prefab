@@ -47,7 +47,8 @@ class GenericSnsPublisherTest {
                 "arn:aws:sns:us-east-1:000000000000:" + inv.getArgument(0)
                         + ((Boolean) inv.getArgument(1)
                         && !((String) inv.getArgument(0)).endsWith(".fifo") ? ".fifo" : ""));
-        when(snsSerializer.serialize(anyString(), any())).thenReturn("{\"id\":\"test\"}");
+        when(snsSerializer.encode(anyString(), any()))
+                .thenReturn(new SnsSerializer.Message("{\"id\":\"test\"}", java.util.Map.of()));
     }
 
     @Test

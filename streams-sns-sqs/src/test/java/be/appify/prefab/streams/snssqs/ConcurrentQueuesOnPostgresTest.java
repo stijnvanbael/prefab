@@ -1,8 +1,8 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.streams.JoinWindow;
 import be.appify.prefab.streams.engine.InProcessPrefabStreams;
@@ -83,10 +83,10 @@ class ConcurrentQueuesOnPostgresTest {
         PostgresStreamSchema.initialize(jdbc);
         var repository = new PostgresStreamStateRepository(
                 jdbc, new DataSourceTransactionManager(dataSource), new JsonStreamStateCodec());
-        registry.register("it-sales", Sale.class, Event.Serialization.JSON, Sale::saleId);
-        registry.register("it-refunds", Refund.class, Event.Serialization.JSON, Refund::saleId);
-        registry.register("it-refunded-sales", RefundedSale.class, Event.Serialization.JSON, RefundedSale::saleId);
-        registry.register("it-category-totals", CategoryTotal.class, Event.Serialization.JSON,
+        registry.register("it-sales", Sale.class, JsonFormat.class, Sale::saleId);
+        registry.register("it-refunds", Refund.class, JsonFormat.class, Refund::saleId);
+        registry.register("it-refunded-sales", RefundedSale.class, JsonFormat.class, RefundedSale::saleId);
+        registry.register("it-category-totals", CategoryTotal.class, JsonFormat.class,
                 CategoryTotal::category);
         streams = new InProcessPrefabStreams(
                 new SnsSqsStreamSource(aws.sqsUtil(), registry, "it", Duration.ofSeconds(60)),

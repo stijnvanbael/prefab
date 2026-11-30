@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.streams;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
@@ -116,11 +117,11 @@ public class InMemoryStreamsAutoConfigurationTest {
 
     private static EventRegistry registry() {
         var registry = new EventRegistry();
-        registry.register("streams-test.orders", Order.class, Event.Serialization.JSON);
-        registry.register("streams-test.big-orders", BigOrder.class, Event.Serialization.JSON);
-        registry.register("streams-test.category-totals", CategoryTotal.class, Event.Serialization.JSON);
-        registry.register("streams-test.changes", ORDER_CHANGES, Event.Serialization.JSON);
-        registry.register("streams-test.order-changes", ECHOED_ORDER_CHANGES, Event.Serialization.JSON);
+        registry.register("streams-test.orders", Order.class, JsonFormat.class);
+        registry.register("streams-test.big-orders", BigOrder.class, JsonFormat.class);
+        registry.register("streams-test.category-totals", CategoryTotal.class, JsonFormat.class);
+        registry.register("streams-test.changes", ORDER_CHANGES, JsonFormat.class);
+        registry.register("streams-test.order-changes", ECHOED_ORDER_CHANGES, JsonFormat.class);
         return registry;
     }
 

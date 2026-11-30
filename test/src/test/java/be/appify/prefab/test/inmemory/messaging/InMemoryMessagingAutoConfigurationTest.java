@@ -1,5 +1,7 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
@@ -106,9 +108,9 @@ public class InMemoryMessagingAutoConfigurationTest {
 
     private static EventRegistry registry() {
         var registry = new EventRegistry();
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
-        registry.register("deleted-users", UserDeleted.class, Event.Serialization.JSON);
-        registry.register("customers", CUSTOMERS, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
+        registry.register("deleted-users", UserDeleted.class, JsonFormat.class);
+        registry.register("customers", CUSTOMERS, JsonFormat.class);
         return registry;
     }
 
@@ -213,7 +215,7 @@ public class InMemoryMessagingAutoConfigurationTest {
     void startsWithAvroTopicsWithoutSchemaRegistryUrl() {
         runnerWith(() -> {
             var registry = new EventRegistry();
-            registry.register("users", UserCreated.class, Event.Serialization.AVRO);
+            registry.register("users", UserCreated.class, AvroFormat.class);
             return registry;
         }).run(context -> assertThat(context).hasNotFailed().hasSingleBean(InMemoryEventBus.class));
     }

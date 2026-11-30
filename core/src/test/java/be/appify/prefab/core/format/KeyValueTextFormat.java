@@ -1,4 +1,4 @@
-package be.appify.prefab.test.inmemory.messaging.formatspike;
+package be.appify.prefab.core.format;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.RecordComponent;
@@ -10,17 +10,29 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A deliberately trivial text format for the TASK-407 spike: one {@code name=value} line per record component, with
- * backslash and newline escaped. Only flat records of strings, numbers and booleans are supported, which stands in for
- * the compile-time validation a real format performs.
+ * A deliberately trivial format that serves as the worked example of the extension point guide: one {@code name=value}
+ * line per record component, with backslash and newline escaped. Only flat records of strings, numbers and booleans
+ * are supported, which stands in for the compile-time validation of a real format.
+ *
+ * <p>It is binary or textual depending on how it is constructed, so that tests can exercise both the pass-through and
+ * the base64 path of text-only transports.
  */
-final class KeyValueTextFormat implements SerializationFormat {
-    static final String CONTENT_TYPE = "text/x-prefab-key-value";
+public final class KeyValueTextFormat implements SerializationFormat {
+    /** The media type of the format. */
+    public static final String CONTENT_TYPE = "text/x-prefab-key-value";
+    /** The format metadata entry that carries the number of fields, to show that metadata is passed through. */
+    public static final String FIELD_COUNT = "prefab-key-value-fields";
 
-    private final JsonMapper mapper;
+    private final JsonMapper mapper = JsonMapper.builder().build();
+    private final boolean binary;
 
-    KeyValueTextFormat(JsonMapper mapper) {
-        this.mapper = mapper;
+    /**
+     * Constructs the format.
+     *
+     * @param binary what {@link #binary()} reports
+     */
+    public KeyValueTextFormat(boolean binary) {
+        this.binary = binary;
     }
 
     @Override
@@ -30,41 +42,69 @@ final class KeyValueTextFormat implements SerializationFormat {
 
     @Override
     public boolean binary() {
-        return false;
+        return binary;
     }
 
     @Override
-    public Encoded encode(String topic, Object value) {
+    public Encoded encode(String topic, Object publication, Wire wire) {
+        var value = publication instanceof be.appify.prefab.core.domain.TypedEvent<?> typed ? typed.value() : publication;
         var text = new StringBuilder();
+        var fields = 0;
         for (var component : recordComponents(value.getClass())) {
             var fieldValue = read(component, value);
             if (fieldValue != null) {
                 text.append(component.getName()).append('=').append(escape(fieldValue.toString())).append('\n');
+                fields++;
             }
         }
-        return new Encoded(text.toString().getBytes(StandardCharsets.UTF_8), Map.of());
+        return new Encoded(text.toString().getBytes(StandardCharsets.UTF_8), Map.of(FIELD_COUNT, "" + fields));
     }
 
     @Override
-    public Object decode(DecodeContext context) {
+    public Payload read(DecodeContext context) {
+        return new Payload() {
+            @Override
+            public Target target() {
+                return context.target();
+            }
+
+            @Override
+            public Object value() {
+                return bind(context);
+            }
+
+            @Override
+            public JsonNode tree() {
+                var node = mapper.createObjectNode();
+                parse(context.payload()).forEach(node::put);
+                return node;
+            }
+        };
+    }
+
+    @Override
+    public byte[] encodeKey(String topic, Object key, Wire wire) {
+        return key.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
+        return keyType.cast(new String(bytes, StandardCharsets.UTF_8));
+    }
+
+    private static Object bind(DecodeContext context) {
+        var type = context.target().type();
         var fields = parse(context.payload());
-        var components = recordComponents(context.target());
+        var components = recordComponents(type);
         var arguments = Arrays.stream(components)
                 .map(component -> convert(fields.get(component.getName()), component.getType()))
                 .toArray();
         var types = Arrays.stream(components).map(RecordComponent::getType).toArray(Class<?>[]::new);
         try {
-            return context.target().getDeclaredConstructor(types).newInstance(arguments);
+            return type.getDeclaredConstructor(types).newInstance(arguments);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException("Cannot construct " + context.target().getName(), e);
+            throw new IllegalArgumentException("Cannot construct " + type.getName(), e);
         }
-    }
-
-    @Override
-    public JsonNode decodeTree(DecodeContext context) {
-        var node = mapper.createObjectNode();
-        parse(context.payload()).forEach(node::put);
-        return node;
     }
 
     private static RecordComponent[] recordComponents(Class<?> type) {
@@ -76,7 +116,9 @@ final class KeyValueTextFormat implements SerializationFormat {
 
     private static Object read(RecordComponent component, Object value) {
         try {
-            return component.getAccessor().invoke(value);
+            var accessor = component.getAccessor();
+            accessor.setAccessible(true);
+            return accessor.invoke(value);
         } catch (IllegalAccessException | InvocationTargetException e) {
             throw new IllegalArgumentException("Cannot read " + component.getName(), e);
         }

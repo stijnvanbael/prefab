@@ -279,7 +279,10 @@ public interface PrefabPlugin {
      *         the {@link TypeManifest} of the custom field type
      * @return an {@code Optional} containing the {@code CodeBlock} that produces the Avro {@code Schema}, or empty if
      *         this plugin does not handle the type
+     * @deprecated implement {@link be.appify.prefab.processor.format.SerializationFormatPlugin#customType} for the
+     *         Avro format instead
      */
+    @Deprecated
     default Optional<CodeBlock> avroSchemaOf(TypeManifest type) {
         return Optional.empty();
     }
@@ -298,7 +301,10 @@ public interface PrefabPlugin {
      *         a {@code CodeBlock} that evaluates to the Java-side field value
      * @return an {@code Optional} containing the serialisation {@code CodeBlock}, or empty if this plugin does not
      *         handle the type
+     * @deprecated implement {@link be.appify.prefab.processor.format.SerializationFormatPlugin#customType} for the
+     *         Avro format instead
      */
+    @Deprecated
     default Optional<CodeBlock> toAvroValueOf(TypeManifest type, CodeBlock value) {
         return Optional.empty();
     }
@@ -317,7 +323,10 @@ public interface PrefabPlugin {
      *         {@code GenericRecord})
      * @return an {@code Optional} containing the deserialisation {@code CodeBlock}, or empty if this plugin does not
      *         handle the type
+     * @deprecated implement {@link be.appify.prefab.processor.format.SerializationFormatPlugin#customType} for the
+     *         Avro format instead
      */
+    @Deprecated
     default Optional<CodeBlock> fromAvroValueOf(TypeManifest type, CodeBlock value) {
         return Optional.empty();
     }

@@ -1,12 +1,12 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.sns.SqsMessageConsumer;
 import be.appify.prefab.core.sns.SqsMessageMetadata;
@@ -63,7 +63,7 @@ class SnsSqsStreamSourceTest {
 
     @Test
     void usesFifoWhenTheEventDeclaresAPartitioningKey() {
-        registry.register("sales", Sale.class, Event.Serialization.JSON, Sale::saleId);
+        registry.register("sales", Sale.class, JsonFormat.class, Sale::saleId);
 
         var request = subscribe(binding("source-sales", "sales"));
 

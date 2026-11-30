@@ -371,7 +371,7 @@ When the `@ByReference` handler finds no aggregate, the static handler creates i
 
 ### Inline Avro (Java-first)
 
-Define event records with `@Event(serialization = AVRO)`. The processor generates Avro schema and
+Define event records with `@Event(format = AvroFormat.class)` (`be.appify.prefab.avro.format.AvroFormat`). The processor generates Avro schema and
 converters automatically.
 For code-first records, the Avro namespace defaults to the Java package; use `@AvroSchema(namespace = "...")`
 to override it. An unrelated AVSC file in the same module does not change that default.
@@ -395,7 +395,7 @@ public record Customer(
         publish(new Created(id, name));
     }
 
-    @Event(topic = "customer", serialization = Event.Serialization.AVRO)
+    @Event(topic = "customer", format = AvroFormat.class)
     public sealed interface Events permits Created {
         @PartitioningKey
         Reference<Customer> id();
@@ -417,7 +417,7 @@ Place `.avsc` files on the classpath and use `@Avsc` + `@Event`:
 // src/main/resources/avro/sale-created.avsc
 // { "type": "record", "name": "SaleCreated", "namespace": "be.example.sale", "fields": [...] }
 
-@Event(topic = "sale", serialization = Event.Serialization.AVRO)
+@Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
 public sealed interface SaleEvent permits SaleCreated, SalePaid {
     @PartitioningKey
@@ -440,7 +440,7 @@ repeatable `@AvscInterface` mappings on the top-level `@Avsc` contract and ident
 original Avro `namespace` + `name`:
 
 ```java
-@Event(topic = "sale", serialization = Event.Serialization.AVRO)
+@Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
 @AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "saleCreated")
 @AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "salePaid")
@@ -467,7 +467,7 @@ shared `@PartitioningKey` method on the contract. That method can either match a
 or be a derived default method:
 
 ```java
-@Event(topic = "sale", serialization = Event.Serialization.AVRO)
+@Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
 public sealed interface SaleEvent permits SaleCreated, SalePaid {
     String tenantId();

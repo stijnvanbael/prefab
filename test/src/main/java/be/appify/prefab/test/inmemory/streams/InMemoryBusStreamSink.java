@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.streams;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -70,26 +71,26 @@ public final class InMemoryBusStreamSink implements StreamSink {
     private void registerOutput(String topic, Object publication) {
         if (publication instanceof TypedEvent<?> typed) {
             if (!eventRegistry.topicsForType(typed.type()).contains(topic)) {
-                eventRegistry.registerTopicAlias(topic, typed.type(), serializationFor(
+                eventRegistry.registerTopicAlias(topic, typed.type(), formatFor(
                         eventRegistry.topicsForType(typed.type())));
             }
             return;
         }
         var type = publication.getClass();
         if (!eventRegistry.topicsForType(type).contains(topic)) {
-            var serialization = eventRegistry.contains(topic)
-                    ? eventRegistry.serialization(topic) : serializationFor(eventRegistry.topicsForType(type));
-            eventRegistry.registerTopicAlias(topic, type, serialization);
+            var format = eventRegistry.contains(topic)
+                    ? eventRegistry.format(topic) : formatFor(eventRegistry.topicsForType(type));
+            eventRegistry.registerTopicAlias(topic, type, format);
         }
     }
 
-    private Event.Serialization serializationFor(Set<String> topics) {
-        var formats = topics.stream().filter(eventRegistry::contains).map(eventRegistry::serialization)
+    private Class<? extends SerializationFormat> formatFor(Set<String> topics) {
+        var formats = topics.stream().filter(eventRegistry::contains).<Class<? extends SerializationFormat>>map(eventRegistry::format)
                 .distinct().toList();
         if (formats.size() > 1) {
             throw new IllegalStateException("Output type has conflicting serialization formats: " + formats);
         }
-        return formats.isEmpty() ? Event.Serialization.JSON : formats.getFirst();
+        return formats.isEmpty() ? JsonFormat.class : formats.getFirst();
     }
 
     private static Map<String, String> headers(StreamMessage message, Object publication) {

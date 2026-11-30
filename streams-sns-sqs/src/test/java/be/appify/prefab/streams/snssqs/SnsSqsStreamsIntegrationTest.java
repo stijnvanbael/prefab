@@ -1,10 +1,10 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.testcontainers.containers.localstack.LocalStackContainer.Service.SNS;
 import static org.testcontainers.containers.localstack.LocalStackContainer.Service.SQS;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.sns.SnsSerializer;
 import be.appify.prefab.core.sns.SqsDeserializer;
@@ -109,12 +109,12 @@ class SnsSqsStreamsIntegrationTest {
         queueClient = sqsClient;
         registry = new EventRegistry();
         // Sales are totalled per category, so they are ordered per category: one FIFO message group per category.
-        registry.register("it-sales", Sale.class, Event.Serialization.JSON, Sale::category);
-        registry.register("it-refunds", Refund.class, Event.Serialization.JSON, Refund::saleId);
-        registry.register("it-products", Product.class, Event.Serialization.JSON, Product::category);
-        registry.register("it-category-totals", CategoryTotal.class, Event.Serialization.JSON,
+        registry.register("it-sales", Sale.class, JsonFormat.class, Sale::category);
+        registry.register("it-refunds", Refund.class, JsonFormat.class, Refund::saleId);
+        registry.register("it-products", Product.class, JsonFormat.class, Product::category);
+        registry.register("it-category-totals", CategoryTotal.class, JsonFormat.class,
                 CategoryTotal::category);
-        registry.register("it-refunded-sales", RefundedSale.class, Event.Serialization.JSON, RefundedSale::saleId);
+        registry.register("it-refunded-sales", RefundedSale.class, JsonFormat.class, RefundedSale::saleId);
 
         var jsonUtil = new JsonUtil(JsonMapper.builder().findAndAddModules().build());
         var conversion = new DefaultConversionService();

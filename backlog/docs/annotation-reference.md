@@ -196,7 +196,8 @@ REST/event contracts but not be stored in the database, prefer [`@Transient`](#t
 **Attributes:** None
 
 To include a `@CustomType` field in migrations or Avro schemas, implement a `PrefabPlugin` and override
-`dataTypeOf()`, `avroSchemaOf()`, `toAvroValueOf()`, and `fromAvroValueOf()`.
+`dataTypeOf()` and, per format, `SerializationFormatPlugin.customType()` (the Avro hooks `avroSchemaOf()`, `toAvroValueOf()` and
+`fromAvroValueOf()` are deprecated).
 
 ---
 
@@ -966,7 +967,8 @@ event types are declared in dependency modules.
 | `topic`         | `String[]`            | — **(required)** | One or more messaging topic names. Supports Spring property placeholders. When multiple topics are listed, handlers subscribe to all of them by default. |
 | `publishTo`     | `PublishTo`           | `FIRST`          | Controls which topics the producer publishes to. `FIRST` = primary topic only (backward-compatible). `ALL` = every listed topic.                         |
 | `platform`      | `Event.Platform`      | `DERIVED`        | Messaging platform. Auto-detected when only one is configured.                                                                                           |
-| `serialization` | `Event.Serialization` | `JSON`           | Serialization format (`JSON` or `AVRO`).                                                                                                                 |
+| `format`        | `Class<? extends SerializationFormat>` | `SerializationFormat.Unspecified` | Serialization format, a class literal such as `JsonFormat.class` or `AvroFormat.class`. Resolved as described below. |
+| `serialization` | `Event.Serialization` | `JSON`           | **Deprecated**, use `format`. `JSON` maps to `JsonFormat` and `AVRO` to `AvroFormat`.                                                                    |
 | `typeArguments` | `Class<?>[]` | `{}` | Ordered concrete arguments for this binding of a generic event declaration. Repeat `@Event` for each parameterisation; each owns its topics, platform, format, versions and fan-out. |
 | `conformanceTest` | `boolean` | `true` | Generate an event serialization round-trip test; set to `false` to opt out for this event binding. |
 
@@ -986,6 +988,14 @@ must be non-generic class literals. Generic Avro supports code-first records, no
 generic interfaces or `@Avsc` contracts. See [the event guide](feature-guides.md#72-event-publishing)
 for stream tokens, migrations and transport limits.
 
+**Format resolution.** The processor resolves the format of an event as: an explicit `format`, an explicit (deprecated)
+`serialization`, the compiler option `-Aprefab.events.format=<fully qualified class name>` (the default of a module,
+for example in the `maven-compiler-plugin` configuration), and finally `JsonFormat`. Setting both `format` and
+`serialization` is a compile error. A format class without a matching `SerializationFormatPlugin` on the annotation
+processor path is a compile error that names the module to add (`prefab-avro-processor` for `AvroFormat`). Each generated
+registrar records the resolved format class, so modules compiled with different defaults work together. Writing a
+format of your own: [extension points](extension-points.md#810-serialization-formats).
+
 **Platforms:**
 
 | Value     | Module Required  | Description                  |
@@ -1001,7 +1011,7 @@ for stream tokens, migrations and transport limits.
 - `{Type}KafkaEventTypeRegistrar` — registers the event type (and its partitioning key extractor, if any) with
   `EventRegistry`
 - Consumer class registered in the messaging platform subscriber
-- `SerializationRegistryConfiguration` — registers topic → serialization format mapping
+- `{Type}EventTypeRegistrar` — registers the event type, its topic and its format class with `EventRegistry`
 
 ```java
 // Single topic (backward-compatible):
@@ -1041,7 +1051,7 @@ public sealed interface UserEvent permits UserEvent.Created, UserEvent.Updated {
 **Target:** `TYPE` (interface)
 **Retention:** `CLASS`
 
-AVSC-first event generation. Must be combined with `@Event(serialization = AVRO)` on the same interface.
+AVSC-first event generation. Must be combined with `@Event(format = AvroFormat.class)` on the same interface.
 Prefab generates the Java records, and their event type registrars, in the package of the annotated interface, even
 when the `namespace` in the schema is different. The schema namespace is kept in the Avro schema itself.
 
@@ -1054,7 +1064,7 @@ See [Feature Guides — Avro / AVSC-first Events](feature-guides.md#74-avro--avs
 
 ```java
 
-@Event(topic = "sale", serialization = Event.Serialization.AVRO)
+@Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
 public interface SaleEvent {
     String tenantId();
@@ -1085,7 +1095,7 @@ record or enum must implement.
 | `name`      | `String`   | —       | Avro type name to match |
 
 ```java
-@Event(topic = "sale", serialization = Event.Serialization.AVRO)
+@Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
 @AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "saleCreated")
 @AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "salePaid")

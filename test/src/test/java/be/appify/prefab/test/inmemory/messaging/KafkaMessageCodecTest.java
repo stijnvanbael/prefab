@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -49,8 +50,8 @@ public class KafkaMessageCodecTest {
 
     private KafkaMessageCodec codec() {
         var registry = new EventRegistry();
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
-        registry.register("customers", customers, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
+        registry.register("customers", customers, JsonFormat.class);
         var properties = new KafkaProperties();
         KafkaSchemaRegistrySupport.enableMockSchemaRegistry(properties);
         var conversion = new DefaultConversionService();

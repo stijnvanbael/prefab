@@ -1,9 +1,10 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.avro.format.AvroFormat;
+import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.annotations.PreviousName;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
@@ -25,7 +26,7 @@ class DynamicDeserializerTest {
                 source -> new AvroEvent(source.get("value").toString()));
 
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", AvroEvent.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-topic", AvroEvent.class, AvroFormat.class);
         var deserializer = createDeserializer(conversionService, eventRegistry);
         var genericRecord = recordWithSchema("different.namespace", "DynamicDeserializerTest_AvroEvent", "allowed");
 
@@ -38,7 +39,7 @@ class DynamicDeserializerTest {
     @Test
     void avroToEventThrowsUnknownEventTypeExceptionForUnregisteredSchema() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", AvroEvent.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-topic", AvroEvent.class, AvroFormat.class);
         var deserializer = createDeserializer(new GenericConversionService(), eventRegistry);
         var genericRecord = recordWithSchema("be.appify.prefab.core.kafka", "UnknownAvroEvent", "value");
 
@@ -50,7 +51,7 @@ class DynamicDeserializerTest {
     @Test
     void avroToEventFailsWhenConverterIsMissing() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", AvroEvent.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-topic", AvroEvent.class, AvroFormat.class);
         var deserializer = createDeserializer(new GenericConversionService(), eventRegistry);
         var genericRecord = recordWithSchema("be.appify.prefab.core.kafka", "DynamicDeserializerTest_AvroEvent", "value");
 
@@ -69,7 +70,7 @@ class DynamicDeserializerTest {
                 source -> new ConcreteAvroEvent(source.get("value").toString()));
 
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", SealedAvroEvents.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-topic", SealedAvroEvents.class, AvroFormat.class);
         var deserializer = createDeserializer(conversionService, eventRegistry);
         var genericRecord = recordWithSchema(
                 "be.appify.prefab.core.kafka",
@@ -85,7 +86,7 @@ class DynamicDeserializerTest {
     @Test
     void jsonDeserializationFailsForUnregisteredTopicType() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("json-topic", Event.Serialization.JSON);
+        eventRegistry.register("json-topic", JsonFormat.class);
 
         var deserializer = new DynamicDeserializer(
                 new KafkaProperties(),
@@ -147,7 +148,7 @@ class DynamicDeserializerTest {
     @Test
     void avroToEventRoutesRenamedRecordThroughPreviousNameAnnotation() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", RenamedAvroEvent.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-topic", RenamedAvroEvent.class, AvroFormat.class);
         var conversionService = new GenericConversionService();
         conversionService.addConverter(GenericRecord.class, RenamedAvroEvent.class,
                 source -> new RenamedAvroEvent(source.get("value").toString()));
@@ -171,11 +172,20 @@ class DynamicDeserializerTest {
         assertEquals("v", event.value());
     }
 
-    private static EventRegistry registryWithReaderSchema(Class<?> type, String schema) {
+    private static ReaderSchema registryWithReaderSchema(Class<?> type, String schema) {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-topic", type, Event.Serialization.AVRO);
-        eventRegistry.registerReaderSchema(type, new Schema.Parser().parse(schema));
-        return eventRegistry;
+        eventRegistry.register("avro-topic", type, AvroFormat.class);
+        return new ReaderSchema(eventRegistry, type, new Schema.Parser().parse(schema));
+    }
+
+    private record ReaderSchema(EventRegistry registry, Class<?> type, Schema schema) {
+    }
+
+    /** Writes a record with the Kafka serializer and reads it back with the deserializer under test. */
+    private record Roundtrip(DynamicSerializer serializer, DynamicDeserializer deserializer) {
+        Object read(GenericRecord record) {
+            return deserializer.deserialize("avro-topic", serializer.serialize("avro-topic", record));
+        }
     }
 
     private static GenericConversionService evolvedConverters() {
@@ -185,13 +195,32 @@ class DynamicDeserializerTest {
                 source.hasField("label") ? source.get("label").toString() : null));
         return conversionService;
     }
-    private static DynamicDeserializer createDeserializer(
+    private static Roundtrip createDeserializer(
+            GenericConversionService conversionService,
+            ReaderSchema readerSchema
+    ) {
+        var avro = new AvroFormat(conversionService, readerSchema.registry());
+        avro.registerReaderSchema(readerSchema.type(), readerSchema.schema());
+        return createDeserializer(conversionService, readerSchema.registry(), avro);
+    }
+
+    private static Roundtrip createDeserializer(
             GenericConversionService conversionService,
             EventRegistry eventRegistry
     ) {
+        return createDeserializer(conversionService, eventRegistry, new AvroFormat(conversionService, eventRegistry));
+    }
+
+    private static Roundtrip createDeserializer(
+            GenericConversionService conversionService,
+            EventRegistry eventRegistry,
+            AvroFormat avro
+    ) {
         var kafkaProperties = new KafkaProperties();
         KafkaSchemaRegistrySupport.enableMockSchemaRegistry(kafkaProperties);
-        return new DynamicDeserializer(kafkaProperties, conversionService, eventRegistry);
+        var formats = SerializationFormats.of(new JsonFormat(), avro);
+        return new Roundtrip(new DynamicSerializer(kafkaProperties, formats, eventRegistry),
+                new DynamicDeserializer(kafkaProperties, formats, eventRegistry, EventMigrator.none()));
     }
 
     private static GenericRecord recordWithSchema(String namespace, String name, String value) {
@@ -211,19 +240,8 @@ class DynamicDeserializerTest {
         return genericRecord;
     }
 
-    private static Object invokeToEvent(DynamicDeserializer deserializer, GenericRecord genericRecord) {
-        try {
-            Method toEventMethod = DynamicDeserializer.class.getDeclaredMethod("toEvent", String.class, GenericRecord.class);
-            toEventMethod.setAccessible(true);
-            return toEventMethod.invoke(deserializer, "avro-topic", genericRecord);
-        } catch (NoSuchMethodException | IllegalAccessException e) {
-            throw new AssertionError(e);
-        } catch (InvocationTargetException e) {
-            if (e.getTargetException() instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            throw new AssertionError(e.getTargetException());
-        }
+    private static Object invokeToEvent(Roundtrip roundtrip, GenericRecord genericRecord) {
+        return roundtrip.read(genericRecord);
     }
 
     private record AvroEvent(String value) {}

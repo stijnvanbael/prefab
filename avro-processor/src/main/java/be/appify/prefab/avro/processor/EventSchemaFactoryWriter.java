@@ -496,11 +496,7 @@ class EventSchemaFactoryWriter {
 
 
     private CodeBlock createCustomTypeSchema(TypeManifest type) {
-        return context.plugins().stream()
-                .map(plugin -> plugin.avroSchemaOf(type))
-                .filter(Optional::isPresent)
-                .findFirst()
-                .flatMap(opt -> opt)
+        return AvroCustomTypes.schema(context, type)
                 .orElseGet(() -> {
                     context.logError(
                             ("@CustomType '%s' has no Avro schema: no PrefabPlugin provides an avroSchemaOf() " +
@@ -700,7 +696,7 @@ class EventSchemaFactoryWriter {
         if (!field.type().isCustomType()) {
             return true;
         }
-        boolean supported = context.plugins().stream().anyMatch(p -> p.avroSchemaOf(field.type()).isPresent());
+        boolean supported = AvroCustomTypes.schema(context, field.type()).isPresent();
         if (!supported) {
             context.processingEnvironment().getMessager().printMessage(
                     javax.tools.Diagnostic.Kind.WARNING,

@@ -1,7 +1,9 @@
 package be.appify.prefab.streams.kafka;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.Key;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
 import java.util.Map;
@@ -118,13 +120,13 @@ class JsonKeySerdeTest {
     @DisplayName("should serialize and deserialize keys as AVRO for AVRO topics")
     void testAvroKeyRoundTrip() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-keys-topic", Event.Serialization.AVRO);
+        eventRegistry.register("avro-keys-topic", AvroFormat.class);
 
         var serde = new JsonKeySerde<>(
                 AvroComplexKey.class,
-                mapper,
                 eventRegistry,
-                new DefaultConversionService(),
+                SerializationFormats.of(new JsonFormat(mapper),
+                        new AvroFormat(new DefaultConversionService(), eventRegistry)),
                 Map.of(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
 
         var original = new AvroComplexKey(
@@ -142,13 +144,13 @@ class JsonKeySerdeTest {
     @DisplayName("should fail fast for AVRO topics when no schema registry is configured")
     void testAvroKeySerdeFailsFastWithoutSchemaRegistryConfiguration() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("avro-keys-topic", AvroComplexKey.class, Event.Serialization.AVRO);
+        eventRegistry.register("avro-keys-topic", AvroComplexKey.class, AvroFormat.class);
 
         assertThatThrownBy(() -> new JsonKeySerde<>(
                 AvroComplexKey.class,
-                mapper,
                 eventRegistry,
-                new DefaultConversionService(),
+                SerializationFormats.of(new JsonFormat(mapper),
+                        new AvroFormat(new DefaultConversionService(), eventRegistry)),
                 Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("schema.registry.url")

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.sns;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.processor.PrefabProcessor;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +26,7 @@ class SqsEventTypeRegistrarWriterTest {
         var source = generatedSourceOf(compilation, "sns.single.infrastructure.event.UserCreatedEventTypeRegistrar");
         assertThat(source).contains("@Component(\"sns_single_UserCreatedEventTypeRegistrar\")");
         assertThat(source).contains("implements EventRegistryCustomizer");
-        assertThat(source).contains("registry.register(\"user\", UserCreated.class, Event.Serialization.JSON");
+        assertThat(source).contains("registry.register(\"user\", UserCreated.class, JsonFormat.class");
     }
 
     @Test
@@ -42,7 +43,7 @@ class SqsEventTypeRegistrarWriterTest {
         assertThat(source).contains("@Component(\"sns_supertype_UserEventEventTypeRegistrar\")");
         assertThat(source).contains("@Value(\"${topic.user.name}\") String[] userEventTopics");
         assertThat(source).contains("for (var topic : userEventTopics)");
-        assertThat(source).contains("registry.register(topic, UserEvent.class, Event.Serialization.JSON");
+        assertThat(source).contains("registry.register(topic, UserEvent.class, JsonFormat.class");
     }
 
     @Test

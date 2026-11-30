@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
@@ -156,15 +157,15 @@ class PubSubStreamsIntegrationTest {
         @Bean
         EventRegistryCustomizer events() {
             return registry -> {
-                registry.register("words", Word.class, Event.Serialization.JSON);
-                registry.register("counts", Count.class, Event.Serialization.JSON);
-                registry.register("windows", WindowCount.class, Event.Serialization.JSON);
-                registry.register("left", Left.class, Event.Serialization.JSON);
-                registry.register("right", Right.class, Event.Serialization.JSON);
-                registry.register("joins", Joined.class, Event.Serialization.JSON);
-                registry.register("profiles", Profile.class, Event.Serialization.JSON);
-                registry.register("lookups", Lookup.class, Event.Serialization.JSON);
-                registry.register("answers", Answer.class, Event.Serialization.JSON);
+                registry.register("words", Word.class, JsonFormat.class);
+                registry.register("counts", Count.class, JsonFormat.class);
+                registry.register("windows", WindowCount.class, JsonFormat.class);
+                registry.register("left", Left.class, JsonFormat.class);
+                registry.register("right", Right.class, JsonFormat.class);
+                registry.register("joins", Joined.class, JsonFormat.class);
+                registry.register("profiles", Profile.class, JsonFormat.class);
+                registry.register("lookups", Lookup.class, JsonFormat.class);
+                registry.register("answers", Answer.class, JsonFormat.class);
             };
         }
 

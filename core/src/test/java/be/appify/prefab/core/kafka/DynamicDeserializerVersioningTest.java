@@ -1,5 +1,9 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.avro.format.AvroFormat;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.versioning.EventVersions;
@@ -10,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
-import org.apache.avro.generic.GenericRecord;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
@@ -38,9 +41,9 @@ class DynamicDeserializerVersioningTest {
 
     private final EventMigrator migrator = new EventMigrator(List.of(new Migrate()));
 
-    private DynamicDeserializer deserializer(Event.Serialization serialization, GenericConversionService conversion) {
+    private DynamicDeserializer deserializer(Class<? extends SerializationFormat> format, GenericConversionService conversion) {
         var registry = new EventRegistry();
-        registry.register("users", UserCreated.class, serialization);
+        registry.register("users", UserCreated.class, format);
         var properties = new KafkaProperties();
         KafkaSchemaRegistrySupport.enableMockSchemaRegistry(properties);
         return new DynamicDeserializer(properties, conversion, registry, migrator);
@@ -60,7 +63,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void migratesJsonMessagesOfAnOlderMajor() {
-        var result = deserializer(Event.Serialization.JSON, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
                 version("1.3.0"), json("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada Lovelace"));
@@ -68,7 +71,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void readsJsonMessagesOfAHigherMinorAndIgnoresUnknownFields() {
-        var result = deserializer(Event.Serialization.JSON, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
                 version("2.9.0"), json("{\"fullName\":\"Ada\",\"newField\":1}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada"));
@@ -76,7 +79,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void readsJsonMessagesWithoutHeaderAsVersionOne() {
-        var result = deserializer(Event.Serialization.JSON, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
                 version(null), json("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada Lovelace"));
@@ -84,7 +87,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void rejectsJsonMessagesOfAHigherMajor() {
-        var deserializer = deserializer(Event.Serialization.JSON, new GenericConversionService());
+        var deserializer = deserializer(JsonFormat.class, new GenericConversionService());
 
         assertThatThrownBy(() -> deserializer.deserialize("users", version("3.0.0"), json("{}")))
                 .isInstanceOf(UnsupportedEventVersionException.class);
@@ -99,13 +102,16 @@ class DynamicDeserializerVersioningTest {
         var record = new GenericData.Record(schema);
         record.put("firstName", "Ada");
         record.put("lastName", "Lovelace");
-        var deserializer = deserializer(Event.Serialization.AVRO, new GenericConversionService());
-        var toEvent = DynamicDeserializer.class.getDeclaredMethod("toEvent", String.class, GenericRecord.class,
-                be.appify.prefab.core.versioning.MessageVersions.class);
-        toEvent.setAccessible(true);
+        var registry = new EventRegistry();
+        registry.register("users", UserCreated.class, AvroFormat.class);
+        var properties = new KafkaProperties();
+        KafkaSchemaRegistrySupport.enableMockSchemaRegistry(properties);
+        var formats = SerializationFormats.of(new JsonFormat(),
+                new AvroFormat(new GenericConversionService(), registry));
+        var bytes = new DynamicSerializer(properties, formats, registry).serialize("users", record);
 
-        var result = toEvent.invoke(deserializer, "users", record,
-                be.appify.prefab.core.versioning.MessageVersions.from(name -> "prefab-event-version".equals(name) ? "1.0.0" : null));
+        var result = new DynamicDeserializer(properties, formats, registry, migrator)
+                .deserialize("users", version("1.0.0"), bytes);
 
         assertThat(result).isEqualTo(new UserCreated("Ada Lovelace"));
     }
@@ -113,7 +119,7 @@ class DynamicDeserializerVersioningTest {
     @Test
     void serializerStampsTheVersionHeader() {
         var registry = new EventRegistry();
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var serializer = new DynamicSerializer(new KafkaProperties(), new GenericConversionService(), registry);
         var headers = new RecordHeaders();
 

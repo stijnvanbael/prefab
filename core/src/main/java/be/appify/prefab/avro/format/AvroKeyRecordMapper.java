@@ -1,4 +1,4 @@
-package be.appify.prefab.streams.kafka;
+package be.appify.prefab.avro.format;
 
 import java.lang.reflect.RecordComponent;
 import java.time.Instant;
@@ -157,7 +157,9 @@ final class AvroKeyRecordMapper {
                     continue;
                 }
                 try {
-                    return component.getAccessor().invoke(source);
+                    var accessor = component.getAccessor();
+                    accessor.setAccessible(true);
+                    return accessor.invoke(source);
                 } catch (Exception e) {
                     throw new IllegalStateException(
                             "Failed to read record component " + fieldName + " from " + source.getClass().getName(), e);

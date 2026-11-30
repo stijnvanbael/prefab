@@ -1,7 +1,7 @@
 ---
 id: TASK-432
 title: Renumber duplicate decision-015 and TASK-423 records
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-30 06:30'
 updated_date: '2026-11-30 06:30'
@@ -30,6 +30,18 @@ after those.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every decision and task id in `backlog/` is unique
-- [ ] #2 Every reference to a renumbered record points at its new id, and references to the record that kept its id are unambiguous
+- [x] #1 Every decision and task id in `backlog/` is unique
+- [x] #2 Every reference to a renumbered record points at its new id, and references to the record that kept its id are unambiguous
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- The serialization-format ADR keeps `decision-015` and the Avro-move task keeps `TASK-423`, because most references
+  (source Javadoc, `extension-points.md`, TASK-021/126/275/407/408/409/410) point to them.
+- Response-field omission ADR is now `decision-018`; the value-object omission task is now `TASK-434`
+  (`TASK-433` was already taken).
+- Updated references in TASK-042, TASK-127, TASK-411 (and its prototype README), TASK-412, TASK-413, TASK-415,
+  decision-016 and the renumbered records themselves.
+- Verified: no duplicate ids remain (only `.NN` subtask files share a prefix).
+<!-- SECTION:NOTES:END -->

@@ -44,5 +44,5 @@ mapping of TASK-429, the hand-written controller check and the "REST endpoints" 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Note from TASK-042: keep `OmittedFields` validation and `SortRestrictions` in the shared layer; only the response record writer (`HttpWriter`) moves to `prefab-rest`. See decision-015.
+Note from TASK-042: keep `OmittedFields` validation and `SortRestrictions` in the shared layer; only the response record writer (`HttpWriter`) moves to `prefab-rest`. See decision-018.
 <!-- SECTION:NOTES:END -->

@@ -1,5 +1,5 @@
 ---
-id: decision-015
+id: decision-018
 title: Response field omission as a frontend-neutral contract
 date: '2026-11-29'
 status: accepted

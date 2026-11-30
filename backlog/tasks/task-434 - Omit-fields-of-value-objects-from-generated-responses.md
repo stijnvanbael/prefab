@@ -1,5 +1,5 @@
 ---
-id: TASK-423
+id: TASK-434
 title: Omit fields of value objects from generated responses
 status: To Do
 assignee: []
@@ -18,7 +18,7 @@ priority: low
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`@Omit` (TASK-042, decision-015) only works on fields of an aggregate root or a polymorphic subtype. A component of a
+`@Omit` (TASK-042, decision-018) only works on fields of an aggregate root or a polymorphic subtype. A component of a
 value object, for example `credentials.secret`, is rejected at compile time because the value object record is shared
 by the response, persistence (including `@DbDocument` JSONB) and events, so a serialization-level omission would also
 drop the value from storage.

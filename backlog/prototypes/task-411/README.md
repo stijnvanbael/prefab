@@ -67,5 +67,5 @@ mvn -f backlog/prototypes/task-411/pom.xml test
 This is deliberately not registered in the root Maven reactor and is not a production module or a proposed public
 API. Out of scope: parents, path variables, binary parts, views, streaming and polymorphic aggregates, which the
 full operation model in decision-016 covers. The tools return the aggregate itself for brevity; a real frontend must
-build its output from `ClassManifest.responseFields()` so that `@Omit` fields never leave the server (decision-015 on
+build its output from `ClassManifest.responseFields()` so that `@Omit` fields never leave the server (decision-018 on
 response field omission).

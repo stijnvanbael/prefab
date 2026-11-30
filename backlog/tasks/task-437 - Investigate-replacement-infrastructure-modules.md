@@ -1,0 +1,86 @@
+---
+id: TASK-437
+title: Investigate replacement infrastructure modules
+status: To Do
+assignee: []
+created_date: '2026-11-30 15:59'
+updated_date: '2026-11-30 15:59'
+labels:
+  - infrastructure
+  - spike
+milestone: m-10
+dependencies: []
+priority: medium
+type: spike
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Investigate how new infrastructure modules can replace the existing `prefab-terraform` module and provision
+**local Docker, GCP, Azure and AWS** from a clean-slate environment to a running Prefab application. The existing
+Terraform module will be deprecated; this spike defines the replacement and migration approach, not the
+deprecation implementation.
+
+Terraform is no longer required. Prefer the smallest practical dependency footprint and operational setup, while
+retaining reliable provisioning and safe secret handling. Do not select a tool, provider SDK, module structure,
+cloud service mapping or invocation mechanism before comparing the alternatives.
+
+"Clean slate" means no pre-created application infrastructure. State the minimum host tools and initial account,
+billing and authorization prerequisites separately, and identify which remaining steps can be automated. Include
+the application deployment and runtime wiring, not just resource creation.
+
+### Scope and investigation inputs
+
+- Inventory `terraform/`, its GCP writer, generated resources, tests and public documentation.
+- Reuse existing application/domain metadata and inspect the completed TASK-382 local-run capability before
+  proposing another local workflow. Distinguish ephemeral development/test support from managed application
+  infrastructure and persistent local Docker deployments.
+- Review TASK-119 (Azure), TASK-120 (AWS) and TASK-182 (standalone Terraform plugin). Their previous Terraform,
+  processor integration and service choices are candidates to revisit, not constraints on the replacement.
+- Include packaging, registry creation/image publication, compute, networking/ingress/TLS, identities,
+  persistence, messaging, secret storage, application configuration and health checks where applicable.
+- Investigate lifecycle and security together: bootstrap credentials, least privilege, secret creation and
+  injection, rotation, provisioning state, repeat runs, recovery and teardown.
+
+### Non-scope
+
+Do not implement all four providers, deprecate/remove the existing module, provision paid cloud resources or use
+real credentials as part of this planning task. Any live-cloud experiment requires explicit authorization and a
+cost/cleanup plan. Do not assume Kubernetes, Terraform or another orchestration platform is mandatory.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Record the current Terraform module's capabilities, dependencies, extension points and user-facing contracts, plus gaps against clean-slate provisioning. Assess reuse of TASK-382 and identify affected consumers, examples and documentation.
+- [ ] #2 Produce a capability/bootstrap matrix for local Docker, GCP, Azure and AWS. For each, list initial prerequisites, automatable steps, proposed resources and Prefab capability mappings, unsupported combinations, unavoidable manual steps and the path to a deployed application with a passing health check. Explicitly assess managed-service compatibility rather than assuming MongoDB/Kafka API equivalence.
+- [ ] #3 Compare viable approaches such as Docker-native tooling, provider CLIs/native templates, direct SDK/API calls and optional infrastructure-as-code tools. Explain any rejected approach. Quantify required executables, direct/transitive dependencies, distribution footprint and version/maintenance burden; recommend a minimal-dependency approach without requiring Terraform or adding provider tooling to unrelated application runtimes.
+- [ ] #4 Propose module/provider boundaries, metadata reuse and an explicit user invocation/configuration contract, with example commands from clean slate through application readiness for every target. Normal compilation must not provision infrastructure. Identify extension/override points and separate shared lifecycle behavior from provider-specific capabilities without committing to unnecessary abstractions.
+- [ ] #5 Document a threat model and secret lifecycle for local Docker and each cloud: initial authentication, short-lived/workload identities where supported, least-privilege provisioning versus runtime access, secure secret generation/storage/injection/rotation and cleanup. Address leakage through generated files, repository/build artifacts, process arguments, environment exposure, logs/errors, outputs, temporary files, state and backups; define protected storage wherever sensitive material must persist.
+- [ ] #6 Define preview/confirmation semantics, idempotency, drift and resource ownership/import, concurrent execution, partial-failure recovery and safe teardown. Include cost visibility, default protection of persistent data and externally owned resources, and explicit consent for destructive changes.
+- [ ] #7 Supply a bounded feasibility proof for the recommended approach using a representative Prefab application and at least one target, with reproducible commands, dependency measurements and readiness evidence. Use local or credential-free mocked/dry-run experiments unless live-cloud work is explicitly authorized; label unverified cloud assumptions. Propose provider contract/smoke tests and synthetic-secret leakage checks across success and failure paths. On this machine, never pull/start images outside `crazcoresupwep004.azurecr.io/`, including helper images; record blocked experiments.
+- [ ] #8 Record the recommendation, alternatives, evidence, limitations and open decisions in an ADR. Define a staged deprecation/migration path for `prefab-terraform`, including existing generated configurations and resource/state ownership, with no silent resource recreation or destructive migration.
+- [ ] #9 Create or refine thin follow-up tasks in milestone m-10 for the shared contract, local Docker, GCP, Azure, AWS and Terraform deprecation/migration as justified by the findings. Reconcile TASK-119, TASK-120 and TASK-182 rather than leaving contradictory active requirements or duplicating delivery work. Include dependencies, measurable acceptance criteria, examples, focused verification and all applicable living-document updates; do not mark provider delivery complete based on this spike.
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Inventory the current Terraform and local-run paths and record findings here.
+2. Compare tooling and complete the four-target capability, dependency and bootstrap matrices.
+3. Evaluate secrets and lifecycle failure modes before selecting an approach.
+4. Run a bounded feasibility proof, capture evidence and distinguish verified behavior from assumptions.
+5. Write the ADR and re-slice the milestone, including reconciliation of the historical Terraform proposals.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Initial planning: `terraform/pom.xml` identifies the existing artifact as `prefab-terraform`; its implementation and
+fixture tests currently target GCP. TASK-119 and TASK-120 specify additional compile-time Terraform writers, while
+TASK-182 specifies moving generation to a dedicated Maven goal. These are conflicting historical directions to
+resolve in this spike, not evidence that a replacement provisioning architecture has been selected.
+
+This task remains To Do: creating the milestone and spike does not perform the investigation or change any
+currently supported public behavior.
+<!-- SECTION:NOTES:END -->

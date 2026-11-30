@@ -7,6 +7,7 @@ Use `Binary` for file content. Annotate a field with `@Download` to expose its d
 **Rules**
 - Multipart clients send the file under the generated operation parameter name.
 - Set a download filename and content type when those are part of the contract.
+- Request records and services hold `BinaryUpload`, not `MultipartFile`; call the service with `BinaryUpload.of(name, contentType, bytes)`.
 - Verify upload, stored metadata and downloaded bytes together.
 
 **Common mistake:** modeling a file as an arbitrary byte array or expecting JSON to carry multipart content. Use `Binary` and the generated multipart operation.

@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.update;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.rest.ControllerUtil;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -73,9 +74,7 @@ class UpdateControllerWriter {
                     .build());
             requestParts.forEach(method::addParameter);
             guardParent(method, manifest.parent());
-            var withArgs = requestParts.stream()
-                    .map(param -> ".with%s(%s)".formatted(capitalize(param.name()), param.name()))
-                    .collect(Collectors.joining());
+            var withArgs = ControllerUtil.withCalls(requestParts, "");
             if (update.asyncCommit()) {
                 method.addStatement("return service.$N($L, request$L).map(it -> $T.accepted().<$T>build()).orElse($T.notFound().build())",
                         update.operationName(), idAndPathArgs, withArgs, ResponseEntity.class, responseType, ResponseEntity.class);
@@ -185,9 +184,7 @@ class UpdateControllerWriter {
                     .build());
             requestParts.forEach(method::addParameter);
             method.addStatement("return toResponse(service.$N(id, request$L))", uncapitalize(operationName),
-                    requestParts.stream()
-                            .map(param -> ".with%s(%s)".formatted(capitalize(param.name()), param.name()))
-                            .collect(Collectors.joining(", ")));
+                    ControllerUtil.withCalls(requestParts, ""));
         }
         return method.build();
     }

@@ -40,7 +40,7 @@ public class StreamPlugin implements PrefabPlugin {
     private PrefabContext context;
     private StreamControllerWriter controllerWriter;
     private StreamServiceWriter serviceWriter;
-    private SseRegistryWriter registryWriter;
+    private StreamPublisherWriter publisherWriter;
 
     /** Creates a new instance of StreamPlugin. */
     public StreamPlugin() {
@@ -51,7 +51,7 @@ public class StreamPlugin implements PrefabPlugin {
         this.context = context;
         this.controllerWriter = new StreamControllerWriter();
         this.serviceWriter = new StreamServiceWriter(context);
-        this.registryWriter = new SseRegistryWriter(context);
+        this.publisherWriter = new StreamPublisherWriter(context);
     }
 
     @Override
@@ -84,7 +84,7 @@ public class StreamPlugin implements PrefabPlugin {
     @Override
     public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
         if (!serviceWriter.pushStreamMethods(manifest).isEmpty()) {
-            return Set.of(SseRegistryWriter.sseRegistryClassName(manifest));
+            return Set.of(StreamPublisherWriter.streamPublisherClassName(manifest));
         }
         return Collections.emptySet();
     }
@@ -93,7 +93,7 @@ public class StreamPlugin implements PrefabPlugin {
     public void writeAdditionalFiles(List<ClassManifest> manifests) {
         manifests.stream()
                 .filter(manifest -> !serviceWriter.pushStreamMethods(manifest).isEmpty())
-                .forEach(registryWriter::writeSseRegistry);
+                .forEach(publisherWriter::writeStreamPublisher);
     }
 
     /**

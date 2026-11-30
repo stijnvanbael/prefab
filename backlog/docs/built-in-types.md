@@ -47,7 +47,8 @@ public record Binary(
 Combine with `@ContentType` and `@FileSize` for validation.
 
 **REST mapping:** Multipart form upload. The processor generates a `multipart/form-data` controller
-parameter and a `StorageService` call to persist the file.
+parameter; the request record and service hold a transport-neutral `BinaryUpload`
+(`be.appify.prefab.core.domain`), and the service persists it with `StorageService.store(BinaryUpload)`.
 
 ---
 

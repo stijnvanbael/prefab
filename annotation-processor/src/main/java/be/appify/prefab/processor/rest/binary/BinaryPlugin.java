@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.rest.GetById;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.domain.Binary;
+import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.core.spring.StorageService;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.ClassManifest;
@@ -25,7 +26,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.TypeElement;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 
 /** Plugin to handle Binary fields in Prefab. */
@@ -63,13 +63,11 @@ public class BinaryPlugin implements PrefabPlugin {
                 .toList();
     }
 
+    // Request records stay free of web types: the REST controller adapts its MultipartFile to a BinaryUpload
     @Override
     public Optional<ParameterSpec> requestBodyParameter(VariableManifest parameter) {
         if (parameter.type().is(Binary.class)) {
-            return Optional.of(ParameterSpec.builder(MultipartFile.class, parameter.name())
-                    .addAnnotation(AnnotationSpec.builder(RequestPart.class)
-                            .addMember("name", "$S", parameter.name())
-                            .build())
+            return Optional.of(ParameterSpec.builder(BinaryUpload.class, parameter.name())
                     .addAnnotation(JsonIgnore.class)
                     .build());
         } else {

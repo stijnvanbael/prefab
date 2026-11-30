@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.rest;
 
 import be.appify.prefab.core.annotations.rest.Security;
+import be.appify.prefab.core.binary.BinaryControllerUtil;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.multipart.MultipartFile;
 
 import static be.appify.prefab.processor.CaseUtil.toKebabCase;
 import static org.apache.commons.text.WordUtils.capitalize;
@@ -378,7 +380,9 @@ public class ControllerUtil {
                         .addParameters(constructorParams)
                         .build());
         type.addMethods(fields.stream()
-                .flatMap(parameter -> parameterBuilder.buildMethodParameter(parameter).stream())
+                .filter(field -> parameterBuilder.buildMethodParameter(field).isPresent())
+                .flatMap(field -> parameterBuilder.buildBodyParameter(field).stream())
+                .map(parameter -> ParameterSpec.builder(parameter.type(), parameter.name()).build())
                 .map(parameter -> withMethod(name, parameter, constructorParams, fields, builderSetterPrefix))
                 .toList());
         new BuilderWriter(builderSetterPrefix).enrichWithBuilder(type, name, constructorParams);
@@ -401,5 +405,24 @@ public class ControllerUtil {
                     .collect(java.util.stream.Collectors.joining(", ")));
         }
         return method.build();
+    }
+
+    /**
+     * Writes the chain of {@code with} calls that hands the request parts of a multipart request to the request
+     * record. A multipart file is adapted to the transport-neutral upload the record holds.
+     *
+     * @param requestParts
+     *         the controller parameters that carry the request parts
+     * @param separator
+     *         the text between the calls
+     * @return the code of the calls
+     */
+    public static CodeBlock withCalls(List<ParameterSpec> requestParts, String separator) {
+        return requestParts.stream()
+                .map(part -> part.type().equals(ClassName.get(MultipartFile.class))
+                        ? CodeBlock.of(".with$L($T.toUpload($N))", capitalize(part.name()),
+                                BinaryControllerUtil.class, part.name())
+                        : CodeBlock.of(".with$L($N)", capitalize(part.name()), part.name()))
+                .collect(CodeBlock.joining(separator));
     }
 }

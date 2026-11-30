@@ -47,6 +47,12 @@ A plain form field (`-F title=Contract`) is **not** read: the other parameters m
 violates them is rejected with `400 Bad Request` before it is stored. A missing part, or a request that is not valid
 multipart, also results in `400 Bad Request` (error code `INVALID_MULTIPART_REQUEST` for the latter), not `500`.
 
+The controller receives the file as a Spring `MultipartFile`, but the request record and the service do not: the record
+holds a `BinaryUpload` (`be.appify.prefab.core.domain`: `name()`, `contentType()`, `size()`, `content()`), which the
+controller creates with `BinaryControllerUtil.toUpload(file)`. The service stores it as a `Binary` through
+`StorageService.store(BinaryUpload)`. Generated request records and services therefore compile without Spring MVC on
+the classpath, and any other frontend (or a test) can call the service with `BinaryUpload.of(name, contentType, bytes)`.
+
 ---
 
 ## 6.2 Service
@@ -556,7 +562,7 @@ ShipmentMother.builder().withoutOptionalItems().build();
 | Nested record       | `NestedMother.createNested()`                            |
 | Enum                | `EnumType.values()[0]`                                   |
 | `@Nullable` field   | Same as non-nullable default (use `withoutX()` for null) |
-| `MultipartFile`     | `new MockMultipartFile(...)` (zero-byte)                 |
+| `BinaryUpload`      | `BinaryUpload.of(name, "application/octet-stream", new byte[0])` |
 
 `@Example` annotations on constructor parameters override these defaults.
 

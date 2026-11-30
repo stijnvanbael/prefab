@@ -15,11 +15,13 @@ import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,7 +32,6 @@ import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 import static javax.lang.model.element.Modifier.PUBLIC;
-import static org.apache.commons.text.WordUtils.capitalize;
 
 class CreateControllerWriter {
     MethodSpec createMethod(ClassManifest manifest, ExecutableElement constructor, PrefabContext context) {
@@ -179,7 +180,7 @@ class CreateControllerWriter {
                 .build();
     }
 
-    private static String buildServiceArgs(
+    private static CodeBlock buildServiceArgs(
             Optional<String> parentName,
             List<VariableManifest> params,
             List<ParameterSpec> requestParts,
@@ -196,13 +197,14 @@ class CreateControllerWriter {
         var hasBodyParams = params.stream()
                 .anyMatch(p -> parentName.map(name -> !name.equals(p.name())).orElse(true)
                         && !pathVarNames.contains(p.name()));
-        var withArgs = requestParts.stream()
-                .map(param -> ".with%s(%s)".formatted(capitalize(param.name()), param.name()))
-                .collect(Collectors.joining());
-        var requestArg = hasBodyParams ? "request" + withArgs : "";
-        return java.util.stream.Stream.of(parentArg, pathVarArgs, requestArg)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.joining(", "));
+        var args = new ArrayList<CodeBlock>();
+        Stream.of(parentArg, pathVarArgs)
+                .filter(arg -> !arg.isEmpty())
+                .forEach(arg -> args.add(CodeBlock.of("$L", arg)));
+        if (hasBodyParams) {
+            args.add(CodeBlock.of("request$L", ControllerUtil.withCalls(requestParts, "")));
+        }
+        return args.stream().collect(CodeBlock.joining(", "));
     }
 
     private static String leafName(String simpleName) {

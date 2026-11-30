@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
 import be.appify.prefab.core.domain.Binary;
+import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -21,7 +22,6 @@ import java.util.Set;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
-import org.springframework.web.multipart.MultipartFile;
 
 import static org.apache.commons.text.WordUtils.capitalize;
 
@@ -86,7 +86,7 @@ public class MotherPlugin implements PrefabPlugin {
                     .filter(p -> parentName.map(n -> !n.equals(p.name())).orElse(true))
                     .filter(p -> !pathVarNames.contains(p.name()))
                     .map(p -> isAggregateTyped(p) ? p.withType(String.class).withName(p.name() + "Id") : p)
-                    .map(p -> isBinaryTyped(p) ? p.withType(MultipartFile.class) : p)
+                    .map(p -> isBinaryTyped(p) ? p.withType(BinaryUpload.class) : p)
                     .toList();
             if (!params.isEmpty()) {
                 var name = "Create%sRequest".formatted(manifest.simpleName());
@@ -106,7 +106,7 @@ public class MotherPlugin implements PrefabPlugin {
                     .filter(p -> !isAggregateTyped(p))
                     .filter(p -> parentName.map(n -> !n.equals(p.name())).orElse(true))
                     .filter(p -> !pathVarNames.contains(p.name()))
-                    .map(p -> isBinaryTyped(p) ? p.withType(MultipartFile.class) : p)
+                    .map(p -> isBinaryTyped(p) ? p.withType(BinaryUpload.class) : p)
                     .toList();
             if (!params.isEmpty()) {
                 writer.writeRequestMother(name, manifest.packageName(), params, preferredElement);

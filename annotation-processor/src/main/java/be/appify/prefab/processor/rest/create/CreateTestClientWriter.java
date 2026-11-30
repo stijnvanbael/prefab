@@ -6,6 +6,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.rest.TestClientArguments;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -125,9 +126,7 @@ class CreateTestClientWriter {
             Optional<ParameterSpec> parentPathParam,
             String pathVarNamesStr
     ) {
-        var bodyParamNames = individualBodyParams.stream()
-                .map(ParameterSpec::name)
-                .collect(Collectors.joining(", "));
+        var bodyParamNames = TestClientArguments.of(individualBodyParams);
         var hasBody = !individualBodyParams.isEmpty();
         var prefixArgs = Stream.of(
                         parentPathParam.map(ParameterSpec::name).orElse(""),
@@ -263,7 +262,7 @@ class CreateTestClientWriter {
                 "Create%sRequest".formatted(leafName));
         var parentParam = polymorphic.parent()
                 .map(parent -> ParameterSpec.builder(String.class, parent.name()).build());
-        var bodyParamNames = individualParams.stream().map(ParameterSpec::name).collect(Collectors.joining(", "));
+        var bodyParamNames = TestClientArguments.of(individualParams);
         var createCallArgs = parentParam
                 .map(pp -> pp.name() + ", new $T(" + bodyParamNames + ")")
                 .orElse("new $T(" + bodyParamNames + ")");
@@ -307,7 +306,7 @@ class CreateTestClientWriter {
                 "Create%sRequest".formatted(leafName));
         var parentParam = polymorphic.parent()
                 .map(parent -> ParameterSpec.builder(String.class, parent.name()).build());
-        var bodyParamNames = individualParams.stream().map(ParameterSpec::name).collect(Collectors.joining(", "));
+        var bodyParamNames = TestClientArguments.of(individualParams);
         var allParams = parentParam
                 .map(pp -> Stream.concat(Stream.of(pp), individualParams.stream()).toList())
                 .orElse(individualParams);
@@ -362,7 +361,7 @@ class CreateTestClientWriter {
                     var spec = allIndividualParams.stream()
                             .filter(ps -> ps.name().equals(p.name()) || ps.name().equals(p.name() + "Id"))
                             .findFirst();
-                    return spec.map(ParameterSpec::name).stream();
+                    return spec.map(TestClientArguments::of).stream();
                 })
                 .collect(Collectors.joining(", "));
         var hasBodyParams = !bodyParams.isEmpty();
@@ -489,9 +488,10 @@ class CreateTestClientWriter {
     ) {
         requestParts.forEach(part -> {
             if (part.type().equals(ClassName.get(MultipartFile.class))) {
-                method.addStatement("var $LMock = $T.mockMultipartFile($L.$L())",
+                method.addStatement("var $LMock = $T.mockMultipartFile($S, $L.$L())",
                         part.name(),
                         TEST_UTIL,
+                        part.name(),
                         createRequest,
                         part.name());
             } else {

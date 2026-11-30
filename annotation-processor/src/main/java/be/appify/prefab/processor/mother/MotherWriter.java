@@ -2,6 +2,7 @@ package be.appify.prefab.processor.mother;
 
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.OutputTargetFileOutput;
@@ -37,7 +38,6 @@ import java.util.stream.Collectors;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.tools.Diagnostic;
-import org.springframework.web.multipart.MultipartFile;
 
 import static org.apache.commons.text.WordUtils.capitalize;
 
@@ -546,9 +546,8 @@ class MotherWriter {
         if (temporalDefault != null) return temporalDefault;
         if (type.is(BigDecimal.class)) return CodeBlock.of("$T.ONE", BigDecimal.class);
         if (type.is(UUID.class)) return CodeBlock.of("$T.randomUUID()", UUID.class);
-        if (type.is(MultipartFile.class)) {
-            var mockMultipartFile = ClassName.get("org.springframework.mock.web", "MockMultipartFile");
-            return CodeBlock.of("new $T($S, $S, $S, new byte[0])", mockMultipartFile, fieldName, fieldName, "application/octet-stream");
+        if (type.is(BinaryUpload.class)) {
+            return CodeBlock.of("$T.of($S, $S, new byte[0])", BinaryUpload.class, fieldName, "application/octet-stream");
         }
         if (type.isEnum()) return CodeBlock.of("$T.values()[0]", type.asTypeName());
         if (type.isSingleValueType()) {

@@ -63,8 +63,10 @@ public class RequestParameterBuilder {
      * @return an optional ParameterSpec with no annotations
      */
     public Optional<ParameterSpec> buildTestClientParameter(VariableManifest parameter) {
-        return plugins.stream().flatMap(plugin -> plugin.requestBodyParameter(parameter).stream())
-                .findFirst()
+        // A REST test client sends what the controller receives, so a method parameter wins over the body type
+        return buildMethodParameter(parameter)
+                .or(() -> plugins.stream().flatMap(plugin -> plugin.requestBodyParameter(parameter).stream())
+                        .findFirst())
                 .map(spec -> ParameterSpec.builder(spec.type(), spec.name()).build())
                 .or(() -> plainParameter(parameter));
     }

@@ -61,3 +61,7 @@ copy:
     to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ListScreenTest.java
   - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/DetailScreenTest.java
     to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/DetailScreenTest.java
+  - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Booking.java
+    to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Booking.java
+  - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/FormScreenTest.java
+    to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/FormScreenTest.java

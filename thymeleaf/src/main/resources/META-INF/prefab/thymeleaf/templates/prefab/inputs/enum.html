@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="input(field)">
+    <th:block th:replace="~{prefab/fragments/label :: label(${field})}"></th:block>
+    <select th:id="${field.id()}" th:name="${field.path()}" th:required="${field.required()}"
+            th:attr="aria-invalid=${field.invalid() ? 'true' : null},aria-describedby=${field.described() ? field.describedBy() : null}">
+        <option value="" th:text="${field.required() ? 'Choose…' : 'None'}">None</option>
+        <option th:each="option : ${field.options()}" th:value="${option.value()}" th:text="${option.label()}"
+                th:selected="${field.selected(option.value())}">Option
+        </option>
+    </select>
+    <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Also renders numbers, dates and times: the HTML input type comes from the field. -->
+<th:block th:fragment="input(field)">
+    <th:block th:replace="~{prefab/fragments/label :: label(${field})}"></th:block>
+    <textarea th:if="${field.inputType() == 'textarea'}" th:id="${field.id()}" th:name="${field.path()}"
+              rows="4" th:required="${field.required()}" th:text="${field.value()}"
+              th:attr="minlength=${field.attribute('minlength')},maxlength=${field.attribute('maxlength')},placeholder=${field.placeholder()},aria-invalid=${field.invalid() ? 'true' : null},aria-describedby=${field.described() ? field.describedBy() : null}"></textarea>
+    <input th:unless="${field.inputType() == 'textarea'}" th:id="${field.id()}" th:name="${field.path()}"
+           th:type="${field.inputType()}" th:value="${field.value()}" th:required="${field.required()}"
+           th:attr="minlength=${field.attribute('minlength')},maxlength=${field.attribute('maxlength')},pattern=${field.attribute('pattern')},min=${field.attribute('min')},max=${field.attribute('max')},step=${field.attribute('step')},placeholder=${field.placeholder()},aria-invalid=${field.invalid() ? 'true' : null},aria-describedby=${field.described() ? field.describedBy() : null}">
+    <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>
+</th:block>
+</body>
+</html>

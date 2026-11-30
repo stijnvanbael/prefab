@@ -13,6 +13,7 @@ import java.util.Optional;
  * @param list     the link back to the list; empty when the aggregate has no list screen
  * @param parent   the link to the parent's detail screen of a child aggregate
  * @param children the child aggregates that are listed on the page
+ * @param actions  the operations the page offers: edit forms, commands and delete
  */
 public record DetailScreen(
         String title,
@@ -20,13 +21,15 @@ public record DetailScreen(
         List<ScreenField> fields,
         Optional<ScreenLink> list,
         Optional<ScreenLink> parent,
-        List<ChildSection> children
+        List<ChildSection> children,
+        List<ScreenAction> actions
 ) {
 
     /** Copies the lists so that the record stays immutable. */
     public DetailScreen {
         fields = List.copyOf(fields);
         children = List.copyOf(children);
+        actions = List.copyOf(actions);
     }
 
     /**
@@ -38,7 +41,7 @@ public record DetailScreen(
      * @return the screen
      */
     public static DetailScreen of(String title, String id, List<ScreenField> fields) {
-        return new DetailScreen(title, id, fields, Optional.empty(), Optional.empty(), List.of());
+        return new DetailScreen(title, id, fields, Optional.empty(), Optional.empty(), List.of(), List.of());
     }
 
     /**
@@ -48,7 +51,7 @@ public record DetailScreen(
      * @return the screen with that link
      */
     public DetailScreen withList(ScreenLink link) {
-        return new DetailScreen(title, id, fields, Optional.of(link), parent, children);
+        return new DetailScreen(title, id, fields, Optional.of(link), parent, children, actions);
     }
 
     /**
@@ -58,7 +61,7 @@ public record DetailScreen(
      * @return the screen with that link
      */
     public DetailScreen withParent(ScreenLink link) {
-        return new DetailScreen(title, id, fields, list, Optional.of(link), children);
+        return new DetailScreen(title, id, fields, list, Optional.of(link), children, actions);
     }
 
     /**
@@ -68,6 +71,16 @@ public record DetailScreen(
      * @return the screen with those children
      */
     public DetailScreen withChildren(List<ChildSection> sections) {
-        return new DetailScreen(title, id, fields, list, parent, sections);
+        return new DetailScreen(title, id, fields, list, parent, sections, actions);
+    }
+
+    /**
+     * Adds the operations the page offers.
+     *
+     * @param offered the actions
+     * @return the screen with those actions
+     */
+    public DetailScreen withActions(List<ScreenAction> offered) {
+        return new DetailScreen(title, id, fields, list, parent, children, offered);
     }
 }

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- One row per element, with one empty row to type into. Rows that stay empty are dropped when the form is saved.
+     Without JavaScript, "Add another" submits the form to show one more row; it does not save or validate. -->
+<th:block th:fragment="input(field)">
+    <fieldset th:id="${field.id()}" th:attr="aria-describedby=${field.described() ? field.describedBy() : null}">
+        <legend th:text="${field.label()}">Rooms</legend>
+        <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>
+        <input type="hidden" th:name="${'_rows:' + field.path()}" th:value="${field.value()}">
+        <th:block th:each="row : ${field.children()}">
+            <th:block th:replace="~{prefab/fragments/field :: field(${row})}"></th:block>
+        </th:block>
+        <button type="submit" name="_add" th:value="${field.path()}" formnovalidate>Add another</button>
+    </fieldset>
+</th:block>
+</body>
+</html>

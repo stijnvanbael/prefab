@@ -2389,7 +2389,7 @@ and available documentation. The generated `target/prefab/agent-context.md` and 
 
 ---
 
-## 7.22 Thymeleaf list and detail screens
+## 7.22 Thymeleaf screens
 
 `prefab-thymeleaf` is a frontend (decision-016, decision-017): it turns the operations of an aggregate or `@ViewOf` view
 into server-rendered pages. Add the dependency; nothing else needs configuring.
@@ -2445,7 +2445,67 @@ the aggregate or view, `{kind}` is `list` or `detail`). An application replaces 
 Resolution is explicit, not classpath order: application `templates/prefab/**` first, then Prefab's defaults under
 `META-INF/prefab/thymeleaf/templates/prefab/**`. Only names under `prefab/` are claimed by Prefab's resolvers.
 
-Not covered yet (follow-up tasks): create/update forms (TASK-416), application shell and navigation (TASK-417), themes
-(TASK-418), overriding fragments and widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and
-tenant scoping (TASK-421), showcase integration (TASK-422), and polymorphic (sealed) aggregates.
+### Create and update forms
+
+The same module turns the operations that change something into forms, with no HTML to write and no JavaScript needed.
+Each form is built from the **request record** of the operation (`Create{Name}Request`, `{Name}{Command}Request`, or the
+form record of a `@ViewOf` create form), so a new parameter appears as a new input.
+
+| Screen | Route | From |
+|---|---|---|
+| Create form | `GET`, `POST /ui/{plural}/new` | `@Create` constructor (a second one gets `/new/{name}`) |
+| Update form | `GET`, `POST /ui/{plural}/{id}/{command}` | `@Update` method with parameters (`/ui/products/p-1/reprice`) |
+| Action | `POST /ui/{plural}/{id}/{command}` | `@Update` method without parameters; the detail screen shows a button |
+| Delete | `GET /ui/{plural}/{id}/delete` (confirmation), `POST` (delete) | `@Delete` |
+| View forms | `GET`, `POST /ui/{view-plural}/new` | `@ViewOf` record with `@Create` |
+| View commands | same shapes at `/ui/{commands-plural}/...` | `ViewCommands<A>` methods whose body is one record |
+
+`{command}` is the kebab-case method name. The list screen links to the create form and the detail screen to the update
+forms, actions and the delete confirmation. A child aggregate keeps its parent in the path. Operations that are keyed by a
+REST path variable (a `KEY` service parameter), take scalar body parameters (`ViewCommands`), or belong to a polymorphic
+aggregate get no form yet.
+
+**Inputs** follow the record components: text, number, checkbox, date, time and date-time inputs (`<input type=...>`),
+a select for an enum, a nested record as a group, a `List` as one row per element, and a file input for a `Binary`.
+Bean Validation constraints become HTML attributes so the browser already helps (`required`, `maxlength`, `minlength`,
+`min`, `max`, `step`, `pattern`, `type="email"`, `accept`); `@Doc` is shown as help text and `@Example` as placeholder.
+A text without a `@Size` bound that the record does not cap at 255 (`@Text`) gets a text area.
+
+Lists work without JavaScript: the form shows the rows it has plus one empty row, **Add another** submits the form to show
+one more row (nothing is saved or validated), and rows that stay empty are dropped when the form is saved. Dates and
+times use the ISO form of their input (`yyyy-mm-dd`, `hh:mm`, `yyyy-mm-ddThh:mm`); a date-time without an offset is read
+as UTC.
+
+**Validation and feedback.** The submitted text is bound to the request record (a value that cannot be converted is
+reported against its input), validated with Bean Validation, and then handed to the generated service. Anything wrong
+shows the form again with status `422`: an error summary with links to the inputs, the message under each input
+(`aria-invalid`, `aria-describedby`), and everything the user typed still filled in, including text that could not be
+converted. A `ConstraintViolationException` of the service is mapped to the same inputs (`create.request.name` and
+`name` reach the same input); a `BadRequestException` or `ConflictException` message is shown as a problem of the form
+(`422`, `409`). The constraints of a file (`@NotNull`, `@FileSize`, `@ContentType` on the operation parameter) are checked
+by the form itself, because they are not on the request record. An unknown aggregate answers `404`.
+
+**Post/redirect/get.** A successful operation redirects (`302`) to the item's detail screen (after a delete, to the list)
+and that screen shows a one-time message ("Product created.", "Product updated.", "Product deleted.") from the flash
+scope. Forms use `th:action`, so Spring Security adds its CSRF token to them.
+
+**References.** A `Reference<T>` input is a select of the instances of `T`, labelled with its `name`, `title` or `label`
+(otherwise its id), loaded through `T`'s own screen controller. That controller carries the access rule of `T`'s list and
+calls `T`'s generated service, so a picker offers what the current user may list, in the current tenant, and nothing else.
+When `T` has no list screen or the user may not list it, the input asks for the id as text. The select shows at most 200
+instances. `@Autocomplete` suggests values of a field, not ids, so it cannot identify a referenced aggregate and is not
+used by the pickers.
+
+**Update forms start with the stored values**: the screen reads the item through `getById` and copies the fields the
+detail screen shows, so the user needs the read access of the item as well as the access of the update. A field that the
+screens never show (`@Omit`) is never prefilled. A form that only has a file input is not prefilled.
+
+**Templates.** Besides `list` and `detail`, a screen has the kinds `form` and `confirm`
+(`prefab/screens/{type}/form.html`). The inputs are `prefab/inputs/{text,number,boolean,date,time,date-time,enum,reference,binary,group,list}`
+and share the fragments `prefab/fragments/{field,label,field-description,flash}`.
+
+Not covered yet (follow-up tasks): application shell and navigation (TASK-417), themes (TASK-418), overriding fragments and
+widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and tenant scoping (TASK-421), showcase
+integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), hiding actions the current user may not run, and
+links from an aggregate's detail screen to the forms of its `ViewCommands`.
 

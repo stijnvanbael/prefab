@@ -1,0 +1,95 @@
+package be.appify.prefab.thymeleaf.fixture;
+
+import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.rest.Delete;
+import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.rest.GetList;
+import be.appify.prefab.core.annotations.rest.Security;
+import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.domain.Binary;
+import be.appify.prefab.core.service.Reference;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+
+/** Has every kind of input a form offers: nested records, lists, enums, dates and a file. */
+@Aggregate
+@GetById(security = @Security(enabled = false))
+@GetList(security = @Security(enabled = false))
+@Delete(security = @Security(enabled = false))
+public record Booking(
+        @Id Reference<Booking> id,
+        @Version long version,
+        @NotBlank @Size(max = 60) String guest,
+        @Email String email,
+        @NotNull Priority priority,
+        @NotNull LocalDate arrival,
+        @Nullable LocalDateTime checkIn,
+        @NotNull Address address,
+        List<String> tags,
+        List<Room> rooms,
+        @Nullable Binary passport,
+        boolean vegetarian
+) {
+    @Create(security = @Security(enabled = false))
+    public Booking(
+            @NotBlank @Size(max = 60) String guest,
+            @Email String email,
+            @NotNull Priority priority,
+            @NotNull LocalDate arrival,
+            @Nullable LocalDateTime checkIn,
+            @NotNull @Valid Address address,
+            List<@NotBlank String> tags,
+            @Valid List<Room> rooms,
+            boolean vegetarian
+    ) {
+        this(Reference.create(), 0L, guest, email, priority, arrival, checkIn, address, tags, rooms, null,
+                vegetarian);
+    }
+
+    @Update(security = @Security(enabled = false))
+    public Booking reschedule(@NotNull LocalDate arrival, @Nullable LocalDateTime checkIn) {
+        return new Booking(id, version, guest, email, priority, arrival, checkIn, address, tags, rooms, passport,
+                vegetarian);
+    }
+
+    @Update(path = "/confirm", security = @Security(enabled = false))
+    public Booking confirm() {
+        return this;
+    }
+
+    /** How urgent a booking is. */
+    public enum Priority {
+        LOW,
+        NORMAL,
+        HIGH
+    }
+
+    /**
+     * Where a guest lives.
+     *
+     * @param street the street and number
+     * @param city   the city
+     */
+    public record Address(@NotBlank String street, @NotBlank @Size(max = 40) String city) {
+    }
+
+    /**
+     * A room that is booked.
+     *
+     * @param number the room number
+     * @param beds   how many beds are needed
+     */
+    public record Room(@NotBlank String number, @Positive int beds) {
+    }
+}

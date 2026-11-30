@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="input(field)">
+    <th:block th:replace="~{prefab/fragments/label :: label(${field})}"></th:block>
+    <input type="file" th:id="${field.id()}" th:name="${field.path()}" th:required="${field.required()}"
+           th:attr="accept=${field.attribute('accept')},aria-invalid=${field.invalid() ? 'true' : null},aria-describedby=${field.described() ? field.describedBy() : null}">
+    <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>
+</th:block>
+</body>
+</html>

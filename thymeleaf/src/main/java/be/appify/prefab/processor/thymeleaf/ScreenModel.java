@@ -9,16 +9,20 @@ import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.OperationField;
+import be.appify.prefab.processor.operation.ParameterRole;
 import be.appify.prefab.processor.operation.ViewOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.thymeleaf.FieldType;
 import be.appify.prefab.thymeleaf.Screens;
 import com.palantir.javapoet.ClassName;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import org.springframework.data.annotation.Version;
 
@@ -90,6 +94,10 @@ final class ScreenModel {
                 list.map(operation -> ((Operation.GetList) operation).filters()).orElse(List.of()),
                 parent,
                 parent.flatMap(ref -> targets.detailPath(ref.type())),
+                forms(exposed),
+                displayField(fields),
+                Optional.empty(),
+                Screens.humanize(aggregate.simpleName()),
                 element)).filter(Screen::hasScreens);
     }
 
@@ -122,6 +130,10 @@ final class ScreenModel {
                 list.map(operation -> ((Operation.ViewQuery) operation).filters()).orElse(List.of()),
                 Optional.empty(),
                 Optional.empty(),
+                forms(exposed),
+                Optional.empty(),
+                targets.detailPath(view.aggregate()),
+                Screens.humanize(view.aggregate().simpleName()),
                 (TypeElement) view.source())).filter(Screen::hasScreens);
     }
 
@@ -131,6 +143,79 @@ final class ScreenModel {
                 .filter(field -> classification.typeOf(field.type()) == FieldType.REFERENCE)
                 .filter(field -> classification.referenceTarget(field.type()).filter(view.aggregate()::equals).isPresent())
                 .map(OperationField::name)
+                .findFirst();
+    }
+
+    // The operations that change something become forms, actions and confirmations; the others are screens or downloads
+    private List<ScreenForm> forms(List<Operation> exposed) {
+        var forms = new ArrayList<ScreenForm>();
+        var creates = exposed.stream().filter(operation -> kindOf(operation) == ScreenForm.Kind.CREATE
+                && supported(operation)).count();
+        for (var operation : exposed) {
+            var kind = kindOf(operation);
+            if (kind == null || !supported(operation)) {
+                continue;
+            }
+            var actual = kind == ScreenForm.Kind.EDIT && operation.input().type().isEmpty()
+                    ? ScreenForm.Kind.ACTION : kind;
+            forms.add(new ScreenForm(actual, operation, segment(actual, operation, creates)));
+        }
+        return forms;
+    }
+
+    private static String segment(ScreenForm.Kind kind, Operation operation, long creates) {
+        var command = CaseUtil.toKebabCase(operation.name());
+        return kind == ScreenForm.Kind.CREATE
+                ? creates > 1 ? "/new/" + command : "/new"
+                : "/{id}/" + command;
+    }
+
+    private static ScreenForm.Kind kindOf(Operation operation) {
+        return switch (operation) {
+            case Operation.Create ignored -> ScreenForm.Kind.CREATE;
+            case Operation.AsyncCreate ignored -> ScreenForm.Kind.CREATE;
+            case Operation.Update ignored -> ScreenForm.Kind.EDIT;
+            case Operation.AsyncUpdate ignored -> ScreenForm.Kind.EDIT;
+            case Operation.Delete ignored -> ScreenForm.Kind.DELETE;
+            case Operation.ViewCommand command -> switch (command.kind()) {
+                case CREATE -> ScreenForm.Kind.CREATE;
+                case UPDATE -> ScreenForm.Kind.EDIT;
+                case DELETE -> ScreenForm.Kind.DELETE;
+            };
+            default -> null;
+        };
+    }
+
+    // A form needs a request record to bind; an operation that is keyed by something other than the id of the item
+    // (a path variable of the REST create or update) has no screen
+    private boolean supported(Operation operation) {
+        var service = operation.service();
+        if (!service.parametersWith(ParameterRole.KEY).isEmpty() || service.parametersWith(ParameterRole.REQUEST).size() > 1) {
+            return false;
+        }
+        var kind = kindOf(operation);
+        var request = operation.input().type();
+        if (kind == ScreenForm.Kind.CREATE) {
+            return request.filter(this::isRecord).isPresent();
+        }
+        if (service.parametersWith(ParameterRole.ID).isEmpty()) {
+            return false;
+        }
+        return kind == ScreenForm.Kind.DELETE ? request.isEmpty() : request.isEmpty() || isRecord(request.get());
+    }
+
+    // The request records of an aggregate are generated in the same round, so they cannot be looked up yet: they are
+    // records by construction. A type of the application, such as the form of a view, has to be one.
+    private boolean isRecord(ClassName type) {
+        var element = context.processingEnvironment().getElementUtils().getTypeElement(type.canonicalName());
+        return element == null || element.getKind() == ElementKind.RECORD;
+    }
+
+    // The name of an item to a person; TASK-420 replaces this convention with configurable display metadata
+    private Optional<String> displayField(List<OperationField> fields) {
+        return Stream.of("name", "title", "label")
+                .filter(candidate -> fields.stream().anyMatch(field -> field.name().equals(candidate)
+                        && classification.typeOf(field.type()) == FieldType.TEXT))
                 .findFirst();
     }
 

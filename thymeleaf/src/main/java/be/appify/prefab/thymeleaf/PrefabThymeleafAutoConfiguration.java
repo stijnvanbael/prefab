@@ -1,5 +1,7 @@
 package be.appify.prefab.thymeleaf;
 
+import jakarta.validation.Validator;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -74,6 +76,32 @@ public class PrefabThymeleafAutoConfiguration {
     @ConditionalOnMissingBean
     ChildSections childSections(ObjectProvider<ChildSectionProvider> providers) {
         return new ChildSections(() -> providers.orderedStream().toList());
+    }
+
+    /**
+     * Collects the choices of reference inputs from the generated screen controllers of the referenced aggregates.
+     *
+     * @param providers the generated screen controllers of all aggregates
+     * @return the registry
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    ReferenceChoices referenceChoices(ObjectProvider<ReferenceChoiceProvider> providers) {
+        return new ReferenceChoices(() -> providers.orderedStream().toList());
+    }
+
+    /**
+     * Creates the forms of the generated screen controllers.
+     *
+     * @param views     resolves the form template of a screen
+     * @param choices   offers the aggregates a reference input can choose from
+     * @param validator validates the submitted request records, when Bean Validation is available
+     * @return the factory
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    Forms forms(ScreenViews views, ReferenceChoices choices, ObjectProvider<Validator> validator) {
+        return new Forms(views, choices, Optional.ofNullable(validator.getIfUnique()));
     }
 
     /**

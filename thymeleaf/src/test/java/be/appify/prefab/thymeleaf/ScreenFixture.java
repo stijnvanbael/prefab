@@ -1,16 +1,24 @@
 package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.thymeleaf.fixture.application.ArticleService;
+import be.appify.prefab.thymeleaf.fixture.application.BookingService;
+import be.appify.prefab.thymeleaf.fixture.application.CategoryEditorService;
+import be.appify.prefab.thymeleaf.fixture.application.CategoryFormService;
 import be.appify.prefab.thymeleaf.fixture.application.CategoryService;
 import be.appify.prefab.thymeleaf.fixture.application.ProductService;
 import be.appify.prefab.thymeleaf.fixture.application.ProductSummaryService;
 import be.appify.prefab.thymeleaf.fixture.application.ProductVariantService;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ArticleScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.BookingScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.CategoryEditorScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.CategoryFormScreenController;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.CategoryScreenController;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductScreenController;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductSummaryScreenController;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductVariantScreenController;
+import jakarta.validation.Validation;
 import java.util.List;
+import java.util.Optional;
 import org.mockito.Mockito;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +35,9 @@ final class ScreenFixture {
     final ProductService products = Mockito.mock(ProductService.class);
     final ProductVariantService variants = Mockito.mock(ProductVariantService.class);
     final CategoryService categories = Mockito.mock(CategoryService.class);
+    final CategoryFormService categoryForms = Mockito.mock(CategoryFormService.class);
+    final CategoryEditorService categoryEditor = Mockito.mock(CategoryEditorService.class);
+    final BookingService bookings = Mockito.mock(BookingService.class);
     final ArticleService articles = Mockito.mock(ArticleService.class);
     final ProductSummaryService summaries = Mockito.mock(ProductSummaryService.class);
     final MockMvc mvc;
@@ -42,17 +53,23 @@ final class ScreenFixture {
         engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
                 context, ScreenTemplateLocations.DEFAULTS, PrefabThymeleafAutoConfiguration.DEFAULTS_ORDER));
         views = new ScreenViews(context);
-        var variantScreens = new ProductVariantScreenController(variants, views, new ChildSections(List::of));
+        var categoryScreens = new CategoryScreenController(categories, views, new ChildSections(List::of), null);
+        var choices = new ReferenceChoices(() -> List.of(categoryScreens));
+        var forms = new Forms(views, choices, Optional.of(Validation.buildDefaultValidatorFactory().getValidator()));
+        var variantScreens = new ProductVariantScreenController(variants, views, new ChildSections(List::of), forms);
         var children = new ChildSections(() -> List.of(variantScreens));
         var resolver = new ThymeleafViewResolver();
         resolver.setTemplateEngine(engine);
         resolver.setCharacterEncoding("UTF-8");
         resolver.setContentType("text/html;charset=UTF-8");
         mvc = MockMvcBuilders.standaloneSetup(
-                        new ProductScreenController(products, views, children),
-                        new ProductVariantScreenController(variants, views, children),
-                        new CategoryScreenController(categories, views, children),
-                        new ArticleScreenController(articles, views, children),
+                        new ProductScreenController(products, views, children, forms),
+                        new ProductVariantScreenController(variants, views, children, forms),
+                        new CategoryScreenController(categories, views, children, forms),
+                        new ArticleScreenController(articles, views, children, forms),
+                        new BookingScreenController(bookings, views, children, forms),
+                        new CategoryFormScreenController(categoryForms, views, forms),
+                        new CategoryEditorScreenController(categoryEditor, views, forms),
                         new ProductSummaryScreenController(summaries, views, children))
                 .setControllerAdvice(new ScreenExceptionHandler(views))
                 .setViewResolvers(resolver)

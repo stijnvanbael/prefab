@@ -31,6 +31,10 @@ import javax.lang.model.element.TypeElement;
  * @param filters      the filters of the list
  * @param parent       the parent of a child aggregate
  * @param parentDetail the route of the parent's detail screens, when it has them
+ * @param forms        the forms, actions and confirmations of the operations that change something
+ * @param displayField the field that names an item to a person, for the choices of a reference input
+ * @param itemRoute    where the aggregate behind a view or command type has its screens; empty for an aggregate
+ * @param subject      the readable name of what the forms create, change and delete: the aggregate
  * @param origin       the element the generated file is attributed to
  */
 record Screen(
@@ -49,6 +53,10 @@ record Screen(
         List<FilterSpec> filters,
         Optional<ParentRef> parent,
         Optional<String> parentDetail,
+        List<ScreenForm> forms,
+        Optional<String> displayField,
+        Optional<String> itemRoute,
+        String subject,
         TypeElement origin
 ) {
 
@@ -59,6 +67,7 @@ record Screen(
         sortable = Set.copyOf(sortable);
         downloads = List.copyOf(downloads);
         filters = List.copyOf(filters);
+        forms = List.copyOf(forms);
     }
 
     ClassName controller() {
@@ -67,7 +76,17 @@ record Screen(
 
     /** Whether the aggregate or view gets any screen at all. */
     boolean hasScreens() {
+        return list.isPresent() || detail.isPresent() || !forms.isEmpty();
+    }
+
+    /** Whether the screens show items, which need the id and field accessors. */
+    boolean showsItems() {
         return list.isPresent() || detail.isPresent();
+    }
+
+    /** The form that creates an item, when the screen has exactly one. */
+    Optional<ScreenForm> createForm() {
+        return forms.stream().filter(form -> form.kind() == ScreenForm.Kind.CREATE).findFirst();
     }
 
     /** The route as a template for {@code Screens.path}: every path variable becomes a placeholder. */

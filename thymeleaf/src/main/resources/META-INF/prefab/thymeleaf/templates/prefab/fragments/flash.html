@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The message of the previous operation, shown once after a redirect. -->
+<div class="prefab-flash" role="status" th:fragment="flash" th:if="${flash != null}">
+    <p th:text="${flash.text()}">Saved.</p>
+</div>
+</body>
+</html>

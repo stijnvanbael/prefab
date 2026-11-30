@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The aggregates the current user may list; the select is cut off at ReferenceChoices.LIMIT. -->
+<th:block th:fragment="input(field)">
+    <th:block th:replace="~{prefab/inputs/enum :: input(${field})}"></th:block>
+</th:block>
+</body>
+</html>

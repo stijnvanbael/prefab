@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The help text and the errors of an input; aria-describedby of the input points here. -->
+<div th:fragment="description(field)" th:if="${field.described()}" th:id="${field.describedBy()}"
+     class="prefab-field-description">
+    <small th:if="${field.help().isPresent()}" class="prefab-help" th:text="${field.help().get()}">Help</small>
+    <ul th:if="${field.invalid()}" class="prefab-field-errors">
+        <li th:each="error : ${field.errors()}" th:text="${error}">Must not be blank</li>
+    </ul>
+</div>
+</body>
+</html>

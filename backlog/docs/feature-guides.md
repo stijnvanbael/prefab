@@ -1161,6 +1161,9 @@ Default key serialization in the Streams DSL is now shape-based:
 - **Composite record keys** (records with 2+ components) are encoded as JSON.
 - Non-record keys also use JSON by default.
 
+These are the keys of source and sink topics. Keys of state stores follow the format of the store's topic, see
+[keys, values and state](#keys-values-and-state-serialization-formats).
+
 This is a **breaking change** for persisted Kafka state/changelog key bytes for topologies that previously relied on
 `Key.toString()`/`Key.parse(...)` semantics. Existing state stores and changelog topics may need reset or migration when
 moving to this version.
@@ -1316,7 +1319,8 @@ when the transaction does not hold a connection for the template's `DataSource`.
 | `prefab_stream_outbox` | Output records written in the message transaction, published by the relay in `seq` order. |
 | `prefab_stream_lease` | One relay lease per sink topic, with expiry. Another instance takes over after it expires. |
 
-Values are `bytea` (JSON with concrete class names, including nested polymorphic values, by default; provide a
+Values are `bytea` (JSON with concrete class names, including nested polymorphic values, by default; state types with
+`@StreamState(format = ...)` are written by that format, see [state formats](#state-formats-streamstate); provide a
 `StreamStateCodec` bean to change it). State rows are trusted application data: the default codec resolves classes
 from stored metadata. Restrict write access to the state tables and use a stricter codec if database contents can be
 controlled by untrusted parties. Rows written by the previous JSON envelope remain readable.
@@ -1572,46 +1576,78 @@ return streams.from(OrderPlaced.class)
         .process(new AuditProcessor(customerProfiles))
         .end();
 ```
-### Key Serialization Wire Format (JSON + AVRO)
+### Keys, values and state: serialization formats
 
-Kafka stream keys are automatically serialized without manual `parse(String)` / `toString()` plumbing.
+Prefab Streams has no format-specific code. Every key, value and state encoding goes through the
+`SerializationFormat` of the type or topic ([extension points §8.10](extension-points.md#810-serialization-formats)),
+so JSON, Avro and a format of your own work the same way, on the Kafka backend and on the in-process engine
+(Pub/Sub, SNS/SQS). A new format needs no Streams-specific code.
 
-**How it works:**
+| What | Format | Encoding |
+|---|---|---|
+| Values on source and sink topics (`from`, `to`) | The format of the topic, `@Event(format = ...)` (JSON by default) | `SerializationFormat.encode` / `read`, with the same `prefab-content-type` and format metadata headers as every other transport |
+| Keys on source and sink topics | None: the shared key shape | A single-component record key is its component as UTF-8, any other key is JSON. These are the bytes the event publishers write as Kafka key, whatever the format of the value, so producers and streams agree |
+| Keys of state stores and global stores (Kafka) | The format of the store's topic | `SerializationFormat.encodeKey` / `decodeKey`. JSON topics write JSON, Avro topics write Avro (Confluent serde stack, converters or reflection-based record mapping) |
+| Values of state stores and changelog topics | JSON, or `@StreamState(format = ...)` on the state type | See below |
+| Keys of the engine's Postgres and MongoDB stores | None: the shared key shape | `StreamKeyEncoding`, the same as the Kafka source and sink keys |
+| Outbox messages of the engine | JSON | Internal buffer, published by the sink in the format of the topic |
+| Internal repartition and join topics | The format of the value type's topic, JSON otherwise | As before |
 
-- For **JSON topics**, key types (`Key<K>`) are serialized as JSON bytes via Jackson's `ObjectMapper`.
-- For **AVRO topics**, key types are serialized as AVRO bytes using the Confluent AVRO serde stack.
-- AVRO key conversion first uses registered Spring converters (`KeyType <-> GenericRecord`) when available, and otherwise falls back to reflection-based record mapping for record-style keys.
-- Deserialization reconstructs the key object directly; manual `Key.register(...)` parsers are no longer required.
-
-**Example key type (no manual serialization needed):**
+Key types need no `parse(String)` / `toString()` plumbing: record keys are mapped by Jackson (or Avro) automatically.
+The legacy `Key.register(Class, Function)` method is deprecated: remove the static initializer and the custom
+`parse()` / `toString()`, and let the framework-managed key serdes do the work.
 
 ```java
 public record OrderKey(Reference<Order> orderId, Instant timestamp) implements Key<OrderKey> {
-    // No parse(String), toString(), or Key.register() required!
+    // No parse(String), toString() or Key.register() required
 }
 ```
 
-**Deprecated API:**
+The in-memory test bus and the topology test harnesses round-trip events in any registered format: the in-memory bus
+encodes and decodes with the same transport encoders as production, so a format that is a bean of the test application
+is used for its events. `KafkaTopologyTestHarness` writes the events in the format they declare with
+`@Event(format = ...)`, and knows every format that is listed in
+`META-INF/services/be.appify.prefab.core.format.SerializationFormat` (a public class with a no-argument constructor), next
+to JSON and Avro. The in-process harness keeps values as objects and never serializes them.
 
-The legacy `Key.register(Class, Function)` method is now deprecated and will be removed in a future release. If you have existing key types using manual registration, migration is simple: remove the static initializer block and custom `parse()`/`toString()` methods, and let framework-managed JSON/AVRO key serdes handle serialization.
+#### State formats (`@StreamState`)
 
-Example migration:
+State is JSON unless the state type selects another format:
 
 ```java
-// Old (deprecated):
-public record OrderKey(...) implements Key<OrderKey> {
-    static {
-        Key.register(OrderKey.class, OrderKey::parse);
+@StreamState(format = AvroFormat.class)
+public record RunningTotal(Reference<Customer> customer, BigDecimal total) implements Keyed<Reference<Customer>> {
+    @Override
+    public Reference<Customer> key() {
+        return customer;
     }
-    public static OrderKey parse(String str) { ... }
-    public String toString() { ... }
-}
-
-// New (recommended):
-public record OrderKey(...) implements Key<OrderKey> {
-    // Jackson handles everything automatically
 }
 ```
+
+- **What it selects.** The values and, on Kafka, the keys of the stores that `createStore` makes for the state type
+  (RocksDB and changelog topic), and the rows that the Postgres and MongoDB `StreamStateRepository` writes for it. The
+  engine stores a small JSON envelope with the type, the format and the payload (base64), so a row is always read with
+  the format it was written with.
+- **Without the annotation state stays JSON**, also when the state type is an `@Event` in another format, so existing
+  stores keep their encoding. `@StreamState` without a format, or with `JsonFormat`, is JSON.
+- **Stores rebuilt from a topic use the topic's format.** A global store whose stored type is its source type is
+  rebuilt by Kafka Streams straight from the topic, so it always uses the format of that topic. A `@StreamState` with
+  another format on that type fails when the topology is built. A global store of another type is a mapped copy and
+  follows `@StreamState` of its own type.
+- **The format must decode without transport metadata.** A store carries no headers, only the bytes and the known
+  state type. The annotation processor rejects `@StreamState` with a format whose `SerializationFormatPlugin`
+  returns `requiresMetadata()`; the format module must be on the annotation processor path, as for events. Avro
+  generates its converters for `@StreamState` types like it does for events. Avro state on the in-process engine is
+  written as bare binary and read with the reader schema of the state type, so it needs the same version of the type
+  that wrote it (TASK-275 makes Avro payloads self-describing).
+- **Changing the format of an existing store needs a store reset.** Prefab does not convert stored values. On Kafka,
+  delete the changelog topic and the local state directory (or use a new application id); on the engine, delete the
+  rows of the store (`DELETE FROM prefab_stream_store` for Postgres, the collection for MongoDB).
+- **Limits.** Generic state types and `Aggregation` stores stay JSON, and `@StreamState` on a generic type is an
+  error. The in-memory repository keeps objects and does not encode state.
+- **Tracing.** With message tracing enabled, join and aggregation stores wrap their values in an envelope that starts
+  with a marker. A writer wraps plain values that happen to start with the marker too, so the envelope is unambiguous for
+  every format.
 
 Example topology with subtype branching and factory merge:
 

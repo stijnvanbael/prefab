@@ -1,1 +1,3 @@
 be.appify.prefab.processor.error.FailureInjectingTestPlugin
+be.appify.prefab.processor.format.StateTestFormats$SelfContainedPlugin
+be.appify.prefab.processor.format.StateTestFormats$HeaderBoundPlugin

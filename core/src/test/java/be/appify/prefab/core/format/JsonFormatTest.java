@@ -21,6 +21,7 @@ class JsonFormatTest {
             case KAFKA -> Wire.kafka(Map.of());
             case PUB_SUB -> Wire.pubSub();
             case SNS_SQS -> Wire.snsSqs();
+            case STATE -> Wire.state();
         };
     }
 

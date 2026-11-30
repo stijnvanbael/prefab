@@ -1,8 +1,10 @@
 package be.appify.prefab.streams.mongodb;
 
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.streams.engine.JsonStreamStateCodec;
 import be.appify.prefab.streams.engine.StreamStateCodec;
 import be.appify.prefab.streams.engine.StreamStateRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -20,8 +22,8 @@ public class MongoStreamsStateConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(StreamStateCodec.class)
-    StreamStateCodec streamStateCodec() {
-        return new JsonStreamStateCodec();
+    StreamStateCodec streamStateCodec(ObjectProvider<SerializationFormats> formats) {
+        return new JsonStreamStateCodec(formats.getIfAvailable());
     }
 
     @Bean

@@ -1,6 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.processor.format.EventFormats;
+import be.appify.prefab.processor.format.StreamStateFormats;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.EventHandler;
@@ -105,6 +106,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private final Set<String> processedAdditionalFilesAggregates = new LinkedHashSet<>();
     private final Set<String> processedAdditionalFilesPolymorphicAggregates = new LinkedHashSet<>();
     private final Set<String> seenEventElementNames = new LinkedHashSet<>();
+    private final Set<String> seenStateElementNames = new LinkedHashSet<>();
     private final Set<String> currentCompilationTypeNames = new LinkedHashSet<>();
     private final IncrementalBuildState incrementalState = new IncrementalBuildState();
 
@@ -141,7 +143,10 @@ public class PrefabProcessor extends AbstractProcessor {
                 .map(ExecutableElement.class::cast)
                 .map(handler -> EventBindings.validateHandler(handler, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
-        if (!validEvents || !validHandlers) {
+        var validState = context.streamStateElementsFromCurrentCompilation()
+                .map(element -> StreamStateFormats.validate(element, context))
+                .toList().stream().allMatch(Boolean::booleanValue);
+        if (!validEvents || !validHandlers || !validState) {
             return;
         }
         plugins.forEach(plugin -> {
@@ -465,7 +470,12 @@ public class PrefabProcessor extends AbstractProcessor {
                 .map(e -> e.getQualifiedName().toString())
                 .collect(Collectors.toSet());
         var hasNewEventElements = !seenEventElementNames.containsAll(currentEventElementNames);
-        if (newAggregates.isEmpty() && newPolymorphicAggregates.isEmpty() && !hasNewEventElements) {
+        var currentStateElementNames = context.streamStateElementsFromCurrentCompilation()
+                .map(e -> e.getQualifiedName().toString())
+                .collect(Collectors.toSet());
+        var hasNewStateElements = !seenStateElementNames.containsAll(currentStateElementNames);
+        if (newAggregates.isEmpty() && newPolymorphicAggregates.isEmpty()
+                && !hasNewEventElements && !hasNewStateElements) {
             return;
         }
         plugins.forEach(plugin -> writeAdditionalFilesForPlugin(context, plugin, newAggregates, newPolymorphicAggregates));
@@ -474,6 +484,7 @@ public class PrefabProcessor extends AbstractProcessor {
                 .map(m -> m.packageName() + "." + m.simpleName())
                 .forEach(processedAdditionalFilesPolymorphicAggregates::add);
         seenEventElementNames.addAll(currentEventElementNames);
+        seenStateElementNames.addAll(currentStateElementNames);
     }
 
     private void writeGlobalFiles(PrefabContext context, List<PrefabPlugin> plugins) {

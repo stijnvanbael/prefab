@@ -29,6 +29,17 @@ public interface SerializationFormatPlugin extends PrefabPlugin {
     Class<? extends SerializationFormat> formatType();
 
     /**
+     * Whether a payload can only be decoded together with the metadata of its transport (a header with the schema id
+     * or the message type, for example). State stores carry no transport metadata, so
+     * {@code @StreamState(format = ...)} rejects such a format at compile time.
+     *
+     * @return {@code true} if decoding needs transport metadata; {@code false} by default
+     */
+    default boolean requiresMetadata() {
+        return false;
+    }
+
+    /**
      * How a {@link be.appify.prefab.core.annotations.CustomType} is written in this format. A plugin that supports a
      * custom type in a format it does not own (a plugin for an application's own type) implements this and returns
      * the format of the plugin that generates the converters.

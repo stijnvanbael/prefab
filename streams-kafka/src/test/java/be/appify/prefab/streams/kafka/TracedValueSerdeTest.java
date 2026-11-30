@@ -53,4 +53,39 @@ class TracedValueSerdeTest {
 
         assertThat(bytes).isEqualTo("payload".getBytes(StandardCharsets.UTF_8));
     }
+
+    @Test
+    void tolerant_shouldNotMistakePlainBytesThatStartWithTheMarkerForAnEnvelope() {
+        var bytes = new byte[] {(byte) 0xFF, 'P', 'T', 1, 0, 0, 0, 3, 'a', 'b', 'c', 'd'};
+        var serde = TracedValueSerde.tolerant(new SerdeAdapter<>(
+                (topic, value) -> value, (topic, data) -> data));
+
+        var written = serde.serializer().serialize(TOPIC, bytes);
+
+        assertThat(serde.deserializer().deserialize(TOPIC, written)).isEqualTo(bytes);
+    }
+
+    @Test
+    void tolerant_shouldNotMistakeShortPlainBytesThatStartWithTheMarkerForAnEnvelope() {
+        var bytes = new byte[] {(byte) 0xFF, 'P', 'T', 1};
+        var serde = TracedValueSerde.tolerant(new SerdeAdapter<>(
+                (topic, value) -> value, (topic, data) -> data));
+
+        var written = serde.serializer().serialize(TOPIC, bytes);
+
+        assertThat(serde.deserializer().deserialize(TOPIC, written)).isEqualTo(bytes);
+    }
+
+    @Test
+    void writing_shouldReadWhatTolerantWroteForMarkerBytesAsNoOrigins() {
+        var bytes = new byte[] {(byte) 0xFF, 'P', 'T', 1, 9, 9};
+        var identity = new SerdeAdapter<>((org.apache.kafka.common.serialization.Serializer<byte[]>) (topic, value) -> value,
+                (org.apache.kafka.common.serialization.Deserializer<byte[]>) (topic, data) -> data);
+        var written = TracedValueSerde.tolerant(identity).serializer().serialize(TOPIC, bytes);
+
+        var traced = TracedValueSerde.writing(identity).deserializer().deserialize(TOPIC, written);
+
+        assertThat(traced.value()).isEqualTo(bytes);
+        assertThat(traced.origins()).isEmpty();
+    }
 }

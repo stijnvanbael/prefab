@@ -102,14 +102,19 @@ public final class EventFormats {
         return valid;
     }
 
-    private static boolean hasPlugin(String format, PrefabContext context) {
+    static boolean hasPlugin(String format, PrefabContext context) {
+        return pluginFor(format, context).isPresent();
+    }
+
+    static Optional<SerializationFormatPlugin> pluginFor(String format, PrefabContext context) {
         return context.plugins().stream()
                 .filter(SerializationFormatPlugin.class::isInstance)
                 .map(SerializationFormatPlugin.class::cast)
-                .anyMatch(plugin -> plugin.formatType().getName().equals(format));
+                .filter(plugin -> plugin.formatType().getName().equals(format))
+                .findFirst();
     }
 
-    private static String moduleFor(String format) {
+    static String moduleFor(String format) {
         return KNOWN_MODULES.getOrDefault(format, "the module that provides a SerializationFormatPlugin for " + format);
     }
 
@@ -144,7 +149,7 @@ public final class EventFormats {
                 .map(constant -> ((VariableElement) constant).getSimpleName().toString());
     }
 
-    private static Optional<AnnotationValue> value(AnnotationMirror mirror, String name) {
+    static Optional<AnnotationValue> value(AnnotationMirror mirror, String name) {
         return mirror.getElementValues().entrySet().stream()
                 .filter(entry -> entry.getKey().getSimpleName().contentEquals(name))
                 .<AnnotationValue>map(Map.Entry::getValue)

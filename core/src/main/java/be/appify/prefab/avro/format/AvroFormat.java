@@ -267,8 +267,10 @@ public class AvroFormat implements SerializationFormat {
         var record = kafkaCodec(context.wire()).deserializer(false).deserialize(context.topic(), context.payload());
         return switch (context.target()) {
             case Target.ForBinding binding -> new BoundRecord(binding, record, bindingValue(binding, record));
-            case Target.ForClass ignored -> {
-                var resolved = resolveTargetClass(context.topic(), record.getSchema().getName(),
+            case Target.ForClass forClass -> {
+                var resolved = typeNameMatchesSchema(forClass.type(), record.getSchema().getName())
+                        ? forClass.type()
+                        : resolveTargetClass(context.topic(), record.getSchema().getName(),
                         record.getSchema().getFullName());
                 yield new ClassRecord(Target.of(resolved), record);
             }
@@ -364,15 +366,6 @@ public class AvroFormat implements SerializationFormat {
             return outputStream.toByteArray();
         } catch (IOException e) {
             throw new IllegalStateException("Failed to serialize object to Avro", e);
-        }
-    }
-
-    private static GenericRecord readBinary(byte[] data) {
-        var decoder = DecoderFactory.get().binaryDecoder(data, null);
-        try {
-            return new GenericDatumReader<GenericRecord>().read(null, decoder);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to deserialize data from Avro", e);
         }
     }
 
@@ -531,7 +524,7 @@ public class AvroFormat implements SerializationFormat {
         public Object value() {
             return switch (context.target()) {
                 case Target.ForBinding binding -> readConcrete(binding.binding());
-                case Target.ForClass forClass -> conversionService.convert(readBinary(context.payload()),
+                case Target.ForClass forClass -> conversionService.convert(readBinary(forClass.type()),
                         forClass.type());
             };
         }
@@ -542,7 +535,23 @@ public class AvroFormat implements SerializationFormat {
                 throw new IllegalArgumentException("Avro migration on %s requires a writer schema (TASK-275): %s"
                         .formatted(context.wire().transport(), binding.binding()));
             }
-            return AvroTrees.toTree(readBinary(context.payload()), treeMapper);
+            return AvroTrees.toTree(readBinary(context.target().type()), treeMapper);
+        }
+
+        /**
+         * A bare datum carries no writer schema. The reader schema of the class stands in for it, which is exact for
+         * state that is read back with the version of the event that wrote it; without one the datum cannot be read.
+         */
+        private GenericRecord readBinary(Class<?> type) {
+            var schema = readerSchemaFor(type).orElseThrow(() -> new IllegalArgumentException(
+                    "Avro payload of %s on %s has no writer schema and no reader schema is registered (TASK-275)"
+                            .formatted(type.getName(), context.wire().transport())));
+            var decoder = DecoderFactory.get().binaryDecoder(context.payload(), null);
+            try {
+                return new GenericDatumReader<GenericRecord>(schema).read(null, decoder);
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to deserialize data from Avro", e);
+            }
         }
 
         private Object readConcrete(EventType<?> type) {

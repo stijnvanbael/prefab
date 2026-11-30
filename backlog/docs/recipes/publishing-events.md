@@ -10,6 +10,7 @@ Declare a record with `@Event(topic = "...")`. Bind one publisher handle as a `s
 - Choose another format with `format = AvroFormat.class` (JSON is the default; `serialization = ...` is deprecated). A format needs its processor module on the annotation processor path.
 - For code-first Avro events, the schema namespace defaults to the Java package; use `@AvroSchema(namespace = "...")` to override it.
 - Test the event payload and the state transition that caused publication.
+- To carry message causes as transport metadata, set `prefab.lineage.enabled=true`; see [message lineage](../feature-guides.md#message-lineage).
 
 **Common mistake:** using deprecated `PublishesEvents` or publishing directly through `DomainEventPublisher`. Use `EventPublisher.bind(Event.class)` and its `publish` method.
 

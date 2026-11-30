@@ -3,6 +3,7 @@ package be.appify.prefab.processor.event.sns;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptions;
 import be.appify.prefab.processor.CaseUtil;
@@ -74,6 +75,7 @@ class SqsSubscriberWriter {
                         .initializer("$T.getLogger($T.class)", ClassName.get(LoggerFactory.class),
                                 ClassName.get(packageName + ".infrastructure.sns", name))
                         .build())
+                .addField(FieldSpec.builder(MessageLineage.class, "messageLineage", PRIVATE, FINAL).build())
                 .addField(FieldSpec.builder(Executor.class, "executor", PRIVATE, FINAL)
                         .build());
 
@@ -148,6 +150,7 @@ class SqsSubscriberWriter {
         constructor.addStatement("executor = $T.newFixedThreadPool($L)", ClassName.get(Executors.class),
                 concurrency.matches("\\$\\{.+}") ? "Integer.parseInt(concurrency)" : concurrency);
         fields.forEach(field -> constructor.addParameter(ParameterSpec.builder(field.type(), field.name()).build()));
+        constructor.addParameter(MessageLineage.class, "messageLineage");
         constructor.addParameter(SqsSubscriptions.class, "sqsUtil");
         if (hasCustomRetries(config)) {
             if (config.retryLimit().matches("\\$\\{.+}")) {
@@ -166,10 +169,11 @@ class SqsSubscriberWriter {
         if (hasCustomDeadLetterTopic(config) && isExpression(config.deadLetterTopic())) {
             constructor.addParameter(configParameter(String.class, "deadLetterTopic", config.deadLetterTopic()));
         }
+        fields.forEach(field -> constructor.addStatement("this.$L = $L", field.name(), field.name()));
+        constructor.addStatement("this.messageLineage = messageLineage");
         for (int i = 0; i < topics.size(); i++) {
             addTopic(owner, eventHandlers, topics.get(i), uniqueNames.get(i), constructor);
         }
-        fields.forEach(field -> constructor.addStatement("this.$L = $L", field.name(), field.name()));
         return constructor.build();
     }
 
@@ -190,9 +194,17 @@ class SqsSubscriberWriter {
         var eventName = eventType.simpleName().replace(".", "") + EventBindings.suffix(eventType);
         var topicReference = isExpression(topic) ? CodeBlock.of("topic") : CodeBlock.of("$S", topic);
         var eventHandlerConfig = owner.inheritedAnnotationsOfType(EventHandlerConfig.class).stream().findFirst().orElse(null);
+        var handler = context.configuration().observationsEnabled()
+                ? CodeBlock.of("event -> this.on$L(event, $L)", eventName, topicReference)
+                : CodeBlock.of("this::on$L", eventName);
+        var handlerInvocation = context.configuration().observationsEnabled()
+                ? CodeBlock.of("this.on$L(event, $L)", eventName, topicReference)
+                : CodeBlock.of("this.on$L(event)", eventName);
         var subscribe = CodeBlock.of("""
                         sqsUtil.subscribe(new $T($L, $L, $L, $L)
-                        .withExecutor(executor)$L)""",
+                        .withExecutor(executor)
+                        .withLineageConsumer((event, metadata) ->
+                                messageLineage.runWithIncoming(metadata.attributes(), () -> $L))$L)""",
                 ParameterizedTypeName.get(ClassName.get(SqsSubscriptionRequest.class),
                         eventType.asTypeName()),
                 topicReference,
@@ -200,9 +212,8 @@ class SqsSubscriberWriter {
                         ? CodeBlock.of("$S", CaseUtil.toKebabCase(owner.simpleName()) + "-on-" + CaseUtil.toKebabCase(eventName))
                         : EventBindings.subscriptionName(owner, eventType, topicReference),
                 EventBindings.typeReference(eventType.asTypeName()),
-                context.configuration().observationsEnabled()
-                        ? CodeBlock.of("event -> this.on$L(event, $L)", eventName, topicReference)
-                        : CodeBlock.of("this::on$L", eventName),
+                handler,
+                handlerInvocation,
                 deadLetterConfig(eventHandlerConfig));
         if (isExpression(topic)) {
             var topicsVariableName = uniqueBaseName + EventBindings.suffix(eventType) + "Topics";

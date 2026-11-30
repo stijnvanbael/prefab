@@ -1,10 +1,13 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.sns.SqsMessageDecoder;
+import be.appify.prefab.core.sns.SqsMessageMetadata;
 import be.appify.prefab.core.sns.SqsSubscription;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptions;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -40,7 +43,12 @@ public class InMemorySqsSubscriptions implements SqsSubscriptions {
         var subscription = bus.getObject().subscribe(request.topic(), request.queueName(), message -> {
             if (message.codec() instanceof SnsMessageCodec) {
                 var body = new String(message.payload(), StandardCharsets.UTF_8);
-                decoder.decode(request, body).ifPresent(request.consumer());
+                decoder.decode(request, body).ifPresent(event ->
+                        request.lineageConsumer().ifPresentOrElse(
+                                consumer -> consumer.accept(event,
+                                        new SqsMessageMetadata(
+                                                "in-memory", message.headers(), Instant.now(), Optional.empty())),
+                                () -> request.consumer().accept(event)));
             }
         });
         return subscription::close;

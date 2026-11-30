@@ -2,6 +2,8 @@ package be.appify.prefab.processor.event.kafka;
 
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.kafka.KafkaMessageLineage;
 import be.appify.prefab.core.kafka.KafkaUtil;
 import be.appify.prefab.core.util.Classes;
 import be.appify.prefab.processor.OutputTargetFileOutput;
@@ -132,8 +134,9 @@ class KafkaConsumerConfigWriter {
                                 WildcardTypeName.subtypeOf(Object.class),
                                 WildcardTypeName.subtypeOf(Object.class)),
                         "kafkaTemplate")
+                .addParameter(MessageLineage.class, "messageLineage")
                 .addStatement("""
-                                return new $T(
+                                var recoverer = new $T(
                                     $T.of($T.class, kafkaTemplate),
                                     (record, ex) -> new $T($S, -1))""",
                         DeadLetterPublishingRecoverer.class,
@@ -141,6 +144,8 @@ class KafkaConsumerConfigWriter {
                         Object.class,
                         TopicPartition.class,
                         config.deadLetterTopic())
+                .addStatement("$T.configureDeadLetterHeaders(recoverer, messageLineage)", KafkaMessageLineage.class)
+                .addStatement("return recoverer")
                 .build();
     }
 

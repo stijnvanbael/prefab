@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.domain.EventType;
+import java.util.Map;
 
 /**
  * Serializes events for one messaging platform, so the in-memory bus carries the same bytes a real broker would.
@@ -33,6 +34,17 @@ public interface MessageCodec {
      * @return the encoded message
      */
     EncodedMessage encode(String topic, Object event);
+
+    /**
+     * Replaces the transport headers of an encoded message.
+     *
+     * @param message the encoded message
+     * @param headers the complete transport headers
+     * @return the message with the supplied headers
+     */
+    default EncodedMessage withHeaders(EncodedMessage message, Map<String, String> headers) {
+        return new EncodedMessage(message.topic(), headers, message.payload(), message.codec());
+    }
 
     /**
      * Deserializes a message, applying versions and migrations.

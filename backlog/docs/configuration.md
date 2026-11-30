@@ -8,6 +8,7 @@
 
 | Property                                | Default | Description                                                    |
 |-----------------------------------------|---------|----------------------------------------------------------------|
+| `prefab.lineage.enabled`                | `false` | Enables [message lineage](feature-guides.md#message-lineage) for requests and events |
 | `prefab.dlt.topic.name`                 | —       | Dead-letter topic name (required if dead-lettering is enabled) |
 | `prefab.dlt.retries.limit`              | `5`     | Default max retries before dead-lettering                      |
 | `prefab.dlt.retries.minimum-backoff-ms` | `1000`  | Default minimum retry backoff (ms)                             |

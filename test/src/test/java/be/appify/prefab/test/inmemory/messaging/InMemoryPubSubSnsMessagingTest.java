@@ -4,12 +4,15 @@ import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSubscriptions;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptions;
+import be.appify.prefab.core.sns.SqsDeserializer;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.Migration;
@@ -240,6 +243,39 @@ public class InMemoryPubSubSnsMessagingTest {
             bus.dispatch(new PubSubUserCreated("ignored"));
 
             assertThat(subscriber.users).containsExactly(new SnsUserCreated("Ada"));
+            assertThat(bus.failures()).isEmpty();
+        });
+    }
+
+    @Test
+    void metadataAwareSubscribersPropagateEventLineageAcrossBothPlatforms() {
+        runner.withPropertyValues("prefab.lineage.enabled=true").run(context -> {
+            var lineage = context.getBean(MessageLineage.class);
+            var bus = context.getBean(InMemoryEventBus.class);
+            context.getBean(EventRegistry.class).register("outgoing", PubSubUserCreated.class, Event.Serialization.JSON);
+            var outgoing = new ArrayList<EncodedMessage>();
+            bus.subscribe("outgoing", "collector", outgoing::add);
+            context.getBean(PubSubSubscriptions.class).subscribe(
+                    new SubscriptionRequest<>("pubsub-users", "lineage", PubSubUserCreated.class, event -> { })
+                            .withMessageConsumer((event, headers) -> lineage.runWithIncoming(headers, () ->
+                                    bus.dispatch(new PubSubUserCreated("derived"), "outgoing"))));
+            context.getBean(SqsSubscriptions.class).subscribe(
+                    new SqsSubscriptionRequest<>("sns-users", "lineage", SnsUserCreated.class, event -> { })
+                            .withLineageConsumer((event, metadata) -> lineage.runWithIncoming(metadata.attributes(), () ->
+                                    bus.dispatch(new SnsUserCreated("derived"), "outgoing"))));
+
+            bus.publish(new PubSubUserCreated("Ada"), "pubsub-users",
+                    Map.of(MessageLineageHeaders.MESSAGE_ID, "pubsub-input"));
+            bus.publish(new SnsUserCreated("Grace"), "sns-users",
+                    Map.of(MessageLineageHeaders.MESSAGE_ID, "sns-input"));
+
+            assertThat(outgoing).hasSize(2);
+            assertThat(outgoing.get(0).headers()).containsEntry(MessageLineageHeaders.CORRELATION_IDS, "pubsub-input");
+            assertThat(outgoing.get(1).headers()).containsEntry(MessageLineageHeaders.CORRELATION_IDS, "sns-input");
+            var snsMessage = outgoing.get(1);
+            var notification = context.getBean(SqsDeserializer.class)
+                    .parseNotification(new String(snsMessage.payload(), StandardCharsets.UTF_8));
+            assertThat(notification.attributes()).isEqualTo(snsMessage.headers());
             assertThat(bus.failures()).isEmpty();
         });
     }

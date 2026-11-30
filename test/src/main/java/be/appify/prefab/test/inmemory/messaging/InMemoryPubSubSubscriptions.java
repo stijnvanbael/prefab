@@ -43,7 +43,11 @@ public class InMemoryPubSubSubscriptions implements PubSubSubscriptions {
         if (request.rawConsumer().isPresent()) {
             request.rawConsumer().orElseThrow().accept(message);
         } else {
-            decoder.decode(request, message).ifPresent(request.consumer());
+            decoder.decode(request, message).ifPresent(event ->
+                    request.messageConsumer()
+                            .ifPresentOrElse(
+                                    consumer -> consumer.accept(event, message.getAttributesMap()),
+                                    () -> request.consumer().accept(event)));
         }
     }
 

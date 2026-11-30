@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import io.awspring.cloud.sns.core.SnsTemplate;
@@ -30,6 +31,7 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -482,8 +484,15 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             AtomicReference<Future<?>> inFlight) {}
 
     <T> void processMessage(SqsSubscriptionRequest<T> request, String queueUrl, Message message) {
-        var metadata = request.messageConsumer().map(ignored -> metadataOf(message));
-        var tombstone = metadata.filter(SqsMessageMetadata::tombstone).isPresent();
+        var metadata = request.messageConsumer().isPresent() || request.lineageConsumer().isPresent()
+                ? Optional.of(metadataOf(message)) : Optional.<SqsMessageMetadata>empty();
+        if (request.lineageConsumer().isPresent()) {
+            metadata = metadata.map(value -> new SqsMessageMetadata(value.messageId(),
+                    MessageLineageHeaders.withMessageId(value.attributes(), "sqs", value.messageId()),
+                    value.sentTimestamp(), value.messageGroupId()));
+        }
+        var tombstone = request.messageConsumer().isPresent()
+                && metadata.filter(SqsMessageMetadata::tombstone).isPresent();
         Optional<T> decoded;
         try {
             decoded = tombstone ? Optional.empty() : decoder.decode(request, message.body());
@@ -500,14 +509,19 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
         }
         // A tombstone carries no payload: message consumers receive null together with its metadata.
         var event = decoded.orElse(null);
+        var deliveryMetadata = metadata;
         try {
             request.retryTemplate().orElse(retryTemplate).execute(() -> {
                 try {
-                    if (metadata.isPresent()) {
+                    if (request.messageConsumer().isPresent()) {
                         request.messageConsumer().orElseThrow()
-                                .accept(event, metadata.get(), () -> deleteMessage(queueUrl, message));
+                                .accept(event, deliveryMetadata.orElseThrow(), () -> deleteMessage(queueUrl, message));
                     } else {
-                        request.consumer().accept(event);
+                        if (request.lineageConsumer().isPresent()) {
+                            request.lineageConsumer().orElseThrow().accept(event, deliveryMetadata.orElseThrow());
+                        } else {
+                            request.consumer().accept(event);
+                        }
                         deleteMessage(queueUrl, message);
                     }
                 } catch (Exception e) {
@@ -530,9 +544,22 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                 .map(millis -> Instant.ofEpochMilli(Long.parseLong(millis)))
                 .orElseGet(Instant::now);
         var groupId = Optional.ofNullable(systemAttributes.get(MessageSystemAttributeName.MESSAGE_GROUP_ID));
+        var attributes = new HashMap<String, String>();
+        message.messageAttributes().forEach((name, value) -> {
+            if (value.stringValue() != null) {
+                attributes.put(name, value.stringValue());
+            }
+        });
+        var envelopeAttributes = sqsDeserializer.parseNotification(message.body()).attributes();
+        // The SNS envelope wins over native attributes, including case variants of lineage headers.
+        envelopeAttributes.keySet().stream()
+                .filter(name -> MessageLineageHeaders.MESSAGE_ID.equalsIgnoreCase(name)
+                        || MessageLineageHeaders.CORRELATION_IDS.equalsIgnoreCase(name))
+                .forEach(name -> attributes.keySet().removeIf(name::equalsIgnoreCase));
+        attributes.putAll(envelopeAttributes);
         return new SqsMessageMetadata(
                 message.messageId(),
-                sqsDeserializer.parseNotification(message.body()).attributes(),
+                attributes,
                 sentTimestamp,
                 groupId);
     }

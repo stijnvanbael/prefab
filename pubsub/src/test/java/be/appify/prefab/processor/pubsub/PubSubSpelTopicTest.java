@@ -2,6 +2,7 @@ package be.appify.prefab.processor.pubsub;
 
 import be.appify.prefab.core.pubsub.PubSubSubscriptions;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.Compilation;
 import java.io.IOException;
@@ -60,6 +61,7 @@ class PubSubSpelTopicTest {
                     "topic.user.names", "prefab.user.created,prefab.user.updated",
                     "topic.prefix", "prefab")));
             applicationContext.registerBean(PubSubSubscriptions.class, () -> pubSub);
+            applicationContext.register(MessageLineageConfiguration.class);
             applicationContext.registerBean(classLoader.loadClass("pubsub.speltopic.UserService"));
             applicationContext.registerBean(classLoader.loadClass(SUBSCRIBER));
             applicationContext.refresh();

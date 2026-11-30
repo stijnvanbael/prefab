@@ -31,7 +31,8 @@ class KafkaConsumerWriterTest {
         var source = generatedSourceOf(compilation, "kafka.single.infrastructure.kafka.UserExporterKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.user\"");
         assertThat(source).contains("groupId = \"${spring.application.name}.user-exporter-on-user-created\"");
-        assertThat(source).contains("public void onUserCreated(UserCreated event)");
+        assertThat(source).contains("public void onUserCreated(UserCreated event, @Headers Map<String, Object> headers)");
+        assertThat(source).contains("messageLineage.runWithIncoming(messageLineage.enabled() ? KafkaMessageLineage.withFallbackId(headers) : headers, () -> handleUserCreated(event))");
         assertThat(source).contains("userExporter.onUserCreated(event)");
     }
 
@@ -47,7 +48,7 @@ class KafkaConsumerWriterTest {
         var source = generatedSourceOf(compilation, "kafka.multiple.infrastructure.kafka.UserExporterKafkaConsumer");
         assertThat(source).contains("topics = \"${topic.user.name}\"");
         assertThat(source).contains("groupId = \"${spring.application.name}.user-exporter-on-user-event\"");
-        assertThat(source).contains("public void onUserEvent(UserEvent event)");
+        assertThat(source).contains("public void onUserEvent(UserEvent event, @Headers Map<String, Object> headers)");
         // switch dispatches to each sub-type handler
         assertThat(source).contains("case UserEvent.Created e -> userExporter.onUserCreated(e)");
         assertThat(source).contains("case UserEvent.Deleted e -> userExporter.onUserDeleted(e)");
@@ -102,10 +103,10 @@ class KafkaConsumerWriterTest {
         var source = generatedSourceOf(compilation, "kafka.multitopic.infrastructure.kafka.DayTotalKafkaConsumer");
         // two @KafkaListener methods, one per topic
         assertThat(source).contains("topics = \"${topic.sale.name}\"");
-        assertThat(source).contains("public void onSaleCreated(Sale.Created event)");
+        assertThat(source).contains("public void onSaleCreated(Sale.Created event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("dayTotalService.onSaleCreated(event)");
         assertThat(source).contains("topics = \"${topic.refund.name}\"");
-        assertThat(source).contains("public void onRefundCreated(Refund.Created event)");
+        assertThat(source).contains("public void onRefundCreated(Refund.Created event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("dayTotalService.onRefundCreated(event)");
     }
 
@@ -121,7 +122,7 @@ class KafkaConsumerWriterTest {
         // listener subscribes to both topics in a single annotation
         assertThat(source).contains("\"${topic.user.primary}\"");
         assertThat(source).contains("\"${topic.user.secondary}\"");
-        assertThat(source).contains("public void onUserEvent(UserEvent event)");
+        assertThat(source).contains("public void onUserEvent(UserEvent event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("case UserEvent.Created e -> userService.onUserCreated(e)");
         assertThat(source).contains("case UserEvent.Updated e -> userService.onUserUpdated(e)");
     }
@@ -192,7 +193,7 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avsc.infrastructure.kafka.OrderProcessorKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.order\"");
-        assertThat(source).contains("public void onOrderCreated(OrderCreatedEvent event)");
+        assertThat(source).contains("public void onOrderCreated(OrderCreatedEvent event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("orderProcessor.onOrderCreated(event)");
     }
 
@@ -206,7 +207,7 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avscaggregate.infrastructure.kafka.OrderProcessorKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.order\"");
-        assertThat(source).contains("public void onOrderEvent(OrderEvent event)");
+        assertThat(source).contains("public void onOrderEvent(OrderEvent event, @Headers Map<String, Object> headers)");
         // concrete subtypes dispatched via switch
         assertThat(source).contains("case OrderCreatedEvent e -> orderProcessor.onOrderCreated(e)");
         assertThat(source).contains("case OrderShippedEvent e -> orderProcessor.onOrderShipped(e)");
@@ -222,7 +223,7 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avscmulti.infrastructure.kafka.OrderProcessorKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.order\"");
-        assertThat(source).contains("public void onOrderEvent(OrderEvent event)");
+        assertThat(source).contains("public void onOrderEvent(OrderEvent event, @Headers Map<String, Object> headers)");
         // all events forwarded as-is to a single handler method
         assertThat(source).contains("orderProcessor.onOrderEvent(event)");
     }
@@ -237,7 +238,7 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.avscpartial.infrastructure.kafka.OrderProcessorKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.order\"");
-        assertThat(source).contains("public void onOrderEvent(OrderEvent event)");
+        assertThat(source).contains("public void onOrderEvent(OrderEvent event, @Headers Map<String, Object> headers)");
         // only OrderCreatedEvent is handled; other subtypes fall through to default
         assertThat(source).contains("case OrderCreatedEvent e -> orderProcessor.onOrderCreated(e)");
     }
@@ -253,7 +254,7 @@ class KafkaConsumerWriterTest {
         var source = generatedSourceOf(compilation,
                 "kafka.avscconsumeronly.infrastructure.kafka.OrderProcessorKafkaConsumer");
         assertThat(source).contains("topics = \"prefab.order.consumer.only\"");
-        assertThat(source).contains("public void onOrderEvent(OrderCreatedEvent event)");
+        assertThat(source).contains("public void onOrderEvent(OrderCreatedEvent event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("orderProcessor.onOrderEvent(event)");
     }
 
@@ -281,7 +282,7 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.createorupdate.infrastructure.kafka.ChannelSummaryKafkaConsumer");
         assertThat(source).contains("topics = \"${topic.message.name}\"");
-        assertThat(source).contains("public void onMessageEvent(MessageEvent event)");
+        assertThat(source).contains("public void onMessageEvent(MessageEvent event, @Headers Map<String, Object> headers)");
         assertThat(source).contains("channelSummaryService.onUpdate(event)");
         assertThat(source).doesNotContain("case MessageEvent.Sent e ->");
     }
@@ -333,7 +334,8 @@ class KafkaConsumerWriterTest {
             var source = generatedSourceOf(compilation, "kafka.externaldependency.infrastructure.kafka.UserImporterKafkaConsumer");
             assertThat(source).contains("import kafka.dependencyevents.ExternalUserCreated");
             assertThat(source).contains("topics = \"prefab.external.user\"");
-            assertThat(source).contains("public void onExternalUserCreated(ExternalUserCreated event)");
+            assertThat(source).contains("public void onExternalUserCreated(ExternalUserCreated event,",
+                    "@Headers Map<String, Object> headers)");
             assertThat(source).contains("userImporter.onExternalUserCreated(event)");
         } finally {
             deleteRecursively(dependencyClasspath);

@@ -40,6 +40,7 @@ class KafkaConsumerConfigWriterTest {
         // dead-letter publishing recoverer bean is generated for custom DLT
         assertThat(source).contains("@Qualifier(\"userExporterDeadLetterPublishingRecoverer\")");
         assertThat(source).contains("DeadLetterPublishingRecoverer");
+        assertThat(source).contains("KafkaMessageLineage.configureDeadLetterHeaders(recoverer, messageLineage)");
         // custom DLT topic property is wired in
         assertThat(source).contains("${custom.dlt.name}");
     }

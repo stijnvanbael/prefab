@@ -23,6 +23,7 @@ import org.springframework.core.MethodIntrospector;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.ValueConstants;
 import org.springframework.util.ReflectionUtils;
@@ -130,6 +131,12 @@ public class KafkaListenerSubscriber implements BeanPostProcessor, BeanFactoryAw
         private void validate() {
             var payloadParameters = 0;
             for (var parameter : method.getParameters()) {
+                if (parameter.isAnnotationPresent(Headers.class)) {
+                    if (!java.util.Map.class.isAssignableFrom(parameter.getType())) {
+                        throw unsupported(parameter);
+                    }
+                    continue;
+                }
                 if (isHeader(parameter)) {
                     if (parameter.getType() != String.class) {
                         throw unsupported(parameter);
@@ -155,7 +162,9 @@ public class KafkaListenerSubscriber implements BeanPostProcessor, BeanFactoryAw
             var arguments = new Object[method.getParameterCount()];
             var parameters = method.getParameters();
             for (var i = 0; i < parameters.length; i++) {
-                if (isHeader(parameters[i])) {
+                if (parameters[i].isAnnotationPresent(Headers.class)) {
+                    arguments[i] = message.headers();
+                } else if (isHeader(parameters[i])) {
                     arguments[i] = headerValue(parameters[i], message);
                 } else if (!parameters[i].getType().isInstance(event)) {
                     log.debug("Skipping {} for {}: not a {}", method.getName(), event, parameters[i].getType());

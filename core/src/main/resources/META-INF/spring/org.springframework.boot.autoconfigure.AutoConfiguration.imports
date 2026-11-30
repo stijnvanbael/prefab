@@ -1,4 +1,5 @@
 be.appify.prefab.core.audit.AuditConfiguration
+be.appify.prefab.core.spring.MessageLineageConfiguration
 be.appify.prefab.core.kafka.PrefabRegistryConfiguration
 be.appify.prefab.core.format.FormatConfiguration
 be.appify.prefab.core.tenant.TenantConfiguration

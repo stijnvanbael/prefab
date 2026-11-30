@@ -2,6 +2,7 @@ package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
@@ -43,6 +44,7 @@ public class InMemoryEventBus implements DomainEventDispatcher {
     private final Map<String, List<Subscription>> subscriptions = new ConcurrentHashMap<>();
     private final List<HandlerFailure> failures = new CopyOnWriteArrayList<>();
     private final TransactionOperations outsideTransaction;
+    private final MessageLineage messageLineage;
 
     /**
      * Constructs a bus.
@@ -51,7 +53,7 @@ public class InMemoryEventBus implements DomainEventDispatcher {
      * @param codecs        the codecs of the supported messaging platforms
      */
     public InMemoryEventBus(EventRegistry eventRegistry, List<MessageCodec> codecs) {
-        this(eventRegistry, codecs, TransactionOperations.withoutTransaction());
+        this(eventRegistry, codecs, TransactionOperations.withoutTransaction(), new MessageLineage(false));
     }
 
     /**
@@ -68,9 +70,27 @@ public class InMemoryEventBus implements DomainEventDispatcher {
             List<MessageCodec> codecs,
             TransactionOperations outsideTransaction
     ) {
+        this(eventRegistry, codecs, outsideTransaction, new MessageLineage(false));
+    }
+
+    /**
+     * Constructs a bus with the configured message-lineage service.
+     *
+     * @param eventRegistry the registry that resolves topics for events
+     * @param codecs the codecs of the supported messaging platforms
+     * @param outsideTransaction transaction boundary for delivery
+     * @param messageLineage lineage service
+     */
+    public InMemoryEventBus(
+            EventRegistry eventRegistry,
+            List<MessageCodec> codecs,
+            TransactionOperations outsideTransaction,
+            MessageLineage messageLineage
+    ) {
         this.eventRegistry = eventRegistry;
         this.codecs = List.copyOf(codecs);
         this.outsideTransaction = outsideTransaction;
+        this.messageLineage = messageLineage;
     }
 
     @Override
@@ -87,7 +107,8 @@ public class InMemoryEventBus implements DomainEventDispatcher {
     public void dispatch(Object event, String... topicOverrides) {
         var topics = topicOverrides.length > 0 ? List.of(topicOverrides) : eventRegistry.topicsForDispatch(event);
         var codec = codecFor(event);
-        var messages = topics.stream().map(topic -> codec.encode(topic, event)).toList();
+        var messages = topics.stream().map(topic -> withLineage(codec.encode(topic, event),
+                messageLineage.outgoingHeaders())).toList();
         deliverAfterCommit(messages);
     }
 
@@ -101,9 +122,16 @@ public class InMemoryEventBus implements DomainEventDispatcher {
      */
     public void publish(Object event, String topic, Map<String, String> headers) {
         var encoded = codecFor(event).encode(topic, event);
-        var merged = new HashMap<>(headers);
+        var merged = new HashMap<>(messageLineage.outgoingHeaders());
+        merged.putAll(headers);
         merged.putAll(encoded.headers());
-        deliverAfterCommit(List.of(new EncodedMessage(topic, merged, encoded.payload(), encoded.codec())));
+        deliverAfterCommit(List.of(encoded.codec().withHeaders(encoded, merged)));
+    }
+
+    private static EncodedMessage withLineage(EncodedMessage message, Map<String, String> lineageHeaders) {
+        var merged = new HashMap<>(lineageHeaders);
+        merged.putAll(message.headers());
+        return message.codec().withHeaders(message, merged);
     }
 
     /**

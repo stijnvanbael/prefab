@@ -1,6 +1,7 @@
 package be.appify.prefab.core.pubsub;
 
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.versioning.EventVersions;
 import com.google.protobuf.ByteString;
@@ -22,6 +23,7 @@ public class PubSubMessageEncoder {
 
     private final PubSubSerializer serializer;
     private final Function<Object, Optional<String>> orderingKeys;
+    private final MessageLineage messageLineage;
 
     /**
      * Constructs an encoder.
@@ -30,8 +32,24 @@ public class PubSubMessageEncoder {
      * @param orderingKeys resolves the ordering key of an event, empty when the event has none
      */
     public PubSubMessageEncoder(PubSubSerializer serializer, Function<Object, Optional<String>> orderingKeys) {
+        this(serializer, orderingKeys, new MessageLineage(false));
+    }
+
+    /**
+     * Constructs an encoder that carries configured message lineage.
+     *
+     * @param serializer event serializer
+     * @param orderingKeys ordering-key resolver
+     * @param messageLineage current lineage service
+     */
+    public PubSubMessageEncoder(
+            PubSubSerializer serializer,
+            Function<Object, Optional<String>> orderingKeys,
+            MessageLineage messageLineage
+    ) {
         this.serializer = serializer;
         this.orderingKeys = orderingKeys;
+        this.messageLineage = messageLineage;
     }
 
     /**
@@ -47,7 +65,8 @@ public class PubSubMessageEncoder {
                 .setData(ByteString.copyFrom(encoded.payload()))
                 .putAttributes(TYPE_ATTRIBUTE, TypedEvent.payload(event).getClass().getName())
                 .putAllAttributes(encoded.metadata())
-                .putAllAttributes(EventVersions.headersFor(event));
+                .putAllAttributes(EventVersions.headersFor(event))
+                .putAllAttributes(messageLineage.outgoingHeaders());
         if (event instanceof TypedEvent<?> typed) {
             message.putAttributes(EventType.HEADER, typed.type().id());
         }

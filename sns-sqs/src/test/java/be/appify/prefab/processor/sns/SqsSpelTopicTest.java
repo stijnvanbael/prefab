@@ -2,6 +2,7 @@ package be.appify.prefab.processor.sns;
 
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptions;
+import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.Compilation;
 import java.io.IOException;
@@ -58,6 +59,7 @@ class SqsSpelTopicTest {
                     "topic.user.names", "prefab.user.created,prefab.user.updated",
                     "topic.prefix", "prefab")));
             applicationContext.registerBean(SqsSubscriptions.class, () -> sqsUtil);
+            applicationContext.register(MessageLineageConfiguration.class);
             applicationContext.registerBean(classLoader.loadClass("sns.speltopic.UserService"));
             applicationContext.registerBean(classLoader.loadClass(SUBSCRIBER));
             applicationContext.refresh();

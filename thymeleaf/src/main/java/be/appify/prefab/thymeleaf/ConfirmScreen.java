@@ -10,5 +10,6 @@ package be.appify.prefab.thymeleaf;
  * @param submit  the label of the confirming button
  * @param cancel  where the user goes back to
  */
-public record ConfirmScreen(String title, String message, String action, String submit, ScreenLink cancel) {
+public record ConfirmScreen(String title, String message, String action, String submit, ScreenLink cancel)
+        implements Titled {
 }

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The path from the landing page to this page. For a child aggregate it follows the parent path of its URL. -->
+<th:block th:fragment="breadcrumbs" th:with="trail=${#prefab.breadcrumbs(screen)}">
+    <nav class="prefab-breadcrumbs" aria-label="Breadcrumb" th:if="${trail.size() > 1}">
+        <ol>
+            <li th:each="step, state : ${trail}">
+                <a th:if="${step.href().isPresent() and !state.last}" th:href="@{${step.href().get()}}"
+                   th:text="${step.label()}">Parent</a>
+                <span th:unless="${step.href().isPresent() and !state.last}" th:text="${step.label()}"
+                      th:attr="aria-current=${state.last ? 'page' : null}">Current</span>
+            </li>
+        </ol>
+    </nav>
+</th:block>
+</body>
+</html>

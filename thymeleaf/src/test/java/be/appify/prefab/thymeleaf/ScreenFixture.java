@@ -17,8 +17,11 @@ import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductScreen
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductSummaryScreenController;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductVariantScreenController;
 import jakarta.validation.Validation;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.mockito.Mockito;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,8 +46,14 @@ final class ScreenFixture {
     final MockMvc mvc;
     final ScreenViews views;
     final SpringTemplateEngine engine;
+    final PrefabShell shell;
 
     ScreenFixture() {
+        this(new PrefabThymeleafProperties(
+                "Application", "/ui", true, new PrefabThymeleafProperties.Navigation(List.of(), Map.of())));
+    }
+
+    ScreenFixture(PrefabThymeleafProperties properties, NavigationContributor... contributors) {
         var context = new GenericWebApplicationContext(new MockServletContext());
         context.refresh();
         engine = new SpringTemplateEngine();
@@ -58,19 +67,34 @@ final class ScreenFixture {
         var forms = new Forms(views, choices, Optional.of(Validation.buildDefaultValidatorFactory().getValidator()));
         var variantScreens = new ProductVariantScreenController(variants, views, new ChildSections(List::of), forms);
         var children = new ChildSections(() -> List.of(variantScreens));
+        var screenControllers = List.of(
+                new ProductScreenController(products, views, children, forms),
+                new ProductVariantScreenController(variants, views, children, forms),
+                new CategoryScreenController(categories, views, children, forms),
+                new ArticleScreenController(articles, views, children, forms),
+                new BookingScreenController(bookings, views, children, forms),
+                new CategoryFormScreenController(categoryForms, views, forms),
+                new CategoryEditorScreenController(categoryEditor, views, forms),
+                new ProductSummaryScreenController(summaries, views, children));
+        var reports = new ReportsPage();
+        var navigation = new Navigation(() -> {
+            var all = new ArrayList<NavigationContributor>();
+            screenControllers.stream().filter(NavigationContributor.class::isInstance)
+                    .map(NavigationContributor.class::cast).forEach(all::add);
+            all.add(reports);
+            all.addAll(List.of(contributors));
+            return all;
+        }, properties.navigation());
+        var breadcrumbs = new Breadcrumbs(() -> screenControllers.stream().map(ScreenRouteProvider::route).toList(),
+                navigation, properties.homePath());
+        shell = new PrefabShell(properties, navigation, breadcrumbs);
+        engine.addDialect(new PrefabShellDialect(shell));
         var resolver = new ThymeleafViewResolver();
         resolver.setTemplateEngine(engine);
         resolver.setCharacterEncoding("UTF-8");
         resolver.setContentType("text/html;charset=UTF-8");
-        mvc = MockMvcBuilders.standaloneSetup(
-                        new ProductScreenController(products, views, children, forms),
-                        new ProductVariantScreenController(variants, views, children, forms),
-                        new CategoryScreenController(categories, views, children, forms),
-                        new ArticleScreenController(articles, views, children, forms),
-                        new BookingScreenController(bookings, views, children, forms),
-                        new CategoryFormScreenController(categoryForms, views, forms),
-                        new CategoryEditorScreenController(categoryEditor, views, forms),
-                        new ProductSummaryScreenController(summaries, views, children))
+        mvc = MockMvcBuilders.standaloneSetup(Stream.concat(screenControllers.stream(),
+                                Stream.of(new LandingController(navigation, properties, views), reports)).toArray())
                 .setControllerAdvice(new ScreenExceptionHandler(views))
                 .setViewResolvers(resolver)
                 .build();

@@ -6,12 +6,6 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-detail">
-    <nav aria-label="Breadcrumb" th:if="${screen.list().isPresent() or screen.parent().isPresent()}">
-        <a th:if="${screen.parent().isPresent()}" th:href="${screen.parent().get().href()}"
-           th:text="${screen.parent().get().text()}">Parent</a>
-        <a th:if="${screen.list().isPresent()}" th:href="${screen.list().get().href()}"
-           th:text="${screen.list().get().text()}">Items</a>
-    </nav>
     <h1 th:text="${screen.title()}">Item</h1>
 
     <div th:if="${!screen.actions().isEmpty()}" class="prefab-actions" role="group" aria-label="Actions">

@@ -21,7 +21,7 @@ public record FormScreen(
         List<FormField> fields,
         List<String> errors,
         Optional<ScreenLink> up
-) {
+) implements Titled {
 
     /** Copies the lists so that the record stays immutable. */
     public FormScreen {

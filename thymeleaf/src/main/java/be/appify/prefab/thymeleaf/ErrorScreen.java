@@ -10,7 +10,7 @@ import org.springframework.http.HttpStatus;
  * @param title   the heading
  * @param message what happened and what the user can do
  */
-public record ErrorScreen(int status, String title, String message) {
+public record ErrorScreen(int status, String title, String message) implements Titled {
 
     /**
      * An aggregate or view that does not exist, or that the user may not know about.

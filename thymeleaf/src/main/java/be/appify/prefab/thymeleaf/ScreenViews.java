@@ -67,6 +67,15 @@ public class ScreenViews {
     }
 
     /**
+     * The template of the landing page.
+     *
+     * @return the logical template name
+     */
+    public String landing() {
+        return PREFIX + "landing";
+    }
+
+    /**
      * The template of the error screen.
      *
      * @return the logical template name

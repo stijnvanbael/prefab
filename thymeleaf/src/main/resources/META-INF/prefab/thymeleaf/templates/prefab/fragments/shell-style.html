@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!-- The styling of the shell, as custom properties so that a theme or an application can change it. Inline, so
+         that the shell needs no build step and no static resource of its own. -->
+    <style th:fragment="style">
+        :root {
+            --prefab-bg: #ffffff;
+            --prefab-fg: #1b1f24;
+            --prefab-muted: #57606a;
+            --prefab-accent: #0b5cad;
+            --prefab-surface: #f3f5f8;
+            --prefab-border: #d0d7de;
+            --prefab-focus: #0b5cad;
+            --prefab-gap: 1rem;
+            --prefab-radius: 0.375rem;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --prefab-bg: #14181d;
+                --prefab-fg: #e6e9ed;
+                --prefab-muted: #a0a9b4;
+                --prefab-accent: #6cb2ff;
+                --prefab-surface: #1d232a;
+                --prefab-border: #38414b;
+                --prefab-focus: #6cb2ff;
+            }
+        }
+        body { margin: 0; background: var(--prefab-bg); color: var(--prefab-fg);
+               font: 1rem/1.5 system-ui, sans-serif; }
+        a { color: var(--prefab-accent); }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 3px solid var(--prefab-focus); outline-offset: 2px; }
+        main { padding: var(--prefab-gap); max-width: 80rem; margin: 0 auto; }
+        .prefab-skip-link { position: absolute; left: -999px; top: 0; padding: 0.5rem 1rem;
+                            background: var(--prefab-bg); z-index: 10; }
+        .prefab-skip-link:focus { left: 0; }
+        .prefab-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem var(--prefab-gap);
+                         padding: 0.5rem var(--prefab-gap); background: var(--prefab-surface);
+                         border-bottom: 1px solid var(--prefab-border); }
+        .prefab-brand { font-weight: 700; text-decoration: none; color: var(--prefab-fg); }
+        .prefab-nav { flex: 1 1 auto; min-width: 0; }
+        .prefab-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+        .prefab-nav a { display: inline-block; padding: 0.5rem 0.75rem; border-radius: var(--prefab-radius);
+                        text-decoration: none; }
+        .prefab-nav a:hover { background: var(--prefab-border); }
+        .prefab-nav a[aria-current="page"] { font-weight: 700; background: var(--prefab-border);
+                                             color: var(--prefab-fg); }
+        .prefab-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; }
+        .prefab-nav-heading { color: var(--prefab-muted); font-size: 0.875rem; text-transform: uppercase;
+                              letter-spacing: 0.04em; padding-left: 0.5rem; }
+        .prefab-user { margin: 0; color: var(--prefab-muted); font-size: 0.875rem; }
+        .prefab-breadcrumbs { padding: 0.5rem var(--prefab-gap); font-size: 0.875rem; }
+        .prefab-breadcrumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+        .prefab-breadcrumbs li + li::before { content: "/"; color: var(--prefab-muted); padding-right: 0.25rem; }
+        .prefab-breadcrumbs [aria-current="page"] { color: var(--prefab-muted); }
+        .prefab-flash { margin: var(--prefab-gap); padding: 0.5rem var(--prefab-gap); border-radius: var(--prefab-radius);
+                        background: var(--prefab-surface); border: 1px solid var(--prefab-border); }
+        .prefab-landing-groups { display: grid; gap: var(--prefab-gap);
+                                 grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+        .prefab-landing-group { background: var(--prefab-surface); border: 1px solid var(--prefab-border);
+                                border-radius: var(--prefab-radius); padding: var(--prefab-gap); }
+        .prefab-landing-group ul { margin: 0; padding-left: 1.25rem; }
+        @media (max-width: 40rem) {
+            .prefab-nav, .prefab-nav ul { flex-direction: column; align-items: stretch; width: 100%; }
+            .prefab-nav a { display: block; }
+            .prefab-nav-group { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+</head>
+<body></body>
+</html>

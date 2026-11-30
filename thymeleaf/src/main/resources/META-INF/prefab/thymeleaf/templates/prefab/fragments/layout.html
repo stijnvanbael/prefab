@@ -4,10 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:replace="${title}">Prefab</title>
+    <th:block th:replace="~{prefab/fragments/shell-style :: style}"></th:block>
 </head>
 <body>
 <a href="#main" class="prefab-skip-link">Skip to content</a>
 <th:block th:replace="~{prefab/fragments/header :: header}"></th:block>
+<th:block th:replace="~{prefab/fragments/breadcrumbs :: breadcrumbs}"></th:block>
 <th:block th:replace="~{prefab/fragments/flash :: flash}"></th:block>
 <th:block th:replace="${content}"></th:block>
 </body>

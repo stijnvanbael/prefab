@@ -1,10 +1,10 @@
 ---
 id: TASK-407
 title: 'Spike: pluggable event serialization format contract'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-11-29 15:00'
+updated_date: '2026-11-29 16:00'
 labels:
   - spike
   - events
@@ -39,21 +39,21 @@ Design one contract that a format module implements once and that every transpor
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The contract is recorded as an ADR in `backlog/decisions/`, covering selection, compile-time and runtime responsibilities, transport metadata and versioning
-- [ ] #2 Every current JSON/Avro branch in the processor and runtime is inventoried and mapped to a contract method, or listed as transport-specific with a reason
-- [ ] #3 A throw-away prototype format (for example a trivial text format) round-trips one event over the in-memory bus through the proposed contract
-- [ ] #4 Implementation tasks of this milestone are updated to match the decision
+- [x] #1 The contract is recorded as an ADR in `backlog/decisions/`, covering selection, compile-time and runtime responsibilities, transport metadata and versioning
+- [x] #2 Every current JSON/Avro branch in the processor and runtime is inventoried and mapped to a contract method, or listed as transport-specific with a reason
+- [x] #3 A throw-away prototype format (for example a trivial text format) round-trips one event over the in-memory bus through the proposed contract
+- [x] #4 Implementation tasks of this milestone are updated to match the decision
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Analysis and inventory (below) — done.
-2. Owner decides the open questions at the end of the analysis.
-3. Write the ADR in `backlog/decisions/` (AC #1) from the proposed contract.
+2. Owner decides the open questions at the end of the analysis — done.
+3. Write the ADR in `backlog/decisions/` (AC #1) from the proposed contract — done, decision-015 (accepted).
 4. Throw-away prototype: a trivial text format (`key=value` lines) on a draft `EventFormat` interface, wired into
-   `KafkaMessageCodec` only, round-tripping one event over the in-memory bus in a test (AC #3). Not merged as API.
-5. Update TASK-408, TASK-409, TASK-410, TASK-021, TASK-126 and TASK-275 to match the ADR (AC #4).
+   `KafkaMessageCodec` only, round-tripping one event over the in-memory bus in a test (AC #3). Not merged as API. — done.
+5. Update TASK-408, TASK-409, TASK-410, TASK-021, TASK-126 and TASK-275 to match the ADR (AC #4). — done, plus TASK-423.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -186,4 +186,31 @@ the first user of the schema-identity rule.
    global stores") to global stores fed from topics. Agreed?
 4. Default format as compiler option `-Aprefab.events.format` only, or also a check that a runtime property
    matches it?
+#### Owner decisions (2026-11-29)
+
+1. **Selection by class literal**, not a string id: `@Event(format = AvroFormat.class)`. One extra class on the
+   compile classpath of event modules is acceptable.
+2. **Avro leaves core in two phases**: behind the contract inside `prefab-core` first (TASK-408), moved to
+   `prefab-avro` in a later major. Note: core cannot depend on `prefab-avro` during a transition (cycle), so the
+   format class gets its final package `be.appify.prefab.avro.format` from the start.
+3. **State store formats are pluggable too**, declared on the state type (`@StreamState(format = …)`). Default stays
+   JSON so existing stores keep their encoding; stores rebuilt from a topic use the topic's format.
+4. **Default format in the POM** (`-Aprefab.events.format`), documented on `@Event` so it is discoverable.
+
+The ADR (decision-015) renames the runtime interface to `SerializationFormat` (it now covers state as well as events)
+and the processor SPI to `SerializationFormatPlugin`; the analysis above still says `EventFormat` / `EventFormatPlugin`.
+It also adds `requiresMetadata()`, because stores carry no headers and a format used for state must decode without them.
+#### Outcome (2026-11-29)
+
+- **ADR:** decision-015 (accepted) records the contract.
+- **Prototype:** `test/src/test/java/be/appify/prefab/test/inmemory/messaging/formatspike/`. A draft
+  `SerializationFormat`, a `key=value` text format and a stand-in transport codec. `SerializationFormatSpikeTest`
+  round-trips an event over `InMemoryEventBus`, migrates a v1 message through `decodeTree` and rejects a message
+  with a foreign `prefab-content-type`. It is throw-away; TASK-408 AC #11 removes it.
+- **Prototype limits:** it covers values only. Keys, state stores, generic bindings (`EventType`) and the
+  compile-time half are not prototyped; the inventory above maps them to the contract.
+- **Tasks updated:** TASK-408 (selection, packages, content type, hook deprecation, docs), TASK-409 (HL7 annotation,
+  type from `MSH-9`), TASK-410 (rewritten around `@StreamState`), TASK-021, TASK-126 and TASK-275 (decision
+  references). New: TASK-423 moves Avro out of core in a major release.
+- **Verification:** `mvn -pl test -am test -Dtest=SerializationFormatSpikeTest` gives 3 tests, all passing.
 <!-- SECTION:NOTES:END -->

@@ -1,6 +1,8 @@
 package be.appify.prefab.core.kafka;
 
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.core.format.FormatConfiguration;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.util.Classes;
 import com.google.common.collect.Streams;
@@ -28,6 +30,7 @@ import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryC
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.ContainerCustomizer;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;
@@ -43,7 +46,6 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.transaction.KafkaTransactionManager;
 
 import static be.appify.prefab.core.kafka.KafkaUtil.DEFAULT_NOT_RETRYABLE;
@@ -56,6 +58,7 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 @AutoConfiguration(after = PrefabRegistryConfiguration.class)
 @ConditionalOnClass(KafkaListenerContainerFactory.class)
 @ConditionalOnBean({PrefabCoreConfiguration.class, PrefabRegistryConfiguration.class})
+@Import(FormatConfiguration.class)
 public class KafkaConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConfiguration.class);
@@ -68,20 +71,20 @@ public class KafkaConfiguration {
     @ConditionalOnMissingBean(DynamicSerializer.class)
     DynamicSerializer dynamicSerializer(
             KafkaProperties kafkaProperties,
-            ConversionService conversionService,
+            SerializationFormats formats,
             EventRegistry eventRegistry
     ) {
-        return new DynamicSerializer(kafkaProperties, conversionService, eventRegistry);
+        return new DynamicSerializer(kafkaProperties, formats, eventRegistry);
     }
 
     @Bean
     @ConditionalOnMissingBean(DynamicDeserializer.class)
     DynamicDeserializer dynamicDeserializer(
             KafkaProperties kafkaProperties,
-            ConversionService conversionService,
+            SerializationFormats formats,
             EventRegistry eventRegistry
     ) {
-        return new DynamicDeserializer(kafkaProperties, conversionService, eventRegistry);
+        return new DynamicDeserializer(kafkaProperties, formats, eventRegistry, EventMigrator.none());
     }
 
     @Bean

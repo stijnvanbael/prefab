@@ -43,7 +43,8 @@ class GenericPubSubPublisherTest {
     void setUp() {
         publisher = new GenericPubSubPublisher(pubSubTemplate, pubSubUtil, serializer);
         when(pubSubUtil.ensureTopicExists(anyString())).thenAnswer(inv -> "projects/test/" + inv.getArgument(0));
-        when(serializer.serialize(anyString(), any())).thenReturn(new byte[]{1, 2, 3});
+        when(serializer.encode(anyString(), any()))
+                .thenReturn(be.appify.prefab.core.format.SerializationFormat.Encoded.of(new byte[]{1, 2, 3}));
         when(pubSubUtil.keyFor(any())).thenReturn(Optional.empty());
         lenient().when(pubSubTemplate.publish(anyString(), any(PubsubMessage.class)))
                 .thenReturn(CompletableFuture.completedFuture("msg-id"));

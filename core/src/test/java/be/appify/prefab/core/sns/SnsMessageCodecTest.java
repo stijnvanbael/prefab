@@ -1,5 +1,6 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -60,7 +61,7 @@ class SnsMessageCodecTest {
 
     @Test
     void roundTripsAnEventThroughTheNotificationEnvelope() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
 
         var message = encoder.encode("users", new UserCreated("Ada"));
         var decoded = decoder.decode(request("users", UserCreated.class), envelope(message));
@@ -72,7 +73,7 @@ class SnsMessageCodecTest {
 
     @Test
     void migratesAMessageWrittenWithAnOlderVersion() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
         var old = new SnsMessageEncoder.SnsMessage("{\"name\":\"ada\"}", UserCreated.class.getName(),
                 Map.of("prefab-event-version", "1.0.0"));
 
@@ -83,8 +84,8 @@ class SnsMessageCodecTest {
 
     @Test
     void carriesTheConcreteIdentityOfAGenericEvent() {
-        registry.register("shared", customers, Event.Serialization.JSON);
-        registry.register("shared", products, Event.Serialization.JSON);
+        registry.register("shared", customers, JsonFormat.class);
+        registry.register("shared", products, JsonFormat.class);
         var event = new Changed<>("id", new Customer("Alice"));
 
         var message = encoder.encode("shared", new TypedEvent<>(customers, event));

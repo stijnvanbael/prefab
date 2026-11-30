@@ -3,8 +3,11 @@ package be.appify.prefab.core.kafka;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.annotations.PublishTo;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -17,8 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.apache.avro.Schema;
-import org.apache.avro.generic.GenericRecord;
 
 /**
  * Central registry for event types, their associated topics/channels, partitioning key extractors,
@@ -38,18 +39,14 @@ public class EventRegistry {
     private final Map<String, EventType<?>> concreteTypes = new ConcurrentHashMap<>();
     private final Map<EventType<?>, PublishTo> concretePublishTo = new ConcurrentHashMap<>();
     private final Map<EventType<?>, Function<Object, String>> concreteKeys = new ConcurrentHashMap<>();
-    private final Map<EventType<?>, Schema> concreteSchemas = new ConcurrentHashMap<>();
-    private final Map<EventType<?>, Function<Object, GenericRecord>> concreteWriters = new ConcurrentHashMap<>();
-    private final Map<EventType<?>, Function<GenericRecord, ?>> concreteReaders = new ConcurrentHashMap<>();
     private final Map<String, Class<?>> types = new ConcurrentHashMap<>();
     private final Map<String, Set<Class<?>>> topicTypes = new ConcurrentHashMap<>();
     private final Map<Class<?>, Set<String>> typeTopics = new ConcurrentHashMap<>();
     private final Set<String> allowedClassNames = ConcurrentHashMap.newKeySet();
     private final Map<String, Class<?>> classNameToType = new ConcurrentHashMap<>();
     private final Map<Class<?>, Function<Object, String>> keyExtractors = new ConcurrentHashMap<>();
-    private final Map<String, Event.Serialization> serializations = new ConcurrentHashMap<>();
+    private final Map<String, Class<? extends SerializationFormat>> formats = new ConcurrentHashMap<>();
     private final Map<Class<?>, PublishTo> publishToStrategies = new ConcurrentHashMap<>();
-    private final Map<Class<?>, Schema> readerSchemas = new ConcurrentHashMap<>();
 
     /** Constructs a new EventRegistry. */
     public EventRegistry() {
@@ -60,18 +57,18 @@ public class EventRegistry {
      *
      * @param topic topic name
      * @param type concrete event token
-     * @param serialization payload format
+     * @param format payload format class
      * @param <E> event type
      */
     @SuppressWarnings("unchecked")
-    public <E> void register(String topic, EventType<E> type, Event.Serialization serialization) {
+    public <E> void register(String topic, EventType<E> type, Class<? extends SerializationFormat> format) {
         if (type.type() instanceof Class<?> raw) {
-            register(topic, (Class<E>) raw, serialization);
+            register(topic, (Class<E>) raw, format);
             return;
         }
-        var existing = serializations.putIfAbsent(topic, serialization);
-        if (existing != null && existing != serialization) {
-            throw new IllegalArgumentException("Conflicting serialization formats for topic: " + topic);
+        var existing = formats.putIfAbsent(topic, format);
+        if (existing != null && existing != format) {
+            throw new IllegalArgumentException("Conflicting formats for topic: " + topic);
         }
         concreteTypes.putIfAbsent(type.id(), type);
         concreteTopics.computeIfAbsent(type, ignored -> new CopyOnWriteArraySet<>()).add(topic);
@@ -83,18 +80,18 @@ public class EventRegistry {
      *
      * @param topic topic name
      * @param type concrete event token
-     * @param serialization payload format
+     * @param format payload format class
      * @param extractor partitioning key extractor
      * @param <E> event type
      */
     @SuppressWarnings("unchecked")
-    public <E> void register(String topic, EventType<E> type, Event.Serialization serialization,
+    public <E> void register(String topic, EventType<E> type, Class<? extends SerializationFormat> format,
                              Function<E, String> extractor) {
         if (type.type() instanceof Class<?> raw) {
-            register(topic, (Class<E>) raw, serialization, extractor);
+            register(topic, (Class<E>) raw, format, extractor);
             return;
         }
-        register(topic, type, serialization);
+        register(topic, type, format);
         concreteKeys.put(type, value -> extractor.apply((E) value));
     }
 
@@ -171,10 +168,10 @@ public class EventRegistry {
      *
      * @param topic alias topic
      * @param type event class
-     * @param serialization topic serialization
+     * @param format format class of the topic
      */
-    public void registerTopicAlias(String topic, Class<?> type, Event.Serialization serialization) {
-        registerAliasSerialization(topic, serialization);
+    public void registerTopicAlias(String topic, Class<?> type, Class<? extends SerializationFormat> format) {
+        registerAliasFormat(topic, format);
         addAliasTopicType(topic, type);
     }
 
@@ -183,22 +180,22 @@ public class EventRegistry {
      *
      * @param topic alias topic
      * @param type registered concrete event binding
-     * @param serialization topic serialization
+     * @param format format class of the topic
      */
-    public void registerTopicAlias(String topic, EventType<?> type, Event.Serialization serialization) {
+    public void registerTopicAlias(String topic, EventType<?> type, Class<? extends SerializationFormat> format) {
         if (type.type() instanceof Class<?> raw) {
-            registerTopicAlias(topic, raw, serialization);
+            registerTopicAlias(topic, raw, format);
             return;
         }
         concreteTypeFor(type.id());
-        registerAliasSerialization(topic, serialization);
+        registerAliasFormat(topic, format);
         concreteTopicAliases.computeIfAbsent(type.id(), ignored -> ConcurrentHashMap.newKeySet()).add(topic);
     }
 
-    private void registerAliasSerialization(String topic, Event.Serialization serialization) {
-        var existing = serializations.putIfAbsent(topic, serialization);
-        if (existing != null && existing != serialization) {
-            throw new IllegalArgumentException("Conflicting serialization formats for topic: " + topic);
+    private void registerAliasFormat(String topic, Class<? extends SerializationFormat> format) {
+        var existing = formats.putIfAbsent(topic, format);
+        if (existing != null && existing != format) {
+            throw new IllegalArgumentException("Conflicting formats for topic: " + topic);
         }
     }
 
@@ -234,59 +231,6 @@ public class EventRegistry {
     }
 
     /**
-     * Registers the reader schema for one concrete event binding.
-     *
-     * @param type concrete token
-     * @param schema reader schema
-     */
-    public void registerReaderSchema(EventType<?> type, Schema schema) {
-        concreteSchemas.put(type, schema);
-    }
-
-    /**
-     * Looks up the reader schema of a concrete binding.
-     *
-     * @param type concrete token
-     * @return the reader schema, if registered
-     */
-    public Optional<Schema> readerSchemaFor(EventType<?> type) {
-        return Optional.ofNullable(concreteSchemas.get(type));
-    }
-
-    /**
-     * Registers converters under the full binding, avoiding Spring's erased converter lookup.
-     * @param type concrete binding
-     * @param writer payload converter
-     * @param reader record converter
-     * @param <E> payload type
-     */
-    @SuppressWarnings("unchecked")
-    public <E> void registerAvroConverters(EventType<E> type, Function<E, GenericRecord> writer,
-                                           Function<GenericRecord, E> reader) {
-        concreteWriters.put(type, value -> writer.apply((E) value));
-        concreteReaders.put(type, reader);
-    }
-
-    /** @param event typed publication @return its specialized Avro record */
-    public GenericRecord toAvro(TypedEvent<?> event) {
-        var writer = concreteWriters.get(event.type());
-        if (writer == null) {
-            throw new IllegalArgumentException("No Avro writer registered for " + event.type());
-        }
-        return writer.apply(event.value());
-    }
-
-    /** @param type concrete binding @param record Avro record @return the bound payload */
-    @SuppressWarnings("unchecked")
-    public <E> E fromAvro(EventType<E> type, GenericRecord record) {
-        var reader = concreteReaders.get(type);
-        if (reader == null) {
-            throw new IllegalArgumentException("No Avro reader registered for " + type);
-        }
-        return (E) reader.apply(record);
-    }
-
-    /**
      * Returns the Java class registered for the given topic.
      *
      * @param topic the topic or channel name
@@ -317,11 +261,11 @@ public class EventRegistry {
      * @param <E>           the event type
      * @param topic         the topic or channel name
      * @param type          the Java class type to register
-     * @param serialization the serialization format used for this topic
+     * @param format the format class used for this topic
      */
-    public <E> void register(String topic, Class<E> type, Event.Serialization serialization) {
+    public <E> void register(String topic, Class<E> type, Class<? extends SerializationFormat> format) {
         registerType(topic, type);
-        serializations.put(topic, serialization);
+        formats.put(topic, format);
     }
 
     /**
@@ -330,13 +274,13 @@ public class EventRegistry {
      * @param <E>           the event type
      * @param topic         the topic or channel name
      * @param type          the Java class type to register
-     * @param serialization the serialization format used for this topic
+     * @param format the format class used for this topic
      * @param keyExtractor  a function that returns the partitioning key for a given event instance
      */
-    public <E> void register(String topic, Class<E> type, Event.Serialization serialization,
+    public <E> void register(String topic, Class<E> type, Class<? extends SerializationFormat> format,
                              Function<E, String> keyExtractor) {
         registerType(topic, type, keyExtractor);
-        serializations.put(topic, serialization);
+        formats.put(topic, format);
     }
 
     /**
@@ -344,31 +288,31 @@ public class EventRegistry {
      * Useful for transports where type resolution is handled externally (e.g. PubSub, SNS/SQS).
      *
      * @param topic         the topic or channel name
-     * @param serialization the serialization format used for this topic
+     * @param format the format class used for this topic
      */
-    public void register(String topic, Event.Serialization serialization) {
-        serializations.put(topic, serialization);
+    public void register(String topic, Class<? extends SerializationFormat> format) {
+        formats.put(topic, format);
     }
 
     /**
-     * Returns whether a serialization format is registered for the given topic.
+     * Returns whether a format is registered for the given topic.
      *
      * @param topic the topic or channel name
-     * @return {@code true} if a serialization format has been registered for the topic
+     * @return {@code true} if a format has been registered for the topic
      */
     public boolean contains(String topic) {
-        return serializations.containsKey(topic);
+        return formats.containsKey(topic);
     }
 
     /**
-     * Returns the serialization format registered for the given topic.
+     * Returns the format class registered for the given topic.
      *
      * @param topic the topic or channel name
-     * @return the registered serialization format
-     * @throws IllegalStateException if no serialization format is registered for the topic
+     * @return the registered format class
+     * @throws IllegalStateException if no format is registered for the topic
      */
-    public Event.Serialization serialization(String topic) {
-        var result = serializations.get(topic);
+    public Class<? extends SerializationFormat> format(String topic) {
+        var result = formats.get(topic);
         if (result == null) {
             throw new IllegalStateException("No serialization format registered for topic [%s]".formatted(topic));
         }
@@ -376,24 +320,34 @@ public class EventRegistry {
     }
 
     /**
-     * Returns whether any topic is registered with the given serialization format.
+     * Returns the format class registered for the given topic, or the JSON format for an unregistered topic.
      *
-     * @param serialization the serialization format to check
-     * @return {@code true} if at least one topic uses this serialization format
+     * @param topic the topic or channel name
+     * @return the registered format class, {@link JsonFormat} by default
      */
-    public boolean hasSerialization(Event.Serialization serialization) {
-        return serializations.values().stream().anyMatch(s -> s == serialization);
+    public Class<? extends SerializationFormat> formatOrDefault(String topic) {
+        return formats.getOrDefault(topic, JsonFormat.class);
     }
 
     /**
-     * Returns all topics registered with the given serialization format.
+     * Returns whether any topic is registered with the given format.
      *
-     * @param serialization the serialization format to match
+     * @param format the format class to check
+     * @return {@code true} if at least one topic uses this format
+     */
+    public boolean hasFormat(Class<? extends SerializationFormat> format) {
+        return formats.containsValue(format);
+    }
+
+    /**
+     * Returns all topics registered with the given format.
+     *
+     * @param format the format class to match
      * @return immutable set of topic names
      */
-    public Set<String> topicsWithSerialization(Event.Serialization serialization) {
-        return serializations.entrySet().stream()
-                .filter(entry -> entry.getValue() == serialization)
+    public Set<String> topicsWithFormat(Class<? extends SerializationFormat> format) {
+        return formats.entrySet().stream()
+                .filter(entry -> entry.getValue() == format)
                 .map(Map.Entry::getKey)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
@@ -707,30 +661,6 @@ public class EventRegistry {
     }
 
     /**
-     * Registers the Avro schema that events of the given type are read with. Kafka consumers resolve the schema a
-     * message was written with against this reader schema, so defaults, aliases and type promotion apply.
-     * Schemas that are not records (for example unions) are ignored.
-     *
-     * @param type   the event type
-     * @param schema the reader schema of the event type
-     */
-    public void registerReaderSchema(Class<?> type, Schema schema) {
-        if (schema.getType() == Schema.Type.RECORD) {
-            readerSchemas.put(type, schema);
-        }
-    }
-
-    /**
-     * Returns the Avro reader schema registered for the given event type.
-     *
-     * @param type the event type
-     * @return an {@link Optional} containing the reader schema, or empty if none is registered
-     */
-    public Optional<Schema> readerSchemaFor(Class<?> type) {
-        return Optional.ofNullable(readerSchemas.get(type));
-    }
-
-    /**
      * Registers a previous name of an event type, so that messages that name the old type resolve to the current one.
      *
      * @param name the previous fully-qualified or simple type name
@@ -772,5 +702,85 @@ public class EventRegistry {
      */
     public Set<Class<?>> registeredTypes() {
         return Set.copyOf(types.values());
+    }
+
+    /**
+     * Registers an event for a topic with a legacy {@link Event.Serialization} constant.
+     *
+     * @param topic         the topic or channel name
+     * @param type          the event type
+     * @param serialization the legacy serialization constant
+     * @param <E>           the event type
+     * @deprecated use {@link #register(String, Class, Class)} with a {@link SerializationFormat} class
+     */
+    @Deprecated(forRemoval = true)
+    public <E> void register(String topic, Class<E> type, Event.Serialization serialization) {
+        register(topic, type, formatOf(serialization));
+    }
+
+    /**
+     * Registers an event with a key extractor for a topic with a legacy {@link Event.Serialization} constant.
+     *
+     * @param topic         the topic or channel name
+     * @param type          the event type
+     * @param serialization the legacy serialization constant
+     * @param keyExtractor  returns the partitioning key of an event
+     * @param <E>           the event type
+     * @deprecated use {@link #register(String, Class, Class, Function)} with a {@link SerializationFormat} class
+     */
+    @Deprecated(forRemoval = true)
+    public <E> void register(String topic, Class<E> type, Event.Serialization serialization,
+            Function<E, String> keyExtractor) {
+        register(topic, type, formatOf(serialization), keyExtractor);
+    }
+
+    /**
+     * Registers a concrete binding for a topic with a legacy {@link Event.Serialization} constant.
+     *
+     * @param topic         the topic or channel name
+     * @param type          the concrete binding
+     * @param serialization the legacy serialization constant
+     * @param <E>           the event type
+     * @deprecated use {@link #register(String, EventType, Class)} with a {@link SerializationFormat} class
+     */
+    @Deprecated(forRemoval = true)
+    public <E> void register(String topic, EventType<E> type, Event.Serialization serialization) {
+        register(topic, type, formatOf(serialization));
+    }
+
+    /**
+     * Registers the legacy serialization constant of a topic without a type.
+     *
+     * @param topic         the topic or channel name
+     * @param serialization the legacy serialization constant
+     * @deprecated use {@link #register(String, Class)} with a {@link SerializationFormat} class
+     */
+    @Deprecated(forRemoval = true)
+    public void register(String topic, Event.Serialization serialization) {
+        register(topic, formatOf(serialization));
+    }
+
+    /**
+     * The format an {@link Event} declaration selects at runtime: its {@code format}, otherwise the format that its
+     * legacy {@code serialization} constant stands for. The compiler option that sets the default of a module is only
+     * known to the annotation processor, which records the resolved format in the generated registrars.
+     *
+     * @param declaration the annotation
+     * @return the format class
+     */
+    @SuppressWarnings("deprecation")
+    public static Class<? extends SerializationFormat> declaredFormat(Event declaration) {
+        return declaration.format() != SerializationFormat.Unspecified.class
+                ? declaration.format() : formatOf(declaration.serialization());
+    }
+
+    /**
+     * Maps a legacy serialization constant to the format class that replaces it.
+     *
+     * @param serialization the constant
+     * @return the format class
+     */
+    public static Class<? extends SerializationFormat> formatOf(Event.Serialization serialization) {
+        return serialization == Event.Serialization.AVRO ? AvroFormat.class : JsonFormat.class;
     }
 }

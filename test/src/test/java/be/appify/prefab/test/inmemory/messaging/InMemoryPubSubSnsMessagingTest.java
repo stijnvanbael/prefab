@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -156,13 +157,13 @@ public class InMemoryPubSubSnsMessagingTest {
             .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
             .withBean(EventRegistry.class, () -> {
                 var registry = new EventRegistry();
-                registry.register("kafka-users", KafkaUserCreated.class, Event.Serialization.JSON);
-                registry.register("pubsub-users", PubSubUserCreated.class, Event.Serialization.JSON);
-                registry.register("sns-users", SnsUserCreated.class, Event.Serialization.JSON);
-                registry.register("pubsub-shared", PUBSUB_CUSTOMERS, Event.Serialization.JSON);
-                registry.register("pubsub-shared", PUBSUB_PRODUCTS, Event.Serialization.JSON);
-                registry.register("sns-shared", SNS_CUSTOMERS, Event.Serialization.JSON);
-                registry.register("sns-shared", SNS_PRODUCTS, Event.Serialization.JSON);
+                registry.register("kafka-users", KafkaUserCreated.class, JsonFormat.class);
+                registry.register("pubsub-users", PubSubUserCreated.class, JsonFormat.class);
+                registry.register("sns-users", SnsUserCreated.class, JsonFormat.class);
+                registry.register("pubsub-shared", PUBSUB_CUSTOMERS, JsonFormat.class);
+                registry.register("pubsub-shared", PUBSUB_PRODUCTS, JsonFormat.class);
+                registry.register("sns-shared", SNS_CUSTOMERS, JsonFormat.class);
+                registry.register("sns-shared", SNS_PRODUCTS, JsonFormat.class);
                 return registry;
             })
             .withBean(ConversionService.class, DefaultConversionService::new)

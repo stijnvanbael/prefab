@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.pubsub;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -39,7 +40,7 @@ class PubSubStreamSinkTest {
     private final PubSubStreamSink sink = new PubSubStreamSink(util, serializer, registry, factory);
 
     PubSubStreamSinkTest() {
-        registry.register("output", Result.class, Event.Serialization.JSON);
+        registry.register("output", Result.class, JsonFormat.class);
         when(util.ensureTopicExists("output")).thenReturn("projects/project/topics/output");
         when(factory.createPublisher("projects/project/topics/output")).thenReturn(publisher);
         when(serializer.serialize(eq("output"), any())).thenReturn("payload".getBytes(StandardCharsets.UTF_8));

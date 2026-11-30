@@ -1,5 +1,6 @@
 package be.appify.prefab.core.annotations;
 
+import be.appify.prefab.core.format.SerializationFormat;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -42,10 +43,33 @@ public @interface Event {
     Platform platform() default Platform.DERIVED;
 
     /**
+     * The serialization format of the event: the class of a {@link SerializationFormat}, such as
+     * {@code JsonFormat.class} or {@code AvroFormat.class}. The module that provides the format must be on the
+     * classpath of the application and of the annotation processor.
+     *
+     * <p>The format of an event is resolved in this order:
+     * <ol>
+     *   <li>an explicit {@code format};</li>
+     *   <li>an explicit {@link #serialization()} ({@code JSON} is {@code JsonFormat}, {@code AVRO} is
+     *       {@code AvroFormat});</li>
+     *   <li>the compiler option {@code -Aprefab.events.format=<fully qualified class name>}, which sets the default
+     *       of a module;</li>
+     *   <li>{@code JsonFormat}.</li>
+     * </ol>
+     * Setting both {@code format} and {@code serialization} is a compile error, and so is a format whose module has no
+     * matching processor plugin on the annotation processor path.
+     *
+     * @return the format class, {@code SerializationFormat.Unspecified} to resolve it as described above
+     */
+    Class<? extends SerializationFormat> format() default SerializationFormat.Unspecified.class;
+
+    /**
      * The serialization format used for the event.
      *
      * @return The serialization format used for the event.
+     * @deprecated use {@link #format()}; the constants map to {@code JsonFormat} and {@code AvroFormat}
      */
+    @Deprecated
     Serialization serialization() default Serialization.JSON;
 
     /**
@@ -109,7 +133,12 @@ public @interface Event {
         },
     }
 
-    /** The supported serialization formats. */
+    /**
+     * The built-in serialization formats.
+     *
+     * @deprecated use {@link Event#format()}
+     */
+    @Deprecated
     enum Serialization {
         /** JSON serialization format. */
         JSON,

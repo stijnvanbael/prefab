@@ -42,9 +42,11 @@ public class PubSubMessageEncoder {
      * @return the message to publish
      */
     public PubsubMessage encode(String topic, Object event) {
+        var encoded = serializer.encode(topic, event);
         var message = PubsubMessage.newBuilder()
-                .setData(ByteString.copyFrom(serializer.serialize(topic, event)))
+                .setData(ByteString.copyFrom(encoded.payload()))
                 .putAttributes(TYPE_ATTRIBUTE, TypedEvent.payload(event).getClass().getName())
+                .putAllAttributes(encoded.metadata())
                 .putAllAttributes(EventVersions.headersFor(event));
         if (event instanceof TypedEvent<?> typed) {
             message.putAttributes(EventType.HEADER, typed.type().id());

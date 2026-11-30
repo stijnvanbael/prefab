@@ -1,5 +1,6 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PublishTo;
 import be.appify.prefab.core.annotations.Versioned;
@@ -41,8 +42,8 @@ class GenericJsonEventTest {
 
     private EventRegistry registry() {
         var result = new EventRegistry();
-        result.register("customers", customers, Event.Serialization.JSON);
-        result.register("products", products, Event.Serialization.JSON);
+        result.register("customers", customers, JsonFormat.class);
+        result.register("products", products, JsonFormat.class);
         return result;
     }
 
@@ -91,8 +92,8 @@ class GenericJsonEventTest {
 
     @Test
     void roundTripsTwoBindingsSharingATopic() {
-        registry.register("shared", customers, Event.Serialization.JSON);
-        registry.register("shared", products, Event.Serialization.JSON);
+        registry.register("shared", customers, JsonFormat.class);
+        registry.register("shared", products, JsonFormat.class);
         var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
         var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
         var customer = new TypedEvent<>(customers, new Changed<>("c", new Customer("Alice")));
@@ -142,7 +143,7 @@ class GenericJsonEventTest {
 
     @Test
     void preservesOrdinaryJsonOnATopicAlsoContainingGenericEvents() {
-        registry.register("customers", Ordinary.class, Event.Serialization.JSON);
+        registry.register("customers", Ordinary.class, JsonFormat.class);
         var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
         var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
         var headers = new RecordHeaders();
@@ -159,7 +160,7 @@ class GenericJsonEventTest {
     @SuppressWarnings("unchecked")
     void producerRoutesOnlyItsBindingAndPreservesFanOutOrderAndKey() {
         KafkaTemplate<String, Object> template = mock(KafkaTemplate.class);
-        registry.register("customer-audit", customers, Event.Serialization.JSON, Changed::id);
+        registry.register("customer-audit", customers, JsonFormat.class, Changed::id);
         registry.registerPublishTo(customers, PublishTo.ALL);
         when(template.send(anyString(), eq("c"), any())).thenReturn(CompletableFuture.completedFuture(null));
         var producer = new GenericKafkaProducer(template, registry);

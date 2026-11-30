@@ -1,5 +1,6 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -88,7 +89,7 @@ class KafkaConfigurationTest {
 
     private DynamicDeserializer dynamicDeserializer(KafkaProperties kafkaProperties) {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("test-topic", Event.Serialization.JSON);
+        eventRegistry.register("test-topic", JsonFormat.class);
         return new DynamicDeserializer(
                 kafkaProperties,
                 new DefaultConversionService(),

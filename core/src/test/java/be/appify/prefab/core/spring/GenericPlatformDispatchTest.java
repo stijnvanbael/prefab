@@ -1,5 +1,6 @@
 package be.appify.prefab.core.spring;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.domain.EventPublisher;
@@ -42,9 +43,9 @@ class GenericPlatformDispatchTest {
         var pubsub = new EventType<Changed<Integer>>() {};
         var sns = new EventType<Changed<Long>>() {};
         var registry = new EventRegistry();
-        registry.register("kafka", kafka, Event.Serialization.JSON);
-        registry.register("pubsub", pubsub, Event.Serialization.JSON);
-        registry.register("sns", sns, Event.Serialization.JSON);
+        registry.register("kafka", kafka, JsonFormat.class);
+        registry.register("pubsub", pubsub, JsonFormat.class);
+        registry.register("sns", sns, JsonFormat.class);
         var pubSubUtil = new PubSubUtil("project", "app", "", 0, 1, 1, 1.0f,
                 null, null, null, registry);
         var sqsUtil = new SqsUtil("app", "", 0, 1, 1, 1.0, null, null, null, registry);
@@ -64,7 +65,7 @@ class GenericPlatformDispatchTest {
     void springUsesTheConcreteDispatcherOverload() {
         var type = new EventType<Changed<Long>>() {};
         var registry = new EventRegistry();
-        registry.register("sns", type, Event.Serialization.JSON);
+        registry.register("sns", type, JsonFormat.class);
         var kafkaPublisher = new GenericKafkaProducer(null, registry);
         var util = mock(SqsUtil.class);
         var template = mock(SnsTemplate.class);
@@ -72,7 +73,8 @@ class GenericPlatformDispatchTest {
         when(util.hasTopicForType(type)).thenReturn(true);
         when(util.topicsForDispatch(any())).thenReturn(List.of("sns"));
         when(util.ensureTopicExists("sns")).thenReturn("arn:sns");
-        when(serializer.serialize(eq("sns"), any())).thenReturn("{\"payload\":1}");
+        when(serializer.encode(eq("sns"), any()))
+                .thenReturn(new SnsSerializer.Message("{\"payload\":1}", java.util.Map.of()));
         var springBus = mock(org.springframework.context.ApplicationEventPublisher.class);
         new SpringDomainEventPublisher(springBus,
                 List.of(kafkaPublisher, new GenericSnsPublisher(template, util, serializer)));

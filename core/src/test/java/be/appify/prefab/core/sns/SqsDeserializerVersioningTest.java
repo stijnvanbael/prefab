@@ -1,5 +1,6 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -46,7 +47,7 @@ class SqsDeserializerVersioningTest {
 
     @Test
     void migratesMessagesOfAnOlderMajor() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
 
         var event = deserializer.deserialize("users", envelope("{\"name\":\"ada\"}", "1.0.0"), UserCreated.class);
 
@@ -56,14 +57,14 @@ class SqsDeserializerVersioningTest {
     @Test
     void readsMessagesWithoutVersionAttributeAsInitialVersion() {
         var body = "{\"Message\":\"{\\\"name\\\":\\\"ada\\\"}\",\"Subject\":\"%s\"}".formatted(UserCreated.class.getName());
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
 
         assertThat(deserializer.deserialize("users", body, UserCreated.class)).isEqualTo(new UserCreated("ADA"));
     }
 
     @Test
     void rejectsMessagesOfAHigherMajor() {
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
 
         assertThatThrownBy(() -> deserializer.deserialize("users", envelope("{}", "3.0.0"), UserCreated.class))
                 .isInstanceOf(UnsupportedEventVersionException.class);

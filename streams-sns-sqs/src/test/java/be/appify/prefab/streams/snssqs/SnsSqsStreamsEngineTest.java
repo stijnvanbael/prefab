@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -40,11 +41,11 @@ class SnsSqsStreamsEngineTest {
 
     @BeforeEach
     void registerEvents() {
-        registry.register("sales.fifo", Sale.class, Event.Serialization.JSON, Sale::saleId);
-        registry.register("category-totals.fifo", CategoryTotal.class, Event.Serialization.JSON,
+        registry.register("sales.fifo", Sale.class, JsonFormat.class, Sale::saleId);
+        registry.register("category-totals.fifo", CategoryTotal.class, JsonFormat.class,
                 CategoryTotal::category);
-        registry.register("products", Product.class, Event.Serialization.JSON);
-        registry.register("refunds", Refund.class, Event.Serialization.JSON);
+        registry.register("products", Product.class, JsonFormat.class);
+        registry.register("refunds", Refund.class, JsonFormat.class);
         var source = new SnsSqsStreamSource(aws.sqsUtil(), registry, "shop", Duration.ofMinutes(2));
         var sink = new SnsSqsStreamSink(aws.snsTemplate(), aws.sqsUtil(), aws.serializer(), registry);
         streams = new InProcessPrefabStreams(source, sink, repository, new SnsSqsTopicResolver(registry),

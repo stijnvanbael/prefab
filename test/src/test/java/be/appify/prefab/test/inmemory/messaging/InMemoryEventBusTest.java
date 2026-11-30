@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
@@ -35,8 +36,8 @@ class InMemoryEventBusTest {
     @BeforeEach
     void setUp() {
         var registry = new EventRegistry();
-        registry.register("users", UserCreated.class, Event.Serialization.JSON);
-        registry.register("deleted-users", UserDeleted.class, Event.Serialization.JSON);
+        registry.register("users", UserCreated.class, JsonFormat.class);
+        registry.register("deleted-users", UserDeleted.class, JsonFormat.class);
         var properties = new KafkaProperties();
         var conversion = new DefaultConversionService();
         var codec = new KafkaMessageCodec(new DynamicSerializer(properties, conversion, registry),

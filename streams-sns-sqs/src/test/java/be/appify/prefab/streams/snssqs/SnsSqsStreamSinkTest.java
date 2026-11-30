@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.snssqs;
 
+import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,7 +80,7 @@ class SnsSqsStreamSinkTest {
 
     @Test
     void aTopicOfAnEventWithAPartitioningKeyIsFifo() {
-        registry.register("totals", CategoryTotal.class, Event.Serialization.JSON, CategoryTotal::category);
+        registry.register("totals", CategoryTotal.class, JsonFormat.class, CategoryTotal::category);
 
         sink.publish("totals", new StreamMessage("m-1", "books", new CategoryTotal("books", 5), Map.of(),
                 EVENT_TIME));
@@ -109,7 +110,7 @@ class SnsSqsStreamSinkTest {
 
     @Test
     void theSubjectIsOnlySetForAKnownEventClass() {
-        registry.register("sales", Sale.class, Event.Serialization.JSON);
+        registry.register("sales", Sale.class, JsonFormat.class);
 
         sink.publish("sales", new StreamMessage("m-1", "s-1", new Sale("s-1", "books", 5), Map.of(), EVENT_TIME));
         sink.publish("totals", new StreamMessage("m-2", "books", new CategoryTotal("books", 5), Map.of(), EVENT_TIME));

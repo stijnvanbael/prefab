@@ -1,5 +1,6 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -46,8 +47,8 @@ class GenericSqsJsonTest {
     private final SqsDeserializer deserializer = new SqsDeserializer(json, registry, new DefaultConversionService());
 
     GenericSqsJsonTest() {
-        registry.register("shared", customers, Event.Serialization.JSON);
-        registry.register("shared", products, Event.Serialization.JSON);
+        registry.register("shared", customers, JsonFormat.class);
+        registry.register("shared", products, JsonFormat.class);
     }
 
     @Test
@@ -75,7 +76,7 @@ class GenericSqsJsonTest {
 
     @Test
     void rejectsIdentityRegisteredOnlyOnAnotherTopic() {
-        registry.register("other", products, Event.Serialization.JSON);
+        registry.register("other", products, JsonFormat.class);
         assertThatThrownBy(() -> deserializer.deserializeMatching("other",
                 notification("{}", Map.of(EventType.HEADER, customers.id())), customers))
                 .isInstanceOf(UnknownEventTypeException.class);

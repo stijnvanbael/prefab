@@ -1,21 +1,23 @@
-package be.appify.prefab.core.kafka;
+package be.appify.prefab.avro.format;
 
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class KafkaSchemaRegistrySupportTest {
+class AvroFormatSchemaRegistryTest {
 
     @Test
     void avroClientPropertiesFailsFastWithoutSchemaRegistryUrl() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("orders", OrderCreated.class, Event.Serialization.AVRO);
-        eventRegistry.register("audit", Event.Serialization.AVRO);
+        eventRegistry.register("orders", OrderCreated.class, AvroFormat.class);
+        eventRegistry.register("audit", AvroFormat.class);
 
-        assertThatThrownBy(() -> KafkaSchemaRegistrySupport.avroClientProperties(Map.of(), eventRegistry))
+        assertThatThrownBy(() -> new AvroFormat(null, eventRegistry).clientProperties(Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("schema.registry.url")
                 .hasMessageContaining("orders")
@@ -27,11 +29,10 @@ class KafkaSchemaRegistrySupportTest {
     @Test
     void avroClientPropertiesUsesMockRegistryOnlyAfterExplicitOptIn() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("orders", OrderCreated.class, Event.Serialization.AVRO);
+        eventRegistry.register("orders", OrderCreated.class, AvroFormat.class);
 
-        var properties = KafkaSchemaRegistrySupport.avroClientProperties(
-                Map.of(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"),
-                eventRegistry);
+        var properties = new AvroFormat(null, eventRegistry).clientProperties(
+                Map.of(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
 
         assertThat(properties).containsEntry(
                 KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL,
@@ -41,9 +42,9 @@ class KafkaSchemaRegistrySupportTest {
     @Test
     void avroClientPropertiesLeavesJsonOnlyConfigurationUntouched() {
         var eventRegistry = new EventRegistry();
-        eventRegistry.register("orders", OrderCreated.class, Event.Serialization.JSON);
+        eventRegistry.register("orders", OrderCreated.class, JsonFormat.class);
 
-        var properties = KafkaSchemaRegistrySupport.avroClientProperties(Map.of(), eventRegistry);
+        var properties = new AvroFormat(null, eventRegistry).clientProperties(Map.of());
 
         assertThat(properties).isEmpty();
     }

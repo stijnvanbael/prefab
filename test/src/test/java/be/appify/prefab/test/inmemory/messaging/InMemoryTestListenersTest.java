@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.spring.JsonUtil;
@@ -39,7 +40,7 @@ public class InMemoryTestListenersTest {
             .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
             .withBean(EventRegistry.class, () -> {
                 var registry = new EventRegistry();
-                registry.register("users", UserCreated.class, Event.Serialization.JSON);
+                registry.register("users", UserCreated.class, JsonFormat.class);
                 return registry;
             })
             .withBean(ConversionService.class, DefaultConversionService::new)

@@ -423,9 +423,8 @@ public class KafkaPrefabStreams implements PrefabStreams {
             return new JsonKeySerde<>(
                     type.type() instanceof ParameterizedType ? keyTypeOf(EventType.<VS>from(type.type()))
                             : keyTypeOf(type.rawType()),
-                    jsonMapper,
                     serializer.eventRegistry(),
-                    conversionService,
+                    serializer.formats(),
                     kafkaClientProperties);
         } catch (IllegalArgumentException e) {
             return new DeferredJsonKeySerde<>(jsonMapper);

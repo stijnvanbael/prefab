@@ -26,6 +26,7 @@
 | `avro-processor`       | `prefab-avro-processor`       | AVSC-first events  | AVSC schema → Java record code generation      |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2 integration           |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
+| `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list and detail screens for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-list-and-detail-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
 | `terraform`            | `prefab-terraform`            | GCP infra          | Compile-time GCP Terraform configuration generation |
@@ -52,6 +53,7 @@
 | Endpoint security       | `core`, `annotation-processor`, `security`                         |
 | Binary uploads          | `core`, `annotation-processor`, persistence module                |
 | OpenAPI documentation   | `core`, `annotation-processor`, `openapi`                         |
+| Browser screens (Thymeleaf) | `core`, `annotation-processor`, persistence module, `thymeleaf`   |
 | AsyncAPI documentation  | `core`, `annotation-processor`, `async-api`                       |
 | Integration testing     | `test` (in memory by default; Docker only with `containers = true`), plus the persistence and messaging modules of the application |
 

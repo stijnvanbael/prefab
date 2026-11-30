@@ -2,6 +2,7 @@ package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.service.Reference;
+import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
@@ -60,7 +61,7 @@ public record ScreenField(
      * @return the field
      */
     public static ScreenField number(String name, Object value) {
-        var text = value instanceof java.math.BigDecimal decimal ? decimal.toPlainString() : string(value);
+        var text = value instanceof BigDecimal decimal ? decimal.toPlainString() : string(value);
         return of(name, FieldType.NUMBER, value, text, null);
     }
 

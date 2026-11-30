@@ -18,6 +18,24 @@ public record ScreenRow(String id, Optional<String> href, List<ScreenField> cell
     }
 
     /**
+     * The cell that carries the link to the row's detail screen: the first one that does not link elsewhere itself,
+     * because a link cannot contain a link.
+     *
+     * @return the index of the cell, or {@code -1} when the row has no detail screen or every cell links elsewhere
+     */
+    public int linkedCell() {
+        if (href.isEmpty()) {
+            return -1;
+        }
+        for (var i = 0; i < cells.size(); i++) {
+            if (cells.get(i).href().isEmpty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Creates a row.
      *
      * @param id    the id of the aggregate or view the row shows

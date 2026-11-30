@@ -14,14 +14,18 @@
     </thead>
     <tbody>
     <tr th:each="row : ${list.rows()}">
-        <td th:each="cell, position : ${row.cells()}" th:classappend="${cell.type().name() == 'NUMBER' ? 'prefab-number' : ''}">
-            <th:block th:if="${position.first and row.href().isPresent() and !cell.href().isPresent()}">
+        <td th:each="cell, position : ${row.cells()}"
+            th:classappend="${cell.type().name() == 'NUMBER' ? 'prefab-number' : ''}">
+            <th:block th:if="${position.index == row.linkedCell()}">
                 <a th:href="${row.href().get()}">
                     <th:block th:replace="~{prefab/widgets/value :: value(${cell})}"></th:block>
                 </a>
             </th:block>
-            <th:block th:unless="${position.first and row.href().isPresent() and !cell.href().isPresent()}">
+            <th:block th:unless="${position.index == row.linkedCell()}">
                 <th:block th:replace="~{prefab/widgets/value :: value(${cell})}"></th:block>
+                <!-- every cell links elsewhere: the detail screen gets its own link -->
+                <a th:if="${position.first and row.href().isPresent() and row.linkedCell() < 0}"
+                   th:href="${row.href().get()}">Details</a>
             </th:block>
         </td>
     </tr>

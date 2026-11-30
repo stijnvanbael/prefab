@@ -324,7 +324,7 @@ title: Update many aggregates from one event
 category: events-handling      # used for per-category pass rates and --tasks selection
 tier: quick                    # quick (default), feature or brownfield
 base: shop                     # brownfield tasks only: the application in benchmark/apps the starter is overlaid on
-modules: [postgres, kafka]     # postgres, mongodb, kafka, avro, avro-processor, streams, streams-engine, security, openapi
+modules: [postgres, kafka]     # postgres, mongodb, kafka, avro, avro-processor, streams, streams-engine, security, openapi, thymeleaf
 timeoutMinutes: 30             # default 30
 maxTurns: 100                  # default 100
 allowGuardrails: []            # guardrail rules this task legitimately breaks

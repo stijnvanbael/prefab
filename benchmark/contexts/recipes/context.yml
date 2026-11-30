@@ -55,3 +55,9 @@ copy:
     to: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java
   - from: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java
     to: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java
+  - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Product.java
+    to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Product.java
+  - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ListScreenTest.java
+    to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ListScreenTest.java
+  - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/DetailScreenTest.java
+    to: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/DetailScreenTest.java

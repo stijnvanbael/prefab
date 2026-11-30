@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import javax.tools.JavaFileObject;
+import javax.tools.StandardLocation;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -129,6 +130,19 @@ class ScreenControllerGenerationTest {
         assertThat(source).contains("service.getList(PageRequest.of(state.page(), state.size()), principal");
         assertThat(source).contains("service.getById(id, principal)");
         assertThat(source).contains("ScreenField.reference(\"product\", item.product(), \"/ui/products\")");
+    }
+
+    @Test
+    void agentContextListsTheScreensOfEveryAggregate() throws IOException {
+        var file = compilation.generatedFile(StandardLocation.CLASS_OUTPUT, "prefab/agent-context.md");
+
+        assertThat(file).isPresent();
+        var context = file.orElseThrow().getCharContent(true).toString();
+        assertThat(context).contains("## Screens")
+                .contains("`GET /ui/products` (list)")
+                .contains("`GET /ui/products/{id}` (detail)")
+                .contains("`GET /ui/products/{id}/image` (download)")
+                .contains("`GET /ui/products/{productId}/product-variants/{id}` (detail)");
     }
 
     @Test

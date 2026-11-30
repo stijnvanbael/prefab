@@ -1,0 +1,8 @@
+title: Browse an aggregate in the browser with list and detail screens
+category: thymeleaf-screens
+modules: [postgres, thymeleaf]
+notes: >
+  Exercises the Thymeleaf frontend (decision-017, TASK-415). The starter has a create-only aggregate; the reference adds
+  the operations that become screens (`@GetList` with a filter and a default sort, `@GetById`) and hides `internalNote`
+  with `@Omit`. No frontend configuration is needed: the module on the classpath exposes every public operation as a
+  screen. The hidden test reads the rendered HTML only, so it does not depend on template details.

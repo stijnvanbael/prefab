@@ -2386,3 +2386,66 @@ Start the seed profile with
 For AI-assisted work, compile first, start the app with this command, then use the printed URL to inspect an endpoint
 and available documentation. The generated `target/prefab/agent-context.md` and the
 [agent cheat sheet](agent-cheat-sheet.md) carry the same verification guidance.
+
+---
+
+## 7.22 Thymeleaf list and detail screens
+
+`prefab-thymeleaf` is a frontend (decision-016, decision-017): it turns the operations of an aggregate or `@ViewOf` view
+into server-rendered pages. Add the dependency; nothing else needs configuring.
+
+```xml
+<dependency>
+    <groupId>be.appify.prefab</groupId>
+    <artifactId>prefab-thymeleaf</artifactId>
+</dependency>
+```
+
+For every aggregate and view that exposes `@GetList` or `@GetById` to the `thymeleaf` frontend, the annotation processor
+writes one thin `{Name}ScreenController` in `{package}.infrastructure.thymeleaf`. It binds the request, calls the
+generated `{Name}Service` (never a REST controller) and fills a frontend-owned screen model. The pages themselves are
+shared templates in the `prefab-thymeleaf` jar that render whatever fields they are given, so adding a field to a
+record adds it to its screens without touching a template.
+
+| Screen | Route | From |
+|---|---|---|
+| List | `GET /ui/{plural}` | `@GetList` |
+| Detail | `GET /ui/{plural}/{id}` | `@GetById` |
+| Download | `GET /ui/{plural}/{id}/{field}` | `@Download` |
+| Child list / detail | `GET /ui/{parents}/{parentId}/{plural}[/{id}]` | `@Parent` child with `@GetList` / `@GetById` |
+
+`{plural}` is the kebab-case plural of the aggregate (`products`, `product-variants`) or view (`order-overviews`).
+Every public operation is exposed unless `frontends` selects frontends (decision-016); `Exposure.INTERNAL` always wins.
+
+**List screens** show the scalar fields of `ClassManifest.responseFields()` as columns. `id`, `@Version`, the `@Parent`
+field, binary and structured values are left out of the table (the detail screen shows them). Sorting, paging and every
+`@Filter` live in the URL query string, so a screen can be bookmarked and works without JavaScript:
+
+| Query parameter | Meaning |
+|---|---|
+| `page`, `size` | Zero-based page and page size (default 20, at most 100) |
+| `sort=property,asc\|desc` | Only properties of a column the list can sort by; anything else is ignored |
+| the filter's own parameter | One input per `@Filter` operator: `EQUAL`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `MATCHES_REGEX`, `GREATER_THAN[_OR_EQUAL]`, `LESS_THAN[_OR_EQUAL]` and `FULL_TEXT` (a search box). Enums and booleans become drop-downs, dates date inputs. Empty inputs mean "not set" |
+
+**Detail screens** show every response field. `@Omit` fields never appear (they are not in `responseFields()`). A
+`Reference<T>` links to the detail screen of the referenced aggregate when that aggregate has one, otherwise it shows the
+id. A `Binary` field links to its `@Download` and shows the file name. The detail screen of a parent also lists the first
+children of every child aggregate (`@Parent`) with a "view all" link; a child's screens keep the parent in their path and
+link back to it. A child whose list the user may not read is left out of the parent's page.
+
+**Empty, not-found and error states** are rendered by the server with the right status: an empty list says so (and offers
+to clear active filters), an unknown id or a child under the wrong parent is `404`, invalid input `400`, a conflict `409`
+and anything unexpected `500` with a message that never reveals the cause. Access decisions are not rendered here: the
+generated controllers carry the same `@PreAuthorize` rule as the REST controllers (from `@Security`), and the security
+filter chain answers them.
+
+**Templates.** A screen has a stable logical name `prefab/screens/{type}/{kind}` (`{type}` is the fully qualified name of
+the aggregate or view, `{kind}` is `list` or `detail`). An application replaces one screen by providing
+`src/main/resources/templates/prefab/screens/{type}/list.html`; otherwise the shared `prefab/screens/list` renders it.
+Resolution is explicit, not classpath order: application `templates/prefab/**` first, then Prefab's defaults under
+`META-INF/prefab/thymeleaf/templates/prefab/**`. Only names under `prefab/` are claimed by Prefab's resolvers.
+
+Not covered yet (follow-up tasks): create/update forms (TASK-416), application shell and navigation (TASK-417), themes
+(TASK-418), overriding fragments and widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and
+tenant scoping (TASK-421), showcase integration (TASK-422), and polymorphic (sealed) aggregates.
+

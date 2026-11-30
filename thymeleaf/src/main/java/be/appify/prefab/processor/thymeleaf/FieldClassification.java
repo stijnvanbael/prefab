@@ -8,8 +8,10 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Date;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ElementKind;
 
@@ -20,7 +22,7 @@ final class FieldClassification {
             Float.class.getName(), Double.class.getName(), BigDecimal.class.getName(), BigInteger.class.getName());
     private static final Set<String> TEXTS = Set.of(
             String.class.getName(), CharSequence.class.getName(), Character.class.getName(),
-            java.util.UUID.class.getName());
+            UUID.class.getName());
 
     private final ProcessingEnvironment environment;
 
@@ -42,7 +44,7 @@ final class FieldClassification {
         if (TEXTS.contains(raw)) {
             return FieldType.TEXT;
         }
-        if (raw.startsWith("java.time.") || raw.equals(java.util.Date.class.getName())) {
+        if (raw.startsWith("java.time.") || raw.equals(Date.class.getName())) {
             return FieldType.DATE_TIME;
         }
         if (raw.equals(Reference.class.getName())) {

@@ -132,3 +132,14 @@ URLs are checked; serving those resources over HTTP belongs to TASK-418.
 - TASK-418 must verify the static resource handler and WCAG contrast/focus/labels for each built-in theme.
 - The prototype is evidence for composition and resolution only, not for generated services, security, form
   validation, CSRF, browser behavior or a packaged theme dependency. Those are implementation acceptance criteria.
+
+## Implementation notes (TASK-415)
+
+- The generated controller is named `{Name}ScreenController` and lives in `{package}.infrastructure.thymeleaf`. It is
+  annotated with the runtime marker `@PrefabScreens`, a `@Controller` stereotype that also scopes the HTML error handling
+  to screen controllers.
+- The per-type logical template name uses the fully qualified type (`prefab/screens/<fully.qualified.Type>/<kind>`), as
+  stated above, not the simple kebab name of the prototype, so equal simple names in different packages cannot collide.
+- A parent's detail screen lists its children through `ChildSectionProvider` beans implemented by the children's generated
+  controllers, so no generated controller depends on another one.
+- Polymorphic aggregates get no screens yet (TASK-435).

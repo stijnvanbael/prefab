@@ -19,6 +19,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Handle an event across matching aggregates | [Event handling: multicast](event-handling-multicast.md) |
 | Add repository queries | [Repository mixins](repository-mixins.md) |
 | Choose which frontends expose an operation | [Choose frontends](choose-frontends.md) |
+| Browse aggregates in a browser | [Thymeleaf screens](thymeleaf-screens.md) |
 | Secure generated endpoints | [Endpoint security](endpoint-security.md) |
 | Run the app locally without infrastructure | [Run an application locally](run-app-locally.md) |
 | Scope data to a tenant | [Multi-tenancy](multi-tenancy.md) |

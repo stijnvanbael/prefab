@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Items</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-list">
+    <nav th:if="${screen.up().isPresent()}" aria-label="Breadcrumb">
+        <a th:href="${screen.up().get().href()}" th:text="${screen.up().get().text()}">Parent</a>
+    </nav>
+    <h1 th:text="${screen.title()}">Items</h1>
+
+    <form th:if="${!screen.filters().isEmpty()}" method="get" th:action="${screen.basePath()}" role="search"
+          aria-label="Filters" class="prefab-filters">
+        <th:block th:each="filter : ${screen.filters()}">
+            <th:block th:replace="~{prefab/fragments/filter :: filter(${filter})}"></th:block>
+        </th:block>
+        <input type="hidden" name="size" th:if="${screen.query().size() != 20}" th:value="${screen.query().size()}">
+        <input type="hidden" name="sort" th:if="${screen.query().sort().isPresent()}"
+               th:value="${screen.query().sort().get()}">
+        <button type="submit">Apply filters</button>
+        <a th:if="${screen.clear().isPresent()}" th:href="${screen.clear().get()}">Clear filters</a>
+    </form>
+
+    <p th:if="${screen.empty() and !screen.filtered()}" role="status" class="prefab-empty-state">
+        There is nothing to show yet.
+    </p>
+    <p th:if="${screen.empty() and screen.filtered()}" role="status" class="prefab-empty-state">
+        No results match the current filters.
+        <a th:if="${screen.clear().isPresent()}" th:href="${screen.clear().get()}">Clear filters</a>
+    </p>
+
+    <th:block th:unless="${screen.empty()}">
+        <p class="prefab-count">
+            <span th:text="${screen.totalItems()}">1</span> in total
+        </p>
+        <th:block th:replace="~{prefab/fragments/table :: table(${screen})}"></th:block>
+    </th:block>
+
+    <nav th:if="${screen.paged()}" aria-label="Pagination" class="prefab-pagination">
+        <a th:if="${screen.previous().isPresent()}" rel="prev" th:href="${screen.previous().get()}">Previous</a>
+        <span>Page <span th:text="${screen.pageNumber()}">1</span> of <span th:text="${screen.totalPages()}">1</span></span>
+        <a th:if="${screen.next().isPresent()}" rel="next" th:href="${screen.next().get()}">Next</a>
+    </nav>
+</main>
+</body>
+</html>

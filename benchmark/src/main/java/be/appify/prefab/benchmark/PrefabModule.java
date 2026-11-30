@@ -16,7 +16,8 @@ enum PrefabModule {
     STREAMS("prefab-streams", "compile"),
     STREAMS_ENGINE("prefab-streams-engine", "compile"),
     SECURITY("prefab-security", "compile"),
-    OPENAPI("prefab-openapi", "compile");
+    OPENAPI("prefab-openapi", "compile"),
+    THYMELEAF("prefab-thymeleaf", "compile");
 
     private final String artifactId;
     private final String scope;

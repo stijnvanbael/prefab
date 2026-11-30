@@ -1,0 +1,61 @@
+package be.appify.prefab.thymeleaf;
+
+import be.appify.prefab.thymeleaf.fixture.application.ArticleService;
+import be.appify.prefab.thymeleaf.fixture.application.CategoryService;
+import be.appify.prefab.thymeleaf.fixture.application.ProductService;
+import be.appify.prefab.thymeleaf.fixture.application.ProductSummaryService;
+import be.appify.prefab.thymeleaf.fixture.application.ProductVariantService;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ArticleScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.CategoryScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductSummaryScreenController;
+import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.ProductVariantScreenController;
+import java.util.List;
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.GenericWebApplicationContext;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.spring6.view.ThymeleafViewResolver;
+
+/**
+ * Wires the generated screen controllers of the test fixtures to mocked generated services and the real template
+ * engine, exactly as {@link PrefabThymeleafAutoConfiguration} configures it.
+ */
+final class ScreenFixture {
+    final ProductService products = Mockito.mock(ProductService.class);
+    final ProductVariantService variants = Mockito.mock(ProductVariantService.class);
+    final CategoryService categories = Mockito.mock(CategoryService.class);
+    final ArticleService articles = Mockito.mock(ArticleService.class);
+    final ProductSummaryService summaries = Mockito.mock(ProductSummaryService.class);
+    final MockMvc mvc;
+    final ScreenViews views;
+    final SpringTemplateEngine engine;
+
+    ScreenFixture() {
+        var context = new GenericWebApplicationContext(new MockServletContext());
+        context.refresh();
+        engine = new SpringTemplateEngine();
+        engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
+                context, ScreenTemplateLocations.APPLICATION, PrefabThymeleafAutoConfiguration.APPLICATION_ORDER));
+        engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
+                context, ScreenTemplateLocations.DEFAULTS, PrefabThymeleafAutoConfiguration.DEFAULTS_ORDER));
+        views = new ScreenViews(context);
+        var variantScreens = new ProductVariantScreenController(variants, views, new ChildSections(List::of));
+        var children = new ChildSections(() -> List.of(variantScreens));
+        var resolver = new ThymeleafViewResolver();
+        resolver.setTemplateEngine(engine);
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setContentType("text/html;charset=UTF-8");
+        mvc = MockMvcBuilders.standaloneSetup(
+                        new ProductScreenController(products, views, children),
+                        new ProductVariantScreenController(variants, views, children),
+                        new CategoryScreenController(categories, views, children),
+                        new ArticleScreenController(articles, views, children),
+                        new ProductSummaryScreenController(summaries, views, children))
+                .setControllerAdvice(new ScreenExceptionHandler(views))
+                .setViewResolvers(resolver)
+                .build();
+    }
+}

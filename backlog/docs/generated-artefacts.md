@@ -725,3 +725,21 @@ recreates them. They are build metadata, not artefacts: do not edit or commit th
 
 Metadata is only kept for sources under a standard `src/<set>/java/` directory. Outside that layout (for example
 in-memory compilation in tests) Prefab generates from the sources of the current compilation alone.
+
+---
+
+## 6.16 Thymeleaf Screen Controller
+
+With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view whose `@GetList` or `@GetById` the
+`thymeleaf` frontend exposes gets a screen controller (see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-list-and-detail-screens)):
+
+| Type | Package | Contents |
+|---|---|---|
+| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, and the mapping from the aggregate's response fields to `ScreenField`s |
+
+It calls `{Name}Service` directly, uses no REST type (`{Name}Response`, `ResponseEntity<{Name}Response>`) and generates no
+HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it.
+`target/prefab/agent-context.md` gets a "Screens" section listing the routes. Disable the frontend for one aggregate with
+`@Generate(plugin = ThymeleafFrontendPlugin.class, enabled = false)`, or for all with
+`-Aprefab.plugin.thymeleaf.enabled=false`.
+

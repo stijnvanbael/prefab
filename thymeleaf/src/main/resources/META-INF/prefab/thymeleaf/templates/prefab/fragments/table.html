@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<table class="prefab-table" th:fragment="table(list)">
+    <caption class="prefab-visually-hidden" th:text="${list.title()}">Items</caption>
+    <thead>
+    <tr>
+        <th th:each="column : ${list.columns()}" scope="col"
+            th:attr="aria-sort=${column.sortable() ? column.ariaSort() : null}">
+            <a th:if="${column.href().isPresent()}" th:href="${column.href().get()}" th:text="${column.label()}">Name</a>
+            <span th:unless="${column.href().isPresent()}" th:text="${column.label()}">Name</span>
+        </th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${list.rows()}">
+        <td th:each="cell, position : ${row.cells()}"
+            th:classappend="${cell.type().name() == 'NUMBER' ? 'prefab-number' : ''}">
+            <th:block th:if="${position.index == row.linkedCell()}">
+                <a th:href="${row.href().get()}">
+                    <th:block th:replace="~{prefab/widgets/value :: value(${cell})}"></th:block>
+                </a>
+            </th:block>
+            <th:block th:unless="${position.index == row.linkedCell()}">
+                <th:block th:replace="~{prefab/widgets/value :: value(${cell})}"></th:block>
+                <!-- every cell links elsewhere: the detail screen gets its own link -->
+                <a th:if="${position.first and row.href().isPresent() and row.linkedCell() < 0}"
+                   th:href="${row.href().get()}">Details</a>
+            </th:block>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

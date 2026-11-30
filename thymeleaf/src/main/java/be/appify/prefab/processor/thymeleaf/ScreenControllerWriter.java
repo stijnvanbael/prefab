@@ -1,0 +1,451 @@
+package be.appify.prefab.processor.thymeleaf;
+
+import be.appify.prefab.core.annotations.rest.Filter;
+import be.appify.prefab.core.binary.BinaryControllerUtil;
+import be.appify.prefab.core.problem.NotFoundException;
+import be.appify.prefab.processor.JavaFileWriter;
+import be.appify.prefab.processor.operation.FilterSpec;
+import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.OperationField;
+import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.thymeleaf.ChildSection;
+import be.appify.prefab.thymeleaf.ChildSectionProvider;
+import be.appify.prefab.thymeleaf.ChildSections;
+import be.appify.prefab.thymeleaf.DetailScreen;
+import be.appify.prefab.thymeleaf.FieldType;
+import be.appify.prefab.thymeleaf.FilterWidget;
+import be.appify.prefab.thymeleaf.ListScreen;
+import be.appify.prefab.thymeleaf.PrefabScreens;
+import be.appify.prefab.thymeleaf.ScreenColumn;
+import be.appify.prefab.thymeleaf.ScreenField;
+import be.appify.prefab.thymeleaf.ScreenFilter;
+import be.appify.prefab.thymeleaf.ScreenLink;
+import be.appify.prefab.thymeleaf.ScreenQuery;
+import be.appify.prefab.thymeleaf.ScreenRow;
+import be.appify.prefab.thymeleaf.ScreenViews;
+import be.appify.prefab.thymeleaf.Screens;
+import com.palantir.javapoet.AnnotationSpec;
+import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.CodeBlock;
+import com.palantir.javapoet.FieldSpec;
+import com.palantir.javapoet.MethodSpec;
+import com.palantir.javapoet.ParameterSpec;
+import com.palantir.javapoet.ParameterizedTypeName;
+import com.palantir.javapoet.TypeName;
+import com.palantir.javapoet.TypeSpec;
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.Modifier;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/**
+ * Writes the thin screen controller of one aggregate or view (decision-017): it binds the request, calls the generated
+ * service, and fills the frontend-owned screen model that the shared templates render. No HTML is generated, and no REST
+ * type is used.
+ */
+final class ScreenControllerWriter {
+    private static final ClassName PRE_AUTHORIZE =
+            ClassName.get("org.springframework.security.access.prepost", "PreAuthorize");
+    private static final ClassName FILTER_OPERATOR = ClassName.get(Filter.Operator.class);
+    private static final ClassName SET = ClassName.get(Set.class);
+    private static final ClassName LIST = ClassName.get(List.class);
+    private static final ClassName OPTIONAL = ClassName.get(Optional.class);
+    private static final String BASE = "base";
+
+    private final ProcessingEnvironment environment;
+    private final ScreenModel model;
+
+    ScreenControllerWriter(ProcessingEnvironment environment, ScreenModel model) {
+        this.environment = environment;
+        this.model = model;
+    }
+
+    void write(Screen screen) {
+        var controller = screen.controller();
+        var type = TypeSpec.classBuilder(controller)
+                .addModifiers(Modifier.PUBLIC)
+                .addAnnotation(PrefabScreens.class)
+                .addAnnotation(AnnotationSpec.builder(RequestMapping.class)
+                        .addMember("path", "$S", screen.route()).build());
+        var provider = isChildSectionProvider(screen);
+        if (provider) {
+            type.addSuperinterface(ChildSectionProvider.class);
+        }
+        constants(screen).forEach(type::addField);
+        type.addField(FieldSpec.builder(screen.service(), "service", Modifier.PRIVATE, Modifier.FINAL).build());
+        type.addField(FieldSpec.builder(ScreenViews.class, "views", Modifier.PRIVATE, Modifier.FINAL).build());
+        screen.detail().ifPresent(ignored -> type.addField(
+                FieldSpec.builder(ChildSections.class, "children", Modifier.PRIVATE, Modifier.FINAL).build()));
+        type.addMethod(constructor(screen));
+        screen.list().ifPresent(operation -> type.addMethod(listHandler(screen, operation)));
+        screen.detail().ifPresent(operation -> type.addMethod(detailHandler(screen, operation)));
+        screen.downloads().forEach(download -> type.addMethod(downloadHandler(screen, download)));
+        if (screen.list().isPresent()) {
+            type.addMethod(rowMethod(screen));
+        }
+        type.addMethod(fieldsMethod(screen));
+        type.addMethod(idMethod(screen));
+        if (provider) {
+            type.addMethod(parentTypeMethod(screen.parent().orElseThrow().type().canonicalName()));
+            type.addMethod(sectionMethod(screen));
+        }
+        var writer = new JavaFileWriter(environment, "infrastructure.thymeleaf");
+        writer.setOriginatingElements(screen.origin());
+        writer.writeFile(screen.type().packageName(), controller.simpleName(), type.build());
+    }
+
+    // A child's list is shown on its parent's detail screen, which only exists when the parent has one
+    private static boolean isChildSectionProvider(Screen screen) {
+        return screen.parent().isPresent() && screen.parentDetail().isPresent() && screen.list().isPresent();
+    }
+
+    // ---- constants and constructor ----
+
+    private List<FieldSpec> constants(Screen screen) {
+        var constants = new ArrayList<FieldSpec>();
+        constants.add(constant("SCREEN", ClassName.get(String.class), CodeBlock.of("$S", screen.type().canonicalName())));
+        constants.add(constant("ROUTE", ClassName.get(String.class), CodeBlock.of("$S", screen.routeTemplate())));
+        if (screen.list().isPresent()) {
+            constants.add(constant("COLUMNS", ParameterizedTypeName.get(LIST, ClassName.get(ScreenColumn.class)),
+                    CodeBlock.of("$T.of($L)", LIST, screen.columns().stream()
+                            .map(name -> CodeBlock.of("$T.of($S, $L)", ScreenColumn.class, name,
+                                    screen.sortable().contains(name)))
+                            .collect(CodeBlock.joining(", ")))));
+            constants.add(constant("SORTABLE", ParameterizedTypeName.get(SET, ClassName.get(String.class)),
+                    CodeBlock.of("$T.of($L)", SET, screen.sortable().stream().sorted()
+                            .map(name -> CodeBlock.of("$S", name)).collect(CodeBlock.joining(", ")))));
+            constants.add(constant("FILTERS", ParameterizedTypeName.get(LIST, ClassName.get(ScreenFilter.class)),
+                    CodeBlock.of("$T.of($L)", LIST,
+                            screen.filters().stream().map(this::filter).collect(CodeBlock.joining(", ")))));
+        }
+        return constants;
+    }
+
+    private static FieldSpec constant(String name, TypeName type, CodeBlock value) {
+        return FieldSpec.builder(type, name, Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+                .initializer(value).build();
+    }
+
+    private CodeBlock filter(FilterSpec spec) {
+        var declaration = CodeBlock.of("$T.of($S, $T.$L, $T.$L)", ScreenFilter.class, spec.name(), FILTER_OPERATOR,
+                spec.operator().name(), FilterWidget.class, widgetOf(spec).name());
+        return model.classification().isEnum(spec.type())
+                ? CodeBlock.of("$L.withOptions($T.class)", declaration, spec.type())
+                : declaration;
+    }
+
+    private FilterWidget widgetOf(FilterSpec spec) {
+        var type = spec.type().toString();
+        return switch (type) {
+            case "java.lang.String" -> spec.operator() == Filter.Operator.FULL_TEXT
+                    ? FilterWidget.SEARCH : FilterWidget.TEXT;
+            case "java.lang.Boolean" -> FilterWidget.BOOLEAN;
+            case "java.time.LocalDate" -> FilterWidget.DATE;
+            case "java.time.LocalDateTime" -> FilterWidget.DATE_TIME;
+            default -> model.classification().isEnum(spec.type()) ? FilterWidget.SELECT
+                    : model.classification().typeOf(spec.type()) == FieldType.NUMBER
+                            ? FilterWidget.NUMBER : FilterWidget.TEXT;
+        };
+    }
+
+    private static MethodSpec constructor(Screen screen) {
+        var constructor = MethodSpec.constructorBuilder().addModifiers(Modifier.PUBLIC)
+                .addParameter(screen.service(), "service")
+                .addParameter(ScreenViews.class, "views")
+                .addStatement("this.service = service")
+                .addStatement("this.views = views");
+        screen.detail().ifPresent(ignored -> constructor
+                .addParameter(ChildSections.class, "children")
+                .addStatement("this.children = children"));
+        return constructor.build();
+    }
+
+    // ---- list ----
+
+    private MethodSpec listHandler(Screen screen, Operation operation) {
+        var method = handler("list", operation)
+                .addAnnotation(GetMapping.class);
+        pathVariables(screen).forEach(method::addParameter);
+        method.addParameter(requestParam("page", "0", TypeName.INT, "page"))
+                .addParameter(requestParam("size", String.valueOf(Screens.DEFAULT_PAGE_SIZE), TypeName.INT, "size"))
+                .addParameter(optionalParam("sort", ClassName.get(String.class), "sort"));
+        screen.filters().forEach(filter -> method.addParameter(
+                optionalParam(filter.name(), filter.type(), filter.name() + "Filter")));
+        var view = operation instanceof Operation.ViewQuery;
+        if (view) {
+            method.addParameter(Principal.class, "principal");
+        }
+        method.addParameter(Model.class, "model");
+        var names = new ArrayList<CodeBlock>();
+        screen.filters().forEach(filter -> {
+            names.add(CodeBlock.of("$S", filter.name()));
+            names.add(CodeBlock.of("$N", filter.name() + "Filter"));
+        });
+        pathExpansion(screen).ifPresent(code -> method.addStatement("var $N = $L", BASE, code));
+        if (pathExpansion(screen).isEmpty()) {
+            method.addStatement("var $N = ROUTE", BASE);
+        }
+        method.addStatement("var state = $T.of(page, size, sort, $T.filterValues($L))", ScreenQuery.class,
+                Screens.class, names.stream().collect(CodeBlock.joining(", ")));
+        if (view) {
+            method.addStatement("var result = service.$N($L)", operation.service().method(), arguments(operation));
+        } else {
+            method.addCode(queryStatements(screen, operation));
+            method.addStatement("var result = service.$N(request)", operation.service().method());
+        }
+        method.addStatement("var screen = $T.of($S, $N, COLUMNS, FILTERS, state, result, item -> row(item, $N))",
+                ListScreen.class, screen.plural(), BASE, BASE);
+        var up = parentLink(screen);
+        if (up.isPresent()) {
+            method.addStatement("model.addAttribute($S, screen.withUp($L))", "screen", up.get());
+        } else {
+            method.addStatement("model.addAttribute($S, screen)", "screen");
+        }
+        return method.addStatement("return views.list(SCREEN)").build();
+    }
+
+    private CodeBlock queryStatements(Screen screen, Operation operation) {
+        var queryType = operation.input().type().orElseThrow();
+        var code = CodeBlock.builder()
+                .addStatement("var request = $T.newQuery().page(state.page()).pageSize(state.size())", queryType);
+        screen.parent().ifPresent(parent -> code.addStatement("request.$N($N)", parent.idParameter(),
+                parent.pathVariable()));
+        code.addStatement("state.sort(SORTABLE).ifPresent(request::sort)");
+        screen.filters().forEach(filter -> code.addStatement("request.$N($L)", filter.name(), filterValue(filter)));
+        return code.build();
+    }
+
+    // A browser submits every field of a filter form; an empty text input means "not set"
+    private static CodeBlock filterValue(FilterSpec filter) {
+        var variable = filter.name() + "Filter";
+        return filter.type().toString().equals("java.lang.String")
+                ? CodeBlock.of("$T.blankToNull($N)", Screens.class, variable)
+                : CodeBlock.of("$N", variable);
+    }
+
+    // ---- detail ----
+
+    private MethodSpec detailHandler(Screen screen, Operation operation) {
+        var method = handler("detail", operation)
+                .addAnnotation(AnnotationSpec.builder(GetMapping.class).addMember("path", "$S", "/{id}").build());
+        pathVariables(screen).forEach(method::addParameter);
+        method.addParameter(pathVariable("id"));
+        if (operation instanceof Operation.ViewQuery) {
+            method.addParameter(Principal.class, "principal");
+        }
+        method.addParameter(Model.class, "model");
+        guardParent(method, screen);
+        method.addStatement("var item = service.$N($L).orElseThrow(() -> new $T($S + id))",
+                operation.service().method(), arguments(operation), NotFoundException.class, screen.singular() + " ");
+        pathExpansion(screen).ifPresentOrElse(code -> method.addStatement("var $N = $L", BASE, code),
+                () -> method.addStatement("var $N = ROUTE", BASE));
+        var chain = CodeBlock.builder().add("var screen = $T.of($S, id, fields(item, $N))", DetailScreen.class,
+                screen.singular(), BASE);
+        if (screen.list().isPresent()) {
+            chain.add("\n.withList(new $T($S, $N))", ScreenLink.class, screen.plural(), BASE);
+        }
+        parentLink(screen).ifPresent(link -> chain.add("\n.withParent($L)", link));
+        chain.add("\n.withChildren(children.sectionsOf(SCREEN, id))");
+        method.addStatement(chain.build());
+        method.addStatement("model.addAttribute($S, screen)", "screen");
+        return method.addStatement("return views.detail(SCREEN)").build();
+    }
+
+    private static void guardParent(MethodSpec.Builder method, Screen screen) {
+        screen.parent().ifPresent(parent -> method
+                .beginControlFlow("if (!service.$N($N, id))", ControllerUtil.BELONGS_TO_PARENT, parent.pathVariable())
+                .addStatement("throw new $T($S + id)", NotFoundException.class, screen.singular() + " ")
+                .endControlFlow());
+    }
+
+    // ---- downloads ----
+
+    private MethodSpec downloadHandler(Screen screen, Operation.Download download) {
+        var name = "download" + capitalize(download.field());
+        var method = handler(name, download)
+                .addAnnotation(AnnotationSpec.builder(GetMapping.class)
+                        .addMember("path", "$S", "/{id}/" + download.field()).build())
+                .returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class),
+                        ClassName.get(InputStreamResource.class)));
+        pathVariables(screen).forEach(method::addParameter);
+        method.addParameter(pathVariable("id"));
+        guardParent(method, screen);
+        return method.addStatement("return service.getById(id).map($T::$N).map($T::toResponseEntity)"
+                        + ".orElseThrow(() -> new $T($S + id))",
+                screen.type(), download.field(), BinaryControllerUtil.class, NotFoundException.class,
+                capitalize(download.field()) + " of " + screen.singular() + " ").build();
+    }
+
+    // ---- rows and fields ----
+
+    private MethodSpec rowMethod(Screen screen) {
+        var cells = screen.columns().stream()
+                .map(name -> field(screen, screen.fields().stream()
+                        .filter(candidate -> candidate.name().equals(name)).findFirst().orElseThrow()))
+                .collect(CodeBlock.joining(",\n"));
+        var href = screen.detail().isPresent() && screen.idAccessor().isPresent()
+                ? CodeBlock.of("$T.child($N, id)", Screens.class, BASE) : CodeBlock.of("null");
+        return MethodSpec.methodBuilder("row").addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                .returns(ScreenRow.class)
+                .addParameter(screen.type(), "item")
+                .addParameter(String.class, BASE)
+                .addStatement("var id = idOf(item)")
+                .addStatement("return $T.of(id, $L, $T.of($L))", ScreenRow.class, href, LIST, cells)
+                .build();
+    }
+
+    private MethodSpec fieldsMethod(Screen screen) {
+        var all = screen.fields().stream().map(field -> field(screen, field)).collect(CodeBlock.joining(",\n"));
+        return MethodSpec.methodBuilder("fields").addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                .returns(ParameterizedTypeName.get(LIST, ClassName.get(ScreenField.class)))
+                .addParameter(screen.type(), "item")
+                .addParameter(String.class, BASE)
+                .addStatement("var id = idOf(item)")
+                .addStatement("return $T.of($L)", LIST, all.isEmpty() ? CodeBlock.of("") : all)
+                .build();
+    }
+
+    private MethodSpec idMethod(Screen screen) {
+        var method = MethodSpec.methodBuilder("idOf").addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                .returns(String.class).addParameter(screen.type(), "item");
+        screen.idAccessor().ifPresentOrElse(
+                accessor -> method.addStatement("var reference = item.$N()", accessor)
+                        .addStatement("return reference == null ? $S : reference.id()", ""),
+                () -> method.addStatement("return $S", ""));
+        return method.build();
+    }
+
+    // One ScreenField per response field; the kind comes from the field's Java type
+    private CodeBlock field(Screen screen, OperationField field) {
+        var access = CodeBlock.of("item.$N()", field.name());
+        var type = model.classification().typeOf(field.type());
+        if (isOwnId(screen, field)) {
+            return CodeBlock.of("$T.text($S, idOf(item))", ScreenField.class, field.name());
+        }
+        return switch (type) {
+            case TEXT -> CodeBlock.of("$T.text($S, $L)", ScreenField.class, field.name(), access);
+            case NUMBER -> CodeBlock.of("$T.number($S, $L)", ScreenField.class, field.name(), access);
+            case BOOLEAN -> CodeBlock.of("$T.bool($S, $L)", ScreenField.class, field.name(), access);
+            case DATE_TIME -> CodeBlock.of("$T.dateTime($S, $L)", ScreenField.class, field.name(), access);
+            case ENUM -> CodeBlock.of("$T.enumeration($S, $L)", ScreenField.class, field.name(), access);
+            case REFERENCE -> CodeBlock.of("$T.reference($S, $L, $L)", ScreenField.class, field.name(), access,
+                    model.classification().referenceTarget(field.type())
+                            .flatMap(model.targets()::detailPath)
+                            .map(path -> CodeBlock.of("$S", path)).orElse(CodeBlock.of("null")));
+            case BINARY -> CodeBlock.of("$T.binary($S, $L, $L)", ScreenField.class, field.name(), access,
+                    screen.downloads().stream().anyMatch(download -> download.field().equals(field.name()))
+                            ? CodeBlock.of("$T.child($T.child($N, id), $S)", Screens.class, Screens.class, BASE,
+                                    field.name())
+                            : CodeBlock.of("null"));
+            case OBJECT -> CodeBlock.of("$T.object($S, $L)", ScreenField.class, field.name(), access);
+        };
+    }
+
+    // The id of an aggregate is a reference to itself: show it as text instead of a link to the page that is open
+    private boolean isOwnId(Screen screen, OperationField field) {
+        return screen.idAccessor().filter(field.name()::equals).isPresent()
+                && model.classification().referenceTarget(field.type()).filter(screen.type()::equals).isPresent();
+    }
+
+    // ---- child sections ----
+
+    private static MethodSpec parentTypeMethod(String parentType) {
+        return MethodSpec.methodBuilder("parentType").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(String.class).addStatement("return $S", parentType).build();
+    }
+
+    private MethodSpec sectionMethod(Screen screen) {
+        var operation = screen.list().orElseThrow();
+        var parent = screen.parent().orElseThrow();
+        var method = MethodSpec.methodBuilder("section").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(ParameterizedTypeName.get(OPTIONAL, ClassName.get(ChildSection.class)))
+                .addParameter(String.class, "parentId");
+        access(operation).ifPresent(method::addAnnotation);
+        return method
+                .addStatement("var $N = $T.path(ROUTE, parentId)", BASE, Screens.class)
+                .addStatement("var request = $T.newQuery().$N(parentId).pageSize($T.CHILD_PAGE_SIZE)",
+                        operation.input().type().orElseThrow(), parent.idParameter(), Screens.class)
+                .addStatement("var result = service.$N(request)", operation.service().method())
+                .addStatement("return $T.of($T.of($S, $N, COLUMNS, result, item -> row(item, $N)))", OPTIONAL,
+                        ChildSection.class, screen.plural(), BASE, BASE)
+                .build();
+    }
+
+    // ---- shared parts ----
+
+    private Optional<CodeBlock> parentLink(Screen screen) {
+        return screen.parent().flatMap(parent -> screen.parentDetail().map(path -> CodeBlock.of(
+                "new $T($S, $T.path($S, $N))", ScreenLink.class,
+                Screens.humanize(parent.type().simpleName()), Screens.class, path + "/{}", parent.pathVariable())));
+    }
+
+    private static Optional<CodeBlock> pathExpansion(Screen screen) {
+        var variables = screen.routeVariables();
+        return variables.isEmpty() ? Optional.empty() : Optional.of(CodeBlock.of("$T.path(ROUTE, $L)", Screens.class,
+                variables.stream().map(name -> CodeBlock.of("$N", name)).collect(CodeBlock.joining(", "))));
+    }
+
+    private static List<ParameterSpec> pathVariables(Screen screen) {
+        return screen.routeVariables().stream().map(ScreenControllerWriter::pathVariable).toList();
+    }
+
+    private static ParameterSpec pathVariable(String name) {
+        return ParameterSpec.builder(String.class, name)
+                .addAnnotation(AnnotationSpec.builder(PathVariable.class).addMember("name", "$S", name).build())
+                .build();
+    }
+
+    private static ParameterSpec requestParam(String name, String defaultValue, TypeName type, String variable) {
+        return ParameterSpec.builder(type, variable)
+                .addAnnotation(AnnotationSpec.builder(RequestParam.class).addMember("name", "$S", name)
+                        .addMember("defaultValue", "$S", defaultValue).build())
+                .build();
+    }
+
+    private static ParameterSpec optionalParam(String name, TypeName type, String variable) {
+        return ParameterSpec.builder(type, variable)
+                .addAnnotation(AnnotationSpec.builder(RequestParam.class).addMember("name", "$S", name)
+                        .addMember("required", "$L", false).build())
+                .build();
+    }
+
+    private static MethodSpec.Builder handler(String name, Operation operation) {
+        var method = MethodSpec.methodBuilder(name).addModifiers(Modifier.PUBLIC).returns(String.class);
+        access(operation).ifPresent(method::addAnnotation);
+        return method;
+    }
+
+    private static Optional<AnnotationSpec> access(Operation operation) {
+        return ControllerUtil.SECURITY_INCLUDED
+                ? Optional.of(AnnotationSpec.builder(PRE_AUTHORIZE)
+                        .addMember("value", "$S", operation.access().expression()).build())
+                : Optional.empty();
+    }
+
+    // The arguments of the service call, in the order of the generated service method
+    private static CodeBlock arguments(Operation operation) {
+        return operation.service().parameters().stream().map(parameter -> switch (parameter.role()) {
+            case ID -> CodeBlock.of("id");
+            case PRINCIPAL -> CodeBlock.of("principal");
+            case PAGE -> CodeBlock.of("$T.of(state.page(), state.size())", PageRequest.class);
+            case FILTER -> CodeBlock.of("$N", parameter.name() + "Filter");
+            case PARENT_ID, KEY, REQUEST, QUERY -> throw new IllegalStateException(
+                    "Unsupported service parameter %s of %s".formatted(parameter.role(), operation.name()));
+        }).collect(CodeBlock.joining(", "));
+    }
+
+    private static String capitalize(String value) {
+        return Character.toUpperCase(value.charAt(0)) + value.substring(1);
+    }
+}

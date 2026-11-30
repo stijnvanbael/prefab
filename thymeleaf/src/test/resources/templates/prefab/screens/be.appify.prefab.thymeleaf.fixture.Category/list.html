@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Categories</title>
+</head>
+<body>
+<main id="main">
+    <h1 class="custom-categories">Our categories</h1>
+    <ul>
+        <li th:each="row : ${screen.rows()}" th:text="${row.cells().get(0).text()}">name</li>
+    </ul>
+</main>
+</body>
+</html>

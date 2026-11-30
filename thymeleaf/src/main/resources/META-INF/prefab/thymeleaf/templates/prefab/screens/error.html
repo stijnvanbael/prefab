@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Error</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-error">
+    <h1 th:text="${screen.title()}">Error</h1>
+    <p role="alert" th:text="${screen.message()}">Something went wrong.</p>
+    <p><small>Status <span th:text="${screen.status()}">500</span></small></p>
+</main>
+</body>
+</html>

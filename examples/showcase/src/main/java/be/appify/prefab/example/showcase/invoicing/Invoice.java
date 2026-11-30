@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.Multicast;
 import be.appify.prefab.core.annotations.rest.Filter;
 import be.appify.prefab.core.annotations.rest.GetById;
@@ -27,6 +28,9 @@ import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
  * <p>Paying is {@link AsyncCommit asynchronous}: the endpoint only publishes {@link InvoicePaid} and answers
  * {@code 202 Accepted}; the invoice is saved when it receives its own event.</p>
  *
+ * <p>The invoice is a REST API only: {@code frontends = Frontend.REST} selects the frontends that expose its
+ * operations. Without it every frontend would use its default policy, which for REST gives the same result.</p>
+ *
  * @param id       unique reference of the invoice
  * @param version  optimistic locking version
  * @param order    the invoiced order
@@ -34,7 +38,7 @@ import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
  * @param amount   the amount due
  * @param status   where the invoice is in its life cycle
  */
-@Aggregate
+@Aggregate(frontends = Frontend.REST)
 @GetById
 @GetList
 public record Invoice(

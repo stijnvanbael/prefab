@@ -31,4 +31,14 @@ public @interface Aggregate {
      * @return {@code false} to opt out of this aggregate's generated security test
      */
     boolean conformanceTest() default true;
+
+    /**
+     * The ids of the frontends that expose this aggregate's operations, such as {@link Frontend#REST} or
+     * {@link Frontend#MCP}. An operation's own {@code frontends} replace this selection. When empty, every frontend
+     * uses its default policy: REST exposes every public operation, MCP only what selects it. Set the default of a
+     * frontend with the compiler option {@code -Aprefab.frontend.<id>.default=all|explicit}.
+     *
+     * @return the frontend ids, or an empty array to use each frontend's default policy
+     */
+    String[] frontends() default {};
 }

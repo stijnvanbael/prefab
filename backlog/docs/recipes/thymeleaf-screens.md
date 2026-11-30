@@ -22,4 +22,4 @@ Add `prefab-thymeleaf`: every public `@GetList` and `@GetById` of an aggregate o
 
 **Common mistake:** sorting by a column the list does not offer. Unknown sort properties are ignored, not passed to the service.
 
-Details: [Feature Guides 7.22](../feature-guides.md#722-thymeleaf-list-and-detail-screens).
+Details: [Feature Guides 7.22](../feature-guides.md#722-thymeleaf-screens).

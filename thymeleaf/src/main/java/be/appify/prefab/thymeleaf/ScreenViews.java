@@ -47,6 +47,26 @@ public class ScreenViews {
     }
 
     /**
+     * The template of a form screen.
+     *
+     * @param type the fully qualified name of the aggregate or view
+     * @return the logical template name
+     */
+    public String form(String type) {
+        return screen(type, "form");
+    }
+
+    /**
+     * The template of a screen that asks for confirmation.
+     *
+     * @param type the fully qualified name of the aggregate or view
+     * @return the logical template name
+     */
+    public String confirm(String type) {
+        return screen(type, "confirm");
+    }
+
+    /**
      * The template of the error screen.
      *
      * @return the logical template name

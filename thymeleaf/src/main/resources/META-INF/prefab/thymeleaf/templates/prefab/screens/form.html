@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">New item</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-form">
+    <nav aria-label="Breadcrumb" th:if="${screen.up().isPresent()}">
+        <a th:href="${screen.up().get().href()}" th:text="${screen.up().get().text()}">Cancel</a>
+    </nav>
+    <h1 th:text="${screen.title()}">New item</h1>
+
+    <div th:if="${screen.invalid()}" class="prefab-error-summary" role="alert">
+        <h2>The form could not be saved</h2>
+        <ul>
+            <li th:each="error : ${screen.errors()}" th:text="${error}">Something went wrong.</li>
+            <li th:each="problem : ${screen.problems()}">
+                <a th:href="${'#' + problem.anchor()}"><span th:text="${problem.label()}">Name</span>:
+                    <span th:text="${problem.message()}">must not be blank</span></a>
+            </li>
+        </ul>
+    </div>
+
+    <form method="post" th:action="${screen.action()}"
+          th:attr="enctype=${screen.multipart() ? 'multipart/form-data' : null}">
+        <th:block th:each="field : ${screen.fields()}">
+            <th:block th:replace="~{prefab/fragments/field :: field(${field})}"></th:block>
+        </th:block>
+        <p class="prefab-form-actions">
+            <button type="submit" th:text="${screen.submit()}">Save</button>
+            <a th:if="${screen.up().isPresent()}" th:href="${screen.up().get().href()}">Cancel</a>
+        </p>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<label th:fragment="label(field)" th:for="${field.id()}">
+    <span th:text="${field.label()}">Name</span>
+    <span th:if="${field.required()}" class="prefab-required" aria-hidden="true">*</span>
+    <span th:if="${field.required()}" class="prefab-visually-hidden">(required)</span>
+</label>
+</body>
+</html>

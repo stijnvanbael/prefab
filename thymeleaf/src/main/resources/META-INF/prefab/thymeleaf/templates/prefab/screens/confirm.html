@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Confirm</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-confirm">
+    <h1 th:text="${screen.title()}">Delete item</h1>
+    <p th:text="${screen.message()}">Are you sure?</p>
+    <form method="post" th:action="${screen.action()}">
+        <button type="submit" class="prefab-danger" th:text="${screen.submit()}">Delete</button>
+        <a th:href="${screen.cancel().href()}" th:text="${screen.cancel().text()}">Cancel</a>
+    </form>
+</main>
+</body>
+</html>

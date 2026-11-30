@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="input(field)">
+    <th:block th:replace="~{prefab/inputs/text :: input(${field})}"></th:block>
+</th:block>
+</body>
+</html>

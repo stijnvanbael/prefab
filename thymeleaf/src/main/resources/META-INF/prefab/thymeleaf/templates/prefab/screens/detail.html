@@ -14,6 +14,15 @@
     </nav>
     <h1 th:text="${screen.title()}">Item</h1>
 
+    <div th:if="${!screen.actions().isEmpty()}" class="prefab-actions" role="group" aria-label="Actions">
+        <th:block th:each="action : ${screen.actions()}">
+            <form th:if="${action.post()}" method="post" th:action="${action.href()}">
+                <button type="submit" th:text="${action.label()}">Run</button>
+            </form>
+            <a th:unless="${action.post()}" th:href="${action.href()}" th:text="${action.label()}">Edit</a>
+        </th:block>
+    </div>
+
     <dl class="prefab-fields">
         <th:block th:each="field : ${screen.fields()}">
             <dt th:text="${field.label()}">Name</dt>

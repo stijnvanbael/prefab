@@ -10,6 +10,9 @@
         <a th:href="${screen.up().get().href()}" th:text="${screen.up().get().text()}">Parent</a>
     </nav>
     <h1 th:text="${screen.title()}">Items</h1>
+    <p th:if="${screen.create().isPresent()}" class="prefab-actions">
+        <a th:href="${screen.create().get().href()}" th:text="${screen.create().get().text()}">New item</a>
+    </p>
 
     <form th:if="${!screen.filters().isEmpty()}" method="get" th:action="${screen.basePath()}" role="search"
           aria-label="Filters" class="prefab-filters">

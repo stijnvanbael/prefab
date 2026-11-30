@@ -730,16 +730,19 @@ in-memory compilation in tests) Prefab generates from the sources of the current
 
 ## 6.16 Thymeleaf Screen Controller
 
-With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view whose `@GetList` or `@GetById` the
-`thymeleaf` frontend exposes gets a screen controller (see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-list-and-detail-screens)):
+With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view whose `@GetList`, `@GetById`, `@Create`, `@Update` or `@Delete` the
+`thymeleaf` frontend exposes (and every `ViewCommands` type with such methods) gets a screen controller (see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens)):
 
 | Type | Package | Contents |
 |---|---|---|
-| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, and the mapping from the aggregate's response fields to `ScreenField`s |
+| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, the form, action and confirmation routes of `@Create`, `@Update` and `@Delete` (`/new`, `/{id}/{command}`, `/{id}/delete`), `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, the `FormDefinition` of every form, and the mapping from the aggregate's response fields to `ScreenField`s |
 
 It calls `{Name}Service` directly, uses no REST type (`{Name}Response`, `ResponseEntity<{Name}Response>`) and generates no
-HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it.
-`target/prefab/agent-context.md` gets a "Screens" section listing the routes. Disable the frontend for one aggregate with
+HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it, and
+an aggregate with a list implements `ReferenceChoiceProvider`, so forms of other aggregates can offer its instances for a
+`Reference` input (with the access rule of its list). The forms bind the operation's generated request record, so their
+inputs follow the record; see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens).
+`target/prefab/agent-context.md` gets a "Screens" section listing the routes, forms included. Disable the frontend for one aggregate with
 `@Generate(plugin = ThymeleafFrontendPlugin.class, enabled = false)`, or for all with
 `-Aprefab.plugin.thymeleaf.enabled=false`.
 

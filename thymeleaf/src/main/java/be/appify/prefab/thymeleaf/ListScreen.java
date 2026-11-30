@@ -21,6 +21,7 @@ import org.springframework.data.domain.Page;
  * @param next       the link to the next page; empty on the last page
  * @param clear      the link that resets the filters; empty when no filter is set
  * @param up         the link to the parent screen of a child list
+ * @param create     the link to the form that creates an item
  */
 public record ListScreen(
         String title,
@@ -34,7 +35,8 @@ public record ListScreen(
         Optional<String> previous,
         Optional<String> next,
         Optional<String> clear,
-        Optional<ScreenLink> up
+        Optional<ScreenLink> up,
+        Optional<ScreenLink> create
 ) {
 
     /** Copies the lists so that the record stays immutable. */
@@ -81,6 +83,7 @@ public record ListScreen(
                 page + 1 < result.getTotalPages()
                         ? Optional.of(query.href(path, page + 1, query.sort())) : Optional.empty(),
                 query.filters().isEmpty() ? Optional.empty() : Optional.of(clearHref(path, query)),
+                Optional.empty(),
                 Optional.empty());
     }
 
@@ -92,7 +95,18 @@ public record ListScreen(
      */
     public ListScreen withUp(ScreenLink link) {
         return new ListScreen(title, basePath, columns, filters, rows, query, totalItems, totalPages, previous, next,
-                clear, Optional.of(link));
+                clear, Optional.of(link), create);
+    }
+
+    /**
+     * Adds the link to the form that creates an item.
+     *
+     * @param link the link
+     * @return the screen with that link
+     */
+    public ListScreen withCreate(ScreenLink link) {
+        return new ListScreen(title, basePath, columns, filters, rows, query, totalItems, totalPages, previous, next,
+                clear, up, Optional.of(link));
     }
 
     /**

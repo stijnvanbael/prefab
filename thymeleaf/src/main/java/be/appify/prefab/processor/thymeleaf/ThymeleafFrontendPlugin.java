@@ -69,8 +69,19 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
                     screen.detail().ifPresent(ignored -> out.append("- `GET %s/{id}` (detail)\n".formatted(screen.route())));
                     screen.downloads().forEach(download -> out.append("- `GET %s/{id}/%s` (download)\n"
                             .formatted(screen.route(), download.field())));
+                    screen.forms().forEach(form -> out.append("- %s\n".formatted(describe(screen, form))));
                     out.append('\n');
                 }));
         return out.length() > "## Screens\n\n".length() ? Optional.of(out.toString()) : Optional.empty();
+    }
+
+    private static String describe(Screen screen, ScreenForm form) {
+        var path = screen.route() + form.segment();
+        return switch (form.kind()) {
+            case CREATE -> "`GET`, `POST %s` (create form)".formatted(path);
+            case EDIT -> "`GET`, `POST %s` (update form)".formatted(path);
+            case ACTION -> "`POST %s` (action)".formatted(path);
+            case DELETE -> "`GET`, `POST %s` (delete confirmation)".formatted(path);
+        };
     }
 }

@@ -30,7 +30,8 @@ class ScreenControllerGenerationTest {
     static void compile() {
         compilation = javac()
                 .withProcessors(new PrefabProcessor())
-                .compile(sources("Category", "Product", "ProductVariant", "Article", "ProductSummary"));
+                .compile(sources("Category", "Product", "ProductVariant", "Article", "ProductSummary", "Booking",
+                        "CategoryEditor"));
     }
 
     @Test
@@ -133,6 +134,63 @@ class ScreenControllerGenerationTest {
     }
 
     @Test
+    void createUpdateActionAndDeleteBecomeFormHandlersOfTheAggregate() {
+        var source = sourceOf(SCREENS + "ProductScreenController");
+        assertThat(source).contains("@GetMapping(path = \"/new\")", "@PostMapping(path = \"/new\")")
+                .contains("showRename", "@PostMapping(path = \"/{id}/rename\")", "submitReprice")
+                .contains("runClearNote", "@PostMapping(path = \"/{id}/clear-note\")")
+                .contains("confirmDelete", "@GetMapping(path = \"/{id}/delete\")", "runDelete");
+        assertThat(source).contains("FormDefinition.of(CreateProductRequest.class, \"New product\", \"Create\")")
+                .contains(".withHelp(\"name\", \"The name shown in the catalog\")")
+                .contains(".withReference(\"category\", \"screens.catalog.Category\")");
+    }
+
+    @Test
+    void theConstraintsOfAFileComeFromTheOperationBecauseTheRequestRecordHasNone() {
+        var source = sourceOf(SCREENS + "ProductScreenController");
+        assertThat(source).contains(".withUpload(\"image\", true, 1024L, \"image/png\", \"image/jpeg\")");
+    }
+
+    @Test
+    void anUpdateFormIsPrefilledOnlyFromTheFieldsAScreenMayShow() {
+        var source = sourceOf(SCREENS + "ProductScreenController");
+        assertThat(source).contains("FormValues.prefill(item, ProductRenameRequest.class, READABLE)");
+        assertThat(source).contains("READABLE = Set.of(\"id\", \"version\", \"name\", \"brand\", \"category\", \"price\", "
+                + "\"image\")");
+    }
+
+    @Test
+    void aggregatesWithAListOfferTheirInstancesAsTheChoicesOfAReference() {
+        assertThat(sourceOf(SCREENS + "CategoryScreenController")).contains("implements ReferenceChoiceProvider")
+                .contains("public List<FormOption> choices(int limit)").contains("Screens.label(item.name(), id)");
+        assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).doesNotContain("ReferenceChoiceProvider");
+    }
+
+    @Test
+    void childAggregatesCreateUnderTheirParent() {
+        var source = sourceOf(SCREENS + "ProductVariantScreenController");
+        assertThat(source).contains("service.create(productId, request)")
+                .contains("FormOutcome.redirect(Screens.child(base, created)");
+    }
+
+    @Test
+    void aViewCommandsTypeGetsFormsAtItsOwnRouteAndRedirectsToTheAggregate() {
+        var source = sourceOf(SCREENS + "CategoryEditorScreenController");
+        assertThat(source).contains("/ui/category-editors", "@PostMapping(path = \"/{id}/rename\")")
+                .contains("service.rename(id, request)", "FormOutcome.redirect(Screens.child(\"/ui/categories\", id)")
+                .contains("service.remove(id)");
+    }
+
+    @Test
+    void requiresTheReadAccessOfAnItemToPrefillItsUpdateForm() {
+        assertThat(FormHandlers.both("hasRole('ADMIN')", "hasAuthority('READ')"))
+                .isEqualTo("(hasRole('ADMIN')) and (hasAuthority('READ'))");
+        assertThat(FormHandlers.both("hasRole('ADMIN')", "permitAll()")).isEqualTo("hasRole('ADMIN')");
+        assertThat(FormHandlers.both("permitAll()", "hasAuthority('READ')")).isEqualTo("hasAuthority('READ')");
+        assertThat(FormHandlers.both("isAuthenticated()", "isAuthenticated()")).isEqualTo("isAuthenticated()");
+    }
+
+    @Test
     void agentContextListsTheScreensOfEveryAggregate() throws IOException {
         var file = compilation.generatedFile(StandardLocation.CLASS_OUTPUT, "prefab/agent-context.md");
 
@@ -142,7 +200,11 @@ class ScreenControllerGenerationTest {
                 .contains("`GET /ui/products` (list)")
                 .contains("`GET /ui/products/{id}` (detail)")
                 .contains("`GET /ui/products/{id}/image` (download)")
-                .contains("`GET /ui/products/{productId}/product-variants/{id}` (detail)");
+                .contains("`GET /ui/products/{productId}/product-variants/{id}` (detail)")
+                .contains("`GET`, `POST /ui/products/new` (create form)")
+                .contains("`GET`, `POST /ui/products/{id}/rename` (update form)")
+                .contains("`POST /ui/products/{id}/clear-note` (action)")
+                .contains("`GET`, `POST /ui/products/{id}/delete` (delete confirmation)");
     }
 
     @Test

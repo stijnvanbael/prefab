@@ -143,3 +143,20 @@ URLs are checked; serving those resources over HTTP belongs to TASK-418.
 - A parent's detail screen lists its children through `ChildSectionProvider` beans implemented by the children's generated
   controllers, so no generated controller depends on another one.
 - Polymorphic aggregates get no screens yet (TASK-435).
+
+## Implementation notes (TASK-416)
+
+- Forms are built at runtime from the generated **request record** of the operation (`FormBuilder` reflects over the
+  record; `FormBinder` binds the submitted text back), not from per-aggregate HTML or per-field generated code. The
+  generated controller only supplies a `FormDefinition` (request type, `@Doc`/`@Example`, which fields are references,
+  file rules) and the service call. A new parameter therefore appears as a new input without an override update.
+- Logical template names added: screens `form` and `confirm` (`prefab/screens/{type}/form`), inputs
+  `prefab/inputs/{text,number,boolean,date,time,date-time,enum,reference,binary,group,list}` and fragments
+  `prefab/fragments/{field,label,field-description,flash}`. TASK-419 owns overriding and validating them.
+- Until TASK-425 lands the controller validates the request record itself and maps both its violations and a service's
+  `ConstraintViolationException` to inputs. Upload constraints (`@FileSize`, `@ContentType`, `@NotNull` on a `Binary`
+  parameter) are not on the request record, so the form enforces them from the operation parameter.
+- A reference picker is served by the controller of the referenced aggregate (`ReferenceChoiceProvider`), which carries
+  the access rule of that aggregate's list, so no form calls another aggregate's service unscoped. `@Autocomplete` is not
+  used: it yields field values, not ids.
+- A rejected form is `422` (`409` for a conflict); success is post/redirect/get with a flash message.

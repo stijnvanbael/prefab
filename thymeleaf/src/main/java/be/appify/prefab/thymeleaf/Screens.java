@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriUtils;
 
 /** Small helpers the generated screen controllers share. */
@@ -77,6 +78,30 @@ public final class Screens {
      */
     public static String encode(String segment) {
         return UriUtils.encodePathSegment(segment, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Redirects to a screen and has it show a message once (post/redirect/get).
+     *
+     * @param redirect the flash scope of the redirect
+     * @param path     the path to redirect to
+     * @param message  the message the screen shows once
+     * @return the view name of the redirect
+     */
+    public static String redirect(RedirectAttributes redirect, String path, String message) {
+        redirect.addFlashAttribute(FlashMessage.ATTRIBUTE, new FlashMessage(message));
+        return "redirect:" + path;
+    }
+
+    /**
+     * The text that names an item to a person.
+     *
+     * @param value    the value of the display field; possibly {@code null}
+     * @param fallback what to show when there is no usable value, normally the id
+     * @return the value as text, or the fallback when it is {@code null} or blank
+     */
+    public static String label(Object value, String fallback) {
+        return value == null || value.toString().isBlank() ? fallback : value.toString();
     }
 
     /**

@@ -37,7 +37,7 @@ public record ListScreen(
         Optional<String> clear,
         Optional<ScreenLink> up,
         Optional<ScreenLink> create
-) {
+) implements Titled {
 
     /** Copies the lists so that the record stays immutable. */
     public ListScreen {

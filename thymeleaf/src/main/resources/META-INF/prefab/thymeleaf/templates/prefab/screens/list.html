@@ -6,9 +6,6 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-list">
-    <nav th:if="${screen.up().isPresent()}" aria-label="Breadcrumb">
-        <a th:href="${screen.up().get().href()}" th:text="${screen.up().get().text()}">Parent</a>
-    </nav>
     <h1 th:text="${screen.title()}">Items</h1>
     <p th:if="${screen.create().isPresent()}" class="prefab-actions">
         <a th:href="${screen.create().get().href()}" th:text="${screen.create().get().text()}">New item</a>

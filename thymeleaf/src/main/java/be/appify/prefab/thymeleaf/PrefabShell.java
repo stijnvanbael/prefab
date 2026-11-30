@@ -1,0 +1,103 @@
+package be.appify.prefab.thymeleaf;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.security.Principal;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What the shared layout shows around a page: the application title, the navigation, the breadcrumbs and the current
+ * user. The layout reads it as the expression object {@code #prefab} (see {@link PrefabShellDialect}), so every page
+ * that uses the layout gets the shell, whether a generated screen controller or an application's own controller
+ * renders it.
+ */
+public class PrefabShell {
+    private final PrefabThymeleafProperties properties;
+    private final Navigation navigation;
+    private final Breadcrumbs breadcrumbs;
+
+    /**
+     * Creates the shell.
+     *
+     * @param properties  the configured title and home path
+     * @param navigation  the links of the main navigation
+     * @param breadcrumbs builds the trail of a page
+     */
+    public PrefabShell(PrefabThymeleafProperties properties, Navigation navigation, Breadcrumbs breadcrumbs) {
+        this.properties = properties;
+        this.navigation = navigation;
+        this.breadcrumbs = breadcrumbs;
+    }
+
+    /**
+     * The shell of the page that a request asks for.
+     *
+     * @param request the request of the page
+     * @return the shell around that page
+     */
+    public Page page(HttpServletRequest request) {
+        return new Page(request);
+    }
+
+    static String pathOf(HttpServletRequest request) {
+        var uri = request.getRequestURI();
+        var context = request.getContextPath();
+        var path = context != null && !context.isEmpty() && uri.startsWith(context) ? uri.substring(context.length()) : uri;
+        return path.length() > 1 && path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+    }
+
+    /** The shell around one page; the layout reaches it as {@code #prefab}. */
+    public final class Page {
+        private final HttpServletRequest request;
+
+        private Page(HttpServletRequest request) {
+            this.request = request;
+        }
+
+        /**
+         * The name of the application, shown in the header.
+         *
+         * @return the configured title
+         */
+        public String title() {
+            return properties.title();
+        }
+
+        /**
+         * The path of the landing page.
+         *
+         * @return the path, without context path
+         */
+        public String homePath() {
+            return properties.homePath();
+        }
+
+        /**
+         * The navigation links the current user may open.
+         *
+         * @return the groups of links
+         */
+        public List<NavigationGroup> navigation() {
+            return navigation.groups(pathOf(request));
+        }
+
+        /**
+         * The steps from the landing page to this page.
+         *
+         * @param screen the screen model of the page, or {@code null} for a page without one
+         * @return the steps
+         */
+        public List<Breadcrumb> breadcrumbs(Object screen) {
+            return breadcrumbs.trail(pathOf(request), screen);
+        }
+
+        /**
+         * The name of the signed-in user.
+         *
+         * @return the name; empty for an anonymous visitor
+         */
+        public Optional<String> user() {
+            return Optional.ofNullable(request.getUserPrincipal()).map(Principal::getName);
+        }
+    }
+}

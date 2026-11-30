@@ -6,9 +6,6 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-form">
-    <nav aria-label="Breadcrumb" th:if="${screen.up().isPresent()}">
-        <a th:href="${screen.up().get().href()}" th:text="${screen.up().get().text()}">Cancel</a>
-    </nav>
     <h1 th:text="${screen.title()}">New item</h1>
 
     <div th:if="${screen.invalid()}" class="prefab-error-summary" role="alert">

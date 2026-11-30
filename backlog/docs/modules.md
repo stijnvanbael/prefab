@@ -26,7 +26,7 @@
 | `avro-processor`       | `prefab-avro-processor`       | AVSC-first events  | AVSC schema → Java record code generation      |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2 integration           |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
-| `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
+| `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
 | `terraform`            | `prefab-terraform`            | GCP infra          | Compile-time GCP Terraform configuration generation |

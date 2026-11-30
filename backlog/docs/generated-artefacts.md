@@ -740,7 +740,10 @@ With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view who
 It calls `{Name}Service` directly, uses no REST type (`{Name}Response`, `ResponseEntity<{Name}Response>`) and generates no
 HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it, and
 an aggregate with a list implements `ReferenceChoiceProvider`, so forms of other aggregates can offer its instances for a
-`Reference` input (with the access rule of its list). The forms bind the operation's generated request record, so their
+`Reference` input (with the access rule of its list). Every controller implements `ScreenRouteProvider` (its route, singular
+and plural name, so breadcrumbs can name each step of a path, a child's parent path included), and a top-level aggregate or view
+with a list implements `NavigationContributor` (one `NavigationEntry`, with the access rule of its list), which puts it in the
+navigation and on the landing page (feature guide, "Application shell and navigation"). The forms bind the operation's generated request record, so their
 inputs follow the record; see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens).
 `target/prefab/agent-context.md` gets a "Screens" section listing the routes, forms included. Disable the frontend for one aggregate with
 `@Generate(plugin = ThymeleafFrontendPlugin.class, enabled = false)`, or for all with

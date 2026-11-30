@@ -17,6 +17,8 @@ import be.appify.prefab.thymeleaf.FilterWidget;
 import be.appify.prefab.thymeleaf.FormOption;
 import be.appify.prefab.thymeleaf.ListScreen;
 import be.appify.prefab.thymeleaf.Forms;
+import be.appify.prefab.thymeleaf.NavigationContributor;
+import be.appify.prefab.thymeleaf.NavigationEntry;
 import be.appify.prefab.thymeleaf.PrefabScreens;
 import be.appify.prefab.thymeleaf.ReferenceChoiceProvider;
 import be.appify.prefab.thymeleaf.ScreenColumn;
@@ -24,6 +26,8 @@ import be.appify.prefab.thymeleaf.ScreenField;
 import be.appify.prefab.thymeleaf.ScreenFilter;
 import be.appify.prefab.thymeleaf.ScreenLink;
 import be.appify.prefab.thymeleaf.ScreenQuery;
+import be.appify.prefab.thymeleaf.ScreenRoute;
+import be.appify.prefab.thymeleaf.ScreenRouteProvider;
 import be.appify.prefab.thymeleaf.ScreenRow;
 import be.appify.prefab.thymeleaf.ScreenViews;
 import be.appify.prefab.thymeleaf.Screens;
@@ -84,8 +88,12 @@ final class ScreenControllerWriter {
                         .addMember("path", "$S", screen.route()).build());
         var provider = isChildSectionProvider(screen);
         var choices = isReferenceChoiceProvider(screen);
+        type.addSuperinterface(ScreenRouteProvider.class);
         if (provider) {
             type.addSuperinterface(ChildSectionProvider.class);
+        }
+        if (inNavigation(screen)) {
+            type.addSuperinterface(NavigationContributor.class);
         }
         if (choices) {
             type.addSuperinterface(ReferenceChoiceProvider.class);
@@ -99,6 +107,10 @@ final class ScreenControllerWriter {
             type.addField(FieldSpec.builder(Forms.class, "forms", Modifier.PRIVATE, Modifier.FINAL).build());
         }
         type.addMethod(constructor(screen));
+        type.addMethod(routeMethod(screen));
+        if (inNavigation(screen)) {
+            type.addMethod(entriesMethod(screen));
+        }
         screen.list().ifPresent(operation -> type.addMethod(listHandler(screen, operation)));
         screen.detail().ifPresent(operation -> type.addMethod(detailHandler(screen, operation)));
         screen.downloads().forEach(download -> type.addMethod(downloadHandler(screen, download)));
@@ -121,6 +133,31 @@ final class ScreenControllerWriter {
         var writer = new JavaFileWriter(environment, "infrastructure.thymeleaf");
         writer.setOriginatingElements(screen.origin());
         writer.writeFile(screen.type().packageName(), controller.simpleName(), type.build());
+    }
+
+    // The navigation links to the lists that need no parent, so every top-level aggregate and view with a list
+    private static boolean inNavigation(Screen screen) {
+        return screen.list().isPresent() && screen.parent().isEmpty();
+    }
+
+    // Tells the shell where the screens live, so the breadcrumbs can name each step of a path (also of a child's)
+    private static MethodSpec routeMethod(Screen screen) {
+        return MethodSpec.methodBuilder("route").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(ScreenRoute.class)
+                .addStatement("return new $T(ROUTE, $S, $S, $L, $L)", ScreenRoute.class, screen.singular(),
+                        screen.plural(), screen.list().isPresent(),
+                        screen.detail().isPresent() && screen.idAccessor().isPresent())
+                .build();
+    }
+
+    // The link follows the access rule of the list: a user who may not list the items does not see the link
+    private static MethodSpec entriesMethod(Screen screen) {
+        var method = MethodSpec.methodBuilder("entries").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
+                .returns(ParameterizedTypeName.get(LIST, ClassName.get(NavigationEntry.class)));
+        access(screen.list().orElseThrow()).ifPresent(method::addAnnotation);
+        var key = screen.route().substring(screen.route().lastIndexOf('/') + 1);
+        return method.addStatement("return $T.of($T.of($S, $S, ROUTE))", LIST, NavigationEntry.class, key,
+                screen.plural()).build();
     }
 
     // Other aggregates offer this one as the choices of a reference; a child needs its parent to be listed

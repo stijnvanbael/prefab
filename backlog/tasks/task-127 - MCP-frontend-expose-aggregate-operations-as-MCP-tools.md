@@ -4,7 +4,7 @@ title: 'MCP frontend: expose aggregate operations as MCP tools'
 status: To Do
 assignee: []
 created_date: '2026-04-18 09:07'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-11-29 20:30'
 labels:
   - mcp
   - frontend
@@ -13,6 +13,12 @@ labels:
 milestone: m-8
 dependencies:
   - TASK-411
+  - TASK-424
+  - TASK-425
+  - TASK-426
+  - TASK-429
+  - TASK-430
+  - TASK-431
 priority: medium
 ordinal: 142000
 ---
@@ -29,11 +35,19 @@ The original proposal (an `endpoints = {REST, MCP}` attribute and extracting RES
 exposure selection is decided in TASK-411 and the REST extraction is TASK-412.
 
 Not to be confused with TASK-401's candidate "Prefab MCP server", which helps agents *build* Prefab applications.
+
+Decision-016 settles exposure selection: MCP is the frontend `Frontend.MCP` with default policy `EXPLICIT`, so
+nothing is exposed until `@Aggregate(frontends = Frontend.MCP)` or an operation's `frontends` selects it (an
+application can switch the default with `-Aprefab.frontend.mcp.default=all`). Tool descriptions come from
+operation-level `@Doc` (TASK-431). The MCP tool-name override, if needed, is an annotation in `prefab-mcp`, not in
+`prefab-core`. Authorization, validation and parent scoping come from the shared service (TASK-424 to TASK-426);
+MCP maps the service error vocabulary of TASK-429 to tool errors. The `backlog/prototypes/task-411` tools frontend is
+a starting point.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `@Create`, `@Update`, `@Delete`, `@GetById` and `@GetList` operations selected for MCP become MCP tools with JSON schemas derived from request records, delegating to the shared services
+- [ ] #1 `@Create`, `@Update`, `@Delete`, `@GetById` and `@GetList` operations selected with `frontends = Frontend.MCP` (decision-016) become MCP tools with JSON schemas derived from request records, delegating to the shared services
 - [ ] #2 Tool names and descriptions derive from the aggregate and operation and can be overridden with `@Doc`; `@Example` values appear in the schemas
 - [ ] #3 Validation errors and authorization failures are returned as MCP tool errors; `@Security` and tenant scoping apply to the MCP caller
 - [ ] #4 The showcase exposes at least two aggregates over MCP, covered by tests with an MCP client

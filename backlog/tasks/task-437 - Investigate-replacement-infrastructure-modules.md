@@ -4,7 +4,7 @@ title: Investigate replacement infrastructure modules
 status: To Do
 assignee: []
 created_date: '2026-11-30 15:59'
-updated_date: '2026-11-30 15:59'
+updated_date: '2026-11-30 16:49'
 labels:
   - infrastructure
   - spike
@@ -18,9 +18,9 @@ type: spike
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Investigate how new infrastructure modules can replace the existing `prefab-terraform` module and provision
-**local Docker, GCP, Azure and AWS** from a clean-slate environment to a running Prefab application. The existing
-Terraform module will be deprecated; this spike defines the replacement and migration approach, not the
-deprecation implementation.
+**local Docker, GCP, Azure and AWS** from either a clean-slate environment or an existing enterprise infrastructure
+to a running Prefab application. The existing Terraform module will be deprecated; this spike defines the
+replacement and migration approach, not the deprecation implementation.
 
 Terraform is no longer required. Prefer the smallest practical dependency footprint and operational setup, while
 retaining reliable provisioning and safe secret handling. Do not select a tool, provider SDK, module structure,
@@ -29,6 +29,12 @@ cloud service mapping or invocation mechanism before comparing the alternatives.
 "Clean slate" means no pre-created application infrastructure. State the minimum host tools and initial account,
 billing and authorization prerequisites separately, and identify which remaining steps can be automated. Include
 the application deployment and runtime wiring, not just resource creation.
+
+Enterprise environments already provide most prerequisites. Investigate explicit bindings to existing
+accounts/projects/subscriptions, networks/subnets, registries, compute environments, databases, messaging,
+identities, secret stores, DNS and certificates where applicable. Support a mix of reused resources and explicitly
+requested application-owned additions. Referencing a resource must not implicitly import it into Prefab ownership
+or require broad bootstrap/admin permissions. Respect enterprise policies and externally managed lifecycles.
 
 ### Scope and investigation inputs
 
@@ -42,6 +48,10 @@ the application deployment and runtime wiring, not just resource creation.
   persistence, messaging, secret storage, application configuration and health checks where applicable.
 - Investigate lifecycle and security together: bootstrap credentials, least privilege, secret creation and
   injection, rotation, provisioning state, repeat runs, recovery and teardown.
+- Investigate enterprise integration alongside clean-slate bootstrap, including resource identifiers/endpoints,
+  compatibility and permission validation, private connectivity, organization policies and existing secret
+  references. Missing or inaccessible prerequisites must produce actionable errors, not duplicate resources or
+  fallback public infrastructure.
 
 ### Non-scope
 
@@ -61,15 +71,16 @@ cost/cleanup plan. Do not assume Kubernetes, Terraform or another orchestration 
 - [ ] #7 Supply a bounded feasibility proof for the recommended approach using a representative Prefab application and at least one target, with reproducible commands, dependency measurements and readiness evidence. Use local or credential-free mocked/dry-run experiments unless live-cloud work is explicitly authorized; label unverified cloud assumptions. Propose provider contract/smoke tests and synthetic-secret leakage checks across success and failure paths. On this machine, never pull/start images outside `crazcoresupwep004.azurecr.io/`, including helper images; record blocked experiments.
 - [ ] #8 Record the recommendation, alternatives, evidence, limitations and open decisions in an ADR. Define a staged deprecation/migration path for `prefab-terraform`, including existing generated configurations and resource/state ownership, with no silent resource recreation or destructive migration.
 - [ ] #9 Create or refine thin follow-up tasks in milestone m-10 for the shared contract, local Docker, GCP, Azure, AWS and Terraform deprecation/migration as justified by the findings. Reconcile TASK-119, TASK-120 and TASK-182 rather than leaving contradictory active requirements or duplicating delivery work. Include dependencies, measurable acceptance criteria, examples, focused verification and all applicable living-document updates; do not mark provider delivery complete based on this spike.
+- [ ] #10 Extend the four-target matrix and proposed configuration/commands to cover existing enterprise infrastructure as well as clean-slate bootstrap. Define per-resource reuse versus explicit creation, required identifiers/endpoints, compatibility and least-privilege permission checks, enterprise policy/private-network constraints and existing secret-store/identity integration without copying secret values. Referenced resources remain externally owned: no implicit import, modification, rotation or deletion, including on failure or teardown. Missing/incompatible/inaccessible bindings fail explicitly without creating replacements or weakening security. Include reproducible credential-free fixtures or dry-run evidence for a mostly pre-provisioned environment and a mixed reuse/create environment, demonstrating readiness wiring, scoped planned changes and preservation of externally owned resources.
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Inventory the current Terraform and local-run paths and record findings here.
-2. Compare tooling and complete the four-target capability, dependency and bootstrap matrices.
+2. Compare tooling and complete the four-target capability, dependency and bootstrap/reuse matrices.
 3. Evaluate secrets and lifecycle failure modes before selecting an approach.
-4. Run a bounded feasibility proof, capture evidence and distinguish verified behavior from assumptions.
+4. Run a bounded feasibility proof and enterprise reuse/mixed-mode fixtures, capture evidence and distinguish verified behavior from assumptions.
 5. Write the ADR and re-slice the milestone, including reconciliation of the historical Terraform proposals.
 <!-- SECTION:PLAN:END -->
 
@@ -80,6 +91,11 @@ Initial planning: `terraform/pom.xml` identifies the existing artifact as `prefa
 fixture tests currently target GCP. TASK-119 and TASK-120 specify additional compile-time Terraform writers, while
 TASK-182 specifies moving generation to a dedicated Maven goal. These are conflicting historical directions to
 resolve in this spike, not evidence that a replacement provisioning architecture has been selected.
+
+Requirement refinement (2026-11-30): clean-slate provisioning alone is insufficient. Treat integration into
+mostly pre-provisioned enterprise environments as an equal design input, with explicit resource bindings,
+least-privilege access and a strict boundary between externally owned resources and Prefab-created additions.
+Investigate this in the same spike rather than selecting a separate provisioning architecture in advance.
 
 This task remains To Do: creating the milestone and spike does not perform the investigation or change any
 currently supported public behavior.

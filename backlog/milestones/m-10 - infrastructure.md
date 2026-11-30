@@ -5,9 +5,10 @@ title: "Infrastructure"
 
 ## Description
 
-Bring a Prefab application from a clean-slate environment to a running, reachable application with as little manual
-infrastructure setup as possible. Support **local Docker, GCP, Azure and AWS** through new, opt-in infrastructure
-modules, provisioning the resources required by the application's selected Prefab capabilities.
+Bring a Prefab application from either a clean-slate environment or an existing enterprise infrastructure to a
+running, reachable application with as little manual infrastructure setup as possible. Support **local Docker,
+GCP, Azure and AWS** through new, opt-in infrastructure modules, provisioning missing resources and reusing existing
+prerequisites for the application's selected Prefab capabilities.
 
 The existing `prefab-terraform` module will be deprecated and replaced by these modules. **Terraform is not a
 requirement** for the replacement: select tooling on capability, operational simplicity and minimal dependencies,
@@ -29,6 +30,13 @@ reconciled before implementation.
   never disguise them as already-provisioned prerequisites.
 - Provision only resources the application needs. Document provider capability gaps and service compatibility
   rather than promising identical managed services or universal production readiness.
+- Plug into enterprise infrastructure where most prerequisites already exist. Allow explicit per-resource bindings
+  to existing networks, registries, compute environments, backing services, identities, secret stores and
+  DNS/certificates as applicable, mixed with explicitly requested application-owned additions. Validate compatibility,
+  connectivity, permissions and enterprise policies without requiring clean-slate bootstrap privileges.
+  Referenced resources remain externally owned: never implicitly import, modify or delete them, including during
+  teardown. Missing or inaccessible bindings must fail clearly, never silently create replacements or weaken
+  security. Reuse enterprise identities and secret references without copying secret values.
 - Keep secrets safe throughout bootstrap, provisioning, deployment and operation: prefer short-lived/workload
   identities, least privilege and provider secret-store references; define protected local Docker secret handling.
   Never put secret values in source control, generated distributable artifacts, command arguments, logs or outputs;

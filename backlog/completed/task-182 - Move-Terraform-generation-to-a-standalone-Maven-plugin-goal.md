@@ -1,13 +1,14 @@
 ---
 id: TASK-182
 title: Move Terraform generation to a standalone Maven plugin goal
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-05-08 16:38'
-updated_date: '2026-11-30 18:00'
+updated_date: '2026-11-30 19:30'
 labels: []
 dependencies:
   - TASK-437
+milestone: m-10
 priority: low
 ordinal: 163000
 ---
@@ -15,9 +16,9 @@ ordinal: 163000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Historical proposal, blocked by TASK-437.** Its explicit-invocation principle is retained for consideration, but
-do not implement a Terraform-specific Maven goal until the replacement module/CLI boundary and migration approach
-are decided. Reconcile this task with TASK-439 and TASK-444 after decision-019 is reviewed.
+**Closed as superseded, not implemented (2026-11-30).** TASK-437 and accepted ADR-019 retain explicit Maven goals
+in TASK-439, but do not extract/preserve the unused Terraform writer. TASK-444 removes it directly without migration
+or compatibility. The original criteria below remain unchecked and historical; no plugin was delivered by closure.
 
 Move Terraform generation out of the annotation processor (which runs at `mvn compile`) into a dedicated `prefab-terraform-maven-plugin` with an explicit `mvn prefab:terraform` goal. Infrastructure teams can invoke it on demand; application developers are no longer affected by it during normal builds.
 <!-- SECTION:DESCRIPTION:END -->
@@ -37,3 +38,11 @@ Move Terraform generation out of the annotation processor (which runs at `mvn co
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Superseded by TASK-439 (native-default explicit provisioning goals) and independent TASK-444 (unused generator
+removal). Future Terraform support must be a separate explicit opt-in, never the default or the old compiler hook.
+Preserving old generation behavior and creating prefab-terraform-maven-plugin are not active requirements.
+<!-- SECTION:NOTES:END -->

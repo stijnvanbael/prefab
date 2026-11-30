@@ -1,23 +1,26 @@
 ---
 id: TASK-120
 title: Generate Amazon AWS infrastructure as code
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-04-09 17:10'
-updated_date: '2026-11-30 18:00'
+updated_date: '2026-11-30 19:30'
 labels:
   - "\U0001F4E6feature"
 dependencies:
   - TASK-437
+milestone: m-10
 ordinal: 133000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Historical proposal, blocked by TASK-437.** Do not implement the Terraform-only, compile-time criteria below in
-parallel with the replacement infrastructure work. Reconcile the useful AWS resource and integration requirements
-with TASK-443 after the provider contract and decision-019 recommendation are reviewed.
+**Closed as superseded, not implemented (2026-11-30).** TASK-437 and accepted ADR-019 replace this compile-time
+Terraform proposal with TASK-443's native CloudFormation provider and explicit enterprise bindings. Original
+criteria below remain unchecked: no AWS implementation is claimed. ECR/ECS/RDS/private-network/secret/eventing
+requirements carry forward, capability-gated and with separate execution/runtime roles. Runtime master DB
+credentials and automatic public ALB/NAT are explicitly rejected, not inherited requirements.
 
 Prefab applications need to be deployed somewhere. Rather than leaving developers to hand-craft cloud infrastructure from scratch, Prefab should generate all the necessary Terraform modules to provision a production-ready Amazon Web Services environment tailored to the exact set of Prefab modules the application uses.
 
@@ -57,3 +60,11 @@ Supported resource types and their triggering conditions:
 - [ ] #14 Unit tests for the AWS writer follow the pattern of existing plugin tests and assert the content of every generated `.tf` file against expected fixtures
 - [ ] #15 An `examples/aws-terraform` module (or a dedicated test profile) demonstrates a full Prefab application with all supported modules enabled and verifies that `terraform plan` succeeds against the generated configuration
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Superseded by TASK-443 and shared TASK-439. Original Terraform criteria are historical, not outstanding work for
+the replacement. DocumentDB/MSK compatibility and SNS/SQS's distinct contract must be verified; no universal
+MongoDB/Kafka substitution, provider or migration is delivered by closing this proposal.
+<!-- SECTION:NOTES:END -->

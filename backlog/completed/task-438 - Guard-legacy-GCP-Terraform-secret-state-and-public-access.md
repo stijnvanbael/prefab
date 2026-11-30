@@ -1,10 +1,10 @@
 ---
 id: TASK-438
 title: Guard legacy GCP Terraform secret state and public access
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-30 17:16'
-updated_date: '2026-11-30 17:16'
+updated_date: '2026-11-30 19:30'
 labels:
   - infrastructure
   - security
@@ -17,6 +17,11 @@ type: bug
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Closed as superseded, not implemented (2026-11-30).** The owner confirmed the legacy module was never used and
+may be removed without migration. TASK-444 removes it independently of replacement delivery; hardening the unused
+generator first would preserve unnecessary code. The original findings/criteria below are historical and remain
+unchecked because no mitigation was implemented. There is no active migration or legacy-hardening prerequisite.
+
 TASK-437's inventory found that the currently published `prefab-terraform` GCP generator creates a
 `random_password` and a Secret Manager secret version as Terraform resources and grants broad project-level
 secret accessor permissions. Its Cloud Run template unconditionally grants `allUsers` invoker access. Merely
@@ -40,6 +45,9 @@ into generated source, plans, outputs or diagnostics; a migration must not destr
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+Final disposition: superseded by TASK-444 following TASK-437's owner-confirmed scope. No security fix, state
+migration, IAM change, public-access behavior change or deployment validation is claimed by this closure.
+
 Tracked separately from the TASK-437 spike because this concerns users of an existing published module before
 the replacement is available. The Terraform template's actual runtime/state exposure must be verified before
 choosing a mitigation; no legacy behavior was changed by creating this task.

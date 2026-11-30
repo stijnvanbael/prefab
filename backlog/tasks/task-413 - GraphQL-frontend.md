@@ -4,7 +4,7 @@ title: GraphQL frontend
 status: To Do
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-11-29 20:30'
 labels:
   - frontend
   - feature
@@ -12,6 +12,13 @@ labels:
 milestone: m-8
 dependencies:
   - TASK-411
+  - TASK-424
+  - TASK-425
+  - TASK-426
+  - TASK-427
+  - TASK-429
+  - TASK-430
+  - TASK-431
 priority: medium
 ---
 
@@ -22,6 +29,12 @@ Add an optional `prefab-graphql` frontend that exposes aggregates through Spring
 queries from `@GetById`/`@GetList` (with Prefab filters, sorting and paging as arguments), mutations from
 `@Create`/`@Update`/`@Delete`, and `Reference<T>` fields resolvable to the referenced type with batched loading.
 Subscriptions from `@Streaming` are optional and decided in the analysis.
+
+Decision-016: GraphQL is the frontend `Frontend.GRAPHQL` with default policy `ALL_PUBLIC`, so it mirrors the public
+REST operations unless `frontends` narrows it. Its types are generated from the operation model's result fields (no
+reuse of REST's `<Aggregate>Response`), descriptions come from `@Doc` (TASK-431), list defaults and page limits from
+the service (TASK-427), and errors map the service vocabulary of TASK-429. Subscriptions from `@Streaming` would
+subscribe to the transport-neutral stream of TASK-428.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -13,6 +13,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
 
 /**
@@ -34,22 +35,17 @@ public class PostgresTestAutoConfiguration {
     public PostgresTestAutoConfiguration() {
     }
 
-    @Bean
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean(name = "postgresContainer")
     PostgreSQLContainer postgresContainer(PropertyResolver propertyResolver) {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "postgres", "prefab.test.postgres.container-name");
-        TestContainerNameResolver.removeStaleContainer(containerName, POSTGRES_IMAGE);
-        var container = new PostgreSQLContainer(POSTGRES_IMAGE)
+        return SharedTestContainers.getOrStart(containerName, POSTGRES_IMAGE, () -> new PostgreSQLContainer(POSTGRES_IMAGE)
                 .withDatabaseName("postgres")
                 .withUsername("postgres")
                 .withPassword("postgres")
                 .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName));
-        if (!container.isRunning()) {
-            container.start();
-        }
-        return container;
+                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
     }
 
     @Bean

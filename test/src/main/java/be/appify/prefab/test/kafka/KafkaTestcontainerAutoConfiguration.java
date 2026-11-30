@@ -1,6 +1,7 @@
 package be.appify.prefab.test.kafka;
 
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,30 +47,28 @@ public class KafkaTestcontainerAutoConfiguration {
                 propertyResolver, "kafka", "prefab.test.kafka.network-name");
     }
 
-    @Bean
+    @Bean(destroyMethod = "")
     @ServiceConnection
     @ConditionalOnMissingBean(name = "kafkaContainer")
     KafkaContainer kafkaContainer(Network kafkaNetwork, PropertyResolver propertyResolver) {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "kafka", "prefab.test.kafka.container-name");
-        TestContainerNameResolver.removeStaleContainer(containerName, KAFKA_IMAGE);
-        return new KafkaContainer(KAFKA_IMAGE)
+        return SharedTestContainers.getOrStart(containerName, KAFKA_IMAGE, () -> new KafkaContainer(KAFKA_IMAGE)
                 .withNetwork(kafkaNetwork)
                 .withNetworkAliases("kafka")
                 .withListener("0.0.0.0:9095", () -> "kafka:9095")
                 .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName));
+                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
     }
 
-    @Bean
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean(name = "kafkaSchemaRegistryContainer")
     @ConditionalOnProperty(name = "prefab.test.schema-registry.enabled", havingValue = "true")
     GenericContainer<?> kafkaSchemaRegistryContainer(
             GenericContainer<?> kafkaContainer, Network kafkaNetwork, PropertyResolver propertyResolver) {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "schema-registry", "prefab.test.schema-registry.container-name");
-        TestContainerNameResolver.removeStaleContainer(containerName, SCHEMA_REGISTRY_IMAGE);
-        return new GenericContainer<>(SCHEMA_REGISTRY_IMAGE)
+        return SharedTestContainers.getOrStart(containerName, SCHEMA_REGISTRY_IMAGE, () -> new GenericContainer<>(SCHEMA_REGISTRY_IMAGE)
                 .withExposedPorts(8081)
                 .withNetwork(kafkaNetwork)
                 .dependsOn(kafkaContainer)
@@ -78,7 +77,7 @@ public class KafkaTestcontainerAutoConfiguration {
                 .withEnv("SCHEMA_REGISTRY_LISTENERS", "http://0.0.0.0:8081")
                 .waitingFor(Wait.forHttp("/subjects").forStatusCode(200))
                 .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName));
+                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
     }
 
     @Bean

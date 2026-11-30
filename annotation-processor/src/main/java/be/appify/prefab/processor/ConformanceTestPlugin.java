@@ -1,19 +1,14 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.core.annotations.Event;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.processor.event.EventBindings;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
-import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.rest.RestEndpoints;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -23,11 +18,8 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeSpec;
 import com.palantir.javapoet.TypeName;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
@@ -82,7 +74,8 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
             return;
         }
         var typeElement = (TypeElement) manifest.element();
-        var endpoints = endpoints(manifest);
+        var endpoints = RestEndpoints.of(AggregateOperations.of(manifest),
+                context.frontends().selection(Frontend.REST));
         if (endpoints.isEmpty()) {
             return;
         }
@@ -102,76 +95,16 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         writer.writeFile(manifest.packageName(), testName, type.build());
     }
 
-    private List<Endpoint> endpoints(ClassManifest manifest) {
-        var type = (TypeElement) manifest.element();
-        var basePath = "/" + ControllerUtil.pathOf(manifest);
-        var endpoints = new ArrayList<Endpoint>();
-
-        manifest.constructorsWith(Create.class).forEach(constructor -> {
-            var create = constructor.getAnnotation(Create.class);
-            addEndpoint(endpoints, type, constructor, create.exposure(), create.security(), create.method(),
-                    basePath + create.path());
-        });
-        manifest.staticMethodsWith(Create.class).forEach(factory -> {
-            var create = factory.getAnnotation(Create.class);
-            addEndpoint(endpoints, type, factory, create.exposure(), create.security(), create.method(),
-                    basePath + create.path());
-        });
-        var getById = type.getAnnotation(GetById.class);
-        if (getById != null) {
-            addEndpoint(endpoints, type, type, getById.exposure(), getById.security(), getById.method(),
-                    basePath + getById.path());
-        }
-        var getList = type.getAnnotation(GetList.class);
-        if (getList != null) {
-            addEndpoint(endpoints, type, type, getList.exposure(), getList.security(), getList.method(),
-                    basePath + getList.path());
-        }
-        manifest.methodsWith(Update.class).forEach(method -> {
-            var update = method.getAnnotation(Update.class);
-            addEndpoint(endpoints, type, method, update.exposure(), update.security(), update.method(),
-                    basePath + "/{id}" + update.path());
-        });
-        var typeDelete = type.getAnnotation(Delete.class);
-        if (typeDelete != null) {
-            addEndpoint(endpoints, type, type, typeDelete.exposure(), typeDelete.security(), typeDelete.method(),
-                    basePath + typeDelete.path());
-        }
-        manifest.methodsWith(Delete.class).forEach(method -> {
-            var delete = method.getAnnotation(Delete.class);
-            addEndpoint(endpoints, type, method, delete.exposure(), delete.security(), delete.method(),
-                    basePath + delete.path());
-        });
-        return List.copyOf(endpoints);
-    }
-
-    private void addEndpoint(
-            List<Endpoint> endpoints,
-            TypeElement aggregate,
-            Element element,
-            Exposure exposure,
-            Security security,
-            String method,
-            String path
-    ) {
-        if (ExposureResolver.isPublic(aggregate, exposure)) {
-            var name = element instanceof ExecutableElement executable
-                    && executable.getKind() != javax.lang.model.element.ElementKind.CONSTRUCTOR
-                    ? executable.getSimpleName().toString()
-                    : method.toLowerCase(Locale.ROOT);
-            endpoints.add(new Endpoint(name, method, path.replaceAll("\\{[^}]+}", "conformance-test-id"), security));
-        }
-    }
-
-    private MethodSpec securityTest(Endpoint endpoint, int index) {
+    private MethodSpec securityTest(RestEndpoints.Endpoint endpoint, int index) {
         var testName = "checks" + capitalize(endpoint.name()) + "EndpointSecurity" + index;
+        var access = endpoint.operation().access();
         return MethodSpec.methodBuilder(testName)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(JUNIT_TEST)
                 .addException(Exception.class)
                 .addStatement("assertEndpointSecurity($S, $S, $L, $S, $S)",
-                        endpoint.method(), endpoint.path(), !endpoint.security().enabled(),
-                        endpoint.security().role(), endpoint.security().authority())
+                        endpoint.method(), endpoint.path().replaceAll("\\{[^}]+}", "conformance-test-id"),
+                        !access.secured(), access.role(), access.authority())
                 .build();
     }
 
@@ -316,8 +249,5 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
             return value;
         }
         return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
-    }
-
-    private record Endpoint(String name, String method, String path, Security security) {
     }
 }

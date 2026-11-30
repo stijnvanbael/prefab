@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.EventSnapshot;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.Computed;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.rest.Autocomplete;
@@ -22,6 +23,9 @@ import be.appify.prefab.processor.error.ErrorReporter;
 import be.appify.prefab.processor.handwritten.HandWrittenFindings;
 import be.appify.prefab.processor.error.ProcessingGuard;
 import be.appify.prefab.processor.event.EventBindings;
+import be.appify.prefab.processor.frontend.FrontendValidator;
+import be.appify.prefab.processor.frontend.Frontends;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import com.google.auto.service.AutoService;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -70,6 +74,17 @@ public class PrefabProcessor extends AbstractProcessor {
         return SourceVersion.latestSupported();
     }
 
+    @Override
+    public Set<String> getSupportedOptions() {
+        // The default policy of the frontends Prefab ships; a third-party frontend's option is not known up front,
+        // and loading plugins here would break modules that compile with this processor on their processor path.
+        var options = new LinkedHashSet<>(super.getSupportedOptions());
+        Stream.of(Frontend.REST, Frontend.MCP, Frontend.GRAPHQL, Frontend.THYMELEAF)
+                .map(Frontends::optionName)
+                .forEach(options::add);
+        return options;
+    }
+
     // Aggregates whose field types were unresolved in a previous round.
     // AbstractProcessor is instantiated once per compilation, so instance state persists across rounds.
     private final Set<TypeElement> deferredAggregates = new LinkedHashSet<>();
@@ -81,6 +96,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private final List<PolymorphicAggregateManifest> allResolvedPolymorphicAggregates = new ArrayList<>();
     private boolean globalFilesWritten = false;
     private boolean eventFilesWritten = false;
+    private boolean frontendOptionsValidated = false;
     private final ViewWriter viewWriter = new ViewWriter();
 
     // Plugin list is stable for the lifetime of the processor; detect once and reuse across rounds.
@@ -104,6 +120,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private final Set<String> failedAggregateNames = new LinkedHashSet<>();
     private final Set<String> processedPolymorphicAggregateNames = new LinkedHashSet<>();
     private final Set<String> processedAdditionalFilesAggregates = new LinkedHashSet<>();
+    private final Set<String> processedFrontendAggregates = new LinkedHashSet<>();
     private final Set<String> processedAdditionalFilesPolymorphicAggregates = new LinkedHashSet<>();
     private final Set<String> seenEventElementNames = new LinkedHashSet<>();
     private final Set<String> seenStateElementNames = new LinkedHashSet<>();
@@ -167,11 +184,13 @@ public class PrefabProcessor extends AbstractProcessor {
         validateComputedMethods(environment);
         new OmittedFields(processingEnv).validate(environment);
         validateSecurityAnnotations(environment);
+        validateFrontends(context, environment);
         validateNoTypeLevelCreateOnAggregates(environment);
         var writtenAggregates = writeAggregates(context, aggregates);
         var writtenPolymorphicAggregates = writePolymorphicAggregates(context, polymorphicAggregates);
         context.guard().run(PROCESSOR_COMPONENT, null, () -> viewWriter.writeViews(context, environment));
         writeAdditionalFilesIfNeeded(context, plugins, writtenAggregates, writtenPolymorphicAggregates);
+        writeFrontends(context, writtenAggregates, writtenPolymorphicAggregates);
         allResolvedAggregates.addAll(writtenAggregates);
         allResolvedPolymorphicAggregates.addAll(writtenPolymorphicAggregates);
         if (!globalFilesWritten && deferredAggregates.isEmpty() && deferredPolymorphicAggregates.isEmpty()) {
@@ -192,6 +211,61 @@ public class PrefabProcessor extends AbstractProcessor {
                 incrementalState.finish();
             }
         }
+    }
+
+    private void validateFrontends(PrefabContext context, RoundEnvironment environment) {
+        var frontends = context.frontends();
+        FrontendValidator.validate(environment, frontends, processingEnv.getMessager());
+        if (!frontendOptionsValidated) {
+            frontendOptionsValidated = true;
+            FrontendValidator.validateOptions(frontends, processingEnv.getMessager());
+        }
+    }
+
+    /**
+     * Hands every frontend the operations it exposes, once per aggregate and view. Each frontend generates its adapters
+     * from the operation model and the generated application layer; it never sees another frontend's operations.
+     */
+    private void writeFrontends(
+            PrefabContext context,
+            List<ClassManifest> aggregates,
+            List<PolymorphicAggregateManifest> polymorphicAggregates
+    ) {
+        var frontends = context.frontends();
+        var enabled = frontends.plugins().stream()
+                .filter(plugin -> context.configuration().isPluginEnabled(plugin.getClass()))
+                .toList();
+        var views = viewWriter.drainWritten();
+        if (enabled.isEmpty()) {
+            return;
+        }
+        var operations = Stream.concat(
+                aggregates.stream()
+                        .filter(manifest -> processedFrontendAggregates.add(manifest.qualifiedName()))
+                        .flatMap(manifest -> guarded(context, (TypeElement) manifest.element(),
+                                () -> AggregateOperations.of(manifest))),
+                polymorphicAggregates.stream()
+                        .filter(manifest -> processedFrontendAggregates.add(
+                                manifest.packageName() + "." + manifest.simpleName()))
+                        .flatMap(manifest -> guarded(context, (TypeElement) manifest.type().asElement(),
+                                () -> AggregateOperations.of(manifest)))).toList();
+        enabled.forEach(plugin -> {
+            operations.forEach(aggregate -> {
+                var exposed = frontends.exposedBy(plugin, aggregate);
+                if (!exposed.isEmpty() && context.isPluginEnabledFor((TypeElement) aggregate.source(), plugin.getClass())) {
+                    runPlugin(context, plugin, ignored -> {
+                        plugin.writeFrontend(aggregate, exposed);
+                        plugin.writeTestSupport(aggregate, exposed);
+                    });
+                }
+            });
+            views.forEach(view -> {
+                var exposed = frontends.exposedBy(plugin, view);
+                if (!exposed.isEmpty()) {
+                    runPlugin(context, plugin, ignored -> plugin.writeFrontend(view, exposed));
+                }
+            });
+        });
     }
 
     private boolean runPlugin(PrefabContext context, PrefabPlugin plugin, Consumer<PrefabPlugin> hook) {

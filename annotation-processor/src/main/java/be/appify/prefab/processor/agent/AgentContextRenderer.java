@@ -7,14 +7,15 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.format.EventFormats;
-import be.appify.prefab.processor.rest.AggregateEndpoints;
-import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.frontend.FrontendPlugin;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
@@ -70,7 +71,11 @@ final class AgentContextRenderer {
                 .append("model. Do not edit it and do not edit `target/generated-sources`: change the annotated ")
                 .append("domain types instead and recompile.\n\n");
         appendCapabilities(out, active);
-        appendAggregates(out, manifests, polymorphicManifests, active);
+        var operations = Stream.concat(
+                manifests.stream().map(AggregateOperations::of),
+                polymorphicManifests.stream().map(AggregateOperations::of)).toList();
+        appendAggregates(out, manifests, polymorphicManifests, operations, active);
+        appendFrontends(out, operations);
         appendConformanceTests(out);
         appendEvents(out);
         appendConfiguration(out, active);
@@ -101,39 +106,86 @@ final class AgentContextRenderer {
             StringBuilder out,
             List<ClassManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests,
+            List<AggregateOperations> operations,
             List<Capability> active
     ) {
         out.append("## Aggregates\n\n");
         manifests.stream()
                 .sorted(Comparator.comparing(ClassManifest::qualifiedName))
-                .forEach(manifest -> appendAggregate(out, manifest, active));
+                .forEach(manifest -> appendAggregate(out, manifest, operationsOf(operations, manifest), active));
         polymorphicManifests.stream()
                 .sorted(Comparator.comparing(m -> m.packageName() + "." + m.simpleName()))
-                .forEach(manifest -> out.append("### %s (polymorphic, `%s`)\n\n- Base path: `/%s`\n\n".formatted(
-                        manifest.simpleName(), manifest.packageName(), ControllerUtil.pathOf(manifest))));
+                .forEach(manifest -> {
+                    out.append("### %s (polymorphic, `%s`)\n\n".formatted(manifest.simpleName(), manifest.packageName()));
+                    appendOperations(out, operationsOf(operations, manifest));
+                    out.append('\n');
+                });
     }
 
-    private void appendAggregate(StringBuilder out, ClassManifest manifest, List<Capability> active) {
+    private static AggregateOperations operationsOf(List<AggregateOperations> operations, ClassManifest manifest) {
+        return operations.stream()
+                .filter(candidate -> candidate.aggregate().canonicalName().equals(manifest.qualifiedName()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static AggregateOperations operationsOf(
+            List<AggregateOperations> operations,
+            PolymorphicAggregateManifest manifest
+    ) {
+        return operations.stream()
+                .filter(candidate -> candidate.aggregate().canonicalName()
+                        .equals(manifest.packageName() + "." + manifest.simpleName()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void appendAggregate(
+            StringBuilder out,
+            ClassManifest manifest,
+            AggregateOperations operations,
+            List<Capability> active
+    ) {
         out.append("### %s (`%s`)\n\n".formatted(manifest.simpleName(), manifest.packageName()));
-        out.append("- Endpoints:\n");
-        endpoints(manifest).forEach(endpoint -> out.append("  - ").append(endpoint).append('\n'));
+        appendOperations(out, operations);
         handledEvents(manifest).forEach(handled -> out.append("- Handles: ").append(handled).append('\n'));
         persistence(manifest, active).ifPresent(persistence -> out.append("- Persistence: ").append(persistence).append('\n'));
         out.append("- Test helpers: `%sClient` (MockMvc client), generated Mothers and AssertJ assertions\n\n"
                 .formatted(manifest.simpleName()));
     }
 
-    private List<String> endpoints(ClassManifest manifest) {
-        var lines = AggregateEndpoints.of(manifest).stream()
-                .map(endpoint -> endpoint(endpoint.method(), endpoint.path(), endpoint.description()))
-                .sorted()
-                .distinct()
-                .toList();
-        return lines.isEmpty() ? List.of("none") : lines;
+    /**
+     * Lists the operations of an aggregate once, with the access rule and the frontends that expose each of them.
+     * What a frontend makes of them (paths, tools, fields) is described in that frontend's own section.
+     */
+    private void appendOperations(StringBuilder out, AggregateOperations aggregate) {
+        out.append("- Operations:\n");
+        if (aggregate.operations().isEmpty()) {
+            out.append("  - none\n");
+            return;
+        }
+        var frontends = context.frontends();
+        aggregate.operations().forEach(operation -> {
+            var exposedBy = frontends.plugins().stream()
+                    .filter(plugin -> frontends.selectionOf(plugin).exposes(operation, aggregate.frontends()))
+                    .map(FrontendPlugin::id)
+                    .toList();
+            out.append("  - `%s` (%s): %s\n".formatted(operation.name(), operation.access().describe(),
+                    exposedBy.isEmpty() ? "service only" : String.join(", ", exposedBy)));
+        });
     }
 
-    private static String endpoint(String method, String path, String description) {
-        return "`%s %s` (%s)".formatted(method, path, description);
+    /** Appends one section per frontend on the processor path that exposes something, written by that frontend. */
+    private void appendFrontends(StringBuilder out, List<AggregateOperations> operations) {
+        var frontends = context.frontends();
+        frontends.plugins().stream()
+                .filter(plugin -> context.configuration().isPluginEnabled(plugin.getClass()))
+                .forEach(plugin -> {
+                    var exposed = frontends.exposedBy(plugin, operations);
+                    if (!exposed.isEmpty()) {
+                        plugin.agentContextSection(exposed).ifPresent(out::append);
+                    }
+                });
     }
 
     private List<String> handledEvents(ClassManifest manifest) {

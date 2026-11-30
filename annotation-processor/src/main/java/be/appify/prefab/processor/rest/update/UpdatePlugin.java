@@ -44,9 +44,10 @@ public class UpdatePlugin extends RestOperationPlugin {
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).forEach(update ->
                 {
-                    if (ExposureResolver.isPublic(
-                            (TypeElement) manifest.element(),
-                            update.element().getAnnotation(Update.class).exposure())) {
+                    if (ExposureResolver.isExposed(
+                            context(), (TypeElement) manifest.element(),
+                            update.element().getAnnotation(Update.class).exposure(),
+                            update.element().getAnnotation(Update.class).frontends())) {
                         builder.addMethod(updateControllerWriter.updateMethod(manifest, update, context()));
                     }
                 });
@@ -122,9 +123,10 @@ public class UpdatePlugin extends RestOperationPlugin {
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).stream()
-                .filter(update -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.element(),
-                        update.element().getAnnotation(Update.class).exposure()))
+                .filter(update -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.element(),
+                        update.element().getAnnotation(Update.class).exposure(),
+                        update.element().getAnnotation(Update.class).frontends()))
                 .forEach(update -> updateTestClientWriter.updateMethods(manifest, update, context())
                         .forEach(builder::addMethod));
     }

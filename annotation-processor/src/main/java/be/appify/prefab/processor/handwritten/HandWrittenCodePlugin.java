@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.handwritten;
 
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -45,8 +46,9 @@ public class HandWrittenCodePlugin implements PrefabPlugin {
             List<ClassManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
+        var rest = context.frontends().selection(Frontend.REST);
         var aggregates = Stream.concat(
-                manifests.stream().map(ManagedAggregate::of),
+                manifests.stream().map(manifest -> ManagedAggregate.of(manifest, rest)),
                 polymorphicManifests.stream().map(ManagedAggregate::of)).toList();
         if (aggregates.isEmpty()) {
             return;

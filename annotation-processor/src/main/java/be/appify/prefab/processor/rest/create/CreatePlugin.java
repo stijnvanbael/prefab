@@ -49,14 +49,16 @@ public class CreatePlugin extends RestOperationPlugin {
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.stream()
-                .filter(factory -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                        factory.getAnnotation(Create.class).exposure()))
+                .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
+                        factory.getAnnotation(Create.class).exposure(),
+                        factory.getAnnotation(Create.class).frontends()))
                 .forEach(factory -> builder.addMethod(asyncControllerWriter.createMethod(manifest, factory, context())));
         if (asyncFactories.isEmpty()) {
             createConstructorOf(manifest).ifPresent(createConstructor ->
                     {
-                        if (ExposureResolver.isPublic((TypeElement) manifest.element(),
-                                createConstructor.getAnnotation(Create.class).exposure())) {
+                        if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
+                                createConstructor.getAnnotation(Create.class).exposure(),
+                                createConstructor.getAnnotation(Create.class).frontends())) {
                             builder.addMethod(controllerWriter.createMethod(manifest, createConstructor, context()));
                         }
                     });
@@ -80,15 +82,17 @@ public class CreatePlugin extends RestOperationPlugin {
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.stream()
-                .filter(factory -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                        factory.getAnnotation(Create.class).exposure()))
+                .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
+                        factory.getAnnotation(Create.class).exposure(),
+                        factory.getAnnotation(Create.class).frontends()))
                 .forEach(factory -> testClientWriter.asyncCreateMethods(manifest, factory, context())
                         .forEach(builder::addMethod));
         if (asyncFactories.isEmpty()) {
             createConstructorOf(manifest).ifPresent(createConstructor ->
                     {
-                        if (ExposureResolver.isPublic((TypeElement) manifest.element(),
-                                createConstructor.getAnnotation(Create.class).exposure())) {
+                        if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
+                                createConstructor.getAnnotation(Create.class).exposure(),
+                                createConstructor.getAnnotation(Create.class).frontends())) {
                             testClientWriter.createMethods(manifest, createConstructor, context())
                                     .forEach(builder::addMethod);
                         }
@@ -168,16 +172,16 @@ public class CreatePlugin extends RestOperationPlugin {
         grouped.forEach((pathKey, entries) -> {
             if (isUnionGroup(entries)) {
                 var publicEntries = entries.stream()
-                        .filter(e -> ExposureResolver.isPublic(
-                                (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure()))
+                        .filter(e -> ExposureResolver.isExposed(
+                                context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
                         .toList();
                 if (!publicEntries.isEmpty()) {
                     builder.addMethod(controllerWriter.createDispatchMethodForPolymorphic(manifest, publicEntries));
                 }
             } else {
                 entries.stream()
-                        .filter(e -> ExposureResolver.isPublic(
-                                (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure()))
+                        .filter(e -> ExposureResolver.isExposed(
+                                context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
                         .forEach(e -> builder.addMethod(
                                 controllerWriter.createMethodForPolymorphic(manifest, e.getKey(), e.getValue(), context())));
             }
@@ -207,8 +211,8 @@ public class CreatePlugin extends RestOperationPlugin {
         var grouped = groupSubtypesByPath(manifest);
         grouped.forEach((pathKey, entries) -> {
             var publicEntries = entries.stream()
-                    .filter(e -> ExposureResolver.isPublic(
-                            (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure()))
+                    .filter(e -> ExposureResolver.isExposed(
+                            context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
                     .toList();
             if (publicEntries.isEmpty()) {
                 return;

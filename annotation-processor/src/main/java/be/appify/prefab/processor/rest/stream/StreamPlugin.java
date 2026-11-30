@@ -56,10 +56,7 @@ public class StreamPlugin implements PrefabPlugin {
 
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
-        if (!ExposureResolver.isPublic((TypeElement) manifest.element(), Exposure.INHERIT)) {
-            return;
-        }
-        pullStreamMethods(manifest).forEach(method -> {
+        pullStreamMethods(manifest).stream().filter(method -> isExposed(manifest, method)).forEach(method -> {
             var annotation = method.getAnnotation(Streaming.class);
             var returnType = TypeManifest.of(method.getReturnType(), context.processingEnvironment());
             var elementType = returnType.parameters().isEmpty() ? returnType : returnType.parameters().getFirst();
@@ -71,9 +68,16 @@ public class StreamPlugin implements PrefabPlugin {
         });
 
         if (!serviceWriter.pushStreamMethods(manifest).isEmpty()) {
-            var annotation = serviceWriter.pushStreamMethods(manifest).getFirst().getAnnotation(Streaming.class);
-            controllerWriter.addPushStreamEndpoint(manifest, builder, annotation);
+            var pushMethod = serviceWriter.pushStreamMethods(manifest).getFirst();
+            if (isExposed(manifest, pushMethod)) {
+                controllerWriter.addPushStreamEndpoint(manifest, builder, pushMethod.getAnnotation(Streaming.class));
+            }
         }
+    }
+
+    private boolean isExposed(ClassManifest manifest, ExecutableElement method) {
+        return ExposureResolver.isExposed(context, (TypeElement) manifest.element(), Exposure.INHERIT,
+                method.getAnnotation(Streaming.class).frontends());
     }
 
     @Override

@@ -1,11 +1,14 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Exposure;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Delete;
 import be.appify.prefab.core.annotations.rest.Security;
 import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.rest.ViewOf;
 import be.appify.prefab.core.view.ViewCommands;
+import be.appify.prefab.processor.operation.ViewOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import com.palantir.javapoet.AnnotationSpec;
@@ -16,6 +19,7 @@ import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +51,13 @@ final class ViewCommandWriter {
     private static final String COMMANDS_TYPE = ViewCommands.class.getCanonicalName();
 
     private final Set<String> writtenCommandTypes = new HashSet<>();
+    private final List<ViewOperations> written = new ArrayList<>();
+
+    List<ViewOperations> drainWritten() {
+        var drained = List.copyOf(written);
+        written.clear();
+        return drained;
+    }
 
     void writeCommands(PrefabContext context, RoundEnvironment roundEnvironment) {
         roundEnvironment.getRootElements().stream()
@@ -118,7 +129,7 @@ final class ViewCommandWriter {
         new JavaFileWriter(context.processingEnvironment(), "application")
                 .writeFile(form.packageName(), serviceType.simpleName(), service.build());
         writeCreateFormController(context, formType, aggregate, form, create, serviceType);
-        if (isPublic(create.exposure())) {
+        if (isExposed(context, formType, create)) {
             new TestClientWriter(context).writeViewCreateFormTestSupport(formType, form, create);
         }
         return true;
@@ -144,7 +155,7 @@ final class ViewCommandWriter {
                         .addParameter(serviceType, "service")
                         .addStatement("this.service = service")
                         .build());
-        if (isPublic(create.exposure())) {
+        if (isExposed(context, formType, create)) {
             var method = MethodSpec.methodBuilder("create")
                     .addModifiers(PUBLIC)
                     .addAnnotation(requestMapping(create.method(), create.path()))
@@ -164,8 +175,21 @@ final class ViewCommandWriter {
                 .writeFile(form.packageName(), form.simpleName() + "Controller", controller.build());
     }
 
-    private static boolean isPublic(Exposure exposure) {
-        return exposure != Exposure.INTERNAL;
+    private static boolean isExposed(PrefabContext context, TypeElement formType, Create create) {
+        var viewOf = formType.getAnnotation(ViewOf.class);
+        return isExposedByRest(context, create.exposure(), create.frontends(),
+                viewOf == null ? new String[0] : viewOf.frontends());
+    }
+
+    private static boolean isExposedByRest(
+            PrefabContext context,
+            Exposure exposure,
+            String[] operationFrontends,
+            String[] ownerFrontends
+    ) {
+        return exposure != Exposure.INTERNAL
+                && context.frontends().selection(Frontend.REST)
+                .selects(Set.of(operationFrontends), Set.of(ownerFrontends));
     }
 
     private java.util.Optional<TypeElement> commandAggregate(PrefabContext context, TypeElement type) {
@@ -220,6 +244,7 @@ final class ViewCommandWriter {
         writeService(context, model);
         writeController(context, model);
         new TestClientWriter(context).writeViewCommandTestSupport(model);
+        written.add(ViewOperations.ofCommands(commandType, context.processingEnvironment()));
     }
 
     private java.util.Optional<CommandOperation> commandOperation(
@@ -248,9 +273,13 @@ final class ViewCommandWriter {
         var security = create != null ? create.security()
                 : update != null ? update.security()
                 : delete.security();
-        var exposure = create != null ? create.exposure()
+        var frontends = create != null ? create.frontends()
+                : update != null ? update.frontends()
+                : delete.frontends();
+        // Operations that REST does not expose keep their service method but get no controller or test client method
+        var exposure = isExposedByRest(context, create != null ? create.exposure()
                 : update != null ? update.exposure()
-                : delete.exposure();
+                : delete.exposure(), frontends, new String[0]) ? Exposure.PUBLIC : Exposure.INTERNAL;
         var pathVariables = new HashSet<>(PathVariables.extractFrom(path));
         if (update != null || delete != null) {
             pathVariables.add("id");

@@ -10,6 +10,7 @@ import com.palantir.javapoet.ParameterizedTypeName;
 
 import javax.lang.model.element.Modifier;
 import java.util.List;
+import java.util.function.Predicate;
 
 import static be.appify.prefab.processor.CaseUtil.toKebabCase;
 import static be.appify.prefab.processor.CaseUtil.toPascalCase;
@@ -19,9 +20,10 @@ import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 
 class AutocompleteControllerWriter {
 
-    List<MethodSpec> autocompleteMethods(ClassManifest manifest) {
+    List<MethodSpec> autocompleteMethods(ClassManifest manifest, Predicate<Autocomplete> exposed) {
         return manifest.fields().stream()
                 .map(field -> field.getAnnotation(Autocomplete.class)
+                        .filter(annotation -> exposed.test(annotation.value()))
                         .map(annotation -> autocompleteMethod(
                                 manifest.simpleName(),
                                 field.name(),

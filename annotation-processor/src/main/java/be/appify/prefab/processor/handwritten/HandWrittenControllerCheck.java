@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.handwritten;
 
-import be.appify.prefab.processor.rest.AggregateEndpoints;
+import be.appify.prefab.processor.rest.RestEndpoints;
 import java.util.List;
 import javax.lang.model.element.TypeElement;
 
@@ -42,7 +42,7 @@ final class HandWrittenControllerCheck {
     private void report(
             HttpMappings.Mapping mapping,
             ManagedAggregate aggregate,
-            AggregateEndpoints.Endpoint endpoint
+            RestEndpoints.Endpoint endpoint
     ) {
         findings.report(mapping.handler(),
                 "this hand-written handler maps %s %s, which Prefab already exposes for aggregate %s (%s)"

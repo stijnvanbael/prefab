@@ -6,11 +6,14 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.FieldSpec;
 import com.palantir.javapoet.MethodSpec;
+import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.TypeSpec;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -87,6 +90,11 @@ public class ConsumerWriterSupport {
                         eventHandler);
             }
         }
+        if (context.configuration().observationsEnabled()) {
+            var field = FieldSpec.builder(ObservationRegistry.class, "observationRegistry", PRIVATE, FINAL).build();
+            fields.add(field);
+            type.addField(field);
+        }
         return fields;
     }
 
@@ -102,6 +110,17 @@ public class ConsumerWriterSupport {
     public void writeEventHandler(PrefabContext context, TypeSpec.Builder type,
                                   Map.Entry<TypeManifest, List<ExecutableElement>> eventHandlersForEvent,
                                   TypeManifest listenerParamType, MethodSpec.Builder method) {
+        writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method,
+                ParameterSpec.builder(String.class, "topic").build());
+    }
+
+    /**
+     * Writes an event handler method, including the source-topic parameter when observations are enabled.
+     */
+    public void writeEventHandler(PrefabContext context, TypeSpec.Builder type,
+                                  Map.Entry<TypeManifest, List<ExecutableElement>> eventHandlersForEvent,
+                                  TypeManifest listenerParamType, MethodSpec.Builder method,
+                                  ParameterSpec topicParameter) {
         var eventHandlers = deduplicateByEventType(context, eventHandlersForEvent.getValue());
         var hierarchyConflict = hierarchyConflict(eventHandlers, context);
         if (hierarchyConflict.isPresent()) {
@@ -113,7 +132,14 @@ public class ConsumerWriterSupport {
         } else {
             multiTypeHandler(context, eventHandlers, method);
         }
-        type.addMethod(method.build());
+        if (context.configuration().observationsEnabled()) {
+            method.addParameter(topicParameter);
+        }
+        var target = TypeManifest.of(eventHandlers.getFirst().getEnclosingElement().asType(),
+                context.processingEnvironment());
+        var eventType = eventHandlersForEvent.getKey().asElement().getQualifiedName().toString();
+        type.addMethod(ObservationCodeWriter.consumerMethod(context, method.build(),
+                new ObservationCodeWriter.ConsumerMetadata(target.simpleName(), eventType)));
     }
 
     private Optional<String> hierarchyConflict(List<ExecutableElement> eventHandlers, PrefabContext context) {

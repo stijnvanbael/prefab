@@ -45,6 +45,28 @@ class SqsSubscriberWriterTest {
     }
 
     @Test
+    void enabledObservationsUseResolvedSubscriptionTopic() throws IOException {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(
+                        sourceOf("sns/multiple/User.java"),
+                        sourceOf("sns/multiple/UserEvent.java"),
+                        sourceOf("sns/multiple/UserExporter.java"));
+
+        assertThat(compilation).succeeded();
+        var source = generatedSourceOf(compilation, "sns.multiple.infrastructure.sns.UserExporterSqsSubscriber");
+        assertThat(source).contains("event -> this.onUserEvent(event, topic)");
+        assertThat(source).contains("Observation.createNotStarted(\"prefab.event.consume\", observationRegistry)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"aggregate\", \"UserExporter\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"event.type\", \"sns.multiple.UserEvent\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"topic\", topic)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"success\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"error\")");
+        assertThat(source).contains("prefabObservation.error(error)");
+    }
+
+    @Test
     void noParentEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())

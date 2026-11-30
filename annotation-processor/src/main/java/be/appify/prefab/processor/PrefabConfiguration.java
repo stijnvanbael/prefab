@@ -8,6 +8,8 @@ import java.util.Map;
  * Reads annotation-processor options and exposes typed configuration queries.
  */
 public final class PrefabConfiguration {
+    public static final String OBSERVATIONS_ENABLED_OPTION = "prefab.observations.enabled";
+
     private static final String PLUGIN_OPTION_PREFIX = "prefab.plugin.";
     private static final String ENABLED_OPTION_SUFFIX = ".enabled";
 
@@ -35,6 +37,13 @@ public final class PrefabConfiguration {
                 .findFirst()
                 .map(PrefabConfiguration::asBoolean)
                 .orElse(true);
+    }
+
+    /**
+     * Returns whether generated service and event-consumer observations are enabled.
+     */
+    public boolean observationsEnabled() {
+        return Boolean.parseBoolean(options.get(OBSERVATIONS_ENABLED_OPTION));
     }
 
     private static List<String> pluginOptionKeys(Class<?> pluginClass) {
@@ -69,4 +78,3 @@ public final class PrefabConfiguration {
         };
     }
 }
-

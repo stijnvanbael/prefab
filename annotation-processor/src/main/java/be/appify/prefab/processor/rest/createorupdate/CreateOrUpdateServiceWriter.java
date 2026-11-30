@@ -147,6 +147,7 @@ class CreateOrUpdateServiceWriter {
                         return $N.findById($N)
                                 .map(aggregate -> {
                                     $L
+                                    var auditTimestamp = $T.now();
                                     aggregate = new $T($L);
                                     $L
                                 })
@@ -161,6 +162,7 @@ class CreateOrUpdateServiceWriter {
                 AuditFields.updateReconstructionArgs(manifest.fields()),
                 saveAndReturn,
                 manifest.type().asTypeName(), createArgs,
+                java.time.Instant.class,
                 manifest.type().asTypeName(),
                 AuditFields.createReconstructionArgs(manifest.fields()),
                 createSaveAndReturn);

@@ -51,9 +51,9 @@ public class AuditFields {
      * Builds the argument list for the full-argument constructor call of {@code manifest}, replacing
      * each audit field with its creation-time value:
      * <ul>
-     *   <li>{@code @CreatedAt} / {@code @LastModifiedAt} → {@code Instant.now()}</li>
+     *   <li>{@code @CreatedAt} / {@code @LastModifiedAt} → one shared {@code auditTimestamp}</li>
      *   <li>{@code @CreatedBy} / {@code @LastModifiedBy} → {@code auditContextProvider.currentUserId()}</li>
-     *   <li>{@link AuditInfo} field → {@code new AuditInfo(Instant.now(), currentUserId, Instant.now(), currentUserId)}</li>
+     *   <li>{@link AuditInfo} field → both timestamps use the shared {@code auditTimestamp}</li>
      *   <li>all other fields → {@code aggregate.<fieldName>()}</li>
      * </ul>
      */
@@ -61,6 +61,10 @@ public class AuditFields {
         return fields.stream()
                 .map(AuditFields::createFieldCode)
                 .collect(CodeBlock.joining(", "));
+    }
+
+    public static void addCreateTimestamp(com.palantir.javapoet.MethodSpec.Builder method) {
+        method.addStatement("var auditTimestamp = $T.now()", Instant.class);
     }
 
     /**
@@ -76,11 +80,10 @@ public class AuditFields {
 
     private static CodeBlock createFieldCode(VariableManifest field) {
         if (isAuditInfoField(field)) {
-            return CodeBlock.of("new $T($T.now(), auditContextProvider.currentUserId(), $T.now(), auditContextProvider.currentUserId())",
-                    ClassName.get("be.appify.prefab.core.audit", "AuditInfo"),
-                    Instant.class, Instant.class);
+            return CodeBlock.of("new $T(auditTimestamp, auditContextProvider.currentUserId(), auditTimestamp, auditContextProvider.currentUserId())",
+                    ClassName.get("be.appify.prefab.core.audit", "AuditInfo"));
         } else if (field.hasAnnotation(CreatedAt.class) || field.hasAnnotation(LastModifiedAt.class)) {
-            return CodeBlock.of("$T.now()", Instant.class);
+            return CodeBlock.of("auditTimestamp");
         } else if (field.hasAnnotation(CreatedBy.class) || field.hasAnnotation(LastModifiedBy.class)) {
             return CodeBlock.of("auditContextProvider.currentUserId()");
         }

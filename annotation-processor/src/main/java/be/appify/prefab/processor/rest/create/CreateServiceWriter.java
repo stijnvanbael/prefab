@@ -196,6 +196,7 @@ public class CreateServiceWriter {
 
     private static void addAuditForCreate(MethodSpec.Builder method, ClassManifest manifest) {
         if (AuditFields.hasAuditFields(manifest)) {
+            AuditFields.addCreateTimestamp(method);
             method.addStatement("aggregate = new $T($L)", manifest.type().asTypeName(),
                     AuditFields.createReconstructionArgs(manifest.fields()));
         }

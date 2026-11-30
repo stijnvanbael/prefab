@@ -7,6 +7,7 @@ Add `AuditInfo audit` to an aggregate to capture created/modified timestamps and
 **Rules**
 - Use the aggregate's audit metadata in responses only when the API should expose it.
 - Test both creation and update; creation fields must remain stable after updates.
+- On creation, `createdAt` and `lastModifiedAt` are populated from the same timestamp.
 - Ensure the provider returns a stable identity for the current actor.
 
 **Common mistake:** setting audit fields in a constructor or update method. Let Prefab manage the metadata.

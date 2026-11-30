@@ -419,7 +419,7 @@ class EventHandlerWriterTest {
         assertThat(compilation)
                 .generatedSourceFile("event.handler.optionalhandleraudit.application.OrderService")
                 .contentsAsUtf8String()
-                .contains(".map(aggregate -> new Order(");
+                .contains(".map(aggregate -> { var auditTimestamp = Instant.now(); return new Order(");
         assertThat(compilation)
                 .generatedSourceFile("event.handler.optionalhandleraudit.application.OrderService")
                 .contentsAsUtf8String()

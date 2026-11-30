@@ -32,3 +32,9 @@ screens are as secure as the REST endpoints they mirror.
 - [ ] #4 Tenant scoping applies to every list, detail, picker and count
 - [ ] #5 Output is escaped by default; any unescaped rendering in widgets is reviewed and documented
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md): screen adapters call the generated application service directly and enforce operation `Access`; do not loop through REST or add an unscoped lookup service. Service-level security (TASK-424) and parent scoping (TASK-426) are authoritative; form feedback depends on service validation (TASK-425). Integrate Spring Security's CSRF token support for every unsafe form. Reference pickers, counts and navigation use the same secured, tenant-scoped service methods as screens. Keep Thymeleaf's escaped output path as the default.
+<!-- SECTION:NOTES:END -->

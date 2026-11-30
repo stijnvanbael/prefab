@@ -30,3 +30,9 @@ pages to the same shell and navigation.
 - [ ] #3 Hand-written Thymeleaf pages can use the same layout and appear in the navigation
 - [ ] #4 The shell is responsive and keyboard navigable
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md): the shell is a shared default layout and fragments, not generated per aggregate. Build generated navigation and breadcrumbs from exposed operations and parent context; allow an application contributor to add hand-written page links without replacing the shell. Hide links/actions the current user cannot use, but rely on service authorization for enforcement. Keep navigation keyboard accessible and compatible with the selected theme's design tokens.
+<!-- SECTION:NOTES:END -->

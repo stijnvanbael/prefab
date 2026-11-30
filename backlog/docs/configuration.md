@@ -57,10 +57,10 @@ option off, generated sources do not reference Micrometer's observation API.
 ## Kafka Configuration
 
 Prefab uses standard Spring Kafka properties (`spring.kafka.*`). The `KafkaConfiguration` class provides
-dynamic JSON serializers/deserializers via `DynamicSerializer` and `DynamicDeserializer` that look up the
-correct Avro or JSON schema from `SerializationRegistry`.
+`DynamicSerializer` and `DynamicDeserializer`, which look up the `SerializationFormat` of each topic in the
+`EventRegistry` and delegate the payload to it.
 
-When any Kafka topic is registered with `@Event(serialization = Event.Serialization.AVRO)`, a real
+When any Kafka topic is registered with `@Event(format = AvroFormat.class)`, a real
 schema registry URL is required at startup. Configure `schema.registry.url` through the standard Spring
 Kafka property path that matches your client:
 

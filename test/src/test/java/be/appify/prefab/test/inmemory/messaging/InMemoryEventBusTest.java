@@ -1,7 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
 import be.appify.prefab.core.kafka.EventRegistry;

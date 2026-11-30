@@ -4,7 +4,6 @@ import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSerializer;
 import be.appify.prefab.core.pubsub.PubSubUtil;

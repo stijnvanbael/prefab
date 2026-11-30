@@ -164,3 +164,20 @@ State formats are pluggable too, declared on the state type: `@StreamState(forma
 - **Runtime default format property**: cannot change generated code, so it could only check the compiler option.
 - **State always JSON**: simpler, but leaves no way to keep compact Avro state; rejected by the owner.
 - **State inherits the event format of its type**: would silently change the encoding of existing stores.
+
+## Implementation notes (TASK-408)
+
+The runtime contract differs from the sketch above in three places, all forced by keeping wire formats unchanged:
+
+- `encode(topic, publication, wire)` and `decodeKey(..., wire)` take a `Wire` (transport plus client properties).
+  Avro keeps the Confluent framing and the registry on Kafka and bare binary on Pub/Sub and SNS/SQS, and the Streams
+  key serde needs the streams client properties. Formats that do not care ignore it. `publication` is a
+  `TypedEvent` for a generic binding.
+- `read(context)` returns a `Payload` (`target()`, `value()`, `tree()`); `decode` and `decodeTree` are defaults on it.
+  This lets a transport plan the migration for the type that a self-describing format resolved (Avro schema name)
+  without parsing the payload twice. `Target` is either a plain event class or a concrete generic binding.
+- `prepare(wire)` lets a format fail at startup when a transport is created (Avro without a schema registry).
+
+`SerializationFormatPlugin` has `formatType()` and `customType(type)` for now. `validate`, `contributeEvents`,
+`asyncApiSchema`, `validateEvolution` and `requiresMetadata` arrive with the work that needs them (TASK-126, TASK-409,
+TASK-410); Avro and `@Avsc` awareness in shared processor code is untouched here.

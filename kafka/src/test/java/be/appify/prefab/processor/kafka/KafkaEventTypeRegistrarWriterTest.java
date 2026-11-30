@@ -3,7 +3,6 @@ package be.appify.prefab.processor.kafka;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.processor.PrefabProcessor;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import org.junit.jupiter.api.Test;

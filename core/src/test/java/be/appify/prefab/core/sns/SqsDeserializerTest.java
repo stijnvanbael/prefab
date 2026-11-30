@@ -1,7 +1,6 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import be.appify.prefab.core.spring.JsonUtil;

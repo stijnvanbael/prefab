@@ -25,7 +25,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Application services | `Exposure.INTERNAL` operations, `@Computed` | `PrefabPlugin.writeService`, `getServiceDependencies`; domain events and `@EventHandler`s for side effects | §8.6 override; no per-operation metrics yet (TASK-366) |
 | Repositories and queries | `@Filter`, `@Indexed`, `@Autocomplete` | `@RepositoryMixin` (§8.2), `PrefabPlugin.writeRepository`, replaceable `RangeQueryExecutor` / `FullTextQueryExecutor` beans | Row-level read scoping is planned (TASK-322) |
 | Persistence and migrations | `@DbColumn`, `@DbRename`, `@DbDefaultValue`, `@DbDocument`, `@DbMigration(enabled)`, `@CustomType` | `PrefabPlugin.dataTypeOf`; manual `V{n}__*.sql` migrations ([database migrations](database-migrations.md)) | Applied generated migrations are immutable |
-| Messaging and serialization | `@Event(topic, platform, serialization, publishTo, version, compatibility)`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler`; `PrefabPlugin.avroSchemaOf` / `toAvroValueOf` / `fromAvroValueOf` | New brokers need a provider SPI (TASK-180) |
+| Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler`; `PrefabPlugin.avroSchemaOf` / `toAvroValueOf` / `fromAvroValueOf` | New brokers need a provider SPI (TASK-180) |
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; a full chain replacement named `prefabSecurityFilterChain` | Field and row policies are planned (TASK-322) |
 | Tenancy and audit | `@TenantId`, audit fields | `TenantContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
@@ -93,9 +93,9 @@ com.example.processor.MyCustomPlugin
 | `requestBodyParameter(parameter)`                   | Per method parameter       | Override how a parameter maps to request body    |
 | `mapRequestParameter(parameter)`                    | Per method parameter       | Override how a request param maps to domain type |
 | `dataTypeOf(typeManifest)`                          | Per `@CustomType` field    | Provide SQL column type for custom types         |
-| `avroSchemaOf(typeManifest)`                        | Per `@CustomType` field    | Provide Avro schema for custom types             |
-| `toAvroValueOf(type, value)`                        | Per `@CustomType` field    | Serialize custom type to Avro                    |
-| `fromAvroValueOf(type, value)`                      | Per `@CustomType` field    | Deserialize Avro to custom type                  |
+| `avroSchemaOf(typeManifest)`                        | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
+| `toAvroValueOf(type, value)`                        | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
+| `fromAvroValueOf(type, value)`                      | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
 
 ### Plugin order and member conflicts
 
@@ -231,7 +231,7 @@ Implement as a bean to register topic → event type and serialization mappings 
 @Bean
 EventRegistryCustomizer legacyTopics() {
     return registry -> registry.register("legacy-orders", EventType.of(LegacyOrderPlaced.class),
-            Event.Serialization.JSON);
+            JsonFormat.class);
 }
 ```
 
@@ -364,3 +364,84 @@ are recorded on the observation and rethrown unchanged.
 Generated beans use Spring Boot's `ObservationRegistry`. Applications customize observations through ordinary Spring
 `ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are
 observed per invocation, so broker retries produce distinct observations.
+
+---
+
+## 8.10 Serialization Formats
+
+A serialization format has two halves that you ship together, like `prefab-avro` and `prefab-avro-processor`:
+
+| Half | Interface | Where | Found by |
+|---|---|---|---|
+| Runtime | `be.appify.prefab.core.format.SerializationFormat` | `prefab-core` | Spring bean, one per class |
+| Compile time | `be.appify.prefab.processor.format.SerializationFormatPlugin` | `prefab-annotation-processor` | `ServiceLoader` (a `PrefabPlugin`) |
+
+JSON (`JsonFormat`, `be.appify.prefab.core.format`) and Avro (`AvroFormat`, `be.appify.prefab.avro.format`) are the two
+built-in formats and implement the same contract. Transports (Kafka, Pub/Sub, SNS/SQS), Prefab Streams keys and the
+in-memory test bus never branch on a format.
+
+### Selecting a format
+
+`@Event(format = MyFormat.class)`, or `-Aprefab.events.format=com.example.MyFormat` for the default of a module (see
+[the annotation reference](annotation-reference.md#event) for the resolution order). The generated registrar records the
+format class, and `EventRegistry` holds one format class per topic.
+
+### The runtime half
+
+| Method | Responsibility |
+|---|---|
+| `contentType()` | Media type; every transport stamps it as `prefab-content-type` |
+| `binary()` | `true` when payloads are binary: text-only transports (SNS bodies) base64-encode them |
+| `encode(topic, publication, wire)` | Returns the bytes and *format metadata* (for example a schema id); transports pass the metadata through unchanged as headers, attributes or message attributes. `publication` is a `TypedEvent` for a generic binding |
+| `read(context)` | Returns a `Payload` with the resolved `target()`, the bound `value()` and the `tree()`; `decode` and `decodeTree` are shortcuts. A format whose payload names its own type may resolve another target than the transport hint |
+| `encodeKey` / `decodeKey` | Keys of Prefab Streams |
+| `prepare(wire)` | Optional fail-fast check when a transport is created |
+
+`Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
+Avro uses it because Kafka uses the Confluent framing with a schema registry while Pub/Sub and SNS/SQS carry bare binary.
+
+Transports keep type identity (`prefab-event-type`, the `type` header or attribute), version headers and generic
+binding identity. Event migrations (`@EventMigration`) run on `tree()`, so they work for every format with no extra code.
+Register the format as a bean; a bean of an existing format class replaces the built-in one:
+
+```java
+@Bean
+KeyValueTextFormat keyValueTextFormat() {
+    return new KeyValueTextFormat(false);
+}
+```
+
+### The compile-time half
+
+```java
+public class KeyValueFormatPlugin implements SerializationFormatPlugin {
+    @Override
+    public Class<? extends SerializationFormat> formatType() {
+        return KeyValueTextFormat.class;
+    }
+}
+```
+
+Register it in `META-INF/services/be.appify.prefab.processor.PrefabPlugin` and put the module on the annotation
+processor path. A format class without a plugin is a compile error that names the module to add. The plugin generates
+the schemas, converters and registrars the format needs for the events that resolve to it, in
+`writeAdditionalFiles` like any other plugin, using `EventFormats.uses(element, MyFormat.class, context)` to select them.
+`customType(type)` tells how a `@CustomType` is written in the format; the Avro hooks `avroSchemaOf`, `toAvroValueOf` and
+`fromAvroValueOf` on `PrefabPlugin` are deprecated in favour of it.
+
+### Worked example
+
+[`KeyValueTextFormat`](../../core/src/test/java/be/appify/prefab/core/format/KeyValueTextFormat.java) is a test-only format
+that writes one `name=value` line per record component. It is a complete runtime half in about a hundred lines, and
+[`CustomFormatTransportTest`](../../core/src/test/java/be/appify/prefab/core/format/CustomFormatTransportTest.java) shows
+that the same format round-trips on Kafka, Pub/Sub and SNS/SQS, is migrated from an older version, gets its content type
+and metadata stamped on every transport, and is base64-encoded on SNS when `binary()` is `true`.
+
+### Rules
+
+* The class names `JsonFormat` and `AvroFormat` and the `SerializationFormat` / `SerializationFormatPlugin` interfaces are
+  stable contracts ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md));
+  the plugin hook stays provisional until the plugin contract is frozen.
+* Settings that only one format needs go on that format's own annotation, never on `@Event`.
+* Avro currently lives in `prefab-core` (package `be.appify.prefab.avro.format`); it moves to `prefab-avro` in the next
+  major release without source changes (TASK-423).

@@ -1,7 +1,6 @@
 package be.appify.prefab.core.kafka;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.annotations.Event;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerConfig;

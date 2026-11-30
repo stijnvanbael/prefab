@@ -714,6 +714,7 @@ public class EventRegistry {
      * @deprecated use {@link #register(String, Class, Class)} with a {@link SerializationFormat} class
      */
     @Deprecated(forRemoval = true)
+    @SuppressWarnings("deprecation")
     public <E> void register(String topic, Class<E> type, Event.Serialization serialization) {
         register(topic, type, formatOf(serialization));
     }
@@ -729,6 +730,7 @@ public class EventRegistry {
      * @deprecated use {@link #register(String, Class, Class, Function)} with a {@link SerializationFormat} class
      */
     @Deprecated(forRemoval = true)
+    @SuppressWarnings("deprecation")
     public <E> void register(String topic, Class<E> type, Event.Serialization serialization,
             Function<E, String> keyExtractor) {
         register(topic, type, formatOf(serialization), keyExtractor);
@@ -744,6 +746,7 @@ public class EventRegistry {
      * @deprecated use {@link #register(String, EventType, Class)} with a {@link SerializationFormat} class
      */
     @Deprecated(forRemoval = true)
+    @SuppressWarnings("deprecation")
     public <E> void register(String topic, EventType<E> type, Event.Serialization serialization) {
         register(topic, type, formatOf(serialization));
     }
@@ -756,6 +759,7 @@ public class EventRegistry {
      * @deprecated use {@link #register(String, Class)} with a {@link SerializationFormat} class
      */
     @Deprecated(forRemoval = true)
+    @SuppressWarnings("deprecation")
     public void register(String topic, Event.Serialization serialization) {
         register(topic, formatOf(serialization));
     }
@@ -780,6 +784,7 @@ public class EventRegistry {
      * @param serialization the constant
      * @return the format class
      */
+    @SuppressWarnings("deprecation")
     public static Class<? extends SerializationFormat> formatOf(Event.Serialization serialization) {
         return serialization == Event.Serialization.AVRO ? AvroFormat.class : JsonFormat.class;
     }

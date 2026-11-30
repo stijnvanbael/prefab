@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.UUID;
 import javax.lang.model.element.ElementKind;

@@ -2,7 +2,6 @@ package be.appify.prefab.core.diagnostics;
 
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.avro.format.AvroFormat;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import be.appify.prefab.core.kafka.KafkaConfiguration;

@@ -12,6 +12,7 @@ import java.util.Optional;
  * answers through {@code customType}; the deprecated {@code PrefabPlugin} hooks ({@code avroSchemaOf},
  * {@code toAvroValueOf}, {@code fromAvroValueOf}) are still honoured when no format plugin does.
  */
+@SuppressWarnings("deprecation")
 final class AvroCustomTypes {
     private AvroCustomTypes() {
     }
@@ -42,7 +43,6 @@ final class AvroCustomTypes {
                 .findFirst();
     }
 
-    @SuppressWarnings("deprecation")
     private static Optional<CodeBlock> legacy(PrefabContext context,
             java.util.function.Function<be.appify.prefab.processor.PrefabPlugin, Optional<CodeBlock>> hook) {
         return context.plugins().stream().map(hook).flatMap(Optional::stream).findFirst();

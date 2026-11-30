@@ -1,7 +1,6 @@
 package be.appify.prefab.streams.kafka;
 
 import be.appify.prefab.avro.format.AvroFormat;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.Key;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormats;

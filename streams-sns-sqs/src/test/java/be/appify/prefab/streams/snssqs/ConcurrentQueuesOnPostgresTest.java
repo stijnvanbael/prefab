@@ -3,7 +3,6 @@ package be.appify.prefab.streams.snssqs;
 import be.appify.prefab.core.format.JsonFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.streams.JoinWindow;
 import be.appify.prefab.streams.engine.InProcessPrefabStreams;

@@ -37,6 +37,9 @@ class AgentContextPluginTest {
 
         assertThat(markdown)
                 .contains("### Order (`agentcontext.source`)")
+                .contains("- Operations:")
+                .contains("  - `create` (authenticated): rest")
+                .contains("## REST endpoints")
                 .contains("`POST /orders` (create)")
                 .contains("`GET /orders` (list)")
                 .contains("`GET /orders/{id}` (get by id)")

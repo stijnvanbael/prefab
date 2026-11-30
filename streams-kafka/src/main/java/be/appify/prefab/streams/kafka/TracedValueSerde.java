@@ -13,9 +13,12 @@ import org.apache.kafka.common.serialization.Serializer;
  * Serialization of state that may contain tracing information.
  *
  * <p>Envelope layout: {@code 0xFF 'P' 'T' version, int originsLength, origins (UTF-8, comma-separated), payload}.
- * The first byte can never start a JSON, string or Confluent Avro payload (the latter starts with {@code 0x00}), so
- * a reader can tell enveloped bytes from legacy bytes. Readers are always tolerant; the envelope is only written
- * when tracing is enabled.
+ * Readers tell enveloped bytes from plain bytes by the marker. That is safe for JSON, string and Confluent Avro
+ * payloads, which can never start with {@code 0xFF}, and it does not depend on the format of the payload: a writer
+ * that is about to write plain bytes that do start with the marker (a custom format may produce any bytes) wraps them
+ * in an envelope without origins instead. Every byte sequence this serde writes that starts with the marker is
+ * therefore an envelope. Readers are always tolerant; the envelope with origins is only written when tracing is
+ * enabled.
  */
 final class TracedValueSerde {
     private static final byte[] MAGIC = {(byte) 0xFF, 'P', 'T', 1};
@@ -26,20 +29,25 @@ final class TracedValueSerde {
     /** Serde that writes the envelope and reads both enveloped and legacy bytes. */
     static <V> Serde<TracedValue<V>> writing(Serde<V> inner) {
         Serializer<TracedValue<V>> serializer = (topic, traced) ->
-                traced == null ? null : envelope(traced, inner.serializer().serialize(topic, traced.value()));
+                traced == null ? null : envelope(traced.origins(), inner.serializer().serialize(topic, traced.value()));
         Deserializer<TracedValue<V>> deserializer = (topic, bytes) -> read(topic, bytes, inner.deserializer());
         return new SerdeAdapter<>(serializer, deserializer);
     }
 
-    /** Serde for state that carries no tracing information: writes plain bytes, strips an envelope if present. */
+    /**
+     * Serde for state that carries no tracing information: writes plain bytes, strips an envelope if present. Plain
+     * bytes that happen to start with the marker are written in an envelope without origins, so that they cannot be
+     * mistaken for one.
+     */
     static <V> Serde<V> tolerant(Serde<V> inner) {
+        Serializer<V> serializer = (topic, value) -> escapeMarker(inner.serializer().serialize(topic, value));
         Deserializer<V> deserializer = (topic, bytes) -> {
             if (bytes == null) {
                 return null;
             }
             return inner.deserializer().deserialize(topic, hasEnvelope(bytes) ? payload(bytes) : bytes);
         };
-        return new SerdeAdapter<>(inner.serializer(), deserializer);
+        return new SerdeAdapter<>(serializer, deserializer);
     }
 
     private static <V> TracedValue<V> read(String topic, byte[] bytes, Deserializer<V> inner) {
@@ -59,8 +67,12 @@ final class TracedValueSerde {
                 MessageTracing.decode(new String(origins, StandardCharsets.UTF_8)));
     }
 
-    private static byte[] envelope(TracedValue<?> traced, byte[] payload) {
-        var origins = MessageTracing.encode(traced.origins()).getBytes(StandardCharsets.UTF_8);
+    private static byte[] escapeMarker(byte[] payload) {
+        return payload != null && startsWithMarker(payload) ? envelope(List.of(), payload) : payload;
+    }
+
+    private static byte[] envelope(List<String> correlationIds, byte[] payload) {
+        var origins = MessageTracing.encode(correlationIds).getBytes(StandardCharsets.UTF_8);
         return ByteBuffer.allocate(MAGIC.length + Integer.BYTES + origins.length + payload.length)
                 .put(MAGIC)
                 .putInt(origins.length)
@@ -75,7 +87,10 @@ final class TracedValueSerde {
     }
 
     private static boolean hasEnvelope(byte[] bytes) {
-        return bytes.length >= MAGIC.length + Integer.BYTES
-                && Arrays.equals(bytes, 0, MAGIC.length, MAGIC, 0, MAGIC.length);
+        return bytes.length >= MAGIC.length + Integer.BYTES && startsWithMarker(bytes);
+    }
+
+    private static boolean startsWithMarker(byte[] bytes) {
+        return bytes.length >= MAGIC.length && Arrays.equals(bytes, 0, MAGIC.length, MAGIC, 0, MAGIC.length);
     }
 }

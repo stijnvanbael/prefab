@@ -3,6 +3,7 @@ package be.appify.prefab.streams.kafka;
 import be.appify.prefab.streams.Aggregation;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.format.StreamStates;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
 import be.appify.prefab.streams.GlobalStore;
@@ -18,6 +19,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 import be.appify.prefab.streams.TypeReference;
@@ -241,10 +243,11 @@ public class KafkaPrefabStreams implements PrefabStreams {
     @Override
     public <KS, VS extends Keyed<KS>> Store<KS, VS> createStore(TypeReference<VS> type) {
         var name = toStoreName(type.name());
+        var state = stateFormatOf(type);
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(
                 Stores.persistentKeyValueStore(name),
-                keySerde(type),
-                valueSerde(type)));
+                state.<Serde<KS>>map(format -> format.registeringKeys(keySerde(type))).orElseGet(() -> keySerde(type)),
+                state.map(StateFormat::valueSerde).orElseGet(() -> valueSerde(type))));
         declaredStores.add(name);
         return new KafkaPrefabStoreAdapter<>(name);
     }
@@ -344,7 +347,7 @@ public class KafkaPrefabStreams implements PrefabStreams {
                 Stores.keyValueStoreBuilder(
                         Stores.persistentKeyValueStore(storeName),
                         this.<K, V>keySerde(typeReference),
-                        globalValueSerde(sourceType, typeReference)).withLoggingDisabled(),
+                        globalValueSerde(topic, sourceType, typeReference)).withLoggingDisabled(),
                 topic,
                 Consumed.with(sourceKeySerde, sourceValueSerde),
                 concrete ? guardedUpdater(token, updateSupplier) : updateSupplier);
@@ -354,14 +357,44 @@ public class KafkaPrefabStreams implements PrefabStreams {
         return store;
     }
     /**
-     * Resolves the value serde of a global store. When the stored type equals the source type the topic-based
-     * serde is used; otherwise the registry cannot know the stored type, so it is serialised as JSON.
+     * Resolves the value serde of a global store. When the stored type equals the source type, Kafka Streams rebuilds
+     * the store straight from the topic, so the topic-based serde is used and a {@code @StreamState} with another
+     * format fails here. Otherwise the registry cannot know the stored type, so it is serialised as JSON.
      */
-    private <K, V extends Keyed<K>> Serde<V> globalValueSerde(TypeReference<?> sourceType, TypeReference<V> storeType) {
+    private <K, V extends Keyed<K>> Serde<V> globalValueSerde(
+            String topic, TypeReference<?> sourceType, TypeReference<V> storeType) {
         if (sourceType.equals(storeType)) {
+            requireTopicFormat(topic, storeType);
             return valueSerde(storeType);
         }
         return new JsonValueSerde<>(jsonMapper, storeType.type());
+    }
+
+    private void requireTopicFormat(String topic, TypeReference<?> storeType) {
+        var declared = StreamStates.declaredFormatOf(storeType.rawType());
+        var topicFormat = serializer.eventRegistry().formatOrDefault(topic);
+        if (declared.isPresent() && !declared.get().equals(topicFormat)) {
+            throw new IllegalArgumentException(("Global store of %s is rebuilt from topic '%s', which is written in %s, "
+                    + "so it cannot use @StreamState(format = %s). Remove the annotation or store a different "
+                    + "type.").formatted(storeType.rawType().getName(), topic, topicFormat.getSimpleName(),
+                    declared.get().getSimpleName()));
+        }
+    }
+
+    /**
+     * The format of a state type that selects one with {@code @StreamState}. State types of generic stores
+     * ({@code Aggregation}, parameterised types) stay JSON, so selecting a format there is an error.
+     */
+    @SuppressWarnings("unchecked")
+    private <KS, VS extends Keyed<KS>> Optional<StateFormat<VS>> stateFormatOf(TypeReference<VS> type) {
+        var format = StreamStates.formatOf(type.rawType());
+        if (format.isPresent() && type.type() instanceof ParameterizedType) {
+            throw new IllegalArgumentException(
+                    "@StreamState is not supported on the generic state type %s; state of generic types is JSON"
+                            .formatted(type));
+        }
+        return format.map(selected -> new StateFormat<>((Class<VS>) type.rawType(), selected, serializer.formats(),
+                serializer.eventRegistry(), kafkaClientProperties));
     }
 
     private static <K, S> ProcessorSupplier<K, S, Void, Void> guardedUpdater(

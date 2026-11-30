@@ -1,0 +1,97 @@
+package be.appify.prefab.test;
+
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.GenericContainer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class SharedTestContainersTest {
+
+    private final String name = "shared-" + UUID.randomUUID();
+    private final AtomicInteger removals = new AtomicInteger();
+
+    @Test
+    @DisplayName("getOrStart_givenRunningContainerWithSameName_returnsSameContainerWithoutCreatingAnother")
+    @SuppressWarnings("rawtypes")
+    void getOrStart_givenRunningContainerWithSameName_returnsSameContainerWithoutCreatingAnother() {
+        var container = runningContainer();
+        var created = new AtomicInteger();
+
+        var first = SharedTestContainers.getOrStart(name, removals::incrementAndGet, () -> {
+            created.incrementAndGet();
+            return container;
+        });
+        var second = SharedTestContainers.getOrStart(name, removals::incrementAndGet, () -> {
+            created.incrementAndGet();
+            return runningContainer();
+        });
+
+        assertThat(second).isSameAs(first).isSameAs(container);
+        assertThat(created).hasValue(1);
+        assertThat(removals).hasValue(1);
+        verify(container).start();
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenRunningContainer_doesNotRemoveStaleContainers")
+    void getOrStart_givenRunningContainer_doesNotRemoveStaleContainers() {
+        SharedTestContainers.getOrStart(name, removals::incrementAndGet, SharedTestContainersTest::runningContainer);
+        var removalsBeforeSecondCall = removals.get();
+
+        SharedTestContainers.getOrStart(name, removals::incrementAndGet, SharedTestContainersTest::runningContainer);
+
+        assertThat(removals).hasValue(removalsBeforeSecondCall);
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenStoppedContainer_startsNewContainer")
+    void getOrStart_givenStoppedContainer_startsNewContainer() {
+        var stopped = runningContainer();
+        SharedTestContainers.getOrStart(name, removals::incrementAndGet, () -> stopped);
+        when(stopped.isRunning()).thenReturn(false);
+        var replacement = runningContainer();
+
+        var result = SharedTestContainers.getOrStart(name, removals::incrementAndGet, () -> replacement);
+
+        assertThat(result).isSameAs(replacement);
+        assertThat(removals).hasValue(2);
+        verify(replacement).start();
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenDifferentNames_createsSeparateContainers")
+    void getOrStart_givenDifferentNames_createsSeparateContainers() {
+        var first = SharedTestContainers.getOrStart(name, removals::incrementAndGet,
+                SharedTestContainersTest::runningContainer);
+        var second = SharedTestContainers.getOrStart(name + "-other", removals::incrementAndGet,
+                SharedTestContainersTest::runningContainer);
+
+        assertThat(second).isNotSameAs(first);
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenSecondCall_neverStopsSharedContainer")
+    void getOrStart_givenSecondCall_neverStopsSharedContainer() {
+        var container = SharedTestContainers.getOrStart(name, removals::incrementAndGet,
+                SharedTestContainersTest::runningContainer);
+
+        SharedTestContainers.getOrStart(name, removals::incrementAndGet, SharedTestContainersTest::runningContainer);
+
+        verify(container, never()).stop();
+    }
+
+    @SuppressWarnings("rawtypes")
+    private static GenericContainer runningContainer() {
+        var container = mock(GenericContainer.class);
+        when(container.isRunning()).thenReturn(true);
+        return container;
+    }
+}

@@ -2,6 +2,7 @@ package be.appify.prefab.test.sns;
 
 import be.appify.prefab.core.sns.SnsConfiguration;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
 import io.awspring.cloud.sns.core.SnsTemplate;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -34,21 +35,16 @@ public class SnsTestAutoConfiguration {
     public SnsTestAutoConfiguration() {
     }
 
-    @Bean
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean(name = "localStackContainer")
     LocalStackContainer localStackContainer(PropertyResolver propertyResolver) {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "localstack", "prefab.test.localstack.container-name");
-        TestContainerNameResolver.removeStaleContainer(containerName, LOCALSTACK_IMAGE);
-        var container = new LocalStackContainer(
+        return SharedTestContainers.getOrStart(containerName, LOCALSTACK_IMAGE, () -> new LocalStackContainer(
                 DockerImageName.parse(LOCALSTACK_IMAGE))
                 .withServices(SNS, SQS)
                 .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName));
-        if (!container.isRunning()) {
-            container.start();
-        }
-        return container;
+                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
     }
 
     @Bean

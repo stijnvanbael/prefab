@@ -1,7 +1,7 @@
 ---
 id: TASK-410
 title: Custom serialization formats in Prefab Streams and the in-memory test bus
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29 12:00'
 updated_date: '2026-11-29 16:00'
@@ -39,3 +39,25 @@ Stores carry no transport metadata, so only formats that decode without it can b
 - [ ] #7 The processor rejects `@StreamState` with a format whose plugin returns `requiresMetadata()`; the docs state that changing a store's format needs a store reset
 - [ ] #8 `TracedValueSerde` no longer relies on values never starting with its marker bytes, or rejects formats that could
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Analysis (2026-11-30), after TASK-408 moved keys and values of every transport behind `SerializationFormat`:
+
+- Source and sink values already go through the format of the topic on Kafka (`DynamicSerializer`/`DynamicDeserializer`),
+  the Pub/Sub and SNS/SQS sinks and sources, and the in-memory bus (it reuses the transport encoders). Missing: tests
+  that prove a format that Prefab does not know on the Streams paths (AC #1, #2, #4).
+- Keys: stores use `JsonKeySerde` (format of the topic, `encodeKey`/`decodeKey`). Source and sink topics use the shared
+  key shape (`StreamKeyEncoding`), the same bytes the event publishers write as Kafka key, in every format. Documented.
+- State is where JSON is still hard-wired: Kafka store value serdes go through the registry (JSON for internal topics),
+  `JsonStreamStateCodec` for the Postgres and MongoDB repositories, `TracedValueSerde` sniffs the first bytes.
+- Plan: `@StreamState(format)` (core) + `StreamStates` lookup; `SerializationFormatPlugin.requiresMetadata()` and a
+  processor check; Avro plugin generates for `@StreamState` types; Kafka `createStore` registers the changelog topic
+  with the state format and uses it for keys and values; global stores that mirror their topic fail on a conflicting
+  `@StreamState`; engine `FormatStreamStateCodec` writes `{type, encoding: format-v1, format, payload (base64)}` for
+  types that declare a format and keeps JSON otherwise (the stored envelope names the format, so reads never depend on
+  the annotation); `TracedValueSerde` wraps any plain payload that starts with its marker so the marker is unambiguous.
+- Docs: feature guide (key wire format, state formats, store reset), extension point guide, cheat sheet, recipe,
+  benchmark task.
+<!-- SECTION:PLAN:END -->

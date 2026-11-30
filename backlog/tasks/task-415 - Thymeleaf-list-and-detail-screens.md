@@ -30,3 +30,9 @@ model chosen in TASK-414.
 - [ ] #4 `@ViewOf` list and detail views render as screens of their own
 - [ ] #5 Empty, not-found and error states are rendered, and the screens work without JavaScript
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from TASK-042: render screens from `ClassManifest.responseFields()`; `@Omit` fields must never appear in a screen, and are also rejected as filter, autocomplete and view fields. See decision-015.
+<!-- SECTION:NOTES:END -->

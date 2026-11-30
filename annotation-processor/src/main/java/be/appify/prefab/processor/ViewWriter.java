@@ -126,6 +126,9 @@ final class ViewWriter {
             return;
         }
 
+        if (exposesOmittedFields(context, aggregate, view, viewElement)) {
+            return;
+        }
         var mapping = mappingOf(context, roundEnvironment, aggregateElement, aggregate, viewElement, view);
         if (mapping.isEmpty()) {
             return;
@@ -138,6 +141,23 @@ final class ViewWriter {
                 viewElement, view, basePath(view), getById, getList,
                 getList == null ? List.of() : GetListUtil.filterPropertiesOf(aggregate));
         writeMother(context, viewElement, view);
+    }
+
+    /**
+     * A view is a response, so it cannot be used to read a field that the aggregate omits from its responses.
+     */
+    private boolean exposesOmittedFields(
+            PrefabContext context,
+            ClassManifest aggregate,
+            ClassManifest view,
+            TypeElement viewElement
+    ) {
+        var omitted = aggregate.omittedFieldNames();
+        var exposed = view.fields().stream().map(VariableManifest::name).filter(omitted::contains).toList();
+        exposed.forEach(name -> context.logError("[@ViewOf] " + view.simpleName() + ": field '" + name
+                + "' is omitted from responses of " + aggregate.simpleName() + " with @Omit.\n"
+                + "Suggested fix: remove '" + name + "' from the view", viewElement));
+        return !exposed.isEmpty();
     }
 
     private TypeElement aggregateType(PrefabContext context, TypeElement viewElement) {

@@ -30,3 +30,9 @@ dependency path that users have today keeps generating exactly the same REST API
 - [ ] #3 An application without `prefab-rest` compiles and gets services but no controllers
 - [ ] #4 modules.md, getting-started, the cheat sheet and recipes describe the new module and the upgrade path
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from TASK-042: keep `OmittedFields` validation and `SortRestrictions` in the shared layer; only the response record writer (`HttpWriter`) moves to `prefab-rest`. See decision-015.
+<!-- SECTION:NOTES:END -->

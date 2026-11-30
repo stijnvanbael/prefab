@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.annotations.Omit;
 import be.appify.prefab.core.annotations.Transient;
 import java.lang.annotation.Annotation;
 import java.util.List;
@@ -290,6 +291,28 @@ public class VariableManifest {
      */
     public boolean isTransient() {
         return hasAnnotation(Transient.class) || hasAnnotation(org.springframework.data.annotation.Transient.class);
+    }
+
+    /**
+     * Determines whether the variable is kept out of everything a frontend sends to a client.
+     *
+     * <p>This is the single question every frontend asks before it exposes a field: the REST response record, and the
+     * equivalent output of any other frontend. Use {@link ClassManifest#responseFields()} to list the fields that may
+     * be exposed.</p>
+     *
+     * @return {@code true} when the variable is annotated with {@link Omit}
+     */
+    public boolean omittedFromResponses() {
+        return hasAnnotation(Omit.class);
+    }
+
+    /**
+     * Determines whether clients may supply the variable although it is omitted from responses.
+     *
+     * @return {@code true} when the variable is annotated with {@code @Omit(writeOnly = true)}
+     */
+    public boolean writeOnly() {
+        return getAnnotation(Omit.class).map(omit -> omit.value().writeOnly()).orElse(false);
     }
 
     /**

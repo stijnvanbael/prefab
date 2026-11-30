@@ -1,6 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.GetById;
@@ -9,6 +10,7 @@ import be.appify.prefab.core.annotations.rest.ViewOf;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.core.view.ViewAssembler;
 import be.appify.prefab.core.view.ViewContext;
+import be.appify.prefab.processor.operation.ViewOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.AnnotationSpec;
@@ -21,6 +23,7 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +58,19 @@ final class ViewWriter {
 
     private final Set<String> writtenViews = new HashSet<>();
     private final ViewCommandWriter commandWriter = new ViewCommandWriter();
+    private final List<ViewOperations> written = new ArrayList<>();
+
+    /**
+     * Returns the operations of the views and command types that were written since the last call.
+     *
+     * @return the operations, for the frontends to expose
+     */
+    List<ViewOperations> drainWritten() {
+        var drained = new ArrayList<>(written);
+        written.clear();
+        drained.addAll(commandWriter.drainWritten());
+        return drained;
+    }
 
     void writeViews(PrefabContext context, RoundEnvironment roundEnvironment) {
         commandWriter.writeCommands(context, roundEnvironment);
@@ -96,6 +112,7 @@ final class ViewWriter {
             if (create != null) {
                 if (commandWriter.writeCreateForm(context, viewElement, aggregateElement, create)) {
                     writeMother(context, viewElement, view);
+                    written.add(ViewOperations.ofView(viewElement, processingEnvironment));
                 }
                 return;
             }
@@ -133,14 +150,23 @@ final class ViewWriter {
         if (mapping.isEmpty()) {
             return;
         }
-        var model = new ViewModel(aggregate, view, mapping.get(), getById, getList,
-                getList == null ? List.of() : GetListUtil.filterPropertiesOf(aggregate));
+        var filters = getList == null ? List.<GetListUtil.FilterManifest>of() : GetListUtil.filterPropertiesOf(aggregate);
+        var model = new ViewModel(aggregate, view, mapping.get(), getById, getList, filters);
         writeService(context, model);
-        writeController(context, model);
-        new TestClientWriter(context).writeViewTestSupport(
-                viewElement, view, basePath(view), getById, getList,
-                getList == null ? List.of() : GetListUtil.filterPropertiesOf(aggregate));
+        // The service always has both queries; REST only exposes the ones that select it (or that nothing selects)
+        var restSelection = context.frontends().selection(Frontend.REST);
+        var viewFrontends = Set.of(viewElement.getAnnotation(ViewOf.class).frontends());
+        var restGetById = getById != null && restSelection.selects(Set.of(getById.frontends()), viewFrontends)
+                ? getById : null;
+        var restGetList = getList != null && restSelection.selects(Set.of(getList.frontends()), viewFrontends)
+                ? getList : null;
+        if (restGetById != null || restGetList != null) {
+            writeController(context, new ViewModel(aggregate, view, mapping.get(), restGetById, restGetList, filters));
+            new TestClientWriter(context).writeViewTestSupport(
+                    viewElement, view, basePath(view), restGetById, restGetList, filters);
+        }
         writeMother(context, viewElement, view);
+        written.add(ViewOperations.ofView(viewElement, processingEnvironment));
     }
 
     /**

@@ -9,6 +9,7 @@ import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.processor.error.ErrorReporter;
 import be.appify.prefab.processor.error.ProcessingGuard;
+import be.appify.prefab.processor.frontend.Frontends;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,6 +52,7 @@ public class PrefabContext {
     private final Set<String> currentCompilationTypeNames;
     private final GenerateAnnotationValidator generateAnnotationValidator;
     private final PrefabConfiguration configuration;
+    private Frontends frontends;
     private final IncrementalBuildState incrementalState;
 
     // Memoized per-round event views; each computed at most once per PrefabContext instance.
@@ -142,6 +144,18 @@ public class PrefabContext {
         this.configuration = new PrefabConfiguration(processingEnvironment.getOptions());
         requestParameterBuilder = new RequestParameterBuilder(plugins);
         requestParameterMapper = new RequestParameterMapper(plugins);
+    }
+
+    /**
+     * Gets the frontends on the processor path, with the default policy each one applies in this compilation.
+     *
+     * @return the frontends
+     */
+    public Frontends frontends() {
+        if (frontends == null) {
+            frontends = Frontends.of(this);
+        }
+        return frontends;
     }
 
     IncrementalBuildState incrementalState() {

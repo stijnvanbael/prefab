@@ -2,7 +2,9 @@ package be.appify.prefab.processor.handwritten;
 
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
-import be.appify.prefab.processor.rest.AggregateEndpoints;
+import be.appify.prefab.processor.frontend.FrontendSelection;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.rest.RestEndpoints;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -27,12 +29,12 @@ record ManagedAggregate(
         String simpleName,
         String packageName,
         Set<String> ownTypeNames,
-        List<AggregateEndpoints.Endpoint> endpoints
+        List<RestEndpoints.Endpoint> endpoints
 ) {
 
-    static ManagedAggregate of(ClassManifest manifest) {
+    static ManagedAggregate of(ClassManifest manifest, FrontendSelection rest) {
         return new ManagedAggregate(manifest.simpleName(), manifest.packageName(),
-                Set.of(manifest.qualifiedName()), AggregateEndpoints.of(manifest));
+                Set.of(manifest.qualifiedName()), RestEndpoints.of(AggregateOperations.of(manifest), rest));
     }
 
     static ManagedAggregate of(PolymorphicAggregateManifest manifest) {

@@ -43,7 +43,7 @@ public class GetListPlugin extends RestOperationPlugin {
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest).ifPresent(getList -> {
-            if (ExposureResolver.isPublic((TypeElement) manifest.element(), getList.exposure())
+            if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends())
                     && defaultSortIsValid(manifest, getList)) {
                 builder.addMethod(controllerWriter.getListMethod(manifest, getList));
             }
@@ -212,8 +212,8 @@ public class GetListPlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetList.class).stream().findFirst()
-                .filter(getList -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), getList.exposure()))
+                .filter(getList -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), getList.exposure(), getList.frontends()))
                 .ifPresent(getList -> builder.addMethod(controllerWriter.getListMethod(manifest, getList)));
     }
 
@@ -227,7 +227,7 @@ public class GetListPlugin extends RestOperationPlugin {
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest)
-                .filter(getList -> ExposureResolver.isPublic((TypeElement) manifest.element(), getList.exposure()))
+                .filter(getList -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends()))
                 .map(getList -> testClientWriter.getListMethod(manifest))
                 .ifPresent(builder::addMethod);
     }
@@ -235,8 +235,8 @@ public class GetListPlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetList.class).stream().findFirst()
-                .filter(getList -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), getList.exposure()))
+                .filter(getList -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), getList.exposure(), getList.frontends()))
                 .map(ignored -> testClientWriter.getListMethodForPolymorphic(manifest))
                 .ifPresent(builder::addMethod);
     }

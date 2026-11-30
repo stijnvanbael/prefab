@@ -21,7 +21,8 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Area | Declarative | Supported hooks | Escape hatch / gap |
 |---|---|---|---|
 | Plugin selection | `-Aprefab.plugin.<id>.enabled`, `@Generate(plugin, enabled, target)` ([feature guide](feature-guides.md)) | Custom `PrefabPlugin` (§8.1) | — |
-| REST contracts and controllers | `@Aggregate(exposure, plural)`, operation `path` / `method` / `exposure`, `@Filter`, `@GetList(sorted)`, `@Doc`, `@ViewOf` ([annotation reference](annotation-reference.md)) | `PrefabPlugin.writeController`, `requestBodyParameter`, `mapRequestParameter`; handwritten adapters (§8.7) | §8.6 override |
+| Frontends (REST, MCP, GraphQL, Thymeleaf) | `frontends` on `@Aggregate`, operation annotations and `@ViewOf`; `-Aprefab.frontend.<id>.default=all\|explicit` ([annotation reference](annotation-reference.md#frontend-selection)) | `FrontendPlugin` and the operation model (§8.11) | Provisional until TASK-367 |
+| REST contracts and controllers | `@Aggregate(exposure, plural, frontends)`, operation `path` / `method` / `exposure` / `frontends`, `@Filter`, `@GetList(sorted)`, `@Doc`, `@ViewOf` ([annotation reference](annotation-reference.md)) | `PrefabPlugin.writeController`, `requestBodyParameter`, `mapRequestParameter`; handwritten adapters (§8.7) | §8.6 override |
 | Application services | `Exposure.INTERNAL` operations, `@Computed` | `PrefabPlugin.writeService`, `getServiceDependencies`; domain events and `@EventHandler`s for side effects | §8.6 override; no per-operation metrics yet (TASK-366) |
 | Repositories and queries | `@Filter`, `@Indexed`, `@Autocomplete` | `@RepositoryMixin` (§8.2), `PrefabPlugin.writeRepository`, replaceable `RangeQueryExecutor` / `FullTextQueryExecutor` beans | Row-level read scoping is planned (TASK-322) |
 | Persistence and migrations | `@DbColumn`, `@DbRename`, `@DbDefaultValue`, `@DbDocument`, `@DbMigration(enabled)`, `@CustomType` | `PrefabPlugin.dataTypeOf`; manual `V{n}__*.sql` migrations ([database migrations](database-migrations.md)) | Applied generated migrations are immutable |
@@ -155,6 +156,7 @@ The following plugins are included in `prefab-annotation-processor`:
 | `TenantPlugin`                   | `@TenantId` → tenant filtering code                       |
 | `AuditPlugin`                    | Audit field population code                               |
 | `MotherPlugin`                   | Test object mother generation                             |
+| `RestFrontendPlugin`             | The `rest` frontend: id, default policy, "REST endpoints" agent context section |
 
 ---
 
@@ -463,3 +465,55 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
 * Settings that only one format needs go on that format's own annotation, never on `@Event`.
 * Avro currently lives in `prefab-core` (package `be.appify.prefab.avro.format`); it moves to `prefab-avro` in the next
   major release without source changes (TASK-423).
+
+---
+
+## 8.11 Frontends and the Operation Model
+
+*Provisional plugin API (decision-009, decision-016); checked by TASK-367 like the rest of it.*
+
+A frontend is a module that generates adapters (HTTP controllers, MCP tools, GraphQL fields, screens) on top of the
+generated application layer. The generated `<Aggregate>Service` and `<View>Service` are the contract: a frontend never
+generates or changes service methods, request records or query objects, and never calls another frontend's generated
+code.
+
+### The operation model
+
+The processor derives the operations of each aggregate and view once and hands every frontend the same immutable,
+sealed model (`be.appify.prefab.processor.operation`): `AggregateOperations.of(ClassManifest)`,
+`AggregateOperations.of(PolymorphicAggregateManifest)`, `ViewOperations.ofView(...)` and `ViewOperations.ofCommands(...)`.
+Each `Operation` states:
+
+| Element | Content |
+|---|---|
+| Kind | `Create`, `AsyncCreate`, `Update`, `AsyncUpdate`, `Delete`, `GetById`, `GetList`, `Download`, `Streaming` (pull or push), `Autocomplete`, `ViewQuery`, `ViewCommand` |
+| Service binding | `service()`: the service method and its parameters by role (`ID`, `PARENT_ID`, `KEY`, `REQUEST`, `QUERY`, `PAGE`, `FILTER`, `PRINCIPAL`) |
+| Input | `input()`: the generated request record or query type with field types, validation constraints, `@Doc` and `@Example` |
+| Result | `result()`: id, aggregate, view, page, binary, stream, autocomplete, accepted or none; `optional()` means empty is "not found"; result fields come from `responseFields()` (so `@Omit` fields never reach a frontend) plus `@Computed` values |
+| Access | `access()`: the rule from `@Security` |
+| Exposure | `exposure()` (resolved `PUBLIC` / `INTERNAL`) and `frontends()` declared on the operation; `AggregateOperations.frontends()` for the aggregate |
+| Context | parent, tenant field, polymorphic subtypes, list filters and default sort |
+
+The model carries no HTTP method or path. REST-only attributes (`method`, `path`) stay on the operation annotations
+and are read, through `Operation.source()`, only by the REST frontend (`RestEndpoints`). A frontend puts its own
+protocol options on annotations in its own module, never in `prefab-core`.
+
+### The `FrontendPlugin` hook
+
+Implement `be.appify.prefab.processor.frontend.FrontendPlugin` (a `PrefabPlugin`) and register it like any plugin:
+
+| Method | Purpose |
+|---|---|
+| `id()` | The id applications use in `frontends = ...` and `-Aprefab.frontend.<id>.default` |
+| `defaultPolicy()` | `ALL_PUBLIC` (default) or `EXPLICIT`; applications can override it with the compiler option |
+| `writeFrontend(AggregateOperations, List<Operation>)` | Generate the adapter of one aggregate; called only with the operations this frontend exposes, and only when there is at least one |
+| `writeFrontend(ViewOperations, List<Operation>)` | Same for a view or `ViewCommands` type |
+| `writeTestSupport(AggregateOperations, List<Operation>)` | Generate test support (a test client) right after `writeFrontend` |
+| `agentContextSection(List<ExposedOperations>)` | The frontend's section of the agent context ("REST endpoints", "MCP tools", ...) |
+
+`Frontends.of(context)` (or `PrefabContext.frontends()`) answers which operations a frontend exposes (selection rules
+in the [annotation reference](annotation-reference.md#frontend-selection)). Every frontend must enforce `Access` from the
+model and map the service's error vocabulary to its protocol.
+
+The built-in REST operation plugins (`CreatePlugin`, ...) honour the same selection when they generate controllers
+and test clients; `RestFrontendPlugin` declares the id and contributes the REST agent context section.

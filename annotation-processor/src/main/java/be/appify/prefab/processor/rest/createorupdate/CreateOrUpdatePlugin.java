@@ -49,13 +49,15 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).stream()
-                .filter(pair -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                        pair.createConstructor().getAnnotation(Create.class).exposure()))
+                .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
+                        pair.createConstructor().getAnnotation(Create.class).exposure(),
+                        pair.createConstructor().getAnnotation(Create.class).frontends()))
                 .filter(pair -> manifest.methodsWith(Update.class).stream()
                         .filter(method -> method.getSimpleName().contentEquals(pair.updateManifest().operationName()))
                         .findFirst()
-                        .map(method -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                                method.getAnnotation(Update.class).exposure()))
+                        .map(method -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
+                                method.getAnnotation(Update.class).exposure(),
+                                method.getAnnotation(Update.class).frontends()))
                         .orElse(false))
                 .forEach(pair -> builder.addMethod(controllerWriter.createOrUpdateMethod(manifest, pair, context)));
     }
@@ -70,13 +72,15 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).stream()
-                .filter(pair -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                        pair.createConstructor().getAnnotation(Create.class).exposure()))
+                .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
+                        pair.createConstructor().getAnnotation(Create.class).exposure(),
+                        pair.createConstructor().getAnnotation(Create.class).frontends()))
                 .filter(pair -> manifest.methodsWith(Update.class).stream()
                         .filter(method -> method.getSimpleName().contentEquals(pair.updateManifest().operationName()))
                         .findFirst()
-                        .map(method -> ExposureResolver.isPublic((TypeElement) manifest.element(),
-                                method.getAnnotation(Update.class).exposure()))
+                        .map(method -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
+                                method.getAnnotation(Update.class).exposure(),
+                                method.getAnnotation(Update.class).frontends()))
                         .orElse(false))
                 .forEach(pair -> testClientWriter.createOrUpdateMethods(manifest, pair, context)
                         .forEach(builder::addMethod));

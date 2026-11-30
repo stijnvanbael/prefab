@@ -7,6 +7,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.RequestParameterBuilder;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -89,6 +90,20 @@ public class ControllerUtil {
     public static String pathOf(PolymorphicAggregateManifest manifest) {
         var parentPath = manifest.parent().map(ControllerUtil::parentPathSegment).orElse("");
         return parentPath + toKebabCase(manifest.plural());
+    }
+
+    /**
+     * Generates the path for the operations of an aggregate, considering its parent if present.
+     *
+     * @param aggregate
+     *         the operations of the aggregate
+     * @return the generated path as a String, without leading slash
+     */
+    public static String pathOf(AggregateOperations aggregate) {
+        var parentPath = aggregate.parent()
+                .map(parent -> "%s/{%s}/".formatted(toKebabCase(parent.plural()), parent.pathVariable()))
+                .orElse("");
+        return parentPath + toKebabCase(aggregate.plural());
     }
 
     private static String parentPathSegment(VariableManifest parent) {

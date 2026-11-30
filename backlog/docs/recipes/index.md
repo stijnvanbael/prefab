@@ -18,6 +18,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Handle an event by updating one aggregate by reference | [Event handling: update by reference](event-handling-update-by-reference.md) |
 | Handle an event across matching aggregates | [Event handling: multicast](event-handling-multicast.md) |
 | Add repository queries | [Repository mixins](repository-mixins.md) |
+| Choose which frontends expose an operation | [Choose frontends](choose-frontends.md) |
 | Secure generated endpoints | [Endpoint security](endpoint-security.md) |
 | Run the app locally without infrastructure | [Run an application locally](run-app-locally.md) |
 | Scope data to a tenant | [Multi-tenancy](multi-tenancy.md) |

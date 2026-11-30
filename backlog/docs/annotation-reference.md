@@ -35,6 +35,7 @@ Marks a class as an aggregate root — the primary domain entity managed by Pref
 | `exposure` | `Exposure` | `Exposure.PUBLIC` | Default HTTP exposure for aggregate operations; operation annotations may override it. |
 | `plural` | `String` | `""` | Custom plural for generated paths and names. |
 | `conformanceTest` | `boolean` | `true` | Generate an endpoint security conformance test; set to `false` to opt out for this aggregate. |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this aggregate's operations, such as `Frontend.REST` or `Frontend.MCP`. An operation's own `frontends` replaces this selection. See [Frontend selection](#frontend-selection). |
 
 `Exposure.INTERNAL` keeps generated service, repository and request/response artefacts while suppressing aggregate
 controller endpoints and their OpenAPI/test-client methods. A view may still expose a separately secured endpoint
@@ -279,6 +280,7 @@ Exposes a constructor (synchronous) or static factory method (`@AsyncCommit`) as
 | `method`   | `String`    | `"POST"`                            | HTTP method. Use constants from `HttpMethod`.      |
 | `path`     | `String`    | `""`                                | Path suffix appended to the aggregate's base path. |
 | `security` | `@Security` | `@Security` (enabled, no authority) | Security settings.                                 |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 **Generated endpoint:** `POST /orders` → creates the aggregate, returns `201 Created` with location header.
 
@@ -313,6 +315,7 @@ Exposes an instance method as an HTTP update endpoint.
 | `method`   | `String`    | `"PUT"`     | HTTP method.                                                                    |
 | `path`     | `String`    | `""`        | Path suffix appended after `/{id}`. E.g. `"/lines"` → `PUT /orders/{id}/lines`. |
 | `security` | `@Security` | `@Security` | Security settings.                                                              |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 Return a new aggregate instance without mutating the original. Parameters become the request body fields.
 The generated service persists the returned instance for synchronous updates.
@@ -399,6 +402,7 @@ Exposes a delete endpoint. On a type, performs a plain delete. On a method, the 
 | `method`   | `String`    | `"DELETE"`  | HTTP method.                |
 | `path`     | `String`    | `"/{id}"`   | Full path for the endpoint. |
 | `security` | `@Security` | `@Security` | Security settings.          |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 ```java
 
@@ -422,6 +426,7 @@ Exposes a get-by-ID endpoint.
 | `method`   | `String`    | `"GET"`     | HTTP method.       |
 | `path`     | `String`    | `"/{id}"`   | Full path.         |
 | `security` | `@Security` | `@Security` | Security settings. |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 ```java
 
@@ -448,6 +453,7 @@ Exposes a paginated list endpoint. Combine with `@Filter` on fields to enable fi
 | `path`        | `String`      | `""`        | Path suffix (defaults to base path of aggregate).                                                    |
 | `security`    | `@Security`   | `@Security` | Security settings.                                                                                   |
 | `sorted` | `SortOrder[]` | `{}`        | Sort applied when the request has no `sort` parameter. An explicit `sort` parameter replaces it entirely. Unknown properties are a compile error. |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 ```java
 
@@ -474,6 +480,11 @@ Binds a frontend view record to the aggregate service that supplies source rows.
 to the view; the aggregate must provide the corresponding operation. Prefab generates a view service, controller,
 test client and mother. List views reuse aggregate filters, tenant scoping, paging and total counts.
 
+| Attribute   | Type       | Default | Description                                                                                                  |
+|-------------|------------|---------|--------------------------------------------------------------------------------------------------------------|
+| `value`     | `Class<?>` | -       | The aggregate that supplies the view's source rows.                                                          |
+| `frontends` | `String[]` | `{}`    | Ids of the frontends that expose the view's operations; `@GetById`/`@GetList`/`@Create` on the view may replace it per operation. See [Frontend selection](#frontend-selection). |
+
 ```java
 @ViewOf(Product.class)
 @GetList(security = @Security(role = "USER"))
@@ -491,16 +502,59 @@ return one result per source row. For computed or enriched views, see
 
 ### `Exposure`
 
-`be.appify.prefab.core.annotations.Exposure` controls whether aggregate operations are exposed remotely:
+`be.appify.prefab.core.annotations.Exposure` controls whether aggregate operations are reachable through a frontend
+(REST today; MCP, GraphQL and Thymeleaf as they arrive) at all:
 
 | Value | Meaning |
 |-------|---------|
-| `PUBLIC` | Generate the operation's HTTP endpoint (the default aggregate behavior). |
-| `INTERNAL` | Generate in-process service operations and records, but no aggregate HTTP endpoint or HTTP test method. |
+| `PUBLIC` | Frontends may expose the operation (the default aggregate behavior). |
+| `INTERNAL` | Generate in-process service operations and records, but no frontend adapter (no HTTP endpoint, MCP tool, GraphQL field or screen) and no test-client method. Always wins over a `frontends` selection. |
 | `INHERIT` | On an operation annotation, use the aggregate's exposure setting. |
 
-`Exposure` is the only visibility gate; there is no per-transport selection attribute yet. Views
+`Exposure` decides *whether* an operation is reachable; the `frontends` attribute decides *where*. Views
 and `ViewCommands` define separate HTTP surfaces and must set their own endpoint security.
+
+### Frontend selection
+
+`be.appify.prefab.core.annotations.Frontend` holds the ids of the frontends: `Frontend.REST` (`"rest"`),
+`Frontend.MCP` (`"mcp"`), `Frontend.GRAPHQL` (`"graphql"`) and `Frontend.THYMELEAF` (`"thymeleaf"`). A third-party
+frontend declares its own id, which applications pass as a plain string. The `frontends` attribute (`String[]`,
+default `{}`) of `@Aggregate`, `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Download`, `@Streaming`,
+`@Autocomplete` and `@ViewOf` selects the frontends that expose an aggregate or one operation.
+
+A frontend exposes an operation when:
+
+1. the operation resolves to `Exposure.PUBLIC` (`INTERNAL` always wins);
+2. the frontends declared on the operation, or else on the aggregate, contain the frontend's id; or
+3. nothing is declared and the frontend's default policy is `ALL_PUBLIC`.
+
+| Frontend | Default policy | Why |
+|----------|----------------|-----|
+| REST, GraphQL, Thymeleaf | `ALL_PUBLIC`: every public operation | The surface mirrors the domain model. |
+| MCP | `EXPLICIT`: only what selects `Frontend.MCP` | Every tool is offered to an agent that acts on its own; long tool lists lower the quality of tool selection. |
+
+Override a frontend's default policy with the compiler option `-Aprefab.frontend.<id>.default=all|explicit`, for
+example `-Aprefab.frontend.rest.default=explicit` to expose over REST only the operations that select
+`Frontend.REST`. An application with only the REST frontend (every application today) is unchanged: with no
+`frontends` attribute REST exposes every public operation. Adding a frontend module mirrors the REST API for
+`ALL_PUBLIC` frontends and exposes nothing for `EXPLICIT` ones until operations select them.
+
+```java
+@Aggregate(frontends = Frontend.REST)                              // the aggregate is a REST API ...
+public record Todo(@Id String id, String title) {
+
+    @Create(frontends = {Frontend.REST, Frontend.MCP})              // ... whose create is also an MCP tool
+    public Todo(String title) { ... }
+
+    @Update(frontends = Frontend.MCP)                               // replaces the aggregate's selection: MCP only
+    public Todo rename(String title) { ... }
+}
+```
+
+An id that no frontend on the annotation processor path declares is a compile error that names the module to add
+(for example `prefab-mcp` for `"mcp"`), so a typo or a missing dependency never silently hides an operation. An
+invalid value of a `prefab.frontend.<id>.default` option is a compile error too. `@Generate(plugin = ..., enabled =
+false)` keeps working as the coarse per-aggregate switch.
 
 **Programmatic queries:** for every `@GetList` aggregate Prefab also generates an `<Aggregate>Query` class (in the
 `application` package) and a `getList(<Aggregate>Query)` overload on the service. The builder has `page` (zero-based,
@@ -667,6 +721,7 @@ suitable for powering autocomplete widgets.
 | `matchStrategy` | `MatchStrategy` | `MatchStrategy.IGNORE_CASE` | How the term is compared to field values (see below).     |
 | `limit`         | `int`           | `20`                        | Default page size when the endpoint is called without an explicit `limit` query parameter. |
 | `security`      | `@Security`     | `@Security`                 | Security settings for this endpoint.                      |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 #### `ScanMode`
 
@@ -735,6 +790,7 @@ Exposes a download endpoint for a `Binary` field.
 | Attribute  | Type        | Default     | Description        |
 |------------|-------------|-------------|--------------------|
 | `security` | `@Security` | `@Security` | Security settings. |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 ```java
 
@@ -774,6 +830,7 @@ are supported:
 | `heartbeatSeconds` | `int`       | `15`        | Interval between keepalive `event: ping` frames. `0` disables heartbeat.                                                                                       |
 | `terminal`         | `String`    | `""`        | Push model only: name of a `boolean` field on the event record. When `true`, the SSE stream is closed after the final frame. Empty string disables auto-close. |
 | `security`         | `@Security` | `@Security` | Security settings for the generated SSE connect endpoint.                                                                                                      |
+| `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 See [Feature Guides — SSE Streaming](feature-guides.md#711-sse-streaming) for full examples.
 
@@ -1786,7 +1843,7 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 
 | Annotation            | Target                    | Retention | Purpose                                                                                                                                                                                                                                                               |
 |-----------------------|---------------------------|-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `@Aggregate`          | Type                      | RUNTIME   | Marks an aggregate root; configures default HTTP exposure                                                                                                                                                                                                             |
+| `@Aggregate`          | Type                      | RUNTIME   | Marks an aggregate root; configures default exposure and frontends                                                                                                                                                                                                            |
 | `@AsyncCommit`        | Type, Constructor, Method | SOURCE    | Async-commit (listen-to-self) pattern. At **type level**: all `@Create` and `@Update` methods become async (202, no `repository.save()`). At **method level**: only that method is async. `@Create` methods must be `void` and call `PublishesEvents.publishEvent()`. |
 | `@CustomType`         | Type                      | RUNTIME   | Opt out of automatic field mapping                                                                                                                                                                                                                                    |
 | `@Generate`           | Type                      | SOURCE    | Per-aggregate plugin override (`enabled` and output `target`)                                                                                                                                                                                                         |

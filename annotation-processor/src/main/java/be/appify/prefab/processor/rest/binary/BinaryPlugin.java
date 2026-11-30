@@ -94,12 +94,7 @@ public class BinaryPlugin implements PrefabPlugin {
 
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
-        if (!hasPublicAggregateExposure(manifest)) {
-            return;
-        }
-        var downloads = manifest.fields().stream()
-                .filter(f -> f.type().is(Binary.class) && f.hasAnnotation(Download.class))
-                .toList();
+        var downloads = exposedDownloads(manifest);
         if (!downloads.isEmpty() && !hasGetById(manifest)) {
             // The generated download endpoint looks the aggregate up through service.getById
             downloads.forEach(field -> context.logError(
@@ -113,21 +108,22 @@ public class BinaryPlugin implements PrefabPlugin {
 
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
-        if (!hasPublicAggregateExposure(manifest)) {
-            return;
-        }
-        manifest.fields().stream()
-                .filter(f -> f.type().is(Binary.class) && f.hasAnnotation(Download.class))
-                .forEach(field ->
-                        builder.addMethod(binaryTestClientWriter.downloadMethod(manifest, field)));
+        exposedDownloads(manifest).forEach(field ->
+                builder.addMethod(binaryTestClientWriter.downloadMethod(manifest, field)));
+    }
+
+    private List<VariableManifest> exposedDownloads(ClassManifest manifest) {
+        return manifest.fields().stream()
+                .filter(f -> f.type().is(Binary.class))
+                .filter(f -> f.getAnnotation(Download.class)
+                        .map(download -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
+                                Exposure.INHERIT, download.value().frontends()))
+                        .orElse(false))
+                .toList();
     }
 
     private static boolean hasGetById(ClassManifest manifest) {
         return !manifest.annotationsOfType(GetById.class).isEmpty();
-    }
-
-    private static boolean hasPublicAggregateExposure(ClassManifest manifest) {
-        return ExposureResolver.isPublic((TypeElement) manifest.element(), Exposure.INHERIT);
     }
 
 }

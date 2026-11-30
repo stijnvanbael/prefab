@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
 import be.appify.prefab.core.annotations.Exposure;
+import be.appify.prefab.core.annotations.rest.Autocomplete;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import be.appify.prefab.processor.rest.ExposureResolver;
@@ -20,9 +21,8 @@ public class AutocompletePlugin extends RestOperationPlugin {
 
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
-        if (hasPublicAggregateExposure(manifest)) {
-            controllerWriter.autocompleteMethods(manifest).forEach(builder::addMethod);
-        }
+        controllerWriter.autocompleteMethods(manifest, annotation -> isExposed(manifest, annotation))
+                .forEach(builder::addMethod);
     }
 
     @Override
@@ -39,12 +39,12 @@ public class AutocompletePlugin extends RestOperationPlugin {
 
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
-        if (hasPublicAggregateExposure(manifest)) {
-            testClientWriter.autocompleteMethods(manifest).forEach(builder::addMethod);
-        }
+        testClientWriter.autocompleteMethods(manifest, annotation -> isExposed(manifest, annotation))
+                .forEach(builder::addMethod);
     }
 
-    private static boolean hasPublicAggregateExposure(ClassManifest manifest) {
-        return ExposureResolver.isPublic((TypeElement) manifest.element(), Exposure.INHERIT);
+    private boolean isExposed(ClassManifest manifest, Autocomplete annotation) {
+        return ExposureResolver.isExposed(
+                context(), (TypeElement) manifest.element(), Exposure.INHERIT, annotation.frontends());
     }
 }

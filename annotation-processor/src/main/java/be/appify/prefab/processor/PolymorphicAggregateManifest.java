@@ -95,6 +95,15 @@ public class PolymorphicAggregateManifest {
         return type;
     }
 
+    /**
+     * The processing environment this manifest was created with, for deriving manifests of the class's members.
+     *
+     * @return the processing environment
+     */
+    public ProcessingEnvironment processingEnvironment() {
+        return processingEnvironment;
+    }
+
     public List<ClassManifest> subtypes() {
         return subtypes;
     }

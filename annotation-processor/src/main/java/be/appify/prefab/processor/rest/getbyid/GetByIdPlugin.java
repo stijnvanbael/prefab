@@ -25,7 +25,7 @@ public class GetByIdPlugin extends RestOperationPlugin {
     @Override
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest)
-                .filter(getById -> ExposureResolver.isPublic((TypeElement) manifest.element(), getById.exposure()))
+                .filter(getById -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getById.exposure(), getById.frontends()))
                 .ifPresent(getById -> builder.addMethod(controllerWriter.getByIdMethod(manifest, getById)));
     }
 
@@ -46,24 +46,24 @@ public class GetByIdPlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetById.class).stream().findFirst()
-                .filter(getById -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), getById.exposure()))
+                .filter(getById -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), getById.exposure(), getById.frontends()))
                 .ifPresent(getById -> builder.addMethod(controllerWriter.getByIdMethod(manifest, getById)));
     }
 
     @Override
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest)
-                .filter(getById -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.element(), getById.exposure()))
+                .filter(getById -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.element(), getById.exposure(), getById.frontends()))
                 .ifPresent(ignored -> builder.addMethod(testClientWriter.getByIdMethod(manifest)));
     }
 
     @Override
     public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetById.class).stream().findFirst()
-                .filter(getById -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), getById.exposure()))
+                .filter(getById -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), getById.exposure(), getById.frontends()))
                 .ifPresent(ignored -> builder.addMethod(testClientWriter.getByIdMethodForPolymorphic(manifest)));
     }
 

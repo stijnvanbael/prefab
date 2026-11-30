@@ -591,8 +591,13 @@ The location is stable and lives outside `target/classes`, so the file is never 
 
 - **Active capabilities**: derived from the compile classpath (Postgres, MongoDB, Kafka, Pub/Sub, SNS/SQS,
   Spring Security, OpenAPI, AsyncAPI, Kafka Streams). Capabilities that are not on the classpath are omitted.
-- **Aggregates**: per aggregate the HTTP endpoints (method and path), the events it handles with their topics,
-  the table or collection it is stored in, and the generated test helpers (`{Name}Client`, Mothers, assertions).
+- **Aggregates**: per aggregate its operations once (name, access rule, and the frontends that expose each; an
+  operation no frontend exposes reads `service only`), the events it handles with their topics, the table or
+  collection it is stored in, and the generated test helpers (`{Name}Client`, Mothers, assertions).
+- **One section per frontend** that exposes something, written by that frontend (`FrontendPlugin.agentContextSection`):
+  "REST endpoints" lists method and path per operation, including downloads, streams and autocompletes; other
+  frontends contribute "MCP tools", "GraphQL fields" or "Screens". Operations that only select another frontend, or
+  are `Exposure.INTERNAL`, do not appear in the REST section.
 - **Generated conformance tests**: when `prefab-test` is on the test classpath, the endpoint security and event
   serialization tests generated for the model, with the per-type opt-out.
 - **Events**: every `@Event` type of the compilation with its topics and, for Avro, the serialization.

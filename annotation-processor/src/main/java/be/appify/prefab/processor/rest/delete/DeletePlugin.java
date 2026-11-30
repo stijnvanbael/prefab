@@ -29,8 +29,8 @@ public class DeletePlugin extends RestOperationPlugin {
     public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         var typeDelete = typeDelete(manifest);
-        typeDelete.filter(delete -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.element(), delete.exposure()))
+        typeDelete.filter(delete -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.element(), delete.exposure(), delete.frontends()))
                 .ifPresent(delete -> builder.addMethod(controllerWriter.deleteMethod(manifest, delete)));
         var deleteMethod = deleteMethod(manifest, context);
         if (typeDelete.isPresent() && deleteMethod.isPresent()) {
@@ -40,7 +40,7 @@ public class DeletePlugin extends RestOperationPlugin {
         } else {
             deleteMethod.ifPresent(method -> {
                 var delete = Objects.requireNonNull(method.getAnnotation(Delete.class));
-                if (ExposureResolver.isPublic((TypeElement) manifest.element(), delete.exposure())) {
+                if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), delete.exposure(), delete.frontends())) {
                     builder.addMethod(controllerWriter.deleteMethod(manifest, delete));
                 }
             });
@@ -62,20 +62,20 @@ public class DeletePlugin extends RestOperationPlugin {
     public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         typeDelete(manifest)
-                .filter(delete -> ExposureResolver.isPublic((TypeElement) manifest.element(), delete.exposure()))
+                .filter(delete -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), delete.exposure(), delete.frontends()))
                 .ifPresentOrElse(ignored ->
                         testClientWriter.deleteMethods(manifest).forEach(builder::addMethod),
                 () -> deleteMethod(manifest, context)
-                        .filter(method -> ExposureResolver.isPublic(
-                                (TypeElement) manifest.element(), method.getAnnotation(Delete.class).exposure()))
+                        .filter(method -> ExposureResolver.isExposed(
+                                context(), (TypeElement) manifest.element(), method.getAnnotation(Delete.class).exposure(), method.getAnnotation(Delete.class).frontends()))
                         .ifPresent(method -> testClientWriter.deleteMethods(manifest).forEach(builder::addMethod)));
     }
 
     @Override
     public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(Delete.class).stream().findFirst()
-                .filter(delete -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), delete.exposure()))
+                .filter(delete -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), delete.exposure(), delete.frontends()))
                 .ifPresent(delete -> builder.addMethod(controllerWriter.deleteMethodForPolymorphic(manifest, delete)));
     }
 
@@ -89,8 +89,8 @@ public class DeletePlugin extends RestOperationPlugin {
     @Override
     public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(Delete.class).stream().findFirst()
-                .filter(delete -> ExposureResolver.isPublic(
-                        (TypeElement) manifest.type().asElement(), delete.exposure()))
+                .filter(delete -> ExposureResolver.isExposed(
+                        context(), (TypeElement) manifest.type().asElement(), delete.exposure(), delete.frontends()))
                 .ifPresent(ignored -> testClientWriter.deleteMethodsForPolymorphic(manifest).forEach(builder::addMethod));
     }
 

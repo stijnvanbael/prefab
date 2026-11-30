@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" th:href="${themeCss}">
+</head>
+<body>
+<header th:replace="~{prefab/fragments/header :: header}"></header>
+<span th:replace="~{prefab/fragments/theme-marker :: marker}"></span>
+<main>
+    <h1 th:replace="~{prefab/fragments/title :: title}">Create</h1>
+    <p th:if="${parent != null}" th:text="${parent}">Parent</p>
+    <form method="post">
+        <div th:each="field : ${fields}">
+            <div th:replace="~{prefab/fragments/form-field :: field}"></div>
+        </div>
+        <button type="submit">Save</button>
+    </form>
+</main>
+</body>
+</html>

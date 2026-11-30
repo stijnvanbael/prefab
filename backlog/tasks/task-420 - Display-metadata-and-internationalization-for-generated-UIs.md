@@ -32,3 +32,9 @@ tool descriptions and GraphQL documentation. Relates to TASK-042 (hiding fields 
 - [ ] #4 Screens render in the request locale; dates and numbers are formatted per locale
 - [ ] #5 Missing translations are detectable in a test
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+This task owns the metadata work identified by [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md). Keep metadata presentation-only and usable by future frontends; it must not alter REST response shape. Prefer message-bundle conventions and readable humanized defaults; use existing `@Doc` descriptions as help text and add an annotation only when a convention cannot express the requirement. Keep screen-only visibility distinct from `@Omit`. Default field order is record component order. Resolve a reference display field from explicit metadata first, then an unambiguous `name`, `title` or `label` convention; report absent/ambiguous choices rather than silently rendering IDs. Finalize bundle keys and fallback precedence here before implementing the public contract.
+<!-- SECTION:NOTES:END -->

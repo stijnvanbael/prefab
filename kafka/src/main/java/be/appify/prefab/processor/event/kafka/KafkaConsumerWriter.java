@@ -30,6 +30,7 @@ import javax.lang.model.type.DeclaredType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -136,10 +137,19 @@ class KafkaConsumerWriter {
                         .addStatement("return")
                         .endControlFlow();
             }
+            var topicParameter = ParameterSpec.builder(String.class, "topic")
+                    .addAnnotation(AnnotationSpec.builder(Header.class)
+                            .addMember("value", "$T.RECEIVED_TOPIC", KafkaHeaders.class)
+                            .build())
+                    .build();
             if (asyncCommit) {
                 method.addAnnotation(Transactional.class);
             }
-            support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method);
+            if (context.configuration().observationsEnabled()) {
+                support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method, topicParameter);
+            } else {
+                support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method);
+            }
         }
     }
 

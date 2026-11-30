@@ -2,15 +2,16 @@ package be.appify.prefab.processor.rest.autocomplete;
 
 import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.processor.ClassManifest;
-import be.appify.prefab.processor.PrefabPlugin;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.rest.RestOperationPlugin;
 import com.palantir.javapoet.TypeSpec;
 import javax.lang.model.element.TypeElement;
 
 /**
  * Prefab plugin that contributes repository autocomplete methods for fields annotated with @Autocomplete.
  */
-public class AutocompletePlugin implements PrefabPlugin {
+public class AutocompletePlugin extends RestOperationPlugin {
 
     private final AutocompleteControllerWriter controllerWriter = new AutocompleteControllerWriter();
     private final AutocompleteServiceWriter serviceWriter = new AutocompleteServiceWriter();
@@ -26,7 +27,9 @@ public class AutocompletePlugin implements PrefabPlugin {
 
     @Override
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
-        serviceWriter.autocompleteMethods(manifest).forEach(builder::addMethod);
+        serviceWriter.autocompleteMethods(manifest).stream()
+                .map(method -> ObservationCodeWriter.serviceMethod(context(), method, manifest.simpleName()))
+                .forEach(builder::addMethod);
     }
 
     @Override

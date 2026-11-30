@@ -27,6 +27,33 @@ dead-letter: an event that can never succeed is redelivered for as long as the c
 
 ---
 
+## Annotation Processor Options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `prefab.observations.enabled` | `false` | Generates Micrometer observations around aggregate service operations and event-consumer invocations |
+
+This is a Java annotation-processor option, not an application property. Enable it in the application's compiler
+configuration:
+
+```xml
+<plugin>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <compilerArgs>
+            <arg>-Aprefab.observations.enabled=true</arg>
+        </compilerArgs>
+    </configuration>
+</plugin>
+```
+
+With the option enabled, generated code uses Spring Boot's `ObservationRegistry`. Spring's regular
+`ObservationHandler` and `ObservationFilter` beans are applied without a Prefab-specific SPI. Observation names and
+tags are listed in the [extension-point guide](extension-points.md#89-generated-operation-observations). With the
+option off, generated sources do not reference Micrometer's observation API.
+
+---
+
 ## Kafka Configuration
 
 Prefab uses standard Spring Kafka properties (`spring.kafka.*`). The `KafkaConfiguration` class provides

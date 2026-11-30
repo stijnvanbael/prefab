@@ -33,3 +33,9 @@ detail, and keep the generated behaviour for everything they did not override.
 - [ ] #4 An application can copy (eject) the default template of one screen as a starting point with a documented command
 - [ ] #5 The extension point guide and a recipe cover each customization level
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Follow [decision-017](../decisions/decision-017%20-%20Thymeleaf-generated-frontend.md): resolve each logical name with application > configured theme > Prefab default precedence. Use application templates under `templates/prefab/**`, theme templates under `META-INF/prefab/themes/<id>/templates/prefab/**`, and built-ins under `META-INF/prefab/thymeleaf/templates/prefab/**`. Use stable fully qualified aggregate/view identity plus screen kind for page names, named fragment IDs, and field/type widget IDs. Within each layer, field-specific widgets are considered before Java-type widgets. Shared templates iterate current operation fields so added fields receive default widgets without template edits. Generate a screen manifest and validate application/theme override references to catch stale paths. The prototype proves a page, fragment and field widget replacement; it does not yet validate stale names or provide the ejection command.
+<!-- SECTION:NOTES:END -->

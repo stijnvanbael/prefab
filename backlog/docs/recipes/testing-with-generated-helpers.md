@@ -4,6 +4,8 @@
 
 Add `prefab-test` in test scope and annotate an integration test with `@IntegrationTest`. Prefab generates an `{Aggregate}Client` for HTTP operations; inject it to exercise the generated endpoints without hand-written request code. Tests use in-memory persistence and messaging by default; Prefab Streams topologies run in memory too.
 
+For deterministic wall-clock punctuation tests, use `TopologyTestHarness` and advance the session with `advanceWallClock(Duration)`; this does not advance event time. The in-memory application backend also runs scheduled callbacks, publishing their output via the outbox.
+
 Prefab also generates conformance tests for public endpoint security and event serialization round-trips. They run in memory with the normal test suite, even when the module selects containers, and check wiring rather than business rules. Opt out per type with `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)`.
 
 **Rules**

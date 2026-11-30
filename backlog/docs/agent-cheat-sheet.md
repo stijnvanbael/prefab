@@ -108,6 +108,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
 | Publish an event | `@Event(topic = "…")` record + `private static final EventPublisher<E> P = EventPublisher.bind(E.class)`, then `P.publish(event)` in a constructor or update method |
 | Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)` (`be.appify.prefab.avro.format`), add `prefab-avro-processor`; JSON is the default, `-Aprefab.events.format` changes the default of a module; `serialization = …` is deprecated |
+| Keep Prefab Streams state in another format than JSON | `@StreamState(format = …)` on the state type (it must decode without transport metadata); stores rebuilt from a topic use the topic's format, changing the format needs a store reset |
 | Set a code-first Avro namespace | Defaults to the Java package; use `@AvroSchema(namespace = "…")` to override |
 | React to an event: create an aggregate | `@EventHandler public static Agg on(Event e)` |
 | React to an event: update one aggregate | `@EventHandler @ByReference(property = "ref")` instance method |

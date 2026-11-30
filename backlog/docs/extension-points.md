@@ -377,8 +377,8 @@ A serialization format has two halves that you ship together, like `prefab-avro`
 | Compile time | `be.appify.prefab.processor.format.SerializationFormatPlugin` | `prefab-annotation-processor` | `ServiceLoader` (a `PrefabPlugin`) |
 
 JSON (`JsonFormat`, `be.appify.prefab.core.format`) and Avro (`AvroFormat`, `be.appify.prefab.avro.format`) are the two
-built-in formats and implement the same contract. Transports (Kafka, Pub/Sub, SNS/SQS), Prefab Streams keys and the
-in-memory test bus never branch on a format.
+built-in formats and implement the same contract. Transports (Kafka, Pub/Sub, SNS/SQS), Prefab Streams (keys, values
+and state) and the in-memory test bus never branch on a format: a new format needs no Streams-specific code.
 
 ### Selecting a format
 
@@ -394,7 +394,7 @@ format class, and `EventRegistry` holds one format class per topic.
 | `binary()` | `true` when payloads are binary: text-only transports (SNS bodies) base64-encode them |
 | `encode(topic, publication, wire)` | Returns the bytes and *format metadata* (for example a schema id); transports pass the metadata through unchanged as headers, attributes or message attributes. `publication` is a `TypedEvent` for a generic binding |
 | `read(context)` | Returns a `Payload` with the resolved `target()`, the bound `value()` and the `tree()`; `decode` and `decodeTree` are shortcuts. A format whose payload names its own type may resolve another target than the transport hint |
-| `encodeKey` / `decodeKey` | Keys of Prefab Streams |
+| `encodeKey` / `decodeKey` | Keys of the state stores and global stores of Prefab Streams on Kafka |
 | `prepare(wire)` | Optional fail-fast check when a transport is created |
 
 `Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
@@ -436,6 +436,24 @@ that writes one `name=value` line per record component. It is a complete runtime
 [`CustomFormatTransportTest`](../../core/src/test/java/be/appify/prefab/core/format/CustomFormatTransportTest.java) shows
 that the same format round-trips on Kafka, Pub/Sub and SNS/SQS, is migrated from an older version, gets its content type
 and metadata stamped on every transport, and is base64-encoded on SNS when `binary()` is `true`.
+
+### Streams, state and the test harness
+
+* Prefab Streams writes and reads the values of source and sink topics with the format of the topic, on the Kafka
+  backend and on the in-process engine (see [Prefab Streams](feature-guides.md#keys-values-and-state-serialization-formats)).
+* State is JSON unless the state type declares `@StreamState(format = MyFormat.class)`. Stores carry no transport
+  metadata: the format receives an empty `metadata` map, the known state type as `target()` and, on the engine's
+  Postgres and MongoDB stores, `Wire.state()`. The plugin of a format that cannot decode that way returns
+  `requiresMetadata() == true`, and the processor then rejects `@StreamState` with it. A plugin that generates
+  artefacts for the events of its format also generates them for the `@StreamState` types of that format, selected with
+  `StreamStateFormats.uses(element, MyFormat.class, context)`. `PrefabContext.streamStateElementsFromCurrentCompilation()`
+  lists them.
+* The in-memory test bus uses the same transport encoders as production, so a format that is a bean of the test
+  application works there. `KafkaTopologyTestHarness` also loads formats from
+  `META-INF/services/be.appify.prefab.core.format.SerializationFormat` (public class, no-argument constructor).
+* [`TextRecordFormat`](../../streams-engine/src/test/java/be/appify/prefab/streams/testformat/TextRecordFormat.java) is the
+  test-only format that proves it: `CustomFormatTopologyTest` runs a topology with source and sink values and a
+  `@StreamState` store on both backends, and `FormatStreamStateTest` stores state in it through the engine codec.
 
 ### Rules
 

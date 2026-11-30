@@ -53,3 +53,5 @@ copy:
     to: annotation-processor/src/test/resources/tenant/project/source/Project.java
   - from: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java
     to: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java
+  - from: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java
+    to: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java

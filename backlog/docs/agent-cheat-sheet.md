@@ -122,6 +122,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |
 | Rename a column, set a default | `@DbRename`, `@DbDefaultValue` |
 | Hide an aggregate's HTTP endpoints | `@Aggregate(exposure = Exposure.INTERNAL)` |
+| Expose some operations through only some frontends | `frontends = Frontend.REST` (or `Frontend.MCP`, …) on `@Aggregate` or on one operation annotation; an operation's own list replaces the aggregate's. Nothing selected: REST exposes every public operation, MCP only what selects it. `Exposure.INTERNAL` always wins. An unknown id is a compile error naming the module to add |
 | Run the app locally without Docker | Add `prefab-test` in test scope; run `mvn test-compile spring-boot:test-run`, then use the logged base URL/docs URLs to check behaviour |
 | Test one aggregate's logic and events | Plain JUnit; `@ExtendWith(PublishedEventsExtension.class)` + `CapturingDomainEventPublisher` parameter |
 | Test through HTTP | `@IntegrationTest` (prefab-test) and `@Autowired {Aggregate}Client`. Runs in memory, no Docker; Prefab Streams topologies run in memory too. Add `containers = true` only for a test that needs real database or broker behaviour |
@@ -157,7 +158,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 
 Try these in order and stop at the first that works:
 
-1. **Annotation attributes** on the existing annotation (`path`, `method`, `exposure`, `security`, `sorted`).
+1. **Annotation attributes** on the existing annotation (`path`, `method`, `exposure`, `frontends`, `security`, `sorted`).
 2. **`@RepositoryMixin`**: custom queries, SQL, joins, aggregations.
 3. **Domain logic in the record's methods** and **events** for side effects. Put business rules there, not
    in a controller.

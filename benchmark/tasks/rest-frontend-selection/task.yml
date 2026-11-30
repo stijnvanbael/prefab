@@ -1,0 +1,7 @@
+title: Declare an aggregate as a REST API and keep one operation off HTTP
+category: rest-crud
+modules: [postgres]
+notes: >
+  Exercises the `frontends` attribute (decision-016). With REST as the only frontend the observable behaviour of
+  `@Aggregate(frontends = Frontend.REST)` is the same as no attribute, so the hidden test reads the runtime
+  annotation; `escalate` is hidden with `exposure = Exposure.INTERNAL`, not with `frontends`.

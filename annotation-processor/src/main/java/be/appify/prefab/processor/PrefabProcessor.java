@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.EventHandler;
@@ -57,8 +58,8 @@ import javax.tools.Diagnostic;
         "be.appify.prefab.core.annotations.rest.Update",
 })
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
-        "prefab.events.compatibility", ErrorReporter.STACKTRACE_OPTION, HandWrittenFindings.SEVERITY_OPTION,
-        PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION})
+        "prefab.events.compatibility", EventFormats.OPTION, ErrorReporter.STACKTRACE_OPTION,
+        HandWrittenFindings.SEVERITY_OPTION, PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION})
 @AutoService(Processor.class)
 @SuppressWarnings("unused")
 public class PrefabProcessor extends AbstractProcessor {

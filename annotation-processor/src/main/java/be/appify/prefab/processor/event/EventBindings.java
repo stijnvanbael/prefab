@@ -6,6 +6,7 @@ import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.versioning.EventVersion;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.format.EventFormats;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterizedTypeName;
@@ -33,6 +34,8 @@ import javax.lang.model.util.Types;
 
 /** Resolves concrete event declarations without erasing their positional type arguments. */
 public final class EventBindings {
+    private static final String AVRO_FORMAT = "be.appify.prefab.avro.format.AvroFormat";
+
     private EventBindings() {}
 
     /**
@@ -165,12 +168,15 @@ public final class EventBindings {
      * @return whether the declaration is valid
      */
     public static boolean validate(TypeElement element, PrefabContext context) {
-        var valid = true;
+        var valid = EventFormats.validate(element, context);
         var seen = new HashSet<String>();
         var parameters = element.getTypeParameters();
-        for (var annotation : element.getAnnotationsByType(Event.class)) {
+        var formats = EventFormats.formatsOf(element, context);
+        var declarations = element.getAnnotationsByType(Event.class);
+        for (var index = 0; index < declarations.length; index++) {
+            var annotation = declarations[index];
             if (!parameters.isEmpty()) {
-                if (annotation.serialization() == Event.Serialization.AVRO
+                if (formats.get(index).equals(AVRO_FORMAT)
                         && (element.getKind() != javax.lang.model.element.ElementKind.RECORD
                             || element.getAnnotation(be.appify.prefab.core.annotations.Avsc.class) != null)) {
                     context.logError("Generic Avro bindings require code-first records, not @Avsc contracts or interfaces.", element);

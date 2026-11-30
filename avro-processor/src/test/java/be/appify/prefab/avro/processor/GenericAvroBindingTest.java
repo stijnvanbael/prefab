@@ -57,7 +57,7 @@ class GenericAvroBindingTest {
         assertThat(registrars).hasSize(2);
         for (var registrar : registrars) {
             assertThat(registrar.getCharContent(false).toString())
-                    .contains("registry.registerAvroConverters(type, writer::convert, reader::convert)")
+                    .contains("format.registerConverters(type, writer::convert, reader::convert)")
                     .contains("new EventType<Changed<").doesNotContain("Changed.class");
         }
     }

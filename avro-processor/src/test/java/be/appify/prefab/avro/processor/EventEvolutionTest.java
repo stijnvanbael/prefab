@@ -44,8 +44,8 @@ class EventEvolutionTest {
 
         var source = generatedSourceOf(compilation, "event.avro.infrastructure.avro.EvolvedEventReaderSchemaRegistrar");
 
-        assertThat(source).contains("implements EventRegistryCustomizer");
-        assertThat(source).contains("registry.registerReaderSchema(EvolvedEvent.class, schemaFactory.createSchema())");
+        assertThat(source).contains("implements AvroFormatCustomizer");
+        assertThat(source).contains("format.registerReaderSchema(EvolvedEvent.class, schemaFactory.createSchema())");
     }
 
     @Test
@@ -89,5 +89,5 @@ class EventEvolutionTest {
         var source = generatedSourceOf(compilation,
                 "event.avsc.defaults.infrastructure.avro.DefaultsAvscEventReaderSchemaRegistrar");
 
-        assertThat(source).contains("registry.registerReaderSchema(DefaultsAvscEvent.class, schemaFactory.createSchema())");
+        assertThat(source).contains("format.registerReaderSchema(DefaultsAvscEvent.class, schemaFactory.createSchema())");
     }}

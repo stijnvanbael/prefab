@@ -1,10 +1,13 @@
 package be.appify.prefab.avro.processor;
 
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
-import be.appify.prefab.processor.PrefabPlugin;
+import be.appify.prefab.processor.format.EventFormats;
+import be.appify.prefab.processor.format.SerializationFormatPlugin;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
@@ -15,7 +18,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +28,7 @@ import java.util.stream.Stream;
 /**
  * A plugin for generating Avro converters and schema factories for events annotated with {@link Event} with Avro serialization.
  */
-public class AvroPlugin implements PrefabPlugin {
+public class AvroPlugin implements SerializationFormatPlugin {
     private EventToGenericRecordConverterWriter toGenericRecordConverterWriter;
     private GenericRecordToEventConverterWriter toEventConverterWriter;
     private EventSchemaFactoryWriter eventSchemaFactoryWriter;
@@ -36,6 +38,11 @@ public class AvroPlugin implements PrefabPlugin {
     private final Set<String> writtenTypeNames = new LinkedHashSet<>();
     private final Set<String> writtenToEventOnlyTypeNames = new LinkedHashSet<>();
     private final java.util.Map<String, TypeManifest> schemaOwners = new java.util.HashMap<>();
+
+    @Override
+    public Class<? extends SerializationFormat> formatType() {
+        return AvroFormat.class;
+    }
 
     @Override
     public void initContext(PrefabContext context) {
@@ -50,11 +57,10 @@ public class AvroPlugin implements PrefabPlugin {
     public void writeAdditionalFiles(List<ClassManifest> manifests) {
         var events = context.eventElements()
                 .filter(e -> EventPlatformPluginSupport.isAvscGeneratedRecord(e)
-                        || Arrays.stream(e.getAnnotationsByType(Event.class))
-                                .anyMatch(annotation -> annotation.serialization() == Event.Serialization.AVRO))
+                        || EventFormats.uses(e, AvroFormat.class, context))
                 .flatMap(element -> EventBindings.typesOf(element, context))
                 .filter(type -> EventPlatformPluginSupport.isAvscGeneratedRecord(type.asElement())
-                        || EventBindings.annotationFor(type).serialization() == Event.Serialization.AVRO)
+                        || EventFormats.formatOf(type, context).equals(AvroFormat.class.getName()))
                 .toList();
         events.forEach(this::writeConvertersIfNotWritten);
         allNestedTypes(events).forEach(this::writeNestedTypeIfNotWritten);

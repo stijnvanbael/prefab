@@ -134,7 +134,7 @@ class KafkaEventTypeRegistrarWriterTest {
             var eventType = classLoader.loadClass("kafka.speltopic.UserEvent");
             assertThat(registry.topicsForType(eventType)).containsExactlyInAnyOrder(
                     "prefab.user.created", "prefab.user.updated", "prefab.test.user", "prefab.user.audit");
-            assertThat(registry.topicsWithSerialization(JsonFormat.class)).containsExactlyInAnyOrder(
+            assertThat(registry.topicsWithFormat(JsonFormat.class)).containsExactlyInAnyOrder(
                     "prefab.user.created", "prefab.user.updated", "prefab.test.user", "prefab.user.audit");
             assertThat(registry.typeFor("prefab.user.updated")).isEqualTo(eventType);
         } finally {

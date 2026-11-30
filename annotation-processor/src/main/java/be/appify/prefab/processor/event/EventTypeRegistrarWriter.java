@@ -8,6 +8,7 @@ import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.format.EventFormats;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -37,6 +38,8 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
  * {@link #writeAvscRegistrar} for schema-generated types.
  */
 public class EventTypeRegistrarWriter {
+    /** The format of schema-first Avro events: an {@code @Avsc} contract is Avro by definition. */
+    private static final ClassName AVSC_FORMAT = ClassName.get("be.appify.prefab.avro.format", "AvroFormat");
 
     private final PrefabContext context;
     private final OutputTargetFileOutput fileOutput;
@@ -65,11 +68,14 @@ public class EventTypeRegistrarWriter {
             }
         }
         output.setOriginatingElements(element);
-        for (var annotation : event.asElement().getAnnotationsByType(Event.class)) {
+        var formats = EventFormats.formatsOf(event.asElement(), context);
+        var annotations = event.asElement().getAnnotationsByType(Event.class);
+        for (var index = 0; index < annotations.length; index++) {
+            var annotation = annotations[index];
             var binding = EventBindings.typeOf(event.asElement(), annotation, context);
             var simpleName = event.simpleName().replace(".", "") + EventBindings.suffix(binding);
             var name = registrarName(simpleName);
-            var type = buildRegistrarType(event.packageName(), name, annotation.topic(), annotation.serialization(),
+            var type = buildRegistrarType(event.packageName(), name, annotation.topic(), ClassName.bestGuess(formats.get(index)),
                     annotation.publishTo(), simpleName, binding.asTypeName(), keyField(binding, context));
             output.writeFile(event.packageName(), name, type);
         }
@@ -97,13 +103,13 @@ public class EventTypeRegistrarWriter {
                                    Optional<TypeElement> originatingElement) {
         originatingElement.ifPresent(fileOutput::setOriginatingElements);
         var name = registrarName(eventType.simpleName());
-        var type = buildRegistrarType(packageName, name, topics, Event.Serialization.AVRO,
+        var type = buildRegistrarType(packageName, name, topics, AVSC_FORMAT,
                 publishTo, eventType.simpleName(), eventType, keyExtractor);
         fileOutput.writeFile(packageName, name, type);
     }
 
     private TypeSpec buildRegistrarType(String packageName, String name, String[] topics,
-                                        Event.Serialization serialization,
+                                        ClassName format,
                                         PublishTo publishTo, String simpleName, TypeName eventTypeName,
                                         Optional<CodeBlock> keyExtractor) {
         var typeBuilder = TypeSpec.classBuilder(name)
@@ -133,11 +139,11 @@ public class EventTypeRegistrarWriter {
             typeBuilder.addMethod(constructor.build());
         }
 
-        typeBuilder.addMethod(customizeMethod(topics, serialization, simpleName, eventTypeName, keyExtractor, useIndexedNames, publishTo));
+        typeBuilder.addMethod(customizeMethod(topics, format, simpleName, eventTypeName, keyExtractor, useIndexedNames, publishTo));
         return typeBuilder.build();
     }
 
-    private static MethodSpec customizeMethod(String[] topics, Event.Serialization serialization,
+    private static MethodSpec customizeMethod(String[] topics, ClassName format,
                                                String simpleName, TypeName eventTypeName,
                                                Optional<CodeBlock> keyExtractor,
                                                boolean useIndexedNames, PublishTo publishTo) {
@@ -150,10 +156,10 @@ public class EventTypeRegistrarWriter {
             var topic = topics[i];
             if (isExpression(topic)) {
                 method.beginControlFlow("for (var topic : $L)", topicFieldName(simpleName, i, useIndexedNames));
-                method.addStatement(registerStatement(CodeBlock.of("topic"), serialization, eventTypeName, keyExtractor));
+                method.addStatement(registerStatement(CodeBlock.of("topic"), format, eventTypeName, keyExtractor));
                 method.endControlFlow();
             } else {
-                method.addStatement(registerStatement(CodeBlock.of("$S", topic), serialization, eventTypeName, keyExtractor));
+                method.addStatement(registerStatement(CodeBlock.of("$S", topic), format, eventTypeName, keyExtractor));
             }
         }
 
@@ -165,13 +171,13 @@ public class EventTypeRegistrarWriter {
         return method.build();
     }
 
-    private static CodeBlock registerStatement(CodeBlock topic, Event.Serialization serialization,
+    private static CodeBlock registerStatement(CodeBlock topic, ClassName format,
                                                TypeName eventTypeName, Optional<CodeBlock> keyExtractor) {
         return keyExtractor
-                .map(extractor -> CodeBlock.of("registry.register($L, $L, $T.$L, event -> $L)",
-                        topic, typeReference(eventTypeName), Event.Serialization.class, serialization, extractor))
-                .orElseGet(() -> CodeBlock.of("registry.register($L, $L, $T.$L)",
-                        topic, typeReference(eventTypeName), Event.Serialization.class, serialization));
+                .map(extractor -> CodeBlock.of("registry.register($L, $L, $T.class, event -> $L)",
+                        topic, typeReference(eventTypeName), format, extractor))
+                .orElseGet(() -> CodeBlock.of("registry.register($L, $L, $T.class)",
+                        topic, typeReference(eventTypeName), format));
     }
 
     /**

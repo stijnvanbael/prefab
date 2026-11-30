@@ -1,8 +1,8 @@
 package be.appify.prefab.avro.processor;
 
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.EventRegistryCustomizer;
+import be.appify.prefab.avro.format.AvroFormat;
+import be.appify.prefab.avro.format.AvroFormatCustomizer;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
@@ -17,8 +17,8 @@ import static be.appify.prefab.avro.processor.AvroSupport.componentAnnotation;
 import static be.appify.prefab.avro.processor.EventSchemaFactoryWriter.schemaFactoryClassName;
 
 /**
- * Generates a component per Avro event that registers the schema of the event as the reader schema, so that Kafka
- * consumers resolve the schema a message was written with against the current schema of the event.
+ * Generates a component per Avro event that registers the schema of the event with the Avro format as the reader
+ * schema, so that Kafka consumers resolve the schema a message was written with against the current schema of the event.
  */
 class ReaderSchemaRegistrarWriter {
     private static final String AVRO_PACKAGE_SUFFIX = "infrastructure.avro";
@@ -37,14 +37,14 @@ class ReaderSchemaRegistrarWriter {
         var type = TypeSpec.classBuilder(name)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(componentAnnotation(event, name))
-                .addSuperinterface(EventRegistryCustomizer.class)
+                .addSuperinterface(AvroFormatCustomizer.class)
                 .addField(FieldSpec.builder(factory, "schemaFactory", Modifier.PRIVATE, Modifier.FINAL).build());
         var constructor = MethodSpec.constructorBuilder().addModifiers(Modifier.PUBLIC)
                 .addParameter(factory, "schemaFactory")
                 .addStatement("this.schemaFactory = schemaFactory");
         var customize = MethodSpec.methodBuilder("customize").addModifiers(Modifier.PUBLIC)
-                .addAnnotation(Override.class).addParameter(EventRegistry.class, "registry")
-                .addStatement("registry.registerReaderSchema($L, schemaFactory.createSchema())",
+                .addAnnotation(Override.class).addParameter(AvroFormat.class, "format")
+                .addStatement("format.registerReaderSchema($L, schemaFactory.createSchema())",
                         EventBindings.typeReference(event.asTypeName()));
         if (!event.parameters().isEmpty()) {
             var writer = ClassName.get(event.packageName() + ".infrastructure.avro",
@@ -56,7 +56,7 @@ class ReaderSchemaRegistrarWriter {
             constructor.addParameter(writer, "writer").addParameter(reader, "reader")
                     .addStatement("this.writer = writer").addStatement("this.reader = reader");
             customize.addStatement("var type = $L", EventBindings.typeReference(event.asTypeName()))
-                    .addStatement("registry.registerAvroConverters(type, writer::convert, reader::convert)");
+                    .addStatement("format.registerConverters(type, writer::convert, reader::convert)");
         }
         type.addMethod(constructor.build()).addMethod(customize.build());
         fileWriter.writeFile(event.packageName(), name, type.build());

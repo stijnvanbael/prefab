@@ -1,5 +1,5 @@
 package kafka.multitopic.infrastructure.event;
-import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import kafka.multitopic.Sale;
@@ -15,7 +15,7 @@ public class SaleCreatedEventTypeRegistrar implements EventRegistryCustomizer {
     @Override
     public void customize(EventRegistry registry) {
         for (var topic : saleCreatedTopics) {
-            registry.register(topic, Sale.Created.class, Event.Serialization.JSON);
+            registry.register(topic, Sale.Created.class, JsonFormat.class);
         }
     }
 }

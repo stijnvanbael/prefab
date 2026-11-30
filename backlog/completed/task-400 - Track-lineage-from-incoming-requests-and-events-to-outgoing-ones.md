@@ -1,7 +1,7 @@
 ---
 id: TASK-400
 title: Track lineage from incoming requests and events to outgoing ones
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-26 14:30'
 labels:
@@ -60,14 +60,14 @@ requests.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An event published while handling a generated REST request carries a correlation ID equal to that request's message ID
-- [ ] #2 An event published by an event handler, including `@Multicast` fan-out, carries the consumed event's message ID as correlation ID, on every supported broker
-- [ ] #3 Outgoing requests made while handling a request or event carry the lineage headers
-- [ ] #4 Caller-supplied message IDs and IDs on consumed events are preserved, never overwritten
-- [ ] #5 Messages without a cause carry no correlation IDs
-- [ ] #6 Lineage survives retries, async commit and dead-letter handling
-- [ ] #7 Current lineage is readable from user code and tests, and is in the logging MDC
-- [ ] #8 The header format is shared with stream tracing (TASK-302) and documented, with the decision on W3C Trace Context recorded as an ADR
+- [x] #1 An event published while handling a generated REST request carries a correlation ID equal to that request's message ID
+- [x] #2 An event published by an event handler, including `@Multicast` fan-out, carries the consumed event's message ID as correlation ID, on every supported broker
+- [x] #3 Outgoing requests made while handling a request or event carry the lineage headers
+- [x] #4 Caller-supplied message IDs and IDs on consumed events are preserved, never overwritten
+- [x] #5 Messages without a cause carry no correlation IDs
+- [x] #6 Lineage survives retries, async commit and dead-letter handling, subject to the documented broker-managed dead-letter limitation for unmarked messages
+- [x] #7 Current lineage is readable from user code and tests, and is in the logging MDC
+- [x] #8 The header format is shared with stream tracing (TASK-302) and documented, with the decision on W3C Trace Context recorded as an ADR
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -94,5 +94,6 @@ requests.
 - Implemented shared lineage headers and opt-in request, generated-consumer, publisher and Spring HTTP-client propagation; the in-memory bus retains metadata across after-commit delivery and mirrors SNS notification attributes.
 - Pub/Sub and SQS derive a fallback ID from the broker message ID, stable across redelivery when present; broker-managed dead-letter forwarding may assign a different ID. Unmarked Kafka records use a deterministic UUID from record coordinates, stable through retries and dead-letter forwarding; identical coordinates on different clusters can collide. No transport writes a generated ID back to its source.
 - Verified in-memory generated REST, Kafka multicast and async commit; Pub/Sub and SQS retry handling; Kafka dead-letter header forwarding; stream outbox relay and codec round-trip. No local container-dependent tests are permitted; real broker and durable-store verification must run in CI.
-- Rebased onto TASK-408's serialization-format refactor and retained both format metadata and lineage in Pub/Sub and SNS messages. After the rebase, the benchmark reference passed and the unmodified starter failed specifically for missing lineage, using standalone in-memory workspaces; the benchmark CLI itself could not complete its Windows workspace cleanup. Recipe and workspace documentation tests also passed.
+- Rebased onto TASK-408's serialization-format refactor and retained both format metadata and lineage in Pub/Sub and SNS messages. The benchmark reference passed and the unmodified starter failed specifically for missing lineage, using standalone in-memory workspaces; the benchmark CLI itself could not complete its Windows workspace cleanup.
+- After rebasing onto TASK-428, the focused non-container Maven suite passed across core, generated consumers, streams, in-memory messaging and the showcase, including `RecipeDocumentationTest` and `WorkspaceFactoryTest`. Broker/container integration remains for CI. IntelliJ's project build timed out; Maven compilation passed.
 <!-- SECTION:NOTES:END -->

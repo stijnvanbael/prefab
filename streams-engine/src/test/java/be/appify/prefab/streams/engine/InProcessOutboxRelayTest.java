@@ -1,6 +1,8 @@
 package be.appify.prefab.streams.engine;
 
 import be.appify.prefab.core.domain.Keyed;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
+import be.appify.prefab.streams.tracing.TracingConfig;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +19,25 @@ class InProcessOutboxRelayTest {
     record Input(String key) implements Keyed<String> {}
     record Trigger(String key) implements Keyed<String> {}
     record Output(String key) implements Keyed<String> {}
+
+    @Test
+    void relaysLineageThroughTheOutbox() {
+        var source = new InMemoryStreamSource();
+        var sink = new InMemoryStreamSink();
+        var streams = new InProcessPrefabStreams(source, sink, new InMemoryStreamStateRepository(),
+                new InMemoryTopologyTestHarness.InMemoryTopicResolver("engine"), TracingConfig.withTracing());
+        streams.from(Input.class).map(input -> new Output(input.key())).to(Output.class);
+
+        try (var topology = streams.start()) {
+            source.deliver("engine-input", new StreamMessage("upstream-id", "key", new Input("key"),
+                    Map.of(MessageLineageHeaders.MESSAGE_ID, "upstream-id"), Instant.EPOCH));
+
+            assertThat(sink.drain("engine-output")).singleElement().satisfies(message -> {
+                assertThat(message.headers()).containsEntry(MessageLineageHeaders.CORRELATION_IDS, "upstream-id");
+                assertThat(message.headers().get(MessageLineageHeaders.MESSAGE_ID)).isNotBlank().isNotEqualTo("upstream-id");
+            });
+        }
+    }
 
     @Test
     void relaysAnOutputCommittedAfterAnotherRelayScannedTheTopic() throws Exception {

@@ -1,9 +1,18 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -20,6 +29,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class KafkaConfigurationTest {
 
@@ -58,7 +68,7 @@ class KafkaConfigurationTest {
 
     @Test
     void genericKafkaProducerBeanIsCreated() {
-        var producer = configuration.genericKafkaProducer(null, new EventRegistry());
+        var producer = configuration.genericKafkaProducer(null, new EventRegistry(), new MessageLineage(false));
 
         assertNotNull(producer);
     }
@@ -86,6 +96,54 @@ class KafkaConfigurationTest {
         verify(dltRecoverer).accept(eq(record), eq(failure));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void deadLetterPublishingPreservesLineageHeaders() {
+        var template = (KafkaTemplate<Object, Object>) mock(KafkaTemplate.class);
+        var sent = new AtomicReference<ProducerRecord<Object, Object>>();
+        when(template.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
+            sent.set(invocation.getArgument(0));
+            return new CompletableFuture<>();
+        });
+        var recoverer = configuration.deadLetterPublishingRecoverer(template, "app", "", new MessageLineage(true));
+        var record = new ConsumerRecord<>("topic", 0, 7L, "key", "value");
+        record.headers().add(MessageLineageHeaders.MESSAGE_ID, "event-id".getBytes(StandardCharsets.UTF_8));
+        record.headers().add(MessageLineageHeaders.CORRELATION_IDS, "origin-id".getBytes(StandardCharsets.UTF_8));
+
+        recoverer.accept(record, null, new IllegalStateException("failed"));
+
+        assertNotNull(sent.get());
+        assertEquals("app.dlt", sent.get().topic());
+        assertEquals("event-id", new String(sent.get().headers().lastHeader(MessageLineageHeaders.MESSAGE_ID).value(),
+                StandardCharsets.UTF_8));
+        assertEquals("origin-id", new String(sent.get().headers().lastHeader(MessageLineageHeaders.CORRELATION_IDS).value(),
+                StandardCharsets.UTF_8));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deadLetterPublishingAddsStableFallbackWithoutModifyingSource() {
+        var template = (KafkaTemplate<Object, Object>) mock(KafkaTemplate.class);
+        var sent = new AtomicReference<ProducerRecord<Object, Object>>();
+        when(template.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
+            sent.set(invocation.getArgument(0));
+            return new CompletableFuture<>();
+        });
+        var recoverer = configuration.deadLetterPublishingRecoverer(template, "app", "", new MessageLineage(true));
+        var record = new ConsumerRecord<>("topic", 0, 7L, "key", "value");
+        var listenerHeaders = Map.<String, Object>of(
+                KafkaHeaders.RECEIVED_TOPIC, "topic",
+                KafkaHeaders.RECEIVED_PARTITION, 0,
+                KafkaHeaders.OFFSET, 7L);
+
+        recoverer.accept(record, null, new IllegalStateException("failed"));
+
+        var expected = KafkaMessageLineage.withFallbackId(listenerHeaders).get(MessageLineageHeaders.MESSAGE_ID);
+        assertEquals(expected, new String(sent.get().headers().lastHeader(MessageLineageHeaders.MESSAGE_ID).value(),
+                StandardCharsets.UTF_8));
+        assertEquals(null, record.headers().lastHeader(MessageLineageHeaders.MESSAGE_ID));
+    }
+
     private DynamicDeserializer dynamicDeserializer(KafkaProperties kafkaProperties) {
         var eventRegistry = new EventRegistry();
         eventRegistry.register("test-topic", JsonFormat.class);
@@ -109,5 +167,3 @@ class KafkaConfigurationTest {
                 new StaticListableBeanFactory().getBeanProvider(KafkaTransactionManager.class);
     }
 }
-
-

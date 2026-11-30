@@ -3,6 +3,7 @@ package be.appify.prefab.processor.event.pubsub;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.pubsub.PubSubSubscriptions;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;
 import be.appify.prefab.processor.CaseUtil;
@@ -78,6 +79,7 @@ class PubSubSubscriberWriter {
         var type = TypeSpec.classBuilder(name)
                 .addAnnotation(Component.class)
                 .addModifiers(PUBLIC)
+                .addField(FieldSpec.builder(MessageLineage.class, "messageLineage", PRIVATE, FINAL).build())
                 .addField(FieldSpec.builder(Logger.class, "log", PRIVATE, STATIC, FINAL)
                         .initializer("$T.getLogger($T.class)", ClassName.get(LoggerFactory.class),
                                 ClassName.get(packageName + ".infrastructure.pubsub", name))
@@ -152,6 +154,7 @@ class PubSubSubscriberWriter {
                     .build());
         }
         fields.forEach(field -> constructor.addParameter(ParameterSpec.builder(field.type(), field.name()).build()));
+        constructor.addParameter(MessageLineage.class, "messageLineage");
         constructor.addParameter(PubSubSubscriptions.class, "pubSub");
         if (hasCustomRetries(config)) {
             if (config.retryLimit().matches("\\$\\{.+}")) {
@@ -170,10 +173,11 @@ class PubSubSubscriberWriter {
         if (hasCustomDeadLetterTopic(config) && isExpression(config.deadLetterTopic())) {
             constructor.addParameter(configParameter(String.class, "deadLetterTopic", config.deadLetterTopic()));
         }
+        fields.forEach(field -> constructor.addStatement("this.$L = $L", field.name(), field.name()));
+        constructor.addStatement("this.messageLineage = messageLineage");
         for (int i = 0; i < topics.size(); i++) {
             addTopic(owner, eventHandlers, topics.get(i), uniqueNames.get(i), constructor, concurrency);
         }
-        fields.forEach(field -> constructor.addStatement("this.$L = $L", field.name(), field.name()));
         return constructor.build();
     }
 
@@ -195,9 +199,14 @@ class PubSubSubscriberWriter {
         var eventName = eventType.simpleName().replace(".", "") + EventBindings.suffix(eventType);
         var topicReference = isExpression(topic) ? CodeBlock.of("topic") : CodeBlock.of("$S", topic);
         var eventHandlerConfig = owner.inheritedAnnotationsOfType(EventHandlerConfig.class).stream().findFirst().orElse(null);
+        var handlerInvocation = context.configuration().observationsEnabled()
+                ? CodeBlock.of("this.on$L(event, $L)", eventName, topicReference)
+                : CodeBlock.of("this.on$L(event)", eventName);
         var subscribe = CodeBlock.of("""
                         pubSub.subscribe(new $T($L, $L, $L, $L)
-                        .withExecutor($T.newFixedThreadPool($L))$L)""",
+                        .withExecutor($T.newFixedThreadPool($L))
+                        .withMessageConsumer((event, attributes) -> messageLineage.runWithIncoming(attributes,
+                                () -> $L))$L)""",
                 ParameterizedTypeName.get(ClassName.get(SubscriptionRequest.class),
                         eventType.asTypeName()),
                 topicReference,
@@ -209,6 +218,7 @@ class PubSubSubscriberWriter {
                         : CodeBlock.of("this::on$L", eventName),
                 ClassName.get(Executors.class),
                 concurrency.matches("\\$\\{.+}") ? "Integer.parseInt(concurrency)" : concurrency,
+                handlerInvocation,
                 deadLetterPolicy(eventHandlerConfig));
         if (isExpression(topic)) {
             var topicsVariableName = uniqueBaseName + EventBindings.suffix(eventType) + "Topics";

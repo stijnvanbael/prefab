@@ -1,9 +1,11 @@
 package be.appify.prefab.processor.kafka;
 
 import be.appify.prefab.processor.PrefabProcessor;
+import be.appify.prefab.core.domain.MessageLineage;
 import com.google.testing.compile.JavaFileObjects;
 import com.google.testing.compile.Compilation;
 import java.io.IOException;
+import java.util.Map;
 import javax.tools.StandardLocation;
 import org.junit.jupiter.api.Test;
 
@@ -69,12 +71,13 @@ class GenericKafkaBindingTest {
         var handlers = handlerClass.getConstructor().newInstance();
         var eventClass = loader.loadClass("example.Changed");
         var consumer = loader.loadClass("example.infrastructure.kafka.HandlersKafkaConsumer")
-                .getConstructor(handlerClass).newInstance(handlers);
+                .getConstructor(MessageLineage.class, handlerClass).newInstance(new MessageLineage(true), handlers);
         var event = eventClass.getConstructor(String.class, Object.class).newInstance("id", "payload");
 
         for (var method : consumer.getClass().getDeclaredMethods()) {
             if (method.getName().startsWith("onChanged")) {
-                method.invoke(consumer, event, "example.Changed<java.lang.String>");
+                method.invoke(consumer, event, Map.of("prefab-message-id", "original"),
+                        "example.Changed<java.lang.String>");
             }
         }
 

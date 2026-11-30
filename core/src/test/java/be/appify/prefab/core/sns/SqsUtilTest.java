@@ -1,7 +1,10 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.versioning.EventMigrator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.CreateTopicRequest;
 import software.amazon.awssdk.services.sns.model.CreateTopicResponse;
@@ -17,7 +21,9 @@ import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +34,10 @@ import static org.mockito.Mockito.never;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -128,6 +137,100 @@ class SqsUtilTest {
     }
 
     @Test
+    void lineageConsumerKeepsTheSameInternalIdAcrossRetriesAndAcknowledgesOnSuccess() {
+        var sqsClient = deletingClient();
+        var deserializer = deserializerFor("{\"value\":1}", Map.of());
+        when(deserializer.deserialize("topic", "body", UnmappedEvent.class)).thenReturn(new UnmappedEvent());
+        var sqsUtil = sqsUtil(sqsClient, deserializer);
+        var ids = new ArrayList<String>();
+        var request = new SqsSubscriptionRequest<>("topic", "queue", UnmappedEvent.class, event -> { })
+                .withLineageConsumer((event, metadata) -> {
+                    ids.add(metadata.attributes().get("prefab-message-id"));
+                    if (ids.size() == 1) {
+                        throw new IllegalStateException("retry");
+                    }
+                });
+
+        sqsUtil.processMessage(request, "queue-url", message("body", "1700000000000", "group-7"));
+        sqsUtil.processMessage(request, "queue-url", message("body", "1700000000000", "group-7"));
+
+        assertEquals(3, ids.size());
+        assertTrue(ids.getFirst() != null && !ids.getFirst().isBlank());
+        assertTrue(ids.stream().allMatch(ids.getFirst()::equals));
+        verify(sqsClient, times(2)).deleteMessage(any(DeleteMessageRequest.class));
+    }
+
+    @Test
+    void lineageConsumerPreservesNativeAttributesAcrossRetriesForRawDelivery() {
+        var sqsClient = deletingClient();
+        var body = "{\"value\":1}";
+        var deserializer = notificationDeserializer();
+        doReturn(new UnmappedEvent()).when(deserializer).deserialize("topic", body, UnmappedEvent.class);
+        var sqsUtil = sqsUtil(sqsClient, deserializer);
+        var contexts = new ArrayList<MessageLineage.Context>();
+        var lineage = new MessageLineage(true);
+        var request = new SqsSubscriptionRequest<>("topic", "queue", UnmappedEvent.class, event -> { })
+                .withLineageConsumer((event, metadata) -> {
+                    contexts.add(lineage.contextFromHeaders(metadata.attributes()));
+                    if (contexts.size() == 1) {
+                        throw new IllegalStateException("retry");
+                    }
+                });
+        var message = message(body, "1700000000000", "group-7").toBuilder()
+                .messageAttributes(Map.of(
+                        MessageLineageHeaders.MESSAGE_ID, stringAttribute("native-id"),
+                        MessageLineageHeaders.CORRELATION_IDS, stringAttribute("parent-1,parent-2")))
+                .build();
+
+        sqsUtil.processMessage(request, "queue-url", message);
+
+        assertEquals(List.of(
+                new MessageLineage.Context("native-id", List.of("parent-1", "parent-2")),
+                new MessageLineage.Context("native-id", List.of("parent-1", "parent-2"))), contexts);
+        verify(sqsClient).deleteMessage(any(DeleteMessageRequest.class));
+    }
+
+    @Test
+    void envelopeAttributesOverrideNativeAttributesAndBinaryValuesAreIgnored() {
+        var sqsClient = deletingClient();
+        var body = """
+                {"Message":"payload","MessageAttributes":{
+                  "prefab-message-id":{"Type":"String","Value":"envelope-id"},
+                  "prefab-correlation-ids":{"Type":"String","Value":"envelope-parent"},
+                  "shared":{"Type":"String","Value":"envelope-value"}
+                }}
+                """;
+        var deserializer = notificationDeserializer();
+        doReturn(new UnmappedEvent()).when(deserializer).deserialize("topic", body, UnmappedEvent.class);
+        var sqsUtil = sqsUtil(sqsClient, deserializer);
+        var received = new ArrayList<SqsMessageMetadata>();
+        var request = new SqsSubscriptionRequest<>("topic", "queue", UnmappedEvent.class, event -> { })
+                .withMessageConsumer((event, metadata, acknowledgement) -> received.add(metadata));
+        var message = message(body, "1700000000000", "group-7").toBuilder()
+                .messageAttributes(Map.of(
+                        "Prefab-Message-Id", stringAttribute("native-id"),
+                        "Prefab-Correlation-Ids", stringAttribute("native-parent"),
+                        "shared", stringAttribute("native-value"),
+                        "native-only", stringAttribute("native-value"),
+                        "number", MessageAttributeValue.builder().dataType("Number").stringValue("42").build(),
+                        "binary", MessageAttributeValue.builder().dataType("Binary")
+                                .binaryValue(SdkBytes.fromUtf8String("ignored")).build()))
+                .build();
+
+        sqsUtil.processMessage(request, "queue-url", message);
+
+        var attributes = received.getFirst().attributes();
+        assertEquals(Map.of(
+                MessageLineageHeaders.MESSAGE_ID, "envelope-id",
+                MessageLineageHeaders.CORRELATION_IDS, "envelope-parent",
+                "shared", "envelope-value",
+                "native-only", "native-value",
+                "number", "42"), attributes);
+        assertEquals(new MessageLineage.Context("envelope-id", List.of("envelope-parent")),
+                new MessageLineage(true).contextFromHeaders(attributes));
+    }
+
+    @Test
     void tombstoneIsDeliveredWithoutDeserializingThePayload() {
         var sqsClient = deletingClient();
         var deserializer = deserializerFor("null", Map.of(SqsMessageMetadata.TOMBSTONE_ATTRIBUTE, "true"));
@@ -178,6 +281,10 @@ class SqsUtilTest {
         return deserializer;
     }
 
+    private static SqsDeserializer notificationDeserializer() {
+        return spy(new SqsDeserializer(null, new EventRegistry(), EventMigrator.none(), JsonMapper.builder().build()));
+    }
+
     private static Message message(String body, String sentTimestamp, String groupId) {
         return Message.builder()
                 .messageId("sqs-1")
@@ -187,6 +294,10 @@ class SqsUtilTest {
                         MessageSystemAttributeName.SENT_TIMESTAMP, sentTimestamp,
                         MessageSystemAttributeName.MESSAGE_GROUP_ID, groupId))
                 .build();
+    }
+
+    private static MessageAttributeValue stringAttribute(String value) {
+        return MessageAttributeValue.builder().dataType("String").stringValue(value).build();
     }
 
     private static SqsUtil sqsUtil(SqsAsyncClient sqsClient, SqsDeserializer deserializer) {

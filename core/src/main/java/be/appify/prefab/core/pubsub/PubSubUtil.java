@@ -1,6 +1,7 @@
 package be.appify.prefab.core.pubsub;
 
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.kafka.EventRegistry;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.pubsub.v1.Subscriber;
@@ -303,13 +304,21 @@ public class PubSubUtil implements PubSubSubscriptions {
      */
     private <T> void consume(SubscriptionRequest<T> request, BasicAcknowledgeablePubsubMessage message) {
         var pubsubMessage = message.getPubsubMessage();
+        var attributes = request.messageConsumer().isPresent()
+                ? MessageLineageHeaders.withMessageId(pubsubMessage.getAttributesMap(),
+                        "pubsub:" + projectId + ":" + request.topic(), pubsubMessage.getMessageId())
+                : pubsubMessage.getAttributesMap();
         try {
             request.retryTemplate().orElse(this.retryTemplate).execute(() -> {
                 try {
                     if (request.rawConsumer().isPresent()) {
                         request.rawConsumer().orElseThrow().accept(pubsubMessage);
                     } else {
-                        decoder.decode(request, pubsubMessage).ifPresent(request.consumer());
+                        decoder.decode(request, pubsubMessage).ifPresent(event ->
+                                request.messageConsumer()
+                                        .ifPresentOrElse(
+                                                consumer -> consumer.accept(event, attributes),
+                                                () -> request.consumer().accept(event)));
                     }
                 } catch (Exception e) {
                     log.warn("Error processing Pub/Sub message: {}, cause: {}", truncate(pubsubMessage.getData().toStringUtf8(), 200),

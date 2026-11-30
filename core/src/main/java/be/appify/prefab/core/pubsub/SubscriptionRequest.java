@@ -6,7 +6,9 @@ import com.google.pubsub.v1.DeadLetterPolicy;
 import com.google.pubsub.v1.PubsubMessage;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import org.springframework.core.retry.RetryTemplate;
 
 /**
@@ -26,6 +28,7 @@ public class SubscriptionRequest<T> {
     private final Consumer<T> consumer;
     private final Optional<EventType<T>> eventType;
     private Consumer<PubsubMessage> rawConsumer;
+    private BiConsumer<T, Map<String, String>> messageConsumer;
     private RetryTemplate retryTemplate = null;
     private Executor executor = Runnable::run;
     private DeadLetterPolicy deadLetterPolicy = DEFAULT_DEAD_LETTER_POLICY;
@@ -163,6 +166,22 @@ public class SubscriptionRequest<T> {
     public SubscriptionRequest<T> withExecutor(Executor executor) {
         this.executor = executor;
         return this;
+    }
+
+    /**
+     * Sets a consumer that receives the decoded event and transport attributes.
+     *
+     * @param messageConsumer the metadata-aware consumer
+     * @return the request
+     */
+    public SubscriptionRequest<T> withMessageConsumer(BiConsumer<T, Map<String, String>> messageConsumer) {
+        this.messageConsumer = messageConsumer;
+        return this;
+    }
+
+    /** @return the metadata-aware consumer, if configured */
+    public Optional<BiConsumer<T, Map<String, String>>> messageConsumer() {
+        return Optional.ofNullable(messageConsumer);
     }
 
     /**

@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.versioning.EventVersions;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import java.util.Map;
  */
 public class SnsMessageEncoder {
     private final SnsSerializer serializer;
+    private final MessageLineage messageLineage;
 
     /**
      * Constructs an encoder.
@@ -23,7 +25,18 @@ public class SnsMessageEncoder {
      * @param serializer the serializer for the notification payload
      */
     public SnsMessageEncoder(SnsSerializer serializer) {
+        this(serializer, new MessageLineage(false));
+    }
+
+    /**
+     * Constructs an encoder that carries configured message lineage.
+     *
+     * @param serializer the event serializer
+     * @param messageLineage current lineage service
+     */
+    public SnsMessageEncoder(SnsSerializer serializer, MessageLineage messageLineage) {
         this.serializer = serializer;
+        this.messageLineage = messageLineage;
     }
 
     /**
@@ -40,6 +53,7 @@ public class SnsMessageEncoder {
         }
         var message = serializer.encode(topic, event);
         headers.putAll(message.attributes());
+        headers.putAll(messageLineage.outgoingHeaders());
         return new SnsMessage(
                 message.payload(),
                 TypedEvent.payload(event).getClass().getName(),

@@ -3,6 +3,7 @@ package be.appify.prefab.core.pubsub;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,10 +36,21 @@ public class GenericPubSubPublisher implements DomainEventDispatcher {
     private final PubSubMessageEncoder encoder;
     private final ConcurrentMap<String, String> fullyQualifiedTopicCache = new ConcurrentHashMap<>();
 
-    public GenericPubSubPublisher(PubSubTemplate pubSubTemplate, PubSubUtil pubSubUtil, PubSubSerializer serializer) {
+    @Autowired
+    public GenericPubSubPublisher(
+            PubSubTemplate pubSubTemplate,
+            PubSubUtil pubSubUtil,
+            PubSubSerializer serializer,
+            MessageLineage messageLineage
+    ) {
         this.pubSubTemplate = pubSubTemplate;
         this.pubSubUtil = pubSubUtil;
-        this.encoder = new PubSubMessageEncoder(serializer, event -> pubSubUtil.keyFor(event));
+        this.encoder = new PubSubMessageEncoder(serializer, event -> pubSubUtil.keyFor(event), messageLineage);
+    }
+
+    /** Creates a publisher with lineage disabled for direct construction and legacy integrations. */
+    public GenericPubSubPublisher(PubSubTemplate pubSubTemplate, PubSubUtil pubSubUtil, PubSubSerializer serializer) {
+        this(pubSubTemplate, pubSubUtil, serializer, new MessageLineage(false));
     }
 
     @Override

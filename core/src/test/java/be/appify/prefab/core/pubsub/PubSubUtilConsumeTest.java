@@ -8,6 +8,7 @@ import com.google.cloud.spring.pubsub.support.BasicAcknowledgeablePubsubMessage;
 import com.google.pubsub.v1.PubsubMessage;
 import com.google.pubsub.v1.Subscription;
 import com.google.pubsub.v1.Topic;
+import com.google.protobuf.ByteString;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -100,6 +102,7 @@ class PubSubUtilConsumeTest {
             if (calls.incrementAndGet() < 3) {
                 throw new IllegalStateException("transient");
             }
+
         });
         var message = message();
 
@@ -108,6 +111,38 @@ class PubSubUtilConsumeTest {
         assertThat(calls.get()).isEqualTo(3);
         verify(message, times(1)).ack();
         verify(message, never()).nack();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void metadataConsumerKeepsItsInternalIdAcrossRetries() {
+        when(admin.getTopic(anyString())).thenReturn(Topic.getDefaultInstance());
+        when(admin.getSubscription(anyString())).thenReturn(Subscription.getDefaultInstance());
+        doReturn(mock(Subscriber.class)).when(subscriberTemplate).subscribe(anyString(), any());
+        var deserializer = mock(PubSubDeserializer.class);
+        when(deserializer.deserialize(anyString(), any(ByteString.class), eq(String.class), any())).thenReturn("event");
+        var util = new PubSubUtil("project", "app", "", 2, 1, 1, 1.0f,
+                admin, subscriberTemplate, deserializer, new EventRegistry());
+        var ids = new ArrayList<String>();
+        util.subscribe(new SubscriptionRequest<>("topic", "subscription", String.class, event -> { })
+                .withMessageConsumer((event, attributes) -> {
+                    ids.add(attributes.get("prefab-message-id"));
+                    if (ids.size() == 1) {
+                        throw new IllegalStateException("retry");
+                    }
+                }));
+        ArgumentCaptor<Consumer<BasicAcknowledgeablePubsubMessage>> callback = ArgumentCaptor.forClass(Consumer.class);
+        verify(subscriberTemplate).subscribe(anyString(), callback.capture());
+        var message = message();
+        when(message.getPubsubMessage()).thenReturn(PubsubMessage.newBuilder().setMessageId("broker-id").build());
+
+        callback.getValue().accept(message);
+        callback.getValue().accept(message);
+
+        assertThat(ids).hasSize(3).allMatch(id -> id != null && !id.isBlank());
+        assertThat(ids).containsOnly(ids.getFirst());
+        assertThat(message.getPubsubMessage().getAttributesMap()).isEmpty();
+        verify(message, times(2)).ack();
     }
 
     @Test

@@ -5,6 +5,7 @@ import be.appify.prefab.core.domain.EventType;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.springframework.core.retry.RetryTemplate;
 
@@ -27,6 +28,7 @@ public class SqsSubscriptionRequest<T> {
     private Executor executor = Runnable::run;
     private String deadLetterQueueName = DEFAULT_DEAD_LETTER_QUEUE_NAME;
     private SqsMessageConsumer<T> messageConsumer = null;
+    private BiConsumer<T, SqsMessageMetadata> lineageConsumer = null;
     private Duration visibilityTimeout = null;
     private boolean fifo = false;
 
@@ -213,6 +215,22 @@ public class SqsSubscriptionRequest<T> {
     public SqsSubscriptionRequest<T> withMessageConsumer(SqsMessageConsumer<T> messageConsumer) {
         this.messageConsumer = messageConsumer;
         return this;
+    }
+
+    /**
+     * Handles decoded events with transport metadata and automatic acknowledgement.
+     *
+     * @param consumer event and metadata consumer
+     * @return the subscription request
+     */
+    public SqsSubscriptionRequest<T> withLineageConsumer(BiConsumer<T, SqsMessageMetadata> consumer) {
+        this.lineageConsumer = consumer;
+        return this;
+    }
+
+    /** @return the metadata-aware automatically acknowledged consumer, if configured */
+    public Optional<BiConsumer<T, SqsMessageMetadata>> lineageConsumer() {
+        return Optional.ofNullable(lineageConsumer);
     }
 
     /**

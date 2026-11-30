@@ -6,6 +6,8 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.kafka.KafkaMessageLineage;
 import be.appify.prefab.processor.CaseUtil;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
@@ -17,6 +19,7 @@ import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.FieldSpec;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
+import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeSpec;
 
 import java.util.*;
@@ -32,6 +35,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,6 +89,7 @@ class KafkaConsumerWriter {
         var type = TypeSpec.classBuilder(name)
                 .addAnnotation(Component.class)
                 .addModifiers(PUBLIC)
+                .addField(FieldSpec.builder(MessageLineage.class, "messageLineage", PRIVATE, FINAL).build())
                 .addField(FieldSpec.builder(Logger.class, "log", PRIVATE, Modifier.STATIC, FINAL)
                         .initializer("$T.getLogger($T.class)", ClassName.get(LoggerFactory.class),
                                 ClassName.get(packageName + ".infrastructure.kafka", name))
@@ -126,7 +131,14 @@ class KafkaConsumerWriter {
                     .addModifiers(PUBLIC)
                     .addAnnotation(kafkaListener(owner, annotation, eventName))
                     .addParameter(listenerParamType.asTypeName(), "event")
-                    .addStatement("log.debug($S, event)", "Received event {}");
+                    .addParameter(ParameterSpec.builder(
+                                    ParameterizedTypeName.get(
+                                            ClassName.get(Map.class),
+                                            ClassName.get(String.class),
+                                            ClassName.get(Object.class)),
+                                    "headers")
+                            .addAnnotation(Headers.class)
+                            .build());
             if (!eventType.parameters().isEmpty()) {
                 method.addParameter(ParameterSpec.builder(String.class, "eventType")
                         .addAnnotation(AnnotationSpec.builder(Header.class)
@@ -145,11 +157,18 @@ class KafkaConsumerWriter {
             if (asyncCommit) {
                 method.addAnnotation(Transactional.class);
             }
+            var handler = MethodSpec.methodBuilder("handle%s".formatted(eventName))
+                    .addModifiers(PRIVATE)
+                    .addParameter(listenerParamType.asTypeName(), "event")
+                    .addStatement("log.debug($S, event)", "Received event {}");
             if (context.configuration().observationsEnabled()) {
-                support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method, topicParameter);
+                method.addParameter(topicParameter)
+                        .addStatement("messageLineage.runWithIncoming(messageLineage.enabled() ? $T.withFallbackId(headers) : headers, () -> handle$L(event, topic))", KafkaMessageLineage.class, eventName);
             } else {
-                support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, method);
+                method.addStatement("messageLineage.runWithIncoming(messageLineage.enabled() ? $T.withFallbackId(headers) : headers, () -> handle$L(event))", KafkaMessageLineage.class, eventName);
             }
+            type.addMethod(method.build());
+            support.writeEventHandler(context, type, eventHandlersForEvent, listenerParamType, handler);
         }
     }
 
@@ -211,7 +230,9 @@ class KafkaConsumerWriter {
 
     private MethodSpec constructor(Set<FieldSpec> fields) {
         var constructor = MethodSpec.constructorBuilder().addModifiers(PUBLIC);
+        constructor.addParameter(MessageLineage.class, "messageLineage");
         fields.forEach(field -> constructor.addParameter(ParameterSpec.builder(field.type(), field.name()).build()));
+        constructor.addStatement("this.messageLineage = messageLineage");
         fields.forEach(field -> constructor.addStatement("this.$L = $L", field.name(), field.name()));
         return constructor.build();
     }

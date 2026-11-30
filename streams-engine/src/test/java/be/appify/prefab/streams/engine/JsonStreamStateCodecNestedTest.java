@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,5 +44,15 @@ class JsonStreamStateCodecNestedTest {
         var json = "{\"type\":\"" + Value.class.getName() + "\",\"value\":{\"key\":\"a\",\"count\":1}}";
 
         assertThat(codec.decodeValue(json.getBytes(StandardCharsets.UTF_8))).isEqualTo(new Value("a", 1));
+    }
+
+    @Test
+    void preservesLineageInPersistedOutboxMessages() {
+        var codec = new JsonStreamStateCodec();
+        var message = new StreamMessage("event-id", "key", new Value("key", 1),
+                Map.of(MessageLineageHeaders.MESSAGE_ID, "event-id",
+                        MessageLineageHeaders.CORRELATION_IDS, "request-id"), Instant.EPOCH);
+
+        assertThat(codec.decodeMessage(codec.encodeMessage(message))).isEqualTo(message);
     }
 }

@@ -25,6 +25,9 @@ Generated methods for each REST annotation:
 
 **Security:** Each method is annotated with `@PreAuthorize` if `security.enabled = true`.
 
+With `prefab.lineage.enabled=true`, the HTTP filter scopes incoming message lineage around generated
+controller invocation; see [message lineage](feature-guides.md#message-lineage).
+
 ### Multipart requests (`Binary` parameters)
 
 When a `@Create` constructor or `@Update` method has a `Binary` parameter, the endpoint takes
@@ -722,4 +725,3 @@ recreates them. They are build metadata, not artefacts: do not edit or commit th
 
 Metadata is only kept for sources under a standard `src/<set>/java/` directory. Outside that layout (for example
 in-memory compilation in tests) Prefab generates from the sources of the current compilation alone.
-

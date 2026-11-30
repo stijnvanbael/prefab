@@ -64,15 +64,25 @@ public class SnsMessageCodec implements MessageCodec {
     @Override
     public EncodedMessage encode(String topic, Object event) {
         var message = encoder.encode(topic, event);
+        return notification(topic, message.payload(), message.subject(), message.headers());
+    }
+
+    @Override
+    public EncodedMessage withHeaders(EncodedMessage message, Map<String, String> headers) {
+        var notification = deserializer.parseNotification(new String(message.payload(), StandardCharsets.UTF_8));
+        return notification(message.topic(), notification.payload(), notification.subject(), headers);
+    }
+
+    private EncodedMessage notification(String topic, String payload, String subject, Map<String, String> headers) {
         var attributes = new LinkedHashMap<String, Map<String, String>>();
-        message.headers().forEach((name, value) -> attributes.put(name, Map.of("Type", "String", "Value", value)));
+        headers.forEach((name, value) -> attributes.put(name, Map.of("Type", "String", "Value", value)));
         var envelope = new HashMap<String, Object>();
         envelope.put("Type", "Notification");
-        envelope.put(MESSAGE, message.payload());
-        envelope.put(SUBJECT, message.subject());
+        envelope.put(MESSAGE, payload);
+        envelope.put(SUBJECT, subject);
         envelope.put(MESSAGE_ATTRIBUTES, attributes);
         var body = jsonMapper.writeValueAsString(envelope);
-        return new EncodedMessage(topic, message.headers(), body.getBytes(StandardCharsets.UTF_8), this);
+        return new EncodedMessage(topic, headers, body.getBytes(StandardCharsets.UTF_8), this);
     }
 
     @Override

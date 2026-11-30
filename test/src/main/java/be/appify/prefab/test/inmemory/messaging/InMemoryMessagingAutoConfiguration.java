@@ -4,6 +4,7 @@ import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.kafka.PrefabRegistryConfiguration;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubMessageDecoder;
@@ -16,6 +17,7 @@ import be.appify.prefab.core.sns.SqsDeserializer;
 import be.appify.prefab.core.sns.SqsMessageDecoder;
 import be.appify.prefab.core.sns.SqsSubscriptions;
 import be.appify.prefab.core.spring.JsonUtil;
+import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.core.versioning.EventMigrator;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import io.awspring.cloud.sns.core.SnsTemplate;
@@ -30,6 +32,7 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -45,6 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code @KafkaListener} consumers, replacing the Kafka transport that is switched off in this mode.
  */
 @AutoConfiguration(after = PrefabRegistryConfiguration.class)
+@Import(MessageLineageConfiguration.class)
 @Conditional(InMemoryTestAutoConfiguration.InMemoryModeCondition.class)
 @ConditionalOnBean(EventRegistry.class)
 public class InMemoryMessagingAutoConfiguration {
@@ -58,11 +62,12 @@ public class InMemoryMessagingAutoConfiguration {
     InMemoryEventBus inMemoryEventBus(
             EventRegistry eventRegistry,
             ObjectProvider<MessageCodec> codecs,
-            ObjectProvider<PlatformTransactionManager> transactionManager
+            ObjectProvider<PlatformTransactionManager> transactionManager,
+            MessageLineage messageLineage
     ) {
         var outsideTransaction = transactionManager.getIfAvailable() instanceof PlatformTransactionManager manager
                 ? notSupported(manager) : TransactionOperations.withoutTransaction();
-        return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction);
+        return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction, messageLineage);
     }
 
     private static TransactionOperations notSupported(PlatformTransactionManager manager) {

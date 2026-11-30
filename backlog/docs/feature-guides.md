@@ -155,6 +155,35 @@ public record OrderCreated(
 To assert that the correct events are published in a **unit test** (without a Spring context), see
 [7.12 Unit Testing Domain Events](#712-unit-testing-domain-events).
 
+### Message lineage
+
+Set `prefab.lineage.enabled=true` to attach message lineage to HTTP requests and published events. It is
+disabled by default and independent of `prefab.streams.tracing.enabled`; both use the same metadata format:
+`prefab-message-id` identifies a message, and `prefab-correlation-ids` is a comma-separated list of its
+direct causes. These are headers or broker attributes, not event payload fields.
+
+An incoming HTTP request or consumed event keeps its supplied message ID, or receives a new internal UUID.
+Each event or outgoing HTTP request gets a fresh ID and correlates to the current incoming message ID. Work
+without an incoming cause has no correlation header. HTTP responses echo the incoming context. Kafka headers,
+Pub/Sub attributes and SNS notification attributes carry these values; aggregate state does not.
+
+Inject `be.appify.prefab.core.domain.MessageLineage` to read `currentMessageId()`,
+`currentCorrelationIds()` or `current()`. During a scope, SLF4J MDC contains `prefab.messageId` and,
+when present, `prefab.correlationIds`. Use `lineage.propagate(runnable)` before submitting work to an
+application-managed executor; arbitrary asynchronous work does not inherit context automatically.
+Generated consumers restore context on their worker threads. For Kafka records without an ID, a deterministic
+UUID derived from the topic, partition and offset stays stable across retries and replay; identical coordinates
+on different Kafka clusters can collide. Dead-letter records carry that ID without changing the source record.
+For Pub/Sub and SQS, a missing ID is derived from the broker message ID when available, remaining stable
+on redelivery; if the broker ID is absent, a random ID is used for that delivery. Broker-managed dead-letter
+forwarding may assign a different broker ID and cannot attach the internal ID, so replay can receive a different
+identity. The source message is not modified; existing source metadata is retained by broker redelivery and
+dead-letter handling.
+
+Spring-managed `RestTemplate` beans and `RestClient.Builder` beans receive an interceptor. Clients created
+outside Spring, already-built `RestClient` beans, JDK clients and other HTTP libraries are not intercepted.
+Lineage does not generate or modify W3C `traceparent`; distributed tracing is configured separately.
+
 For JSON events with a sealed interface or other polymorphic supertype, add Jackson's name-based type metadata
 to the contract:
 

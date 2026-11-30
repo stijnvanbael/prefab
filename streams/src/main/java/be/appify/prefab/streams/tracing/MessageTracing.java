@@ -1,8 +1,7 @@
 package be.appify.prefab.streams.tracing;
 
-import java.util.Arrays;
+import be.appify.prefab.core.domain.MessageLineageHeaders;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Names and encoding of the record headers that carry message tracing information.
@@ -12,12 +11,10 @@ import java.util.stream.Stream;
  */
 public final class MessageTracing {
     /** Header holding the ID of a published message. */
-    public static final String MESSAGE_ID_HEADER = "prefab-message-id";
+    public static final String MESSAGE_ID_HEADER = MessageLineageHeaders.MESSAGE_ID;
 
     /** Header holding the comma-separated IDs of the messages that contributed to a message. */
-    public static final String CORRELATION_IDS_HEADER = "prefab-correlation-ids";
-
-    private static final String SEPARATOR = ",";
+    public static final String CORRELATION_IDS_HEADER = MessageLineageHeaders.CORRELATION_IDS;
 
     private MessageTracing() {
     }
@@ -29,7 +26,7 @@ public final class MessageTracing {
      * @return the header value
      */
     public static String encode(List<String> correlationIds) {
-        return String.join(SEPARATOR, correlationIds);
+        return MessageLineageHeaders.encode(correlationIds);
     }
 
     /**
@@ -39,10 +36,7 @@ public final class MessageTracing {
      * @return the IDs; empty when the header is absent or blank
      */
     public static List<String> decode(String headerValue) {
-        if (headerValue == null || headerValue.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(headerValue.split(SEPARATOR)).map(String::strip).filter(id -> !id.isEmpty()).toList();
+        return MessageLineageHeaders.decode(headerValue);
     }
 
     /**
@@ -54,7 +48,6 @@ public final class MessageTracing {
      * @return the merged IDs, oldest first
      */
     public static List<String> union(List<String> first, List<String> second, int max) {
-        var merged = Stream.concat(first.stream(), second.stream()).distinct().toList();
-        return merged.size() <= max ? merged : merged.subList(merged.size() - max, merged.size());
+        return MessageLineageHeaders.union(first, second, max);
     }
 }

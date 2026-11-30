@@ -3,6 +3,7 @@ package be.appify.prefab.core.sns;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import io.awspring.cloud.sns.core.SnsNotification;
 import io.awspring.cloud.sns.core.SnsTemplate;
@@ -16,6 +17,7 @@ import java.util.concurrent.ConcurrentMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -37,10 +39,21 @@ public class GenericSnsPublisher implements DomainEventDispatcher {
     private final SnsMessageEncoder encoder;
     private final ConcurrentMap<String, String> topicArnCache = new ConcurrentHashMap<>();
 
-    public GenericSnsPublisher(SnsTemplate snsTemplate, SqsUtil sqsUtil, SnsSerializer snsSerializer) {
+    @Autowired
+    public GenericSnsPublisher(
+            SnsTemplate snsTemplate,
+            SqsUtil sqsUtil,
+            SnsSerializer snsSerializer,
+            MessageLineage messageLineage
+    ) {
         this.snsTemplate = snsTemplate;
         this.sqsUtil = sqsUtil;
-        this.encoder = new SnsMessageEncoder(snsSerializer);
+        this.encoder = new SnsMessageEncoder(snsSerializer, messageLineage);
+    }
+
+    /** Creates a publisher with lineage disabled for direct construction and legacy integrations. */
+    public GenericSnsPublisher(SnsTemplate snsTemplate, SqsUtil sqsUtil, SnsSerializer snsSerializer) {
+        this(snsTemplate, sqsUtil, snsSerializer, new MessageLineage(false));
     }
 
     @Override

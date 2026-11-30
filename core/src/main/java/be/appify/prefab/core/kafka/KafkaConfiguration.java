@@ -3,6 +3,7 @@ package be.appify.prefab.core.kafka;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.core.format.FormatConfiguration;
 import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.util.Classes;
 import com.google.common.collect.Streams;
@@ -122,8 +123,12 @@ public class KafkaConfiguration {
     @Bean
     @ConditionalOnMissingBean(GenericKafkaProducer.class)
     @SuppressWarnings("unchecked")
-    GenericKafkaProducer genericKafkaProducer(KafkaTemplate<?, ?> kafkaTemplate, EventRegistry eventRegistry) {
-        return new GenericKafkaProducer((KafkaTemplate<String, Object>) kafkaTemplate, eventRegistry);
+    GenericKafkaProducer genericKafkaProducer(
+            KafkaTemplate<?, ?> kafkaTemplate,
+            EventRegistry eventRegistry,
+            MessageLineage messageLineage
+    ) {
+        return new GenericKafkaProducer((KafkaTemplate<String, Object>) kafkaTemplate, eventRegistry, messageLineage);
     }
 
     @Bean
@@ -221,10 +226,11 @@ public class KafkaConfiguration {
     DeadLetterPublishingRecoverer deadLetterPublishingRecoverer(
             KafkaTemplate<?, ?> kafkaTemplate,
             @Value("${spring.application.name}") String applicationName,
-            @Value("${prefab.dlt.topic.name:}") String deadLetterTopicName
+            @Value("${prefab.dlt.topic.name:}") String deadLetterTopicName,
+            MessageLineage messageLineage
     ) {
         var deadLetterTopic = !isEmpty(deadLetterTopicName) ? deadLetterTopicName : applicationName + ".dlt";
-        return new DeadLetterPublishingRecoverer(
+        var recoverer = new DeadLetterPublishingRecoverer(
                 Map.of(Object.class, kafkaTemplate),
                 (record, ex) -> new TopicPartition(deadLetterTopic, -1)
         ) {
@@ -239,5 +245,7 @@ public class KafkaConfiguration {
                 }
             }
         };
+        KafkaMessageLineage.configureDeadLetterHeaders(recoverer, messageLineage);
+        return recoverer;
     }
 }

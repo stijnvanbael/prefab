@@ -49,6 +49,8 @@ class SqsUtilResetSubscriptionsTest {
     private final SnsClient snsClient = mock(SnsClient.class);
     private final SqsDeserializer deserializer = mock(SqsDeserializer.class);
     private final AtomicInteger deliveries = new AtomicInteger();
+    private final CompletableFuture<ReceiveMessageResponse> secondPoll = new CompletableFuture<>();
+    private final CountDownLatch freshDelivery = new CountDownLatch(1);
     private final CountDownLatch firstDelivery = new CountDownLatch(1);
     private SqsUtil sqsUtil;
 
@@ -78,7 +80,21 @@ class SqsUtilResetSubscriptionsTest {
 
         // The poller is never interrupted: it moves on to the next receive once the stale batch is discarded, and
         // no second poller is started that could swallow messages on an abandoned request.
+        verify(sqsClient, timeout(5000).atLeast(2)).receiveMessage(any(ReceiveMessageRequest.class));
+    }
+
+    @Test
+    void messageReceivedByALongPollThatWasPendingDuringTheResetIsProcessed() throws Exception {
+        // The first poll returns nothing, so the poller sits in a long poll (the second receive) when the reset runs.
+        sqsUtil = subscribe(ReceiveMessageResponse.builder().messages(java.util.List.<Message>of()).build());
         verify(sqsClient, timeout(5000).times(2)).receiveMessage(any(ReceiveMessageRequest.class));
+
+        sqsUtil.resetSubscriptions();
+        // A new event published after the reset is delivered to the long poll that was already waiting.
+        secondPoll.complete(ReceiveMessageResponse.builder().messages(
+                Message.builder().messageId("fresh").receiptHandle("receipt-2").body("fresh-body").build()).build());
+
+        assertTrue(freshDelivery.await(5, TimeUnit.SECONDS));
     }
 
     @Test
@@ -103,6 +119,11 @@ class SqsUtilResetSubscriptionsTest {
     }
 
     private SqsUtil subscribeToFailingHandler() {
+        var staleMessage = Message.builder().messageId("stale").receiptHandle("receipt").body("body").build();
+        return subscribe(ReceiveMessageResponse.builder().messages(staleMessage).build());
+    }
+
+    private SqsUtil subscribe(ReceiveMessageResponse firstPoll) {
         when(snsClient.createTopic(any(CreateTopicRequest.class)))
                 .thenReturn(CreateTopicResponse.builder().topicArn("arn:aws:sns:us-east-1:000000000000:topic").build());
         when(sqsClient.createQueue(any(CreateQueueRequest.class)))
@@ -115,13 +136,14 @@ class SqsUtilResetSubscriptionsTest {
                 .thenReturn(CompletableFuture.completedFuture(SetQueueAttributesResponse.builder().build()));
         when(sqsClient.purgeQueue(any(PurgeQueueRequest.class)))
                 .thenReturn(CompletableFuture.completedFuture(PurgeQueueResponse.builder().build()));
-        var staleMessage = Message.builder().messageId("stale").receiptHandle("receipt").body("body").build();
-        // One stale message first, then long polls that never return, as on an empty queue.
+        // The given first poll, then a long poll the test completes, then long polls that never return.
         when(sqsClient.receiveMessage(any(ReceiveMessageRequest.class)))
-                .thenReturn(CompletableFuture.completedFuture(ReceiveMessageResponse.builder().messages(staleMessage).build()))
+                .thenReturn(CompletableFuture.completedFuture(firstPoll))
+                .thenReturn(secondPoll)
                 .thenAnswer(invocation -> new CompletableFuture<ReceiveMessageResponse>());
         when(deserializer.parseNotification(anyString())).thenReturn(new SqsNotification("{}", null, Map.of()));
-        when(deserializer.deserialize("topic", "body", String.class)).thenReturn("event");
+        when(deserializer.deserialize("topic", "body", String.class)).thenReturn("stale");
+        when(deserializer.deserialize("topic", "fresh-body", String.class)).thenReturn("fresh");
         var util = new SqsUtil("app", "", 5, 60_000, 60_000, 1.0, snsClient, sqsClient, deserializer,
                 new EventRegistry());
         util.subscribe(request());
@@ -130,6 +152,10 @@ class SqsUtilResetSubscriptionsTest {
 
     private SqsSubscriptionRequest<String> request() {
         return new SqsSubscriptionRequest<>("topic", "queue", String.class, event -> {
+            if (event.equals("fresh")) {
+                freshDelivery.countDown();
+                return;
+            }
             deliveries.incrementAndGet();
             firstDelivery.countDown();
             throw new IllegalStateException("No aggregates found");

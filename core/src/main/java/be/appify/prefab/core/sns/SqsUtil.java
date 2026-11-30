@@ -376,7 +376,6 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
         var request = (SqsSubscriptionRequest<T>) active.request();
         while (!Thread.currentThread().isInterrupted() && !active.poller().isShutdown()) {
             try {
-                var generation = active.generation().get();
                 var messages = sqsClient.receiveMessage(
                         ReceiveMessageRequest.builder()
                                 .queueUrl(active.queueUrl())
@@ -386,6 +385,9 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                                 .messageSystemAttributeNames(MessageSystemAttributeName.ALL)
                                 .build()
                 ).get().messages();
+                // Read after the long poll returns: a reset may happen while it is waiting, and a message that
+                // arrives afterwards is valid. Only messages that were received before a reset are stale.
+                var generation = active.generation().get();
                 for (var message : messages) {
                     if (active.generation().get() != generation) {
                         // A reset purged the queue: the rest of this batch is stale.

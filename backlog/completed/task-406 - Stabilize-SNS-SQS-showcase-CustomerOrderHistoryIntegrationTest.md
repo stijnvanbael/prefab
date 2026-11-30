@@ -39,7 +39,10 @@ discarded), interrupts the handler that is processing a message, waits until it 
 run on a per-subscription worker thread so the interrupt never hits the polling thread. First attempt (CI failure, all
 tests timed out): stopping the pollers and starting new ones. Interrupting a pending long poll does not cancel it in
 LocalStack, so the abandoned request received the next message and hid it for the visibility timeout (30 s, longer than
-the 20 s awaits). Polling therefore must never be restarted. New prefab-test `SnsTestExecutionListener` (ordered before
+the 20 s awaits). Polling therefore must never be restarted. Second attempt (CI failure, all tests timed out again): the poller read the reset
+generation before its 20 s long poll, so a message arriving after a reset looked stale and was skipped, and stayed
+invisible for the visibility timeout. The generation is now read after the long poll returns (regression test
+`messageReceivedByALongPollThatWasPendingDuringTheResetIsProcessed`, verified to fail on the old logic). New prefab-test `SnsTestExecutionListener` (ordered before
 persistence cleanup and `TestSqsSubscriberExecutionListener`, containers mode only) calls the reset before each test;
 registered in `META-INF/spring.factories`. Queues, topic subscriptions and the DLQ redrive policy are untouched, so
 production retry/dead-letter semantics are unchanged.

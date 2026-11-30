@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${screen.title()}">Application</title>
+</head>
+<body>
+<main id="main" class="prefab-screen prefab-landing">
+    <h1 th:text="${screen.title()}">Application</h1>
+    <p th:if="${screen.empty()}" role="status" class="prefab-empty-state">There is nothing you can open yet.</p>
+    <div class="prefab-landing-groups">
+        <section th:each="group, state : ${screen.groups()}" class="prefab-landing-group"
+                 th:attr="aria-labelledby=${group.named() ? 'landing-group-' + state.index : null}">
+            <h2 th:if="${group.named()}" th:id="${'landing-group-' + state.index}" th:text="${group.name()}">Group</h2>
+            <ul>
+                <li th:each="item : ${group.items()}">
+                    <a th:href="@{${item.href()}}" th:text="${item.label()}">Items</a>
+                </li>
+            </ul>
+        </section>
+    </div>
+</main>
+</body>
+</html>

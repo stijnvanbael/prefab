@@ -1,0 +1,8 @@
+title: Add a hand-written page to the browser screens with the shared layout and navigation
+category: thymeleaf-screens
+modules: [postgres, thymeleaf]
+allowGuardrails: [hand-written-controller]
+notes: >
+  Exercises the Thymeleaf application shell (decision-017, TASK-417). The starter is the read-only book screens; the
+  reference adds a `@Controller`, a template that uses the shared layout fragment and a `NavigationContributor` bean.
+  The hidden test reads rendered HTML only, so it does not depend on the markup of the menu.

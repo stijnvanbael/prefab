@@ -2504,7 +2504,77 @@ screens never show (`@Omit`) is never prefilled. A form that only has a file inp
 (`prefab/screens/{type}/form.html`). The inputs are `prefab/inputs/{text,number,boolean,date,time,date-time,enum,reference,binary,group,list}`
 and share the fragments `prefab/fragments/{field,label,field-description,flash}`.
 
-Not covered yet (follow-up tasks): application shell and navigation (TASK-417), themes (TASK-418), overriding fragments and
+### Application shell and navigation
+
+Every shared page is rendered inside one layout, `prefab/fragments/layout :: page(title, content)`: a skip link, a header
+with the application title, the main navigation and the signed-in user, the breadcrumbs, the one-time flash message and
+the page. The layout is shared, not generated per aggregate, and adds no JavaScript and no static resource: its small
+stylesheet is inline, made of CSS custom properties (`--prefab-*`) with light and dark values from `prefers-color-scheme`.
+
+| Part | What it shows |
+|---|---|
+| Landing page `GET /ui` | A link to every screen the current user may open, grouped like the navigation |
+| Navigation | One link per top-level aggregate and `@ViewOf` view with a list, plus the links of the application's own pages |
+| Breadcrumbs | `Home / Products / Product / Product variants / Product variant`: every step of the URL, so a child's trail follows its `@Parent` path |
+| User | The name of the authenticated principal; nothing for an anonymous visitor |
+
+**Navigation.** The generated controller of each top-level aggregate or view with a list contributes one entry under the
+key of its path segment (`products`, `order-overviews`); a child aggregate has none, because its list needs a parent. The entry is subject to the access rule
+of the list, so a user who may not list the items does not see the link; the link only hides, the service still enforces.
+Arrange the entries with properties (see [configuration](configuration.md#application-properties)):
+
+```yaml
+prefab:
+  thymeleaf:
+    title: Library
+    navigation:
+      groups: [Catalog, Lending]        # headings in this order; others follow alphabetically
+      items:
+        books:     { group: Catalog, order: 1 }
+        authors:   { group: Catalog, order: 2, label: Writers }
+        loan-notes: { hidden: true }
+```
+
+Entries without a group come first, without a heading. Within a group they are sorted by `order` (default 100) and then by
+label. The link of the current section carries `aria-current="page"`.
+
+**Your own pages.** Render a hand-written page in the same layout and list it in the navigation:
+
+```html
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}">
+<head><title>Opening hours</title></head>
+<body><main id="main"><h1>Opening hours</h1></main></body>
+</html>
+```
+
+and a bean that contributes the link (annotate `entries()` with `@PreAuthorize` to show it only to those who may open the page):
+
+```java
+@Component
+class OpeningHoursNavigation implements NavigationContributor {
+    public List<NavigationEntry> entries() {
+        return List.of(NavigationEntry.of("opening-hours", "Opening hours", "/ui/opening-hours").inGroup("Info"));
+    }
+}
+```
+
+The shell reaches every page through the Thymeleaf expression object `#prefab` (`PrefabShellDialect`, added to Spring
+Boot's template engine), so the page needs nothing in its model. Breadcrumbs of such a page are `Home` and the page
+itself, named by its navigation entry, or by its path when it has none. A page under a generated route (for example
+`/ui/products/{id}/history`) gets the generated steps before it.
+
+**Landing page and home path.** `prefab.thymeleaf.home-path` (default `/ui`) is where the header title and the first
+breadcrumb lead. Prefab serves the landing page there; set `prefab.thymeleaf.landing=false` to map your own page at that
+path (or replace `prefab/screens/landing.html`). Override `prefab/fragments/{layout,header,breadcrumbs,shell-style}` to
+change the shell; the stylesheet fragment is the place to adapt colors until themes land (TASK-418). Hrefs are paths
+without the context path; the shell adds the context path with `@{...}`.
+
+The shell is responsive without JavaScript: the navigation wraps and stacks on narrow screens, every link is a normal
+focusable link with a visible focus outline, the skip link jumps to `<main id="main">`, and the breadcrumbs are an ordered
+list in a labelled `<nav>`.
+
+Not covered yet (follow-up tasks): themes (TASK-418), overriding fragments and
 widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and tenant scoping (TASK-421), showcase
 integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), hiding actions the current user may not run, and
 links from an aggregate's detail screen to the forms of its `ViewCommands`.

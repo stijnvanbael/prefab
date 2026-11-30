@@ -160,3 +160,14 @@ URLs are checked; serving those resources over HTTP belongs to TASK-418.
   the access rule of that aggregate's list, so no form calls another aggregate's service unscoped. `@Autocomplete` is not
   used: it yields field values, not ids.
 - A rejected form is `422` (`409` for a conflict); success is post/redirect/get with a flash message.
+
+## Implementation notes (TASK-417)
+
+- The shell is shared templates and runtime classes, not generated per aggregate: `prefab/fragments/{layout,header,
+  breadcrumbs,shell-style}` and `prefab/screens/landing`, reached by every page as the expression object `#prefab`.
+- Generated controllers contribute a `NavigationEntry` (top-level aggregates and views with a list, with the list's access
+  rule) through `NavigationContributor`, and their route through `ScreenRouteProvider`. Applications add pages with their own
+  `NavigationContributor` bean and the layout fragment; configuration lives under `prefab.thymeleaf.navigation.*`.
+- Breadcrumbs are derived from the request path and the registered routes, so a child's trail follows its `@Parent` path
+  without extra generated code.
+

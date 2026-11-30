@@ -119,9 +119,31 @@ class ScreenControllerGenerationTest {
     @Test
     void childAggregatePlugsIntoTheDetailScreenOfItsParent() {
         var source = sourceOf(SCREENS + "ProductVariantScreenController");
-        assertThat(source).contains("implements ChildSectionProvider").contains("\"screens.catalog.Product\"");
+        assertThat(source).contains("ChildSectionProvider").contains("\"screens.catalog.Product\"");
         var parent = sourceOf(SCREENS + "ProductScreenController");
         assertThat(parent).contains("children.sectionsOf(SCREEN, id)");
+    }
+
+    @Test
+    void topLevelAggregatesAndViewsContributeANavigationLinkToTheirList() {
+        assertThat(sourceOf(SCREENS + "ProductScreenController")).contains("NavigationContributor")
+                .contains("public List<NavigationEntry> entries()")
+                .contains("List.of(NavigationEntry.of(\"products\", \"Products\", ROUTE))");
+        assertThat(sourceOf(SCREENS + "ProductSummaryScreenController"))
+                .contains("NavigationEntry.of(\"product-summaries\", \"Product summaries\", ROUTE)");
+    }
+
+    @Test
+    void aChildHasNoNavigationLinkBecauseItsListNeedsAParent() {
+        assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).doesNotContain("NavigationContributor");
+    }
+
+    @Test
+    void everyScreenTellsTheShellWhereItLivesSoTheBreadcrumbsFollowTheParentPath() {
+        assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).contains("ScreenRouteProvider")
+                .contains("return new ScreenRoute(ROUTE, \"Product variant\", \"Product variants\", true, true)");
+        assertThat(sourceOf(SCREENS + "ProductScreenController"))
+                .contains("return new ScreenRoute(ROUTE, \"Product\", \"Products\", true, true)");
     }
 
     @Test
@@ -161,7 +183,7 @@ class ScreenControllerGenerationTest {
 
     @Test
     void aggregatesWithAListOfferTheirInstancesAsTheChoicesOfAReference() {
-        assertThat(sourceOf(SCREENS + "CategoryScreenController")).contains("implements ReferenceChoiceProvider")
+        assertThat(sourceOf(SCREENS + "CategoryScreenController")).contains("ReferenceChoiceProvider")
                 .contains("public List<FormOption> choices(int limit)").contains("Screens.label(item.name(), id)");
         assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).doesNotContain("ReferenceChoiceProvider");
     }
@@ -204,7 +226,9 @@ class ScreenControllerGenerationTest {
                 .contains("`GET`, `POST /ui/products/new` (create form)")
                 .contains("`GET`, `POST /ui/products/{id}/rename` (update form)")
                 .contains("`POST /ui/products/{id}/clear-note` (action)")
-                .contains("`GET`, `POST /ui/products/{id}/delete` (delete confirmation)");
+                .contains("`GET`, `POST /ui/products/{id}/delete` (delete confirmation)")
+                .contains("### Navigation and shell", "`GET /ui` is the landing page", "NavigationContributor",
+                        "prefab.thymeleaf.navigation.items.<plural>");
     }
 
     @Test

@@ -72,7 +72,21 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
                     screen.forms().forEach(form -> out.append("- %s\n".formatted(describe(screen, form))));
                     out.append('\n');
                 }));
-        return out.length() > "## Screens\n\n".length() ? Optional.of(out.toString()) : Optional.empty();
+        if (out.length() == "## Screens\n\n".length()) {
+            return Optional.empty();
+        }
+        out.append("""
+                ### Navigation and shell
+
+                - `GET /ui` is the landing page. Every top-level aggregate and view with a list is in the navigation; \
+                breadcrumbs follow the `@Parent` path of the URL.
+                - Group, order, rename or hide a link with `prefab.thymeleaf.navigation.items.<plural>.{group,order,label,hidden}` \
+                and `prefab.thymeleaf.navigation.groups`.
+                - Add an own page: a `@Controller` whose template starts with \
+                `th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}"` (with `<main id="main">`), plus a \
+                `NavigationContributor` bean returning `NavigationEntry.of(key, label, path)`.
+                """);
+        return Optional.of(out.toString());
     }
 
     private static String describe(Screen screen, ScreenForm form) {

@@ -1,7 +1,36 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- Override point for the application shell and navigation (TASK-417). -->
-<th:block th:fragment="header"></th:block>
+<!-- The application header: the title, the navigation to every screen the user may open and the current user. -->
+<header class="prefab-header" th:fragment="header">
+    <a class="prefab-brand" th:href="@{${#prefab.homePath()}}" th:text="${#prefab.title()}">Application</a>
+    <th:block th:with="groups=${#prefab.navigation()}">
+        <nav class="prefab-nav" aria-label="Main" th:if="${!groups.isEmpty()}">
+            <ul>
+                <th:block th:each="group : ${groups}">
+                    <li th:each="item : ${group.items()}" th:unless="${group.named()}">
+                        <a th:href="@{${item.href()}}" th:text="${item.label()}"
+                           th:attr="aria-current=${item.current() ? 'page' : null}">Items</a>
+                    </li>
+                    <li th:if="${group.named()}" class="prefab-nav-group">
+                        <span class="prefab-nav-heading" th:id="${'nav-group-' + groupStat.index}"
+                              th:text="${group.name()}">Group</span>
+                        <ul th:attr="aria-labelledby=${'nav-group-' + groupStat.index}">
+                            <li th:each="item : ${group.items()}">
+                                <a th:href="@{${item.href()}}" th:text="${item.label()}"
+                                   th:attr="aria-current=${item.current() ? 'page' : null}">Items</a>
+                            </li>
+                        </ul>
+                    </li>
+                </th:block>
+            </ul>
+        </nav>
+    </th:block>
+    <th:block th:with="user=${#prefab.user()}">
+        <p class="prefab-user" th:if="${user.isPresent()}">
+            Signed in as <strong th:text="${user.get()}">user</strong>
+        </p>
+    </th:block>
+</header>
 </body>
 </html>

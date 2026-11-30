@@ -23,7 +23,7 @@ public record DetailScreen(
         Optional<ScreenLink> parent,
         List<ChildSection> children,
         List<ScreenAction> actions
-) {
+) implements Titled {
 
     /** Copies the lists so that the record stays immutable. */
     public DetailScreen {

@@ -5,6 +5,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
+import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
@@ -31,13 +32,15 @@ public class GetByIdPlugin extends RestOperationPlugin {
     @Override
     public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest).ifPresent(ignored ->
-                builder.addMethod(serviceWriter.getByIdMethod(manifest)));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.getByIdMethod(manifest), manifest.simpleName())));
     }
 
     @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.annotationsOfType(GetById.class).stream().findFirst().ifPresent(ignored ->
-                builder.addMethod(serviceWriter.getByIdMethod(manifest)));
+                builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
+                        serviceWriter.getByIdMethod(manifest), manifest.simpleName())));
     }
 
     @Override

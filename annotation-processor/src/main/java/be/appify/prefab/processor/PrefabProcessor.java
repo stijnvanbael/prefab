@@ -57,7 +57,8 @@ import javax.tools.Diagnostic;
         "be.appify.prefab.core.annotations.rest.Update",
 })
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
-        "prefab.events.compatibility", ErrorReporter.STACKTRACE_OPTION, HandWrittenFindings.SEVERITY_OPTION})
+        "prefab.events.compatibility", ErrorReporter.STACKTRACE_OPTION, HandWrittenFindings.SEVERITY_OPTION,
+        PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION})
 @AutoService(Processor.class)
 @SuppressWarnings("unused")
 public class PrefabProcessor extends AbstractProcessor {

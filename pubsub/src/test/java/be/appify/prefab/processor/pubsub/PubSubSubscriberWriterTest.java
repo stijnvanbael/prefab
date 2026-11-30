@@ -45,6 +45,28 @@ class PubSubSubscriberWriterTest {
     }
 
     @Test
+    void enabledObservationsUseResolvedSubscriptionTopic() throws IOException {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(
+                        sourceOf("pubsub/multiple/User.java"),
+                        sourceOf("pubsub/multiple/UserEvent.java"),
+                        sourceOf("pubsub/multiple/UserExporter.java"));
+
+        assertThat(compilation).succeeded();
+        var source = generatedSourceOf(compilation, "pubsub.multiple.infrastructure.pubsub.UserExporterPubSubSubscriber");
+        assertThat(source).contains("event -> this.onUserEvent(event, topic)");
+        assertThat(source).contains("Observation.createNotStarted(\"prefab.event.consume\", observationRegistry)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"aggregate\", \"UserExporter\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"event.type\", \"pubsub.multiple.UserEvent\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"topic\", topic)");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"success\")");
+        assertThat(source).contains("lowCardinalityKeyValue(\"outcome\", \"error\")");
+        assertThat(source).contains("prefabObservation.error(error)");
+    }
+
+    @Test
     void noParentEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())

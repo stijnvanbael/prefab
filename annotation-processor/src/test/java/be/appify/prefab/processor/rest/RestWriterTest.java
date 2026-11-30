@@ -7,12 +7,16 @@ import be.appify.prefab.processor.TestClientWriter;
 import com.palantir.javapoet.TypeSpec;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
 import static com.palantir.javapoet.JavaFile.builder;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +35,55 @@ class RestWriterTest {
         assertThat(pathVariableSubscriptionCompilation)
                 .generatedSourceFile("rest.pathvariable.application.CreateSubscriptionRequest")
                 .contentsAsUtf8String().contains("toBuilder()");
+    }
+
+    @Test
+    void observationsAreDisabledByDefaultWithoutChangingGeneratedSources() throws IOException {
+        var defaultCompilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/aggregate/source/Product.java"));
+        var disabledCompilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=false")
+                .compile(sourceOf("rest/aggregate/source/Product.java"));
+
+        assertThat(defaultCompilation).succeeded();
+        assertThat(disabledCompilation).succeeded();
+        assertThat(generatedSources(defaultCompilation)).isEqualTo(generatedSources(disabledCompilation));
+        assertThat(defaultCompilation)
+                .generatedSourceFile("rest.aggregate.application.ProductService")
+                .contentsAsUtf8String()
+                .doesNotContain("Observation");
+    }
+
+    @Test
+    void enabledObservationsWrapGeneratedServiceOperationsAndRecordErrors() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(sourceOf("rest/aggregate/source/Product.java"));
+
+        assertThat(compilation).succeeded();
+        var source = assertThat(compilation)
+                .generatedSourceFile("rest.aggregate.application.ProductService")
+                .contentsAsUtf8String();
+        source.contains("Observation.createNotStarted(\"prefab.service.operation\", observationRegistry)");
+        source.contains("lowCardinalityKeyValue(\"aggregate\", \"Product\")");
+        source.contains("lowCardinalityKeyValue(\"operation\", \"create\")");
+        source.contains("lowCardinalityKeyValue(\"outcome\", \"success\")");
+        source.contains("prefabObservation.error(error)");
+        source.contains("lowCardinalityKeyValue(\"outcome\", \"error\")");
+        source.contains("prefabObservation.stop()");
+    }
+
+    private static Map<String, String> generatedSources(
+            com.google.testing.compile.Compilation compilation
+    ) throws IOException {
+        var sources = new TreeMap<String, String>();
+        for (var source : compilation.generatedSourceFiles()) {
+            sources.put(source.getName(), source.getCharContent(true).toString());
+        }
+        return sources;
     }
 
     public static final com.google.testing.compile.Compilation testClientPersonCompilation = javac()

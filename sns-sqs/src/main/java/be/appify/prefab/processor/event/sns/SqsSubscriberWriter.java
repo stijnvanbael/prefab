@@ -191,7 +191,7 @@ class SqsSubscriberWriter {
         var topicReference = isExpression(topic) ? CodeBlock.of("topic") : CodeBlock.of("$S", topic);
         var eventHandlerConfig = owner.inheritedAnnotationsOfType(EventHandlerConfig.class).stream().findFirst().orElse(null);
         var subscribe = CodeBlock.of("""
-                        sqsUtil.subscribe(new $T($L, $L, $L, this::on$L)
+                        sqsUtil.subscribe(new $T($L, $L, $L, $L)
                         .withExecutor(executor)$L)""",
                 ParameterizedTypeName.get(ClassName.get(SqsSubscriptionRequest.class),
                         eventType.asTypeName()),
@@ -200,7 +200,9 @@ class SqsSubscriberWriter {
                         ? CodeBlock.of("$S", CaseUtil.toKebabCase(owner.simpleName()) + "-on-" + CaseUtil.toKebabCase(eventName))
                         : EventBindings.subscriptionName(owner, eventType, topicReference),
                 EventBindings.typeReference(eventType.asTypeName()),
-                eventName,
+                context.configuration().observationsEnabled()
+                        ? CodeBlock.of("event -> this.on$L(event, $L)", eventName, topicReference)
+                        : CodeBlock.of("this::on$L", eventName),
                 deadLetterConfig(eventHandlerConfig));
         if (isExpression(topic)) {
             var topicsVariableName = uniqueBaseName + EventBindings.suffix(eventType) + "Topics";

@@ -343,3 +343,24 @@ Include that output when reporting a bug. The cause chain and the failing plugin
   rules and returns `false` instead of throwing.
 * **Write files through `context.fileWriter(...)` / `testFileWriter(...)`**, so that output of a failed aggregate is
   discarded.
+
+## 8.9 Generated Operation Observations
+
+Set the annotation-processor option `-Aprefab.observations.enabled=true` to wrap generated aggregate service
+operations and each generated event-consumer invocation in Micrometer observations. It is disabled by default;
+when disabled, generated sources have no Observation API references. See the [configuration reference](configuration.md#annotation-processor-options)
+for build configuration.
+
+| Observation name | Low-cardinality tags |
+|------------------|----------------------|
+| `prefab.service.operation` | `aggregate`, `operation`, `outcome` |
+| `prefab.event.consume` | `aggregate`, `event.type`, `topic`, `outcome` |
+
+`aggregate` is the generated aggregate/service name, `operation` is the generated service method name, and
+`event.type` is the fully qualified event type. Consumer `topic` is the actual delivered topic, including for
+subscriptions whose topic is resolved at runtime. `outcome` is `success` or `error`; runtime exceptions and errors
+are recorded on the observation and rethrown unchanged.
+
+Generated beans use Spring Boot's `ObservationRegistry`. Applications customize observations through ordinary Spring
+`ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are
+observed per invocation, so broker retries produce distinct observations.

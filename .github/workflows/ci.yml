@@ -5,6 +5,14 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -13,20 +21,54 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test CI selection
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
+      - name: Select affected checks
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          args=()
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then args+=(--pull-request); fi
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then args+=(--full); fi
+          python3 .github/scripts/ci_plan.py "${args[@]}"
 
       - name: Set up JDK 21
+        if: steps.scope.outputs.modules != '' || steps.scope.outputs.documentation == 'true' || steps.scope.outputs.release == 'true'
         uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Run Maven verify
+      - name: Build affected modules and prerequisites without tests
+        if: steps.scope.outputs.modules != ''
+        env:
+          MODULES: ${{ steps.scope.outputs.modules }}
+        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
+
+      - name: Verify affected modules
+        if: steps.scope.outputs.modules != ''
         env:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
-        run: mvn --batch-mode verify -Dgpg.skip=true
+          MODULES: ${{ steps.scope.outputs.modules }}
+        run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
+
+      - name: Verify documentation contracts
+        if: steps.scope.outputs.documentation == 'true'
+        run: >-
+          mvn --batch-mode --no-transfer-progress test -pl benchmark
+          -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest -Dgpg.skip=true
 
       - name: Test release bundle guard
+        if: steps.scope.outputs.release == 'true'
         run: |
           mkdir -p target/release-tools
           javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java release/ReleaseBundleTest.java

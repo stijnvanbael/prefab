@@ -53,8 +53,12 @@ When the work is done, do this yourself without waiting to be asked:
 
 1. `git fetch origin main && git rebase origin/main`. Resolve conflicts by keeping both sides' intent;
    never drop someone else's change to make the rebase pass.
-2. Run focused build and test checks that cover the change **after** the rebase. Leave the full test
-   suite to CI. Run tests that require containers only when they are necessary to verify the change;
+2. Run focused build and test checks that cover the change **after** the rebase. Both local verification
+   and CI must target the changed behaviour and affected modules, not run the full suite for every change.
+   Include downstream consumers, generated code, shared fixtures and documentation contracts when affected.
+   Build prerequisites without tests when needed; reserve full-reactor tests for shared build changes,
+   genuinely cross-cutting impact or an explicitly requested full run. Run tests that require containers only
+   when they are necessary to verify the change;
    if pulling a required container image times out, stop local container-dependent verification and
    rely on CI rather than retrying the full suite.
 3. `git push --force-with-lease -u origin <branch>` (plain `git push` if the branch was never pushed).
@@ -71,7 +75,7 @@ watching (`unsubscribe_pr_activity`) only when the PR is merged or closed, or th
 
 Checklist before saying "done":
 
-- [ ] Focused tests pass locally; CI runs the full test suite
+- [ ] Focused checks pass locally; CI verifies affected modules and contracts (full suite only when justified)
 - [ ] Zero compiler warnings, no unused imports or dead code, no TODO/FIXME in committed code
 - [ ] `backlog/docs/` updated if a feature, annotation, artefact, extension point or config property changed
 - [ ] If public behaviour changed: the affected agent cheat sheet entry and recipe are updated, and a benchmark

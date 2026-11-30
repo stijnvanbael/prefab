@@ -80,6 +80,7 @@ public final class StreamStateFormats {
         return element.getAnnotationMirrors().stream()
                 .filter(mirror -> ((TypeElement) mirror.getAnnotationType().asElement()).getQualifiedName()
                         .contentEquals(StreamState.class.getName()))
+                .<AnnotationMirror>map(mirror -> mirror)
                 .findFirst();
     }
 }

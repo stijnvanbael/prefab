@@ -1,0 +1,42 @@
+# Investigation fixture only: create one application-owned database, reuse Kafka and the enterprise network.
+services:
+  showcase:
+    image: crazcoresupwep004.azurecr.io/example/showcase:spike-placeholder
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/showcase
+      SPRING_DATASOURCE_USERNAME: showcase
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka.internal:9092
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+    networks:
+      - enterprise-app
+      - private
+    secrets:
+      - source: db-password
+        target: spring.datasource.password
+
+  postgres:
+    image: crazcoresupwep004.azurecr.io/tooling/postgres:18.3
+    environment:
+      POSTGRES_DB: showcase
+      POSTGRES_USER: showcase
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    networks:
+      - private
+    secrets:
+      - db-password
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+networks:
+  enterprise-app:
+    external: true
+  private:
+    internal: true
+
+secrets:
+  db-password:
+    external: true
+    name: showcase-db-password
+
+volumes:
+  pgdata:

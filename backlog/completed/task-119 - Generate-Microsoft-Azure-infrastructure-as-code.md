@@ -1,19 +1,27 @@
 ---
 id: TASK-119
 title: Generate Microsoft Azure infrastructure as code
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-04-09 17:10'
-updated_date: '2026-04-24 06:57'
+updated_date: '2026-11-30 19:30'
 labels:
   - "\U0001F4E6feature"
-dependencies: []
+dependencies:
+  - TASK-437
+milestone: m-10
 ordinal: 132000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Closed as superseded, not implemented (2026-11-30).** TASK-437 and accepted ADR-019 replace this compile-time
+Terraform proposal with TASK-442's native Azure Bicep/ARM provider and explicit enterprise bindings. The original
+criteria below remain unchecked: no Azure implementation is claimed. Container Apps/registry/PostgreSQL/identity/
+Key Vault/private-network requirements carry forward; Cosmos/Event Hubs remain capability-gated, not automatic
+classpath-selected substitutes. No Terraform migration or parallel writer is required.
+
 Prefab applications need to be deployed somewhere. Rather than leaving developers to hand-craft cloud infrastructure from scratch, Prefab should generate all the necessary Terraform modules to provision a production-ready Microsoft Azure environment tailored to the exact set of Prefab modules the application uses.
 
 The annotation processor inspects the project's Prefab module dependencies and domain model at build time and emits a `terraform/azure/` directory containing fully parameterised, ready-to-apply Terraform configurations for every required Azure resource.
@@ -49,3 +57,11 @@ Supported resource types and their triggering conditions:
 - [ ] #12 Unit tests for the Azure writer follow the pattern of existing plugin tests and assert the content of every generated `.tf` file against expected fixtures
 - [ ] #13 An `examples/azure-terraform` module (or a dedicated test profile) demonstrates a full Prefab application with all supported modules enabled and verifies that `terraform plan` succeeds against the generated configuration
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Superseded by TASK-442 and shared TASK-439. TASK-023 remains the Event Hubs compatibility investigation. Original
+Terraform criteria are preserved only as history; they are not outstanding work or acceptance criteria for the
+replacement. No provider, example or validation was delivered by closing this proposal.
+<!-- SECTION:NOTES:END -->

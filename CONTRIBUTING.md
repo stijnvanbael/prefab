@@ -88,6 +88,11 @@ cryptographically after upload. The script rechecks and uploads those exact ZIP 
 `MAVEN_USERNAME` and `MAVEN_PASSWORD` must contain the Central user token; the existing GPG signing credentials must
 also be configured.
 
+Prefab follows the [Semantic Versioning policy](CHANGELOG.md#versioning-policy). Before each release, add the
+matching `## [x.y.z]` section to `CHANGELOG.md` with non-empty `### Breaking Changes`, `### New Features`, and
+`### Bug Fixes` categories; use `- None.` to explicitly mark an empty category. `release.sh` validates this section
+before changing versions or creating a tag, and refuses to release if it is missing or incomplete.
+
 The upload remains user-managed: the script waits for Central validation, not final publication. Publish the
 validated deployment in the Central Portal. Its deployment ID is printed by the script. If validation or the upload
 fails after the release commit/tag was pushed, inspect the tag and the Central Portal before retrying; an upload may

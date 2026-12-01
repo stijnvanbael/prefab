@@ -18,6 +18,44 @@ validate_version() {
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$label must use x.y.z format."
 }
 
+validate_changelog_entry() {
+    local version="$1"
+    local changelog="CHANGELOG.md"
+
+    [[ -f "$changelog" ]] || fail "$changelog is required before releasing."
+    awk -v version="$version" '
+        function is_version_header(line) {
+            return line == "## [" version "]" || index(line, "## [" version "] - ") == 1
+        }
+        /^## / {
+            if (in_release) exit
+            if (is_version_header($0)) {
+                in_release = 1
+                found = 1
+            }
+            next
+        }
+        in_release && /^### / {
+            if ($0 == "### Breaking Changes") {
+                category = "breaking"
+            } else if ($0 == "### New Features") {
+                category = "features"
+            } else if ($0 == "### Bug Fixes") {
+                category = "fixes"
+            } else {
+                category = ""
+            }
+            next
+        }
+        in_release && category != "" && /[^[:space:]]/ {
+            entries[category] = 1
+        }
+        END {
+            exit !(found && entries["breaking"] && entries["features"] && entries["fixes"])
+        }
+    ' "$changelog" || fail "$changelog must contain a $version section with non-empty Breaking Changes, New Features, and Bug Fixes categories (use '- None.' when empty)."
+}
+
 verify_version_state() {
     local expected_project_version="$1"
     local expected_prefab_version="$2"
@@ -44,6 +82,7 @@ validate_version "Next development version" "$next_development_version"
 [[ "$release_version" != "$next_development_version" ]] || fail "Release version and next development version must differ."
 [[ "${MAVEN_USERNAME:-}" =~ [^[:space:]] ]] || fail "MAVEN_USERNAME must contain the Central user token username."
 [[ "${MAVEN_PASSWORD:-}" =~ [^[:space:]] ]] || fail "MAVEN_PASSWORD must contain the Central user token password."
+validate_changelog_entry "$release_version"
 
 current_branch=$(git branch --show-current)
 [[ "$current_branch" == "main" ]] || fail "Release must run from main, found $current_branch."

@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
-trap 'rm -f -- "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/release.sh" "$work/trace" "$work/version"; rmdir -- "$work/bin" "$work"' EXIT
+trap 'rm -f -- "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/release.sh" "$work/trace" "$work/version" "$work/CHANGELOG.md"; rmdir -- "$work/bin" "$work"' EXIT
 mkdir -p "$work/bin"
 cp "$root/release.sh" "$work/release.sh"
 
@@ -63,6 +63,69 @@ if [[ -s "$TRACE" ]]; then
 fi
 
 export MAVEN_PASSWORD='test-password'
+if bash release.sh 0.13.3 0.13.4; then
+    echo "Expected a missing changelog entry to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "Release started despite a missing changelog entry" >&2
+    exit 1
+fi
+
+cat > CHANGELOG.md <<'EOF'
+## [0.13.2]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add a feature.
+
+### Bug Fixes
+- Fix a bug.
+EOF
+if bash release.sh 0.13.3 0.13.4; then
+    echo "Expected a changelog entry for a different version to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "Release started despite a changelog entry for a different version" >&2
+    exit 1
+fi
+
+cat > CHANGELOG.md <<'EOF'
+## [0.13.3]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add a feature.
+
+### Bug Fixes
+EOF
+if bash release.sh 0.13.3 0.13.4; then
+    echo "Expected an empty changelog category to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "Release started despite an empty changelog category" >&2
+    exit 1
+fi
+
+cat > CHANGELOG.md <<'EOF'
+## [0.13.3]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add a feature.
+
+### Bug Fixes
+- Fix a bug.
+EOF
+
 export FAIL_VERIFY=true
 if bash release.sh 0.13.3 0.13.4; then
     echo "Expected a failed bundle verification" >&2

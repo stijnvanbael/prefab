@@ -19,14 +19,17 @@ import java.util.zip.ZipFile;
 final class ReleaseBundle {
     private static final String GROUP_PATH = "be/appify/prefab/";
     private static final Pattern NAME = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
-    private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+");
+    private static final Pattern VERSION = Pattern.compile(
+            "(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)"
+                    + "(?:-(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*)"
+                    + "(?:\\.(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*))*)?");
     private static final Map<String, String> CHECKSUMS = Map.of(
             ".md5", "MD5", ".sha1", "SHA-1", ".sha256", "SHA-256", ".sha512", "SHA-512");
 
     private ReleaseBundle() {}
 
     static byte[] validate(Path manifest, Path bundle, String version) throws IOException {
-        if (!VERSION.matcher(version).matches()) {
+        if (!VERSION.matcher(version).matches() || version.endsWith("-SNAPSHOT")) {
             throw new IllegalArgumentException("Invalid release version: " + version);
         }
         var payloads = expectedPayloads(manifest, version);

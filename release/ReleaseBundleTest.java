@@ -9,16 +9,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 final class ReleaseBundleTest {
-    private static final String VERSION = "1.2.3";
+    private static final String VERSION = "1.2.3-rc.1";
     private static final String PREFIX = "be/appify/prefab/";
     private static final String ID = "01234567-89ab-cdef-0123-456789abcdef";
 
@@ -92,6 +94,8 @@ final class ReleaseBundleTest {
             Files.write(bundle, zip(good));
             expectFailure(() -> ReleaseBundle.validate(manifest, bundle, "1.2.3-SNAPSHOT"),
                     "Invalid release version");
+            expectFailure(() -> ReleaseBundle.validate(manifest, bundle, "01.2.3"),
+                    "Invalid release version");
             Files.writeString(manifest, "prefab-core jar\nprefab-core pom\n");
             expectFailure(() -> ReleaseBundle.validate(manifest, bundle, VERSION), "duplicate manifest");
             Files.writeString(manifest, "# No approved artifacts\n");
@@ -147,7 +151,7 @@ final class ReleaseBundleTest {
         try {
             URI serverUri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
             expectFailure(() -> ReleasePublisher.publish(HttpClient.newHttpClient(), serverUri, "token",
-                    bundle, VERSION), "failed validation");
+                    bundle, VERSION, Duration.ZERO), "failed:");
         } finally {
             server.stop(0);
         }
@@ -155,9 +159,14 @@ final class ReleaseBundleTest {
 
     private static void uploadUsesVerifiedBytes(byte[] bundle) throws Exception {
         var error = new AtomicReference<String>();
+        var statusCalls = new AtomicInteger();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/publisher/upload", exchange -> {
             try {
+                if (!("name=prefab-" + VERSION + "&publishingType=AUTOMATIC")
+                        .equals(exchange.getRequestURI().getQuery())) {
+                    error.set("Automatic publication was not requested");
+                }
                 if (!"Bearer token".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                     error.set("Incorrect authorization");
                 }
@@ -177,7 +186,8 @@ final class ReleaseBundleTest {
                 if (!("id=" + ID).equals(exchange.getRequestURI().getQuery())) {
                     error.set("Wrong deployment ID");
                 }
-                byte[] response = bytes("{\"deploymentState\":\"VALIDATED\"}");
+                String state = statusCalls.getAndIncrement() == 0 ? "VALIDATED" : "PUBLISHED";
+                byte[] response = bytes("{\"deploymentState\":\"" + state + "\"}");
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
             } finally {
@@ -187,8 +197,10 @@ final class ReleaseBundleTest {
         server.start();
         try {
             URI serverUri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-            ReleasePublisher.publish(HttpClient.newHttpClient(), serverUri, "token", bundle, VERSION);
+            ReleasePublisher.publish(HttpClient.newHttpClient(), serverUri, "token", bundle, VERSION,
+                    Duration.ZERO);
             assertTrue(error.get() == null, error.get());
+            assertTrue(statusCalls.get() == 2, "publication returned before Central reached PUBLISHED");
         } finally {
             server.stop(0);
         }

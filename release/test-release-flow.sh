@@ -3,9 +3,11 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
-trap 'rm -f -- "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/release.sh" "$work/trace" "$work/version" "$work/CHANGELOG.md"; rmdir -- "$work/bin" "$work"' EXIT
-mkdir -p "$work/bin"
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/bin" "$work/release"
 cp "$root/release.sh" "$work/release.sh"
+cp "$root/release/central-artifacts.txt" "$work/release/central-artifacts.txt"
+cp "$root/release/central-publications.tsv" "$work/release/central-publications.tsv"
 
 cat > "$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
@@ -13,12 +15,56 @@ echo "git $*" >> "$TRACE"
 case "$1" in
     branch) echo main ;;
     status) ;;
+    fetch|add|commit) ;;
     rev-parse)
-        if [[ "$*" == *"refs/tags/"* ]]; then exit 1; fi
-        echo abc123
+        tag=""
+        for arg in "$@"; do
+            case "$arg" in
+                refs/tags/*) tag="${arg#refs/tags/}" ;;
+                *'^{commit}') tag="${arg%%^*}" ;;
+            esac
+        done
+        if [[ -n "$tag" ]]; then
+            match=$(awk -F '\t' -v tag="$tag" '$1 == tag { print $2 }' "$LOCAL_TAGS_FILE")
+            [[ -n "$match" ]] || exit 1
+            echo "$match"
+        else
+            echo main-sha
+        fi
         ;;
-    ls-remote) exit 1 ;;
+    ls-remote)
+        tag="${@: -1}"
+        tag="${tag#refs/tags/}"
+        match=$(awk -F '\t' -v tag="$tag" '$1 == tag { print $2 }' "$REMOTE_TAGS_FILE")
+        [[ -n "$match" ]] || exit 1
+        printf '%s\trefs/tags/%s\n' "$match" "$tag"
+        ;;
+    tag)
+        printf '%s\ttag-commit-%s\n' "$2" "$2" >> "$LOCAL_TAGS_FILE"
+        ;;
+    push)
+        [[ " $* " == *" --dry-run "* ]] && exit 0
+        for arg in "$@"; do
+            case "$arg" in
+                refs/tags/*)
+                    tag="${arg#refs/tags/}"
+                    printf '%s\ttag-commit-%s\n' "$tag" "$tag" >> "$REMOTE_TAGS_FILE"
+                    ;;
+            esac
+        done
+        ;;
     diff) exit 1 ;;
+    cat-file)
+        [[ -f CHANGELOG.md ]]
+        ;;
+    show)
+        case "$2" in
+            *:CHANGELOG.md) cat CHANGELOG.md ;;
+            *:release/central-artifacts.txt) cat release/central-artifacts.txt ;;
+        esac
+        ;;
+    describe) exit 1 ;;
+    log) echo "- Add release flow fixture" ;;
 esac
 EOF
 
@@ -43,16 +89,63 @@ EOF
 cat > "$work/bin/java" <<'EOF'
 #!/usr/bin/env bash
 echo "java $*" >> "$TRACE"
-if [[ "$*" == *"ReleasePublisher verify"* && "${FAIL_VERIFY:-false}" == true ]]; then
+case "$*" in
+    *"ReleasePublisher verify"*)
+        if [[ "${FAIL_VERIFY:-false}" == true ]]; then exit 1; fi
+        ;;
+    *"ReleasePublisher upload"*)
+        echo "Central deployment ID: 01234567-89ab-cdef-0123-456789abcdef"
+        if [[ "${FAIL_UPLOAD:-false}" == true ]]; then exit 1; fi
+        echo "Central deployment 01234567-89ab-cdef-0123-456789abcdef: PUBLISHED"
+        ;;
+    *"ReleasePublisher confirm"*)
+        [[ "${CONFIRM_STATE:-PUBLISHED}" == PUBLISHED ]] || exit 1
+        echo "Central deployment 01234567-89ab-cdef-0123-456789abcdef: PUBLISHED"
+        ;;
+esac
+EOF
+
+cat > "$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "gh $*" >> "$TRACE"
+if [[ "$1 $2" == "release view" ]]; then
+    release="$3"
+    if grep -Fxq "$release" "$RELEASES_FILE"; then
+        echo "$release"
+        exit 0
+    fi
     exit 1
 fi
+if [[ "$1 $2" == "release create" ]]; then
+    release="$3"
+    notes_file=""
+    while (($#)); do
+        if [[ "$1" == "--notes-file" ]]; then
+            notes_file="$2"
+            break
+        fi
+        shift
+    done
+    [[ -z "$notes_file" ]] || cp "$notes_file" "$NOTES_CAPTURE"
+    if [[ "${FAIL_GH_CREATE:-false}" == true ]]; then exit 1; fi
+    echo "$release" >> "$RELEASES_FILE"
+fi
 EOF
-chmod +x "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java"
-export PATH="$work/bin:$PATH" TRACE="$work/trace" VERSION_FILE="$work/version"
 
-cd "$work"
+chmod +x "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+export TRACE="$work/trace" VERSION_FILE="$work/version"
+export LOCAL_TAGS_FILE="$work/local-tags" REMOTE_TAGS_FILE="$work/remote-tags"
+export RELEASES_FILE="$work/releases" NOTES_CAPTURE="$work/notes"
+export MAVEN_USERNAME='test-user' MAVEN_PASSWORD='test-password' GH_TOKEN='test-token'
+: > "$TRACE"
+: > "$LOCAL_TAGS_FILE"
+: > "$REMOTE_TAGS_FILE"
+: > "$RELEASES_FILE"
 printf '0.13.3-SNAPSHOT\n' > "$VERSION_FILE"
-export MAVEN_USERNAME='test-user' MAVEN_PASSWORD=''
+cd "$work"
+
+export MAVEN_PASSWORD=''
 if bash release.sh 0.13.3 0.13.4; then
     echo "Expected missing Central credentials to fail" >&2
     exit 1
@@ -63,6 +156,14 @@ if [[ -s "$TRACE" ]]; then
 fi
 
 export MAVEN_PASSWORD='test-password'
+if bash release.sh 01.13.3 0.13.4; then
+    echo "Expected a non-semantic release version to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "Release started with an invalid version" >&2
+    exit 1
+fi
 if bash release.sh 0.13.3 0.13.4; then
     echo "Expected a missing changelog entry to fail" >&2
     exit 1
@@ -114,16 +215,16 @@ if [[ -s "$TRACE" ]]; then
 fi
 
 cat > CHANGELOG.md <<'EOF'
-## [0.13.3]
+## [0.13.3] - 2026-12-01
 
 ### Breaking Changes
 - None.
 
 ### New Features
-- Add a feature.
+- Add the release notes fixture.
 
 ### Bug Fixes
-- Fix a bug.
+- None.
 EOF
 
 export FAIL_VERIFY=true
@@ -131,21 +232,126 @@ if bash release.sh 0.13.3 0.13.4; then
     echo "Expected a failed bundle verification" >&2
     exit 1
 fi
-if grep -Eq '^git (add|commit|tag|push)|^java .*ReleasePublisher upload' "$TRACE"; then
-    echo "Release refs or upload occurred after verification failed" >&2
+if grep -Eq '^git (commit|tag|push)|ReleasePublisher upload|gh release create' "$TRACE"; then
+    echo "Release refs, publication, or GitHub Release occurred after verification failed" >&2
     exit 1
 fi
 
 : > "$TRACE"
 printf '0.13.3-SNAPSHOT\n' > "$VERSION_FILE"
-export FAIL_VERIFY=false
-bash release.sh 0.13.3 0.13.4
+export FAIL_VERIFY=false FAIL_GH_CREATE=true
+if bash release.sh 0.13.3 0.13.4; then
+    echo "Expected the simulated GitHub Release creation to fail" >&2
+    exit 1
+fi
 verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
-commit=$(grep -n '^git commit -m Release version' "$TRACE" | cut -d: -f1)
-tag=$(grep -n '^git tag 0.13.3' "$TRACE" | cut -d: -f1)
+release_commit=$(grep -n '^git commit -m Release version' "$TRACE" | cut -d: -f1)
+tag=$(grep -n '^git tag 0.13.3$' "$TRACE" | cut -d: -f1)
+tag_push=$(grep -n '^git push origin main refs/tags/0.13.3$' "$TRACE" | cut -d: -f1)
 upload=$(grep -n 'ReleasePublisher upload' "$TRACE" | cut -d: -f1)
-if ! (( verify < commit && commit < tag && tag < upload )); then
-    echo "Release guard did not run before ref creation and upload" >&2
+next_version=$(grep -n 'versions:set -DnewVersion=0.13.4-SNAPSHOT' "$TRACE" | tail -n 1 | cut -d: -f1)
+publication_commit=$(grep -n '^git commit -m Record Maven Central publication' "$TRACE" | cut -d: -f1)
+github_release=$(grep -n '^gh release create 0.13.3' "$TRACE" | cut -d: -f1)
+if ! (( verify < release_commit && release_commit < tag && tag < tag_push && tag_push < upload \
+        && upload < next_version && next_version < publication_commit && publication_commit < github_release )); then
+    echo "Release did not verify, publish, record, and create the GitHub Release in order" >&2
+    cat "$TRACE" >&2
+    exit 1
+fi
+grep -Fq 'Add the release notes fixture.' "$NOTES_CAPTURE"
+grep -Fq '`be.appify.prefab:prefab-core:0.13.3`' "$NOTES_CAPTURE"
+if ! grep -Fq '`be.appify.prefab:prefab-streams-engine:0.13.3` (classifier: `tests`)' "$NOTES_CAPTURE"; then
+    cat "$NOTES_CAPTURE" >&2
+    exit 1
+fi
+grep -Fq 'backlog/docs/developer-guide.md' "$NOTES_CAPTURE"
+if grep -Fq -- '--prerelease' "$TRACE"; then
+    echo "A stable release was marked as a prerelease" >&2
+    exit 1
+fi
+grep -q '^gh release create 0.13.3 .*--latest$' "$TRACE"
+grep -Fq $'0.13.3\ttag-commit-0.13.3\t01234567-89ab-cdef-0123-456789abcdef' \
+    release/central-publications.tsv
+
+: > "$TRACE"
+export FAIL_GH_CREATE=false
+bash release.sh 0.13.3 0.13.4
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+    echo "Release rerun republished or retagged an already published version" >&2
+    exit 1
+fi
+grep -q '^gh release create 0.13.3 ' "$TRACE"
+
+: > "$TRACE"
+bash release.sh 0.13.3 0.13.4
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)|^gh release create' "$TRACE"; then
+    echo "Existing GitHub Release rerun was not idempotent" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+cat >> CHANGELOG.md <<'EOF'
+
+## [0.13.4-rc.1]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add prerelease fixture.
+
+### Bug Fixes
+- None.
+
+## [0.13.5]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add recovery fixture.
+
+### Bug Fixes
+- None.
+EOF
+bash release.sh 0.13.4-rc.1 0.13.5
+prerelease_line=$(grep '^gh release create 0.13.4-rc.1 ' "$TRACE")
+[[ "$prerelease_line" == *"--prerelease"* ]] || {
+    echo "Semantic-version prerelease was not explicitly marked as a GitHub prerelease" >&2
+    exit 1
+}
+
+: > "$TRACE"
+printf '0.13.5-SNAPSHOT\n' > "$VERSION_FILE"
+export FAIL_UPLOAD=true FAIL_GH_CREATE=false
+if bash release.sh 0.13.5 0.13.6; then
+    echo "Expected a failed Central publication" >&2
+    exit 1
+fi
+if grep -q '^gh release create 0.13.5 ' "$TRACE" \
+        || grep -q $'^0.13.5\t' release/central-publications.tsv; then
+    echo "A failed Central publication produced a recorded or public release" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+if bash release.sh 0.13.5 0.13.6 2>"$work/recovery-error"; then
+    echo "Expected an unconfirmed pushed tag to require explicit recovery" >&2
+    exit 1
+fi
+grep -Fq 'rerun with its PUBLISHED deployment ID' "$work/recovery-error"
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+    echo "Unconfirmed rerun uploaded or retagged artifacts" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+export FAIL_UPLOAD=false CONFIRM_STATE=PUBLISHED
+bash release.sh 0.13.5 0.13.6 01234567-89ab-cdef-0123-456789abcdef
+grep -q 'ReleasePublisher confirm' "$TRACE"
+grep -q '^gh release create 0.13.5 ' "$TRACE"
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+    echo "Confirmed Central recovery reuploaded or retagged artifacts" >&2
     exit 1
 fi
 echo "Release flow tests passed"

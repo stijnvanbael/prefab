@@ -16,32 +16,48 @@ final class ReleasePublisher {
             "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final Pattern STATE = Pattern.compile("\"deploymentState\"\\s*:\\s*\"([A-Z]+)\"");
     private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(2);
-    private static final Duration VALIDATION_TIMEOUT = Duration.ofMinutes(30);
+    private static final Duration PUBLICATION_TIMEOUT = Duration.ofMinutes(30);
+    private static final Duration POLL_INTERVAL = Duration.ofSeconds(5);
 
     private ReleasePublisher() {}
 
     public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length == 2 && args[0].equals("confirm")) {
+            String token = centralToken();
+            confirmPublished(HttpClient.newHttpClient(), CENTRAL, token, args[1]);
+            return;
+        }
         if (args.length != 4 || !(args[0].equals("verify") || args[0].equals("upload"))) {
-            throw new IllegalArgumentException("Usage: ReleasePublisher verify|upload manifest bundle version");
+            throw new IllegalArgumentException(
+                    "Usage: ReleasePublisher verify|upload manifest bundle version | confirm deployment-id");
         }
         byte[] bundle = ReleaseBundle.validate(Path.of(args[1]), Path.of(args[2]), args[3]);
         if (args[0].equals("upload")) {
-            String username = requiredEnvironment("MAVEN_USERNAME");
-            String password = requiredEnvironment("MAVEN_PASSWORD");
-            String token = Base64.getEncoder().encodeToString(
-                    (username + ":" + password).getBytes(StandardCharsets.UTF_8));
-            publish(HttpClient.newHttpClient(), CENTRAL, token, bundle, args[3]);
+            publish(HttpClient.newHttpClient(), CENTRAL, centralToken(), bundle, args[3]);
         }
+    }
+
+    private static String centralToken() {
+        String username = requiredEnvironment("MAVEN_USERNAME");
+        String password = requiredEnvironment("MAVEN_PASSWORD");
+        return Base64.getEncoder().encodeToString(
+                (username + ":" + password).getBytes(StandardCharsets.UTF_8));
     }
 
     static void publish(HttpClient client, URI server, String token, byte[] bundle, String version)
             throws IOException, InterruptedException {
+        publish(client, server, token, bundle, version, POLL_INTERVAL);
+    }
+
+    static void publish(HttpClient client, URI server, String token, byte[] bundle, String version,
+            Duration pollInterval) throws IOException, InterruptedException {
         String boundary = "prefab-" + UUID.randomUUID();
         byte[] prefix = ("--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"bundle\"; filename=\"central-bundle.zip\"\r\n"
                 + "Content-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8);
         byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-        var upload = HttpRequest.newBuilder(server.resolve("/api/v1/publisher/upload?name=prefab-" + version))
+        var upload = HttpRequest.newBuilder(server.resolve(
+                        "/api/v1/publisher/upload?name=prefab-" + version + "&publishingType=AUTOMATIC"))
                 .timeout(REQUEST_TIMEOUT)
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
@@ -56,12 +72,20 @@ final class ReleasePublisher {
             throw new IOException("Central returned an invalid deployment ID; inspect the portal before retrying");
         }
         System.out.println("Central deployment ID: " + deploymentId);
-        waitForValidation(client, server, token, deploymentId);
+        waitForPublication(client, server, token, deploymentId, pollInterval);
     }
 
-    private static void waitForValidation(HttpClient client, URI server, String token, String deploymentId)
+    static void confirmPublished(HttpClient client, URI server, String token, String deploymentId)
             throws IOException, InterruptedException {
-        long deadline = System.nanoTime() + VALIDATION_TIMEOUT.toNanos();
+        if (!DEPLOYMENT_ID.matcher(deploymentId).matches()) {
+            throw new IllegalArgumentException("Invalid Central deployment ID");
+        }
+        waitForPublication(client, server, token, deploymentId, POLL_INTERVAL);
+    }
+
+    private static void waitForPublication(HttpClient client, URI server, String token, String deploymentId,
+            Duration pollInterval) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + PUBLICATION_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
             var request = HttpRequest.newBuilder(
                             server.resolve("/api/v1/publisher/status?id=" + deploymentId))
@@ -76,13 +100,14 @@ final class ReleasePublisher {
             }
             String state = match.group(1);
             switch (state) {
-                case "VALIDATED", "PUBLISHING", "PUBLISHED" -> {
+                case "PUBLISHED" -> {
                     System.out.println("Central deployment " + deploymentId + ": " + state);
                     return;
                 }
                 case "FAILED" -> throw new IOException(
-                        "Central deployment " + deploymentId + " failed validation: " + response.body());
-                case "PENDING", "VALIDATING" -> Thread.sleep(5_000);
+                        "Central deployment " + deploymentId + " failed: " + response.body());
+                case "PENDING", "VALIDATING", "VALIDATED", "PUBLISHING" ->
+                    Thread.sleep(pollInterval.toMillis());
                 default -> throw new IOException("Unknown Central deployment state: " + state);
             }
         }

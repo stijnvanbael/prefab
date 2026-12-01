@@ -22,6 +22,12 @@ class AvroRuntimeModuleTest {
         assertMissingRuntimeModule("@Event(topic = \"t\", serialization = Event.Serialization.AVRO)", "");
     }
 
+    @Test
+    void reportsTheMissingRuntimeModuleForTheCompilerOption() throws URISyntaxException {
+        assertMissingRuntimeModule("@Event(topic = \"t\")", "",
+                "-Aprefab.events.format=be.appify.prefab.avro.format.AvroFormat");
+    }
+
     @ParameterizedTest
     @MethodSource("explicitFormats")
     void reportsTheMissingRuntimeModuleForExplicitFormat(String annotation, String imports) throws URISyntaxException {
@@ -39,7 +45,7 @@ class AvroRuntimeModuleTest {
                         "import be.appify.prefab.avro.format.AvroFormat;"));
     }
 
-    private void assertMissingRuntimeModule(String annotation, String imports) throws URISyntaxException {
+    private void assertMissingRuntimeModule(String annotation, String imports, String... options) throws URISyntaxException {
         var avroRuntime = new File(AvroFormat.class.getProtectionDomain().getCodeSource().getLocation().toURI())
                 .toPath().toAbsolutePath().normalize();
         var classpath = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
@@ -56,10 +62,11 @@ class AvroRuntimeModuleTest {
 
         var compilation = javac()
                 .withClasspath(classpath)
+                .withOptions(Arrays.asList(options))
                 .withProcessors(new PrefabProcessor())
                 .compile(source);
 
         assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining("Add prefab-avro");
+        assertThat(compilation).hadErrorContaining("Avro events require the prefab-avro runtime module");
     }
 }

@@ -56,6 +56,8 @@ core), so this ships in a major release.
 - Updated the Avro dependency guidance and unreleased breaking-change notes. Acceptance criterion #5 remains pending
   until the next major release is published.
 - Extended the existing Avro benchmark acceptance test to check that the runtime format is registered.
+- Clarified the missing-runtime diagnostic to name the `prefab-avro` module consistently for legacy serialization
+  and compiler-option selection, and covered both paths.
 - Verification: all reactor modules and their tests compile; focused processor, runtime, downstream, recipe, and
   in-memory showcase tests pass. Container-dependent tests were not run because their images are not permitted locally.
 <!-- SECTION:NOTES:END -->

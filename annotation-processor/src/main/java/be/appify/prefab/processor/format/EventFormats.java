@@ -117,9 +117,8 @@ public final class EventFormats {
             }
             if (AVRO.equals(format)
                     && context.processingEnvironment().getElementUtils().getTypeElement(format) == null) {
-                context.logError(("Avro events require the %s runtime module on the compilation classpath. "
-                        + "Add prefab-avro to the application's dependencies.")
-                        .formatted(format), element);
+                context.logError("Avro events require the prefab-avro runtime module on the compilation classpath. "
+                        + "Add prefab-avro to the application's dependencies.", element);
                 valid = false;
             }
         }

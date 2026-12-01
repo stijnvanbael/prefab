@@ -13,8 +13,9 @@ in CI during implementation. Earlier static Docker Stack parsing is historical e
   Terraform and managed Terraform (including GCP Infra Manager) are **explicit opt-ins**, never selected automatically.
 - Provisioning is an explicitly invoked development/deployment tool, not an annotation-processor side effect,
   application runtime component or mandatory dependency of normal compilation.
-- The owner confirmed the old `prefab-terraform` module was never used. Remove it without migration, compatibility
-  preservation, staged deprecation, or waiting for the replacement providers. Removal is TASK-444, not this spike.
+- The owner confirmed the old `prefab-terraform` module was never used. It was removed in TASK-444 without migration,
+  compatibility preservation, staged deprecation, or waiting for replacement providers. Removal is not evidence that
+  the proposed replacement providers are available.
 - Support clean-slate bootstrap and existing enterprise infrastructure with the same explicit per-resource ownership
   contract. Do not promise uniform managed-service compatibility or production certification.
 - First vertical slices: app image + PostgreSQL + runtime secret/identity wiring + private networking + readiness;
@@ -283,7 +284,7 @@ Implementation verification is staged, not a requirement to access a nonexistent
 
 TASK-439 owns the shared contract/Maven tooling and secret/ownership test harness. TASK-440 owns Docker and CI runtime
 validation. TASK-441/442/443 own GCP/Azure/AWS vertical slices, native defaults, capability gates and provider-specific
-evidence. TASK-444 removes unused legacy Terraform independently of those providers. TASK-438's legacy hardening
+evidence. TASK-444 removed unused legacy Terraform independently of those providers. TASK-438's legacy hardening
 is superseded by removal, not implemented. TASK-119/120/182 are closed as superseded proposals, not delivered providers.
 
 No new annotations or runtime/public module behavior changes in this spike. Therefore no application recipe,

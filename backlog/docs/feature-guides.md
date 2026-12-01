@@ -296,9 +296,9 @@ Configured Kafka, Pub/Sub and SNS/SQS brokers provision all resolved generic top
 startup, including bindings with no handlers and every fan-out target. This requires
 the broker permissions needed to inspect/create those resources. Kafka uses broker
 defaults for partition count and replication factor. Existing ordinary topic provisioning
-is unchanged. GCP Terraform generates literal generic topics and matching handler
-subscriptions; unresolved Spring property/SpEL topics instead produce an explicit
-compiler warning and must be managed separately if using Terraform.
+is unchanged. This runtime broker setup is independent of infrastructure-as-code generation:
+Prefab no longer emits Terraform files. The legacy compile-time GCP generator was removed
+in TASK-444, and no replacement provider is included.
 
 ---
 

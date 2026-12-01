@@ -10,7 +10,7 @@ running, reachable application with as little manual infrastructure setup as pos
 GCP, Azure and AWS** through new, opt-in infrastructure modules, provisioning missing resources and reusing existing
 prerequisites for the application's selected Prefab capabilities.
 
-The unused `prefab-terraform` module will be removed directly in TASK-444; no migration or staged deprecation is
+The unused `prefab-terraform` module was removed directly in TASK-444; no migration or staged deprecation was
 needed. **Terraform is opt-in, never the default**, including managed Terraform through GCP Infra Manager.
 Select tooling on capability, operational simplicity and minimal dependencies,
 including external executables, SDKs and transitive application dependencies. Provider-specific dependencies must
@@ -47,8 +47,8 @@ TASK-441/442/443 the native cloud slices; independent TASK-444 removes the legac
   protect any sensitive provisioning state, temporary files and backups.
 - Make changes explicit and reviewable, not side effects of compilation. Define repeat runs, partial-failure
   recovery, ownership of existing resources, cost visibility and safe teardown with data-retention safeguards.
-- Remove the unused Terraform generator and its active documentation/build references without adding a compatibility
-  layer or blocking on replacement providers. External resources, regardless of who provisioned them, remain external.
+- The unused Terraform generator and its active documentation/build references were removed without a compatibility
+  layer or waiting for replacement providers. External resources, regardless of who provisioned them, remain external.
 
 Implementation tasks must include focused verification, runnable examples and the reference docs, recipes,
 cheat-sheet, benchmark and generated agent-context updates required by the living document rule.

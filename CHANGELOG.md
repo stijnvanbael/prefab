@@ -17,7 +17,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### Breaking Changes
 
-- None.
+- Remove the unused `prefab-terraform` artifact and compile-time GCP generator. This owner-approved removal needs no migration or deprecation; no replacement provider is included.
 
 ### New Features
 

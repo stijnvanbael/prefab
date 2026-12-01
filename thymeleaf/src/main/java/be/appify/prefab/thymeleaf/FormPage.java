@@ -23,6 +23,7 @@ public final class FormPage {
     private static final int UNPROCESSABLE = 422;
 
     private final String view;
+    private final String screen;
     private final FormDefinition definition;
     private final String action;
     private final ReferenceChoices choices;
@@ -32,12 +33,14 @@ public final class FormPage {
 
     FormPage(
             String view,
+            String screen,
             FormDefinition definition,
             String action,
             ReferenceChoices choices,
             Optional<Validator> validator
     ) {
         this.view = view;
+        this.screen = screen;
         this.definition = definition;
         this.action = action;
         this.choices = choices;
@@ -157,6 +160,8 @@ public final class FormPage {
         });
         model.addAttribute("screen",
                 new FormScreen(definition.title(), action, definition.submit(), fields, unplaced, up));
+        model.addAttribute("prefabScreenType", screen);
+        model.addAttribute("prefabScreenKind", "form");
         return view;
     }
 

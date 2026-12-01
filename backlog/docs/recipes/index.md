@@ -20,6 +20,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Add repository queries | [Repository mixins](repository-mixins.md) |
 | Choose which frontends expose an operation | [Choose frontends](choose-frontends.md) |
 | Browse aggregates in a browser | [Thymeleaf screens](thymeleaf-screens.md) |
+| Customize a browser screen page, fragment or field widget | [Thymeleaf overrides](thymeleaf-overrides.md) |
 | Create, edit and delete aggregates in a browser | [Thymeleaf forms](thymeleaf-forms.md) |
 | Add an own page or navigation links to the browser screens | [Thymeleaf shell](thymeleaf-shell.md) |
 | Change colors, fonts or the whole look of the browser screens | [Thymeleaf theme](thymeleaf-theme.md) |

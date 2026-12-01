@@ -735,7 +735,7 @@ With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view who
 
 | Type | Package | Contents |
 |---|---|---|
-| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, the form, action and confirmation routes of `@Create`, `@Update` and `@Delete` (`/new`, `/{id}/{command}`, `/{id}/delete`), `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, the `FormDefinition` of every form, and the mapping from the aggregate's response fields to `ScreenField`s |
+| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, the form, action and confirmation routes of `@Create`, `@Update` and `@Delete` (`/new`, `/{id}/{command}`, `/{id}/delete`), `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, the `FormDefinition` of every form, the mapping from response fields to `ScreenField`s, and a `ScreenTemplateManifest` of supported page kinds, field paths and raw Java types |
 
 It calls `{Name}Service` directly, uses no REST type (`{Name}Response`, `ResponseEntity<{Name}Response>`) and generates no
 HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it, and
@@ -749,3 +749,5 @@ inputs follow the record; see [Feature Guides 7.22](feature-guides.md#722-thymel
 `@Generate(plugin = ThymeleafFrontendPlugin.class, enabled = false)`, or for all with
 `-Aprefab.plugin.thymeleaf.enabled=false`.
 
+The controller implements `ScreenTemplateProvider`; the runtime uses its manifest to reject stale application/theme
+page, fragment and field/type widget overrides at startup. See [Thymeleaf template overrides](extension-points.md#812-thymeleaf-page-fragment-and-widget-overrides).

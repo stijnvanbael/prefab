@@ -114,7 +114,7 @@ final class FormBuilder {
             return leaf(spec, InputKind.ENUM, "text", constraints, enumOptions(raw), errorsOfField);
         }
         if (raw.isRecord() && raw != Reference.class) {
-            return new FormField(spec.path(), spec.label(), InputKind.GROUP, "group", constraints.required(),
+            return new FormField(spec.path(), raw.getName(), spec.label(), InputKind.GROUP, "group", constraints.required(),
                     Map.of(), "", List.of(), errorsOfField, components(raw, spec.path()), spec.help(), spec.example());
         }
         var reference = spec.reference().flatMap(choices::of);
@@ -130,7 +130,7 @@ final class FormBuilder {
         var rule = spec.top() ? Optional.ofNullable(definition.uploads().get(spec.path())) : Optional.<UploadRule>empty();
         var attributes = rule.filter(found -> !found.contentTypes().isEmpty())
                 .map(found -> Map.of("accept", String.join(",", found.contentTypes()))).orElse(Map.of());
-        return new FormField(spec.path(), spec.label(), InputKind.BINARY, "file",
+        return new FormField(spec.path(), rawType(spec.type()), spec.label(), InputKind.BINARY, "file",
                 rule.map(UploadRule::required).orElse(false), attributes, "", List.of(), errorsOfField, List.of(),
                 spec.help(), spec.example());
     }
@@ -143,7 +143,7 @@ final class FormBuilder {
             List<FormOption> options,
             List<String> errorsOfField
     ) {
-        return new FormField(spec.path(), spec.label(), kind, inputType, constraints.required(),
+        return new FormField(spec.path(), rawType(spec.type()), spec.label(), kind, inputType, constraints.required(),
                 constraints.attributes(), values.shown(spec.path()), options, errorsOfField, List.of(), spec.help(),
                 spec.example());
     }
@@ -161,7 +161,7 @@ final class FormBuilder {
             rows.add(field(new Spec(path, "%s %d".formatted(spec.label(), index + 1), element, new Annotation[0],
                     Optional.empty(), Optional.empty(), Optional.empty(), false)));
         }
-        return new FormField(spec.path(), spec.label(), InputKind.LIST, "list", constraints.required(), Map.of(),
+        return new FormField(spec.path(), rawType(spec.type()), spec.label(), InputKind.LIST, "list", constraints.required(), Map.of(),
                 String.valueOf(shown), List.of(), errorsOfField, rows, spec.help(), spec.example());
     }
 
@@ -215,6 +215,11 @@ final class FormBuilder {
     private static boolean isDateTime(Class<?> type) {
         return type == LocalDateTime.class || type == Instant.class || type == OffsetDateTime.class
                 || type == ZonedDateTime.class;
+    }
+
+    private static String rawType(Type type) {
+        var raw = FormBinder.rawClass(type);
+        return raw.isArray() ? raw.getComponentType().getCanonicalName() : raw.getCanonicalName();
     }
 
     /** The HTML view of the Bean Validation constraints of one component. */

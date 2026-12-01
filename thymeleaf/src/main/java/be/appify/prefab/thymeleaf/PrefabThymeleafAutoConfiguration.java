@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -107,6 +108,27 @@ public class PrefabThymeleafAutoConfiguration {
     @ConditionalOnMissingBean
     ScreenViews screenViews(ResourceLoader resources, PrefabThemes theme) {
         return new ScreenViews(resources, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
+    }
+
+    /** Resolves named fragment and field widget overrides in the same order as screen pages. */
+    @Bean
+    @ConditionalOnMissingBean
+    TemplateOverrides templateOverrides(ResourceLoader resources, PrefabThemes theme) {
+        return new TemplateOverrides(resources, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
+    }
+
+    /** Fails startup when an application or theme contains a stale generated-screen override. */
+    @Bean
+    SmartInitializingSingleton prefabTemplateOverrideValidation(
+            ObjectProvider<ScreenTemplateProvider> providers,
+            TemplateOverrides overrides
+    ) {
+        return () -> {
+            var manifests = providers.orderedStream().map(ScreenTemplateProvider::templateManifest).toList();
+            if (!manifests.isEmpty()) {
+                overrides.validate(manifests);
+            }
+        };
     }
 
     /**
@@ -206,9 +228,10 @@ public class PrefabThymeleafAutoConfiguration {
             PrefabThymeleafProperties properties,
             Navigation navigation,
             Breadcrumbs breadcrumbs,
-            PrefabThemes theme
+            PrefabThemes theme,
+            TemplateOverrides overrides
     ) {
-        return new PrefabShell(properties, navigation, breadcrumbs, theme);
+        return new PrefabShell(properties, navigation, breadcrumbs, theme, overrides);
     }
 
     /**

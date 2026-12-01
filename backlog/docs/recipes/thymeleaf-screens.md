@@ -16,6 +16,7 @@ Add `prefab-thymeleaf`: every public `@GetList` and `@GetById` of an aggregate o
 - A `Reference<T>` links to the detail screen of `T` when it has one; a `Binary` links to its `@Download`.
 - Unknown ids and children under the wrong parent answer `404` with an error page; access follows `@Security` like REST.
 - Replace one screen with `src/main/resources/templates/prefab/screens/{fully.qualified.Type}/list.html` (or `detail.html`); everything else keeps the shared pages.
+- To start from Prefab's default page, run `java -cp <path-to-prefab-thymeleaf.jar> be.appify.prefab.thymeleaf.TemplateEjector com.example.Product detail src/main/resources`. The command also accepts `list`, `form` and `confirm`, creates the type-specific override, and refuses to overwrite an existing file. Use the `prefab-thymeleaf` jar matching your dependency version.
 - `frontends` and `Exposure.INTERNAL` apply as for REST (see Choose frontends).
 
 **Test:** `@Mock` the generated `{Aggregate}Service` and GET the page with MockMvc, or use an `@IntegrationTest` and assert the HTML for the title, the filter inputs and the absence of omitted fields.

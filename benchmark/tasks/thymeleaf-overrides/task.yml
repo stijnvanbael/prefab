@@ -1,0 +1,8 @@
+title: Customize a browser screen with page fragments and field widgets
+category: thymeleaf-screens
+modules: [postgres, thymeleaf]
+notes: >
+  Exercises application-level named-fragment, field-specific and Java-type-specific Thymeleaf overrides
+  (decision-017, TASK-419). The starter provides the Book list/detail screens. The reference adds a detail
+  heading fragment and display widgets; the hidden test renders a populated Book detail page and checks that
+  field-specific resolution wins over the String widget while other String fields use the type widget.

@@ -93,7 +93,8 @@ final class ScreenFixture {
         }, properties.navigation());
         var breadcrumbs = new Breadcrumbs(() -> screenControllers.stream().map(ScreenRouteProvider::route).toList(),
                 navigation, properties.homePath());
-        shell = new PrefabShell(properties, navigation, breadcrumbs, theme);
+        shell = new PrefabShell(properties, navigation, breadcrumbs, theme,
+                new TemplateOverrides(context, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation())));
         engine.addDialect(new PrefabShellDialect(shell));
         var resolver = new ThymeleafViewResolver();
         resolver.setTemplateEngine(engine);

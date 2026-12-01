@@ -6,22 +6,12 @@
 </head>
 <body>
 <main id="main" class="prefab-screen prefab-list">
-    <h1 th:text="${screen.title()}">Items</h1>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'heading', 'prefab/fragments/page-heading')} :: heading(${screen.title()})}"></th:block>
     <p th:if="${screen.create().isPresent()}" class="prefab-actions">
         <a th:href="${screen.create().get().href()}" th:text="${screen.create().get().text()}">New item</a>
     </p>
 
-    <form th:if="${!screen.filters().isEmpty()}" method="get" th:action="${screen.basePath()}" role="search"
-          aria-label="Filters" class="prefab-filters">
-        <th:block th:each="filter : ${screen.filters()}">
-            <th:block th:replace="~{prefab/fragments/filter :: filter(${filter})}"></th:block>
-        </th:block>
-        <input type="hidden" name="size" th:if="${screen.query().size() != 20}" th:value="${screen.query().size()}">
-        <input type="hidden" name="sort" th:if="${screen.query().sort().isPresent()}"
-               th:value="${screen.query().sort().get()}">
-        <button type="submit">Apply filters</button>
-        <a th:if="${screen.clear().isPresent()}" th:href="${screen.clear().get()}">Clear filters</a>
-    </form>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'filters', 'prefab/fragments/list-filters')} :: filters(${screen})}"></th:block>
 
     <p th:if="${screen.empty() and !screen.filtered()}" role="status" class="prefab-empty-state">
         There is nothing to show yet.
@@ -35,14 +25,10 @@
         <p class="prefab-count">
             <span th:text="${screen.totalItems()}">1</span> in total
         </p>
-        <th:block th:replace="~{prefab/fragments/table :: table(${screen})}"></th:block>
+        <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'table', 'prefab/fragments/table')} :: table(${screen})}"></th:block>
     </th:block>
 
-    <nav th:if="${screen.paged()}" aria-label="Pagination" class="prefab-pagination">
-        <a th:if="${screen.previous().isPresent()}" rel="prev" th:href="${screen.previous().get()}">Previous</a>
-        <span>Page <span th:text="${screen.pageNumber()}">1</span> of <span th:text="${screen.totalPages()}">1</span></span>
-        <a th:if="${screen.next().isPresent()}" rel="next" th:href="${screen.next().get()}">Next</a>
-    </nav>
+    <th:block th:replace="~{${#prefab.fragment(prefabScreenType, prefabScreenKind, 'pagination', 'prefab/fragments/pagination')} :: pagination(${screen})}"></th:block>
 </main>
 </body>
 </html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="errors(screen)" th:if="${screen.invalid()}" class="prefab-error-summary" role="alert">
+    <h2>The form could not be saved</h2>
+    <ul>
+        <li th:each="error : ${screen.errors()}" th:text="${error}">Something went wrong.</li>
+        <li th:each="problem : ${screen.problems()}">
+            <a th:href="${'#' + problem.anchor()}"><span th:text="${problem.label()}">Name</span>:
+                <span th:text="${problem.message()}">must not be blank</span></a>
+        </li>
+    </ul>
+</div>
+</body>
+</html>

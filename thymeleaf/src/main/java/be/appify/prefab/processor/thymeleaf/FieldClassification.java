@@ -78,7 +78,7 @@ final class FieldClassification {
                 : type.equals(TypeName.CHAR) ? FieldType.TEXT : FieldType.NUMBER;
     }
 
-    private static String rawName(TypeName type) {
+    String rawName(TypeName type) {
         return switch (type) {
             case ClassName className -> className.canonicalName();
             case ParameterizedTypeName parameterized -> parameterized.rawType().canonicalName();

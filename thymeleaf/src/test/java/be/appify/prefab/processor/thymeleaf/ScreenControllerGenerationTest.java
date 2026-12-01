@@ -228,7 +228,9 @@ class ScreenControllerGenerationTest {
                 .contains("`POST /ui/products/{id}/clear-note` (action)")
                 .contains("`GET`, `POST /ui/products/{id}/delete` (delete confirmation)")
                 .contains("### Navigation and shell", "`GET /ui` is the landing page", "NavigationContributor",
-                        "prefab.thymeleaf.navigation.items.<plural>");
+                        "prefab.thymeleaf.navigation.items.<plural>")
+                .contains("### Customize generated screen templates", "widgets/fields/<type>/<field-path>.html",
+                        "Startup reports stale page, fragment and field/type paths");
     }
 
     @Test

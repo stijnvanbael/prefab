@@ -287,6 +287,8 @@ final class FormHandlers {
                         "This permanently deletes the %s. Are you sure?".formatted(singular),
                         Screens.class, Screens.class, BASE, form.command(), "Delete",
                         ScreenLink.class, "Cancel", itemTarget(screen))
+                .addStatement("model.addAttribute($S, SCREEN)", "prefabScreenType")
+                .addStatement("model.addAttribute($S, $S)", "prefabScreenKind", "confirm")
                 .addStatement("return views.confirm(SCREEN)").build();
     }
 

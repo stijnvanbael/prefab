@@ -24,6 +24,9 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Frontends (REST, MCP, GraphQL, Thymeleaf) | `frontends` on `@Aggregate`, operation annotations and `@ViewOf`; `-Aprefab.frontend.<id>.default=all\|explicit` ([annotation reference](annotation-reference.md#frontend-selection)) | `FrontendPlugin` and the operation model (§8.11) | Provisional until TASK-367 |
 | Thymeleaf shell and navigation | `prefab.thymeleaf.{title,home-path,landing,navigation.*}` ([configuration](configuration.md)) | A `NavigationContributor` bean adds links to the navigation and landing page; hand-written pages use the `prefab/fragments/layout` fragment ([feature guide](feature-guides.md#application-shell-and-navigation)) | Replace `prefab/fragments/{header,breadcrumbs,styles}` or `prefab/screens/landing` |
 | Thymeleaf theme | `prefab.thymeleaf.theme`, `prefab.thymeleaf.stylesheets` ([configuration](configuration.md)); the `--prefab-*` CSS tokens ([feature guide](feature-guides.md#themes)) | A jar with `META-INF/prefab/themes/<id>/{theme.properties,static/**,templates/prefab/**}`; static files are served at `/prefab/theme/**`, application files win over the theme's | Resolution: application, selected theme, Prefab defaults; one theme per application |
+| Thymeleaf page | `templates/prefab/screens/<fully.qualified.Type>/<kind>.html` | Copy the built-in starting point with `java -cp <path-to-prefab-thymeleaf.jar> be.appify.prefab.thymeleaf.TemplateEjector com.example.Product detail src/main/resources` | Application > selected theme > Prefab defaults; kinds: `list`, `detail`, `form`, `confirm` |
+| Thymeleaf screen fragment | `templates/prefab/fragments/screens/<type>/<kind>/<slot>.html` | Use a named slot; keep the rest of the generated page | Slots and stale-name validation: §8.12 |
+| Thymeleaf field widget | `templates/prefab/widgets/fields/<type>/<field-path>.html` or `widgets/types/<fully.qualified.JavaType>.html` | Display widget fragments use `value(field)`; field wins over type within each layer | Form inputs use matching paths under `prefab/inputs/` and `input(field)` |
 | REST contracts and controllers | `@Aggregate(exposure, plural, frontends)`, operation `path` / `method` / `exposure` / `frontends`, `@Filter`, `@GetList(sorted)`, `@Doc`, `@ViewOf` ([annotation reference](annotation-reference.md)) | `PrefabPlugin.writeController`, `requestBodyParameter`, `mapRequestParameter`; handwritten adapters (§8.7) | §8.6 override |
 | Application services | `Exposure.INTERNAL` operations, `@Computed` | `PrefabPlugin.writeService`, `getServiceDependencies`; domain events and `@EventHandler`s for side effects | §8.6 override; no per-operation metrics yet (TASK-366) |
 | Repositories and queries | `@Filter`, `@Indexed`, `@Autocomplete` | `@RepositoryMixin` (§8.2), `PrefabPlugin.writeRepository`, replaceable `RangeQueryExecutor` / `FullTextQueryExecutor` beans | Row-level read scoping is planned (TASK-322) |
@@ -519,3 +522,40 @@ model and map the service's error vocabulary to its protocol.
 
 The built-in REST operation plugins (`CreatePlugin`, ...) honour the same selection when they generate controllers
 and test clients; `RestFrontendPlugin` declares the id and contributes the REST agent context section.
+
+---
+
+## 8.12 Thymeleaf Page, Fragment and Widget Overrides
+
+The generated screen controller selects a stable page name from the fully qualified aggregate or view name and
+screen kind. Application templates live under `src/main/resources/templates/prefab/`; selected-theme templates
+live under `META-INF/prefab/themes/<id>/templates/prefab/`. Resolution is explicit: application, selected theme,
+then the shared Prefab defaults. A whole-page override is
+`screens/<type>/<kind>.html`. The generic landing and error pages remain at `screens/landing.html` and
+`screens/error.html`. `TemplateEjector` copies one built-in list, detail, form or confirm page into its type-specific
+path and refuses to replace an existing file.
+
+Shared pages expose these replaceable named slots:
+
+| Kind | Slots |
+|---|---|
+| `list` | `heading`, `filters`, `table`, `pagination` |
+| `detail` | `heading`, `actions`, `fields`, `children` |
+| `form` | `heading`, `errors`, `fields`, `actions` |
+| `confirm` | `heading`, `message`, `actions` |
+
+Place a slot at `fragments/screens/<type>/<kind>/<slot>.html`; it must define the matching fragment name and keep the
+same arguments as the built-in slot. For example, the detail heading is `heading(title)`.
+
+Display widgets define `value(field)` at either `widgets/fields/<type>/<field-path>.html` or
+`widgets/types/<fully.qualified.JavaType>.html`. Form input widgets define `input(field)` under the corresponding
+`inputs/fields/` or `inputs/types/` path, keeping display and input templates independent. Nested field paths use
+dot separators and collection elements use `[]`, for example `address.city` and `locations[].latitude`. Within
+each layer the field-specific path wins; then resolution proceeds to the next layer. Missing overrides continue to
+use Prefab's normal widget.
+
+Generated controllers implement `ScreenTemplateProvider` and publish a `ScreenTemplateManifest` of screen kinds,
+response fields, request fields and raw Java types. Startup scans application and selected-theme overrides against
+those manifests. Unknown screen kinds, removed fragments or fields, and Java types no longer present fail with an
+`IllegalStateException` that names the stale template paths. Keep override filenames in sync when the generated
+screen contract changes; new fields otherwise keep using the shared default.

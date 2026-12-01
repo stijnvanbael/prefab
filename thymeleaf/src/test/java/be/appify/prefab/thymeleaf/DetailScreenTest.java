@@ -49,9 +49,10 @@ class DetailScreenTest {
 
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(content(result))
-                .contains("<h1>Product</h1>")
+                .contains("<h1 class=\"custom-product-heading\">Product</h1>")
                 .contains("<dt>Name</dt>", "Anvil", "<dt>Brand</dt>", "Acme", "<dt>Price</dt>", "12.50",
-                        "<dt>Version</dt>", "<dt>Id</dt>")
+                        "<dt>Version</dt>", "<dt>Id</dt>", "class=\"custom-product-name\"",
+                        "class=\"custom-text-widget\"", "class=\"custom-number-widget\"")
                 .doesNotContain("Internal note", "secret");
     }
 

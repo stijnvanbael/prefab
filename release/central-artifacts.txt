@@ -21,3 +21,4 @@ prefab-streams-pubsub jar
 prefab-streams-sns-sqs jar
 prefab-terraform jar
 prefab-test jar
+prefab-thymeleaf jar tests

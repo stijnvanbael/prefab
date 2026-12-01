@@ -6,11 +6,13 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 import ci_plan
 
 
 ROOT = Path(__file__).resolve().parents[2]
+MAVEN_NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 VARIANTS = {
     "examples/showcase-inmemory", "examples/showcase-mongodb",
     "examples/showcase-pubsub", "examples/showcase-sns-sqs",
@@ -108,6 +110,35 @@ class PlanTest(unittest.TestCase):
                 result = self.scope(path)
                 self.assertEqual("", result["modules"])
                 self.assertTrue(result["release"])
+
+    def test_release_manifest_matches_public_reactor_artifacts_and_classifiers(self):
+        expected = set()
+        for module in [".", *ci_plan.reactor(ROOT)]:
+            if module.startswith(("examples/", "benchmark")):
+                continue
+            directory = ROOT / module
+            pom = ET.parse(directory / "pom.xml").getroot()
+            artifact = pom.findtext("m:artifactId", namespaces=MAVEN_NS)
+            packaging = pom.findtext("m:packaging", namespaces=MAVEN_NS) or "jar"
+            classifier = None
+            for plugin in pom.findall("m:build/m:plugins/m:plugin", MAVEN_NS):
+                if plugin.findtext("m:artifactId", namespaces=MAVEN_NS) != "maven-jar-plugin":
+                    continue
+                if any(
+                    execution.findtext("m:goals/m:goal", namespaces=MAVEN_NS) == "test-jar"
+                    for execution in plugin.findall("m:executions/m:execution", MAVEN_NS)
+                ):
+                    classifier = "tests"
+            expected.add((artifact, packaging, classifier))
+
+        manifest_entries = []
+        for line in (ROOT / "release" / "central-artifacts.txt").read_text(encoding="utf-8").splitlines():
+            fields = line.split()
+            if fields and not fields[0].startswith("#"):
+                manifest_entries.append((fields[0], fields[1], fields[2] if len(fields) == 3 else None))
+        manifest = set(manifest_entries)
+        self.assertEqual(len(manifest_entries), len(manifest), "release manifest contains duplicates")
+        self.assertEqual(expected, manifest)
 
     def test_shared_build_and_unknown_paths_fail_closed(self):
         for path in ("pom.xml", ".mvn/maven.config", ".github/workflows/ci.yml",

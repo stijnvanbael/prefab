@@ -49,6 +49,10 @@ final class ReleaseBundleTest {
             missing.remove(path("prefab-core", ".jar"));
             rejects(manifest, bundle, missing, "missing=");
 
+            var missingCoordinate = new HashMap<>(good);
+            missingCoordinate.keySet().removeIf(name -> name.startsWith(PREFIX + "prefab-core/"));
+            rejects(manifest, bundle, missingCoordinate, "missing=");
+
             var missingSources = new HashMap<>(good);
             missingSources.remove(path("prefab-core", "-sources.jar"));
             rejects(manifest, bundle, missingSources, "missing=");

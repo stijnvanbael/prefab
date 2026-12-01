@@ -35,3 +35,51 @@ service cannot be secured compatibly.
 - [ ] #3 REST responses for denied calls are unchanged (status and problem body)
 - [ ] #4 Reference docs, cheat sheet and the affected recipe describe where authorization is enforced
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+### Investigation (2026-12-01)
+
+Authorization at a server-side frontend is a valid boundary if all other callers are trusted. A shared
+application-use-case boundary is also valid when the same rule must protect multiple adapters; it need not put Spring
+Security in the domain model. Keep frontend checks for request handling and UI behaviour either way.
+
+Do not implement this task by simply adding the existing operation annotations to the current CRUD service methods:
+
+- The security test fixture `rest.security.Document` requires `READER` for `@GetById`, `ROLE_ATTACHMENT_READ` for
+  `@Download`, and `ROLE_STREAM` for `@Streaming`. Both the download and stream controllers currently call the
+  same `service.getById(id)`. Securing that method with the read rule would reject a caller who has the download or
+  stream permission but not `READER`, changing an existing HTTP contract. Combining the rules would instead expose
+  the full aggregate to callers intended to receive only a download or stream.
+- `ViewWriter` generates view services that call the aggregate service, and `ViewCommandWriter` generates create-form
+  services that call the aggregate create service. Views and forms have their own operation security rules, which can
+  differ from the underlying aggregate's rule. Nested service checks must not silently require both rules.
+- The list query overload calls the pageable overload on the same instance. Spring proxy method security does not
+  intercept self-invocation, so every externally callable overload must have its own check. Calls through a repository,
+  a non-proxied instance, or an `INTERNAL` operation are not protected by a service proxy.
+
+Proposed direction: retain the generated frontend checks now, and design distinct, operation-specific authorized
+application entry points backed by appropriately scoped internal collaborators before making service enforcement
+authoritative. Revisit the secured-facade option rejected in decision-016 against that requirement. Alternatively,
+keep enforcement at each frontend with a shared `Access` rule and a conformance check, explicitly treating in-process
+and handwritten adapters as trusted; that alternative would require revising this task's service-enforcement
+acceptance criterion and decision-016. Neither option has been selected yet.
+
+Compatibility and verification requirements:
+
+- `@Security` defaults to enabled, so securing all public service operations also affects existing in-process callers
+  without an authentication. Define an explicit least-privileged identity or a separate trusted internal use case for
+  legitimate jobs and handlers; never treat a missing authentication as an implicit bypass. Scope and restore any
+  system identity, and preserve tenant and audit context.
+- Method-security annotations only enforce rules when a Spring proxy and method security are actually enabled.
+  Prefab's `@EnableMethodSecurity` currently lives in servlet-only `WebSecurityConfiguration`; classpath presence alone
+  is not enough for non-web applications. Clarify the activation contract and test with and without security.
+- `ViewContext` is built from a caller-supplied `Principal`; a shared authorization boundary must define how that
+  principal is tied to the authenticated caller rather than assume it is trustworthy.
+- Cover independently authorized read, download, stream, view and create-form operations; differing roles; both list
+  overloads; unauthenticated, denied and authorized calls; `INTERNAL` operations; in-process callers; and unchanged
+  REST status and problem bodies. The existing generated REST conformance test checks anonymous and authorized calls
+  but does not check an authenticated caller lacking the required role or authority.
+- Role checks do not replace record ownership, tenant scoping or the frontend's CSRF and presentation responsibilities.
+<!-- SECTION:NOTES:END -->

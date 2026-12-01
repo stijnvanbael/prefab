@@ -1,29 +1,25 @@
 package be.appify.prefab.streams.pubsub;
 
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSerializer;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Spring Kafka and the Confluent serdes are optional dependencies of prefab-core, and this module has neither on its
- * classpath: the built-in formats must work on Pub/Sub without them.
+ * JSON events must work on Pub/Sub without Kafka, Avro, or Confluent serdes on the classpath.
  */
 class FormatsWithoutKafkaTest {
 
     @Test
-    void builtInFormatsEncodeWithoutKafkaOnTheClasspath() {
+    void jsonEncodesWithoutKafkaOrAvroOnTheClasspath() {
         var registry = new EventRegistry();
         registry.register("greetings", Greeting.class, JsonFormat.class);
-        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()),
-                new AvroFormat(new DefaultConversionService(), registry));
+        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
 
         var encoded = new PubSubSerializer(formats, registry).encode("greetings", new Greeting("hello"));
 

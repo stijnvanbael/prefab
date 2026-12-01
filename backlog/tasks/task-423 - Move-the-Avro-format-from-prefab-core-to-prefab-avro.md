@@ -55,6 +55,7 @@ core), so this ships in a major release.
   dependencies, and added compile-time diagnostics for missing Avro processor/runtime modules.
 - Updated the Avro dependency guidance and unreleased breaking-change notes. Acceptance criterion #5 remains pending
   until the next major release is published.
-- Verification: affected module and downstream test compilation passed; targeted `EventFormatsTest` and
-  `AvroRuntimeModuleTest` passed. Container-dependent tests were not run.
+- Extended the existing Avro benchmark acceptance test to check that the runtime format is registered.
+- Verification: all reactor modules and their tests compile; focused processor, runtime, downstream, recipe, and
+  in-memory showcase tests pass. Container-dependent tests were not run because their images are not permitted locally.
 <!-- SECTION:NOTES:END -->

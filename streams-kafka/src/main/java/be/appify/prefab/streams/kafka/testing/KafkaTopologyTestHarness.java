@@ -18,6 +18,7 @@ import be.appify.prefab.streams.testing.TopologyTestHarness;
 import be.appify.prefab.streams.tracing.TracingConfig;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Properties;
 import java.util.ServiceLoader;
 import org.apache.kafka.streams.StreamsBuilder;
@@ -58,9 +59,7 @@ public final class KafkaTopologyTestHarness implements TopologyTestHarness {
      * @param tracing whether message and correlation IDs are tracked
      */
     public KafkaTopologyTestHarness(String appId, boolean tracing) {
-        this(appId, tracing, ServiceLoader.load(SerializationFormat.class).stream()
-                .map(ServiceLoader.Provider::get)
-                .toList());
+        this(appId, tracing, List.of());
     }
 
     /**

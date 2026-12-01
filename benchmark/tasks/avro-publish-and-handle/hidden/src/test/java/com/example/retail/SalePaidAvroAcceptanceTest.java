@@ -1,6 +1,8 @@
 package com.example.retail;
 
 import be.appify.prefab.test.IntegrationTest;
+import be.appify.prefab.avro.format.AvroFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import benchmark.support.Api;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,11 +23,15 @@ class SalePaidAvroAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
 
+    @Autowired
+    SerializationFormats formats;
+
     @Value("${spring.kafka.producer.properties.schema.registry.url}")
     String registryUrl;
 
     @Test
     void paidSalesEndUpInTheCashDrawer() throws Exception {
+        assertThat(formats.get(AvroFormat.class)).as("prefab-avro runtime format").isInstanceOf(AvroFormat.class);
         var api = new Api(mockMvc);
         var register = api.create("/cash-registers", "{\"name\": \"Till 1\"}");
         var other = api.create("/cash-registers", "{\"name\": \"Till 2\"}");

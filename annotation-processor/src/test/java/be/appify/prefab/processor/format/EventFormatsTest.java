@@ -81,6 +81,16 @@ class EventFormatsTest {
     }
 
     @Test
+    void reportsMissingAvroRuntimeEvenWithoutItsProcessor() {
+        var compilation = javac().withProcessors(new PrefabProcessor()).compile(source(
+                "@Event(topic = \"t\", format = AvroFormat.class)",
+                "import be.appify.prefab.avro.format.AvroFormat;"));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("Add prefab-avro");
+    }
+
+    @Test
     void rejectsLegacyAvroSerializationWithoutAvroProcessorOnThePath() {
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(source("@Event(topic = \"t\", serialization = Event.Serialization.AVRO)"));

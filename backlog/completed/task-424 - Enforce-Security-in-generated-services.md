@@ -1,10 +1,10 @@
 ---
 id: TASK-424
 title: 'Enforce @Security in generated services'
-status: To Do
+status: Rejected
 assignee: []
 created_date: '2026-11-29 20:30'
-updated_date: '2026-11-29 20:30'
+updated_date: '2026-12-01'
 labels:
   - frontend
   - security
@@ -28,13 +28,14 @@ frontend renders `Access`. A generated secured facade was rejected in decision-0
 service cannot be secured compatibly.
 <!-- SECTION:DESCRIPTION:END -->
 
-## Acceptance Criteria
-<!-- AC:BEGIN -->
-- [ ] #1 Public operations of generated aggregate and view services enforce the operation's `@Security` rule when Spring Security is present; `INTERNAL` operations stay unsecured
-- [ ] #2 In-process callers have a documented, tested way to call secured operations; the behaviour change is in the release notes
-- [ ] #3 REST responses for denied calls are unchanged (status and problem body)
-- [ ] #4 Reference docs, cheat sheet and the affected recipe describe where authorization is enforced
-<!-- AC:END -->
+## Resolution
+
+Reject service-level enforcement. Keep authorization at each server-side frontend, using the shared operation `Access`
+declaration to generate its checks. Direct calls to generated services are trusted in-process calls; handwritten
+adapters must enforce their own authorization. See the amendment to
+[decision-016](../decisions/decision-016%20-%20Frontend-extension-contract.md).
+
+No public behavior changes, so no release-note, reference-document, cheat-sheet or recipe update is required.
 
 ## Implementation Notes
 
@@ -59,27 +60,33 @@ Do not implement this task by simply adding the existing operation annotations t
   intercept self-invocation, so every externally callable overload must have its own check. Calls through a repository,
   a non-proxied instance, or an `INTERNAL` operation are not protected by a service proxy.
 
-Proposed direction: retain the generated frontend checks now, and design distinct, operation-specific authorized
-application entry points backed by appropriately scoped internal collaborators before making service enforcement
-authoritative. Revisit the secured-facade option rejected in decision-016 against that requirement. Alternatively,
-keep enforcement at each frontend with a shared `Access` rule and a conformance check, explicitly treating in-process
-and handwritten adapters as trusted; that alternative would require revising this task's service-enforcement
-acceptance criterion and decision-016. Neither option has been selected yet.
+Alternatives considered before the task was rejected: add distinct, operation-specific authorized application entry
+points, or keep enforcement at each frontend using its shared `Access` rule and treat in-process callers as trusted.
+The task owner selected the latter; see the resolution below. Service-level enforcement and a generated facade are not
+planned.
 
 Compatibility and verification requirements:
 
-- `@Security` defaults to enabled, so securing all public service operations also affects existing in-process callers
+- If this task is reconsidered, `@Security` defaults to enabled, so securing all public service operations also affects existing in-process callers
   without an authentication. Define an explicit least-privileged identity or a separate trusted internal use case for
   legitimate jobs and handlers; never treat a missing authentication as an implicit bypass. Scope and restore any
   system identity, and preserve tenant and audit context.
-- Method-security annotations only enforce rules when a Spring proxy and method security are actually enabled.
+- If this task is reconsidered, method-security annotations only enforce rules when a Spring proxy and method security are actually enabled.
   Prefab's `@EnableMethodSecurity` currently lives in servlet-only `WebSecurityConfiguration`; classpath presence alone
   is not enough for non-web applications. Clarify the activation contract and test with and without security.
-- `ViewContext` is built from a caller-supplied `Principal`; a shared authorization boundary must define how that
+- If this task is reconsidered, `ViewContext` is built from a caller-supplied `Principal`; a shared authorization boundary must define how that
   principal is tied to the authenticated caller rather than assume it is trustworthy.
-- Cover independently authorized read, download, stream, view and create-form operations; differing roles; both list
+- If this task is reconsidered, cover independently authorized read, download, stream, view and create-form operations; differing roles; both list
   overloads; unauthenticated, denied and authorized calls; `INTERNAL` operations; in-process callers; and unchanged
   REST status and problem bodies. The existing generated REST conformance test checks anonymous and authorized calls
   but does not check an authenticated caller lacking the required role or authority.
 - Role checks do not replace record ownership, tenant scoping or the frontend's CSRF and presentation responsibilities.
+
+### Rejection (2026-12-01)
+
+The task owner rejected service-level enforcement to keep Prefab close to ordinary Spring application conventions.
+An operation-specific facade was considered and rejected as an additional entry point developers and adapters would
+have to choose correctly. The existing frontend checks remain the authorization boundary. Future generated frontends
+must enforce `Access` themselves, and handwritten adapters are responsible for their own checks. In-process service
+calls are trusted and do not acquire a system-principal compatibility mechanism.
 <!-- SECTION:NOTES:END -->

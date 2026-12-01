@@ -102,9 +102,10 @@ only work per aggregate and per plugin class.
   `FrontendSelection` to generate `<Aggregate>Tools` next to the unchanged REST controller. 14 tests pass: the tools
   compile against the generated service, both frontends render identical `@PreAuthorize` rules from one
   `@Security`, selection and `INTERNAL` behave as decided, and the gaps G1, G2 and G4 are pinned. Security is shared
-  as a declaration rendered by every frontend; moving enforcement into the service is TASK-424 because it affects
-  in-process callers.
-- **Gaps and follow-ups** (AC #3): G1 authorization (TASK-424), G2 validation (TASK-425), G3 parent scoping
+  as a declaration rendered by every frontend. TASK-424 later proposed service-level enforcement, but was rejected
+  after investigating its effects on in-process callers.
+- **Gaps and follow-ups** (AC #3): G1 authorization (resolved as frontend-owned by decision-016; TASK-424 rejected),
+  G2 validation (TASK-425), G3 parent scoping
   (TASK-426), G4 list defaults and page limit (TASK-427), G6/G7 `MultipartFile` and `SseEmitter` in the application
   layer (TASK-428), G8 error vocabulary (TASK-429), G9 REST-only consumers plus the model, hook and selection
   (TASK-430), G10 operation-level `@Doc` (TASK-431). G5 (response records) is decided in the ADR: representation is

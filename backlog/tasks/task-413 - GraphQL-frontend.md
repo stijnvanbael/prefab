@@ -4,7 +4,7 @@ title: GraphQL frontend
 status: To Do
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-11-29 20:30'
+updated_date: '2026-12-01'
 labels:
   - frontend
   - feature
@@ -12,7 +12,6 @@ labels:
 milestone: m-8
 dependencies:
   - TASK-411
-  - TASK-424
   - TASK-425
   - TASK-426
   - TASK-427
@@ -39,7 +38,7 @@ subscribe to the transport-neutral stream of TASK-428.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A generated GraphQL schema and controllers delegate to the shared services; validation errors and authorization failures map to GraphQL errors
+- [ ] #1 A generated GraphQL schema and controllers delegate to the shared services; the GraphQL adapter enforces each operation's `Access`, and validation errors and authorization failures map to GraphQL errors
 - [ ] #2 Filters, sorting and cursor or offset paging follow one documented convention
 - [ ] #3 Reference fields resolve with a constant number of queries per request (data loader), respecting tenant and security rules
 - [ ] #4 A GraphQL test client is generated, and the showcase exposes at least two aggregates over GraphQL with integration tests

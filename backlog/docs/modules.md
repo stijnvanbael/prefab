@@ -29,7 +29,6 @@
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
-| `terraform`            | `prefab-terraform`            | GCP infra          | Compile-time GCP Terraform configuration generation |
 
 ---
 
@@ -59,19 +58,12 @@
 
 ---
 
-## GCP Terraform Infrastructure Generation
+## Infrastructure Generation
 
-Add `prefab-terraform` to the annotation-processor classpath to generate Terraform files under
-`terraform/gcp/` in the compiler output. The generator emits a baseline for Cloud Run and Artifact Registry,
-then adds selected resources according to the persistence, messaging, and REST modules present in the compilation.
-For Pub/Sub event handlers it can also emit topics and subscriptions for literal topic names.
-
-This is infrastructure-as-code generation, not provisioning: review and manage the output with your normal Terraform
-workflow. Pub/Sub topic names supplied as runtime property or SpEL expressions cannot be resolved at compile time;
-Prefab warns and those resources must be managed separately. See the
-[Terraform generator implementation](../../terraform/src/main/java/be/appify/prefab/processor/terraform/gcp/GcpTerraformWriter.java)
-and [generation tests](../../terraform/src/test/java/be/appify/prefab/processor/terraform/gcp/GcpTerraformWriterTest.java)
-for the emitted resources and limits.
+Prefab does not currently generate infrastructure-as-code. The legacy `prefab-terraform` module and compile-time
+plugin were removed in TASK-444 after confirmation they were unused. Removal requires no migration or compatibility
+shim, and no replacement provider is included. Any future provisioning adapter remains a separate, explicit opt-in
+design as described in [ADR-019](../decisions/decision-019%20-%20Provider-native-explicit-infrastructure-provisioning.md).
 
 ---
 

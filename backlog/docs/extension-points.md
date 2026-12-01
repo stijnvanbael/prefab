@@ -36,7 +36,6 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Tenancy and audit | `@TenantId`, audit fields | `TenantContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
 | Observability | `prefab.streams.tracing.*` for streams | Spring Boot HTTP and Kafka container observations via the beans above | Generated services and consumers only log; TASK-366 |
-| Infrastructure | Terraform generation through `GcpTerraformPlugin` | `PrefabPlugin.writeGlobalFiles` for other targets | — |
 
 ---
 

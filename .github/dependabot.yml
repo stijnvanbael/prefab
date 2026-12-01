@@ -18,7 +18,6 @@ updates:
       - /sns-sqs
       - /streams
       - /streams-kafka
-      - /terraform
       - /test
     schedule:
       interval: weekly

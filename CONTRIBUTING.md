@@ -39,7 +39,6 @@ prefab/
 ├── openapi/            # SpringDoc OpenAPI / Swagger UI
 ├── async-api/          # AsyncAPI specification generation
 ├── test/               # Testcontainers-based integration test support + test utilities
-├── terraform/          # GCP Terraform configuration generation
 ├── examples/           # Shop showcase and its technology variants (see examples/README.md)
 ├── benchmark/          # Agent benchmark: how well AI agents build Prefab apps (backlog/docs/benchmark.md)
 └── backlog/            # Project backlog, decisions, and developer guide

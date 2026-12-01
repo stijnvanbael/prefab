@@ -152,12 +152,9 @@ dispatch. Pub/Sub subscriptions and SQS queues are named from the complete owner
 canonical type and resolved topic, so different bindings sharing a topic stay isolated.
 
 At startup, configured brokers provision every resolved generic topic and fan-out target.
-GCP Terraform emits deduplicated generic topic fragments and exact handler subscription
-fragments alongside `pubsub.tf`; separate files allow bindings discovered in later
-processing rounds to be included without rewriting existing resources. Generic topic
-property/SpEL expressions are provisioned at runtime: Terraform generation emits an
-explicit warning rather than embedding unresolved expressions as invalid HCL. Supply
-resolved Terraform resources separately when managing those expressions declaratively.
+This runtime behavior is independent of infrastructure-as-code generation: Prefab does not
+currently emit Terraform artifacts. The legacy compile-time GCP generator was removed in
+TASK-444, and no replacement provider is included.
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-391
 title: Guard Maven Central release bundle contents
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-25'
 labels: [release, devops]
@@ -16,12 +16,12 @@ Prevent internal-only reactor projects from being published to Maven Central and
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Central release bundle is inspected before the release commit/tag is pushed or any upload occurs.
-- [ ] #2 An explicit manifest allows every intended public coordinate and payload/classifier, and rejects showcase/variant/benchmark coordinates, missing public coordinates, and unexpected classifiers.
-- [ ] #3 Verification fails clearly for a missing/malformed bundle, duplicate entries, invalid coordinate paths or missing required signed/source/Javadoc artifacts.
-- [ ] #4 The same verified bundle is the bundle uploaded for publication, or a deterministic equivalent is proven and guarded immediately before upload.
-- [ ] #5 Tests cover a valid bundle, each rejection class, and fail-closed handling; internal projects remain part of the normal reactor build and CI.
-- [ ] #6 Record findings and verification steps; preserve a documented recovery path for failed releases.
+- [x] #1 The Central release bundle is inspected before the release commit/tag is pushed or any upload occurs.
+- [x] #2 An explicit manifest allows every intended public coordinate and payload/classifier, and rejects showcase/variant/benchmark coordinates, missing public coordinates, and unexpected classifiers.
+- [x] #3 Verification fails clearly for a missing/malformed bundle, duplicate entries, invalid coordinate paths or missing required signed/source/Javadoc artifacts.
+- [x] #4 The same verified bundle is the bundle uploaded for publication, or a deterministic equivalent is proven and guarded immediately before upload.
+- [x] #5 Tests cover a valid bundle, each rejection class, and fail-closed handling; internal projects remain part of the normal reactor build and CI.
+- [x] #6 Record findings and verification steps; preserve a documented recovery path for failed releases.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -40,7 +40,18 @@ Inspect current Central plugin staging and the release script/workflow; reproduc
 - The inherited GPG plugin can run before newly added per-module `verify` attachments; sources and Javadoc for the five new Streams modules must attach at `package`, before signing at `verify`.
 - Central's upload API accepts one ZIP and the default `USER_MANAGED` mode validates it before manual publication. The release script validates before pushing refs and validates/reads the exact byte array again immediately before uploading it; uncertain upload outcomes require checking the portal before retrying.
 - Standalone guard tests cover required and optional checksums, Windows ZIP paths, missing source/Javadoc/signature files, malformed manifests and archives, the explicitly allowed test classifier, and exact-byte upload against a local HTTP server. A mocked shell test verifies that guard failure precedes any Git ref creation or upload.
+- A POM/manifest cross-check found the newly added public `prefab-thymeleaf` module missing from the allowlist. It now includes its `tests` classifier; its source and Javadoc attachments run at `package` so they are available for signing at `verify`.
 - A disposable signed release build exposed unsigned Streams source/Javadoc attachments with the earlier `verify` phase. A clean no-upload rebuild with the corrected `package` phase succeeded for all 29 reactor projects; the guard accepted its 516-file bundle, including signed sources and Javadoc for all five new Streams modules.
 - Full Windows verification encountered the pre-existing agent-context path failure tracked in TASK-370. That test passed in an isolated Linux JDK.
 - Full Linux reactor verification passed every module through AsyncAPI but failed in showcase integration tests because the registry repeatedly reset the connection while pulling `confluentinc/cp-schema-registry:8.4.0`. Later reactor modules were skipped. Rerun the complete suite once the image is available; this is not a guard failure.
 <!-- SECTION:ANALYSIS:END -->
+
+## Implementation Notes
+<!-- SECTION:IMPLEMENTATION:BEGIN -->
+- Added the public `prefab-thymeleaf` JAR and attached `tests` classifier to `release/central-artifacts.txt`; it was added after the initial manifest and would otherwise cause the verified release bundle to be rejected.
+- Bound Thymeleaf source and Javadoc attachments to `package`, ensuring both are present before the inherited `verify`-phase signing execution.
+- Added a CI regression test that compares the manifest against public reactor artifacts and attached test classifiers, so missing/new public outputs fail before release.
+- Expanded `ReleaseBundleTest` to reject a bundle missing an entire manifest-listed coordinate, in addition to missing payloads and classifiers.
+- Verification: `javac` plus `ReleaseBundleTest` passed; `release/test-release-flow.sh` passed with temporary LF-normalized shell files (the Windows checkout uses CRLF for the tracked scripts); all 22 `.github/scripts` unit tests passed. The release-profile Thymeleaf package build succeeded and emitted main, sources, Javadoc, and tests JARs (`-Dgpg.skip=true`; signatures are enforced by the bundle guard). Container-backed full-reactor tests were not run because they would start non-allowlisted Testcontainers images.
+- Release recovery: before any ref push, correct the working-tree version edit and rerun staging/verification. After refs are pushed, inspect the Central Portal and tag before retrying; resolve/drop any existing deployment deliberately, and do not republish a GAV already released. The release script waits for validation, while final user-managed publication remains a Central Portal action.
+<!-- SECTION:IMPLEMENTATION:END -->

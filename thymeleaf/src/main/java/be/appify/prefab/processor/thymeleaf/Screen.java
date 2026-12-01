@@ -5,12 +5,13 @@ import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.OperationField;
 import be.appify.prefab.processor.operation.ParentRef;
 import com.palantir.javapoet.ClassName;
+
+import javax.lang.model.element.TypeElement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import javax.lang.model.element.TypeElement;
 
 /**
  * Everything the screen controller of one aggregate or view is generated from: the routes, the fields of the result
@@ -34,6 +35,7 @@ import javax.lang.model.element.TypeElement;
  * @param forms        the forms, actions and confirmations of the operations that change something
  * @param displayField the field that names an item to a person, for the choices of a reference input
  * @param itemRoute    where the aggregate behind a view or command type has its screens; empty for an aggregate
+ * @param itemAccess   access expression for the aggregate detail screen behind a view or command type
  * @param subject      the readable name of what the forms create, change and delete: the aggregate
  * @param origin       the element the generated file is attributed to
  */
@@ -56,11 +58,14 @@ record Screen(
         List<ScreenForm> forms,
         Optional<String> displayField,
         Optional<String> itemRoute,
+        Optional<String> itemAccess,
         String subject,
         TypeElement origin
 ) {
 
-    /** Copies the collections so that the record stays immutable. */
+    /**
+     * Copies the collections so that the record stays immutable.
+     */
     Screen {
         fields = List.copyOf(fields);
         columns = List.copyOf(columns);
@@ -74,27 +79,37 @@ record Screen(
         return ClassName.get(type.packageName() + ".infrastructure.thymeleaf", type.simpleName() + "ScreenController");
     }
 
-    /** Whether the aggregate or view gets any screen at all. */
+    /**
+     * Whether the aggregate or view gets any screen at all.
+     */
     boolean hasScreens() {
         return list.isPresent() || detail.isPresent() || !forms.isEmpty();
     }
 
-    /** Whether the screens show items, which need the id and field accessors. */
+    /**
+     * Whether the screens show items, which need the id and field accessors.
+     */
     boolean showsItems() {
         return list.isPresent() || detail.isPresent();
     }
 
-    /** The form that creates an item, when the screen has exactly one. */
+    /**
+     * The form that creates an item, when the screen has exactly one.
+     */
     Optional<ScreenForm> createForm() {
         return forms.stream().filter(form -> form.kind() == ScreenForm.Kind.CREATE).findFirst();
     }
 
-    /** The route as a template for {@code Screens.path}: every path variable becomes a placeholder. */
+    /**
+     * The route as a template for {@code Screens.path}: every path variable becomes a placeholder.
+     */
     String routeTemplate() {
         return route.replaceAll("\\{[^}]+}", "{}");
     }
 
-    /** The path variables of the route, in order. */
+    /**
+     * The path variables of the route, in order.
+     */
     List<String> routeVariables() {
         var variables = new ArrayList<String>();
         var matcher = Pattern.compile("\\{([^}]+)}").matcher(route);

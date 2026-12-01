@@ -9,10 +9,11 @@ import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import com.palantir.javapoet.ClassName;
+
+import javax.lang.model.element.ElementKind;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import javax.lang.model.element.ElementKind;
 
 /**
  * Finds where other aggregates have their detail screen, so that references and child aggregates can link to it.
@@ -31,9 +32,29 @@ final class ScreenTargets {
         this.frontend = frontend;
     }
 
-    /** The route of the collection, such as {@code /ui/categories}, when the aggregate has a detail screen. */
+    /**
+     * The route of the collection, such as {@code /ui/categories}, when the aggregate has a detail screen.
+     */
     Optional<String> detailPath(ClassName type) {
         return detailPaths.computeIfAbsent(type.canonicalName(), ignored -> resolve(type));
+    }
+
+    /**
+     * The access expression of the detail operation, when the frontend exposes the detail screen.
+     */
+    Optional<String> detailAccess(ClassName type) {
+        var environment = context.processingEnvironment();
+        var element = environment.getElementUtils().getTypeElement(type.canonicalName());
+        if (element == null || element.getKind() != ElementKind.CLASS && element.getKind() != ElementKind.RECORD
+                || element.getAnnotation(Aggregate.class) == null || element.getAnnotation(GetById.class) == null) {
+            return Optional.empty();
+        }
+        var aggregate = AggregateOperations.of(ClassManifest.of(element, environment));
+        var selection = context.frontends().selectionOf(frontend);
+        return aggregate.operationsOf(Operation.GetById.class).stream()
+                .filter(operation -> selection.exposes(operation, aggregate.frontends()))
+                .map(operation -> operation.access().expression())
+                .findFirst();
     }
 
     static String rootPath(String plural) {

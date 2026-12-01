@@ -1,1 +1,2 @@
 be.appify.prefab.thymeleaf.PrefabThymeleafAutoConfiguration
+be.appify.prefab.thymeleaf.PrefabThymeleafSecurityAutoConfiguration

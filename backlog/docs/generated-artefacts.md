@@ -735,17 +735,19 @@ With `prefab-thymeleaf` on the classpath, every aggregate and `@ViewOf` view who
 
 | Type | Package | Contents |
 |---|---|---|
-| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, the form, action and confirmation routes of `@Create`, `@Update` and `@Delete` (`/new`, `/{id}/{command}`, `/{id}/delete`), `@PreAuthorize` per operation from `@Security`, the column, sort and filter declarations, the `FormDefinition` of every form, the mapping from response fields to `ScreenField`s, and a `ScreenTemplateManifest` of supported page kinds, field paths and raw Java types |
+| `{Name}ScreenController` | `{package}.infrastructure.thymeleaf` | `@PrefabScreens` (a Spring MVC `@Controller`) with the list, detail and download routes, the form, action and confirmation routes of `@Create`, `@Update` and `@Delete` (`/new`, `/{id}/{command}`, `/{id}/delete`), `@PreAuthorize` per operation from `@Security`, runtime access checks that hide unavailable links and actions, access-aware route metadata for breadcrumbs, the column, sort and filter declarations, the `FormDefinition` of every form, the mapping from response fields to `ScreenField`s, and a `ScreenTemplateManifest` of supported page kinds, field paths and raw Java types |
 
 It calls `{Name}Service` directly, uses no REST type (`{Name}Response`, `ResponseEntity<{Name}Response>`) and generates no
 HTML. A child aggregate's controller also implements `ChildSectionProvider`, so its parent's detail screen can list it, and
 an aggregate with a list implements `ReferenceChoiceProvider`, so forms of other aggregates can offer its instances for a
-`Reference` input (with the access rule of its list). Every controller implements `ScreenRouteProvider` (its route, singular
-and plural name, so breadcrumbs can name each step of a path, a child's parent path included), and a top-level aggregate or view
-with a list implements `NavigationContributor` (one `NavigationEntry`, with the access rule of its list), which puts it in the
+`Reference` input (with the access rule of its list). These generated service calls remain responsible for tenant scoping.
+Every controller implements `ScreenRouteProvider` (its route, singular and plural name, and list/detail access expressions
+so breadcrumbs can hide unavailable links, a child's parent path included), and a top-level aggregate or view with a list
+implements `NavigationContributor` (one `NavigationEntry`, with the access rule of its list), which puts it in the
 navigation and on the landing page (feature guide, "Application shell and navigation"). The forms bind the operation's generated request record, so their
 inputs follow the record; see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens).
-`target/prefab/agent-context.md` gets a "Screens" section listing the routes, forms included. Disable the frontend for one aggregate with
+`target/prefab/agent-context.md` gets a "Screens" section listing the routes and forms, plus guidance on operation security,
+tenant-scoped service calls and browser CSRF. Disable the frontend for one aggregate with
 `@Generate(plugin = ThymeleafFrontendPlugin.class, enabled = false)`, or for all with
 `-Aprefab.plugin.thymeleaf.enabled=false`.
 

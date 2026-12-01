@@ -31,7 +31,8 @@ class ScreenControllerGenerationTest {
     static void compile() {
         compilation = javac()
                 .withProcessors(new PrefabProcessor())
-                .compile(sources("Category", "Product", "ProductVariant", "Article", "ProductSummary", "Booking",
+                .compile(sources(
+                        "Category", "Product", "ProductVariant", "Article", "ProductSummary", "Booking",
                         "CategoryEditor"));
     }
 
@@ -94,7 +95,8 @@ class ScreenControllerGenerationTest {
     @Test
     void offersAnInputForEveryFilterOperator() {
         var source = sourceOf(SCREENS + "ArticleScreenController");
-        List.of("CONTAINS", "STARTS_WITH", "ENDS_WITH", "MATCHES_REGEX", "EQUAL", "GREATER_THAN", "LESS_THAN",
+        List.of(
+                        "CONTAINS", "STARTS_WITH", "ENDS_WITH", "MATCHES_REGEX", "EQUAL", "GREATER_THAN", "LESS_THAN",
                         "GREATER_THAN_OR_EQUAL", "LESS_THAN_OR_EQUAL")
                 .forEach(operator -> assertThat(source).contains("Filter.Operator." + operator));
         assertThat(source).contains("FilterWidget.SELECT).withScreen(SCREEN).withOptions(Article.Status.class)")
@@ -104,9 +106,11 @@ class ScreenControllerGenerationTest {
     @Test
     void detailLinksReferencesToTheirScreensAndOffersTheDownload() {
         var source = sourceOf(SCREENS + "ProductScreenController");
-        assertThat(source).contains("ScreenField.reference(\"category\", item.category(), \"/ui/categories\")");
-        assertThat(source).contains("ScreenField.binary(\"image\", item.image(), Screens.child(Screens.child(base, id), "
-                + "\"image\"))");
+        assertThat(source).contains("ScreenField.reference(\"category\", item.category(), "
+                        + "canAccess(\"permitAll()\") ? \"/ui/categories\" : null)")
+                .contains("ScreenField.binary(\"image\", item.image(), canAccess("
+                        + "\"(isAuthenticated()) and (hasRole('CATALOG_READER'))\") ? "
+                        + "Screens.child(Screens.child(base, id), \"image\") : null)");
         assertThat(source).contains("@GetMapping(path = \"/{id}/image\")").contains("downloadImage");
     }
 
@@ -131,6 +135,7 @@ class ScreenControllerGenerationTest {
     void topLevelAggregatesAndViewsContributeANavigationLinkToTheirList() {
         assertThat(sourceOf(SCREENS + "ProductScreenController")).contains("NavigationContributor")
                 .contains("public List<NavigationEntry> entries()")
+                .contains("canAccess(\"hasRole('CATALOG_READER')\")")
                 .contains("List.of(NavigationEntry.of(\"products\", \"Products\", ROUTE))");
         assertThat(sourceOf(SCREENS + "ProductSummaryScreenController"))
                 .contains("NavigationEntry.of(\"product-summaries\", \"Product summaries\", ROUTE)");
@@ -144,9 +149,11 @@ class ScreenControllerGenerationTest {
     @Test
     void everyScreenTellsTheShellWhereItLivesSoTheBreadcrumbsFollowTheParentPath() {
         assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).contains("ScreenRouteProvider")
-                .contains("return new ScreenRoute(ROUTE, \"Product variant\", \"Product variants\", true, true)");
+                .contains("return new ScreenRoute(ROUTE, \"Product variant\", \"Product variants\", true, true, "
+                        + "\"permitAll()\", \"permitAll()\")");
         assertThat(sourceOf(SCREENS + "ProductScreenController"))
-                .contains("return new ScreenRoute(ROUTE, \"Product\", \"Products\", true, true)");
+                .contains("return new ScreenRoute(ROUTE, \"Product\", \"Products\", true, true, "
+                        + "\"hasRole('CATALOG_READER')\", \"hasRole('CATALOG_READER')\")");
     }
 
     @Test
@@ -155,7 +162,8 @@ class ScreenControllerGenerationTest {
         assertThat(source).contains("/ui/product-summaries");
         assertThat(source).contains("service.getList(PageRequest.of(state.page(), state.size()), principal");
         assertThat(source).contains("service.getById(id, principal)");
-        assertThat(source).contains("ScreenField.reference(\"product\", item.product(), \"/ui/products\")");
+        assertThat(source).contains("ScreenField.reference(\"product\", item.product(), "
+                + "canAccess(\"hasRole('CATALOG_READER')\") ? \"/ui/products\" : null)");
     }
 
     @Test
@@ -227,6 +235,15 @@ class ScreenControllerGenerationTest {
     }
 
     @Test
+    void generatedLinksAndActionsUseTheirTargetOperationAccessRules() {
+        var source = sourceOf(SCREENS + "ProductScreenController");
+        assertThat(source).contains("canAccess(\"hasRole('CATALOG_READER')\") ? Screens.child(base, id) : null")
+                .contains("canAccess(\"hasRole('CATALOG_WRITER')\")")
+                .contains("canAccess(\"(hasRole('PRICE_EDITOR')) and (hasRole('CATALOG_READER'))\")")
+                .contains("authorization = authorizations.getIfAvailable(ScreenAuthorization::allowAll)");
+    }
+
+    @Test
     void agentContextListsTheScreensOfEveryAggregate() throws IOException {
         var file = compilation.generatedFile(StandardLocation.CLASS_OUTPUT, "prefab/agent-context.md");
 
@@ -241,9 +258,15 @@ class ScreenControllerGenerationTest {
                 .contains("`GET`, `POST /ui/products/{id}/rename` (update form)")
                 .contains("`POST /ui/products/{id}/clear-note` (action)")
                 .contains("`GET`, `POST /ui/products/{id}/delete` (delete confirmation)")
-                .contains("### Navigation and shell", "`GET /ui` is the landing page", "NavigationContributor",
+                .contains(
+                        "### Navigation and shell", "`GET /ui` is the landing page", "NavigationContributor",
                         "prefab.thymeleaf.navigation.items.<plural>")
-                .contains("### Customize generated screen templates", "widgets/fields/<type>/<field-path>.html",
+                .contains(
+                        "Generated screen handlers enforce each operation's `@Security`",
+                        "generated service, which remains responsible for tenant scoping",
+                        "CSRF-protected forms; the stateless bearer-token API chain is unchanged")
+                .contains(
+                        "### Customize generated screen templates", "widgets/fields/<type>/<field-path>.html",
                         "Startup reports stale page, fragment and field/type paths");
     }
 
@@ -283,7 +306,8 @@ class ScreenControllerGenerationTest {
         return Arrays.stream(names).map(name -> {
             try {
                 var path = FIXTURES.resolve(name + ".java");
-                return JavaFileObjects.forSourceString(FIXTURE_PACKAGE + "." + name,
+                return JavaFileObjects.forSourceString(
+                        FIXTURE_PACKAGE + "." + name,
                         Files.readString(path, StandardCharsets.UTF_8)
                                 .replace("package be.appify.prefab.thymeleaf.fixture;", "package " + FIXTURE_PACKAGE + ";"));
             } catch (IOException e) {

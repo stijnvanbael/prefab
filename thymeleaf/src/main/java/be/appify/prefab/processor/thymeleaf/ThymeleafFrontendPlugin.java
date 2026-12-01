@@ -8,6 +8,7 @@ import be.appify.prefab.processor.frontend.FrontendPolicy;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.ViewOperations;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +27,9 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
     private PrefabContext context;
     private ScreenModel model;
 
-    /** Creates a new instance of ThymeleafFrontendPlugin. */
+    /**
+     * Creates a new instance of ThymeleafFrontendPlugin.
+     */
     public ThymeleafFrontendPlugin() {
     }
 
@@ -80,6 +83,11 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
 
                 - `GET /ui` is the landing page. Every top-level aggregate and view with a list is in the navigation; \
                 breadcrumbs follow the `@Parent` path of the URL.
+                - Generated screen handlers enforce each operation's `@Security`; links and actions are omitted when \
+                the current user lacks access. List, detail, reference-choice and child-section data come from the \
+                generated service, which remains responsible for tenant scoping.
+                - With `prefab-security`, browser screens use session-based form login and CSRF-protected forms; the \
+                stateless bearer-token API chain is unchanged.
                 - Group, order, rename or hide a link with `prefab.thymeleaf.navigation.items.<plural>.{group,order,label,hidden}` \
                 and `prefab.thymeleaf.navigation.groups`.
                 - Add an own page: a `@Controller` whose template starts with \

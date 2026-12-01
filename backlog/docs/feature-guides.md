@@ -2479,16 +2479,33 @@ must also leave the response contract. Sorting, paging and every
 
 **Detail screens** show every response field except those marked `@ScreenField(hidden = true)`. `@Omit` fields never
 appear (they are not in `responseFields()`). A `Reference<T>` links to the detail screen of the referenced aggregate
-when that aggregate has one, otherwise it shows the id. A `Binary` field links to its `@Download` and shows the file
-name. The detail screen of a parent also lists the first
+when that aggregate has one and the current user may read it, otherwise it shows the id. A `Binary` field links to its
+`@Download` only when both the download and detail operations are allowed, and shows the file name. The detail screen of a parent also lists the first
 children of every child aggregate (`@Parent`) with a "view all" link; a child's screens keep the parent in their path and
-link back to it. A child whose list the user may not read is left out of the parent's page.
+link back to it only when the parent detail operation is allowed. A child whose list the user may not read is left out of
+the parent's page.
 
 **Empty, not-found and error states** are rendered by the server with the right status: an empty list says so (and offers
 to clear active filters), an unknown id or a child under the wrong parent is `404`, invalid input `400`, a conflict `409`
-and anything unexpected `500` with a message that never reveals the cause. Access decisions are not rendered here: the
-generated controllers carry the same `@PreAuthorize` rule as the REST controllers (from `@Security`), and the security
-filter chain answers them.
+and anything unexpected `500` with a message that never reveals the cause. Generated screen handlers carry the same
+`@PreAuthorize` rule as the REST controllers (from `@Security`); the generated service remains the authoritative boundary
+for operation access and tenant scoping.
+
+**Operation visibility.** Generated links, buttons, create controls, reference links and breadcrumbs are shown only
+when the current user satisfies the corresponding operation's `@Security` rule. Prefilled update forms also require the
+detail operation's read access. Navigation entries and child sections follow the same rules. Hiding a control is only a
+usability measure: direct requests are still protected by method security and the generated service.
+
+**Browser security.** When both `prefab-security` and `prefab-thymeleaf` are present, `/ui/**` uses a separate
+session-based security chain with CSRF enabled and Spring Security's form login. OAuth2 login is enabled when the
+application has a `ClientRegistrationRepository`; configure the usual OAuth2 client registrations to use it. Every
+built-in unsafe form uses `th:action`, so Spring Security adds its CSRF token. The REST chain remains stateless and
+JWT-based with CSRF disabled; the browser chain does not weaken it.
+
+**Tenant scope and output escaping.** Screens, child sections, reference choices and displayed page totals use the
+generated application service methods, so the tenant provider's service-level scoping applies; screen adapters do not
+perform repository lookups. Built-in templates use escaped Thymeleaf output (`th:text` and `th:field`) and contain no
+`th:utext`. Keep custom widgets escaped too; only render unescaped content after an explicit sanitization/trust review.
 
 **Templates.** A screen has a stable logical name `prefab/screens/{type}/{kind}` (`{type}` is the fully qualified name of
 the aggregate or view, `{kind}` is `list` or `detail`). An application replaces one screen by providing
@@ -2547,7 +2564,9 @@ by the form itself, because they are not on the request record. An unknown aggre
 
 **Post/redirect/get.** A successful operation redirects (`302`) to the item's detail screen (after a delete, to the list)
 and that screen shows a one-time message ("Product created.", "Product updated.", "Product deleted.") from the flash
-scope. Forms use `th:action`, so Spring Security adds its CSRF token to them.
+scope. Forms use `th:action`, so Spring Security adds its CSRF token to every unsafe form. With `prefab-security`, the
+browser uses session-based form login (and OAuth2 login when client registrations are configured); the API remains
+stateless.
 
 **References.** A `Reference<T>` input is a select of the instances of `T`, labelled with its `@DisplayField` or its
 unique conventional text field (`name`, `title` or `label`), loaded through `T`'s own screen controller. Missing or
@@ -2724,7 +2743,5 @@ of the forms and filters has a label. A theme keeps these properties by keeping 
 redefines; its own test can run `ThemeAccessibility.contrastViolations(...)` from the `prefab-thymeleaf` test-jar on its
 token files, as the example does.
 
-Not covered yet (follow-up tasks): overriding fragments and
-widgets (TASK-419), labels, display fields and message bundles (TASK-420), CSRF and tenant scoping (TASK-421), showcase
-integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), hiding actions the current user may not run, and
-links from an aggregate's detail screen to the forms of its `ViewCommands`.
+Further work: showcase integration (TASK-422), polymorphic (sealed) aggregates (TASK-435), and links from an aggregate's
+detail screen to forms of its `ViewCommands`.

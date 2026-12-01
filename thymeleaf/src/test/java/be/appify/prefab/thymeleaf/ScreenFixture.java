@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.mockito.Mockito;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -49,15 +50,29 @@ final class ScreenFixture {
     final PrefabShell shell;
 
     ScreenFixture() {
-        this(new PrefabThymeleafProperties(
-                "Application", "/ui", "default", List.of(), true, new PrefabThymeleafProperties.Navigation(List.of(), Map.of())));
+        this(ScreenAuthorization.allowAll());
+    }
+
+    ScreenFixture(ScreenAuthorization authorization) {
+        this(authorization, new PrefabThymeleafProperties(
+                "Application", "/ui", "default", List.of(), true, new PrefabThymeleafProperties.Navigation(List.of(), Map.of())),
+                PrefabThemes.builtIn());
     }
 
     ScreenFixture(PrefabThymeleafProperties properties, NavigationContributor... contributors) {
-        this(properties, PrefabThemes.builtIn(), contributors);
+        this(ScreenAuthorization.allowAll(), properties, PrefabThemes.builtIn(), contributors);
     }
 
     ScreenFixture(PrefabThymeleafProperties properties, PrefabThemes theme, NavigationContributor... contributors) {
+        this(ScreenAuthorization.allowAll(), properties, theme, contributors);
+    }
+
+    private ScreenFixture(
+            ScreenAuthorization authorization,
+            PrefabThymeleafProperties properties,
+            PrefabThemes theme,
+            NavigationContributor... contributors
+    ) {
         var context = new GenericWebApplicationContext(new MockServletContext());
         context.refresh();
         engine = new SpringTemplateEngine();
@@ -68,20 +83,25 @@ final class ScreenFixture {
         engine.addTemplateResolver(PrefabThymeleafAutoConfiguration.resolver(
                 context, ScreenTemplateLocations.DEFAULTS, PrefabThymeleafAutoConfiguration.DEFAULTS_ORDER));
         views = new ScreenViews(context, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
-        var categoryScreens = new CategoryScreenController(categories, views, new ChildSections(List::of), null);
+        var beanFactory = new DefaultListableBeanFactory();
+        beanFactory.registerSingleton("screenAuthorization", authorization);
+        var authorizations = beanFactory.getBeanProvider(ScreenAuthorization.class);
+        var categoryScreens = new CategoryScreenController(categories, views, authorizations,
+                new ChildSections(List::of), null);
         var choices = new ReferenceChoices(() -> List.of(categoryScreens));
         var forms = new Forms(views, choices, Optional.of(Validation.buildDefaultValidatorFactory().getValidator()));
-        var variantScreens = new ProductVariantScreenController(variants, views, new ChildSections(List::of), forms);
+        var variantScreens = new ProductVariantScreenController(variants, views, authorizations,
+                new ChildSections(List::of), forms);
         var children = new ChildSections(() -> List.of(variantScreens));
         var screenControllers = List.of(
-                new ProductScreenController(products, views, children, forms),
-                new ProductVariantScreenController(variants, views, children, forms),
-                new CategoryScreenController(categories, views, children, forms),
-                new ArticleScreenController(articles, views, children, forms),
-                new BookingScreenController(bookings, views, children, forms),
-                new CategoryFormScreenController(categoryForms, views, forms),
-                new CategoryEditorScreenController(categoryEditor, views, forms),
-                new ProductSummaryScreenController(summaries, views, children));
+                new ProductScreenController(products, views, authorizations, children, forms),
+                new ProductVariantScreenController(variants, views, authorizations, children, forms),
+                new CategoryScreenController(categories, views, authorizations, children, forms),
+                new ArticleScreenController(articles, views, authorizations, children, forms),
+                new BookingScreenController(bookings, views, authorizations, children, forms),
+                new CategoryFormScreenController(categoryForms, views, authorizations, forms),
+                new CategoryEditorScreenController(categoryEditor, views, authorizations, forms),
+                new ProductSummaryScreenController(summaries, views, authorizations, children));
         var reports = new ReportsPage();
         var navigation = new Navigation(() -> {
             var all = new ArrayList<NavigationContributor>();

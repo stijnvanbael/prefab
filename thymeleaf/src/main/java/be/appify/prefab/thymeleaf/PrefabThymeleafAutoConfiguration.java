@@ -1,10 +1,8 @@
 package be.appify.prefab.thymeleaf;
 
 import jakarta.validation.Validator;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -13,12 +11,15 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver;
 import org.thymeleaf.templatemode.TemplateMode;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Configures the Thymeleaf frontend: the template resolvers, the theme, the screen view names, the child section registry that the
@@ -110,14 +111,18 @@ public class PrefabThymeleafAutoConfiguration {
         return new ScreenViews(resources, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
     }
 
-    /** Resolves named fragment and field widget overrides in the same order as screen pages. */
+    /**
+     * Resolves named fragment and field widget overrides in the same order as screen pages.
+     */
     @Bean
     @ConditionalOnMissingBean
     TemplateOverrides templateOverrides(ResourceLoader resources, PrefabThemes theme) {
         return new TemplateOverrides(resources, List.of(ScreenTemplateLocations.APPLICATION, theme.templateLocation()));
     }
 
-    /** Fails startup when an application or theme contains a stale generated-screen override. */
+    /**
+     * Fails startup when an application or theme contains a stale generated-screen override.
+     */
     @Bean
     SmartInitializingSingleton prefabTemplateOverrideValidation(
             ObjectProvider<ScreenTemplateProvider> providers,
@@ -207,10 +212,12 @@ public class PrefabThymeleafAutoConfiguration {
     Breadcrumbs breadcrumbs(
             ObjectProvider<ScreenRouteProvider> routes,
             Navigation navigation,
-            PrefabThymeleafProperties properties
+            PrefabThymeleafProperties properties,
+            ObjectProvider<ScreenAuthorization> authorization
     ) {
-        return new Breadcrumbs(() -> routes.orderedStream().map(ScreenRouteProvider::route).toList(), navigation,
-                properties.homePath());
+        return new Breadcrumbs(
+                () -> routes.orderedStream().map(ScreenRouteProvider::route).toList(), navigation,
+                properties.homePath(), authorization.getIfAvailable(ScreenAuthorization::allowAll));
     }
 
     /**

@@ -1,9 +1,7 @@
 package be.appify.prefab.core.sns;
 
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.format.FormatDecoding;
-import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.SerializationFormat.DecodeContext;
 import be.appify.prefab.core.format.SerializationFormat.Target;
@@ -11,7 +9,6 @@ import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
-import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.MessageVersions;
 import io.awspring.cloud.sns.core.SnsTemplate;
@@ -22,7 +19,6 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -59,37 +55,6 @@ public class SqsDeserializer {
         this.eventRegistry = eventRegistry;
         this.eventMigrator = eventMigrator;
         this.jsonMapper = jsonMapper;
-    }
-
-    /**
-     * Constructs a SqsDeserializer with the built-in JSON and Avro formats.
-     *
-     * @param jsonUtil          the JsonUtil whose mapper is used for JSON
-     * @param eventRegistry     the event registry that holds the format of each topic
-     * @param conversionService converts Avro records to events
-     */
-    public SqsDeserializer(JsonUtil jsonUtil, EventRegistry eventRegistry, ConversionService conversionService) {
-        this(jsonUtil, eventRegistry, conversionService, EventMigrator.none(), JsonMapper.builder().build());
-    }
-
-    /**
-     * Constructs a SqsDeserializer with the built-in JSON and Avro formats that migrates older messages.
-     *
-     * @param jsonUtil          the JsonUtil whose mapper is used for JSON
-     * @param eventRegistry     the event registry that holds the format of each topic
-     * @param conversionService converts Avro records to events
-     * @param eventMigrator     the migrator that reads messages written with an older version
-     * @param jsonMapper        the mapper that parses envelopes and binds migrated payloads to snapshot types
-     */
-    public SqsDeserializer(
-            JsonUtil jsonUtil,
-            EventRegistry eventRegistry,
-            ConversionService conversionService,
-            EventMigrator eventMigrator,
-            JsonMapper jsonMapper
-    ) {
-        this(SerializationFormats.of(new JsonFormat(jsonUtil.mapper()),
-                new AvroFormat(conversionService, eventRegistry)), eventRegistry, eventMigrator, jsonMapper);
     }
 
     /**

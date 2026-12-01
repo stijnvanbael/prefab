@@ -402,6 +402,9 @@ When the `@ByReference` handler finds no aggregate, the static handler creates i
 
 Define event records with `@Event(format = AvroFormat.class)` (`be.appify.prefab.avro.format.AvroFormat`). The processor generates Avro schema and
 converters automatically.
+Add `prefab-avro` to the application's dependencies for runtime serialization and `prefab-avro-processor` to the
+annotation-processor path for generated schemas and converters. `prefab-core` does not bundle Avro; using Avro without
+the runtime module is a compile-time error.
 For code-first records, the Avro namespace defaults to the Java package; use `@AvroSchema(namespace = "...")`
 to override it. An unrelated AVSC file in the same module does not change that default.
 

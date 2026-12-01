@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -14,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,10 +54,11 @@ class SnsMessageCodecTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final EventRegistry registry = new EventRegistry();
     private final JsonUtil json = new JsonUtil(mapper);
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat(mapper));
     private final SnsMessageEncoder encoder = new SnsMessageEncoder(
-            new SnsSerializer(json, registry, new DefaultConversionService()));
+            new SnsSerializer(formats, registry));
     private final SqsMessageDecoder decoder = new SqsMessageDecoder(new SqsDeserializer(
-            json, registry, new DefaultConversionService(), new EventMigrator(List.of(new Migrate())), mapper));
+            formats, registry, new EventMigrator(List.of(new Migrate())), mapper));
 
     @Test
     void roundTripsAnEventThroughTheNotificationEnvelope() {

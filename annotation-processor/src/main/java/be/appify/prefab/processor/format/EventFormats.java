@@ -97,6 +97,14 @@ public final class EventFormats {
                         + "Add %s to the annotation processor path of this module.")
                         .formatted(format, moduleFor(format)), element);
                 valid = false;
+                continue;
+            }
+            if (AVRO.equals(format)
+                    && context.processingEnvironment().getElementUtils().getTypeElement(format) == null) {
+                context.logError(("Avro events require the %s runtime module on the compilation classpath. "
+                        + "Add prefab-avro to the application's dependencies.")
+                        .formatted(format), element);
+                valid = false;
             }
         }
         return valid;

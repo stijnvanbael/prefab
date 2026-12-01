@@ -1,5 +1,6 @@
 package be.appify.prefab.core.versioning;
 
+import be.appify.prefab.avro.format.AvroTrees;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.annotations.Versioned;

@@ -1,6 +1,7 @@
 package be.appify.prefab.core.pubsub;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -15,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,10 +54,11 @@ class PubSubMessageCodecTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final EventRegistry registry = new EventRegistry();
     private final JsonUtil json = new JsonUtil(mapper);
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat(mapper));
     private final PubSubMessageEncoder encoder = new PubSubMessageEncoder(
-            new PubSubSerializer(json, registry, new DefaultConversionService()), registry::keyFor);
+            new PubSubSerializer(formats, registry), registry::keyFor);
     private final PubSubMessageDecoder decoder = new PubSubMessageDecoder(new PubSubDeserializer(
-            json, registry, new DefaultConversionService(), new EventMigrator(List.of(new Migrate())), mapper),
+            formats, registry, new EventMigrator(List.of(new Migrate())), mapper),
             registry);
 
     @Test
@@ -87,7 +88,7 @@ class PubSubMessageCodecTest {
     @Test
     void leavesTheOrderingKeyEmptyWithoutAKeyExtractor() {
         registry.register("users", UserCreated.class, JsonFormat.class);
-        var message = new PubSubMessageEncoder(new PubSubSerializer(json, registry, new DefaultConversionService()),
+        var message = new PubSubMessageEncoder(new PubSubSerializer(formats, registry),
                 event -> Optional.empty()).encode("users", new UserCreated("Ada"));
 
         assertThat(message.getOrderingKey()).isEmpty();

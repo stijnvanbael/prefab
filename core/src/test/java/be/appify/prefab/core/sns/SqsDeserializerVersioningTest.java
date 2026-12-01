@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -10,7 +11,6 @@ import be.appify.prefab.core.versioning.Migration;
 import be.appify.prefab.core.versioning.UnsupportedEventVersionException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.convert.support.GenericConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,8 +35,9 @@ class SqsDeserializerVersioningTest {
 
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final EventRegistry registry = new EventRegistry();
-    private final SqsDeserializer deserializer = new SqsDeserializer(new JsonUtil(mapper), registry,
-            new GenericConversionService(), new EventMigrator(List.of(new Migrate())), mapper);
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat(mapper));
+    private final SqsDeserializer deserializer =
+            new SqsDeserializer(formats, registry, new EventMigrator(List.of(new Migrate())), mapper);
 
     private String envelope(String payload, String version) {
         return mapper.writeValueAsString(java.util.Map.of(

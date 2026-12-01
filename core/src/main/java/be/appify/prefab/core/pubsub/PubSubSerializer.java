@@ -1,17 +1,13 @@
 package be.appify.prefab.core.pubsub;
 
-import be.appify.prefab.avro.format.AvroFormat;
-import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
-import be.appify.prefab.core.spring.JsonUtil;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.stereotype.Component;
 
 /**
@@ -33,18 +29,6 @@ public class PubSubSerializer {
     public PubSubSerializer(SerializationFormats formats, EventRegistry eventRegistry) {
         this.formats = formats;
         this.eventRegistry = eventRegistry;
-    }
-
-    /**
-     * Constructs a PubSubSerializer with the built-in JSON and Avro formats.
-     *
-     * @param jsonUtil          the JsonUtil whose mapper is used for JSON
-     * @param eventRegistry     the event registry that holds the format of each topic
-     * @param conversionService converts events to Avro records
-     */
-    public PubSubSerializer(JsonUtil jsonUtil, EventRegistry eventRegistry, ConversionService conversionService) {
-        this(SerializationFormats.of(new JsonFormat(jsonUtil.mapper()),
-                new AvroFormat(conversionService, eventRegistry)), eventRegistry);
     }
 
     /**

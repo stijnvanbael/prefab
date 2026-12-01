@@ -22,7 +22,7 @@
 | `kafka`                | `prefab-kafka`                | Kafka events       | Kafka producer/consumer configuration          |
 | `pubsub`               | `prefab-pubsub`               | GCP Pub/Sub        | Google Cloud Pub/Sub support                   |
 | `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer support       |
-| `avro`                 | `prefab-avro`                 | Avro serialization | Avro serialization/deserialization support     |
+| `avro`                 | `prefab-avro`                 | Avro serialization | Optional Avro runtime serialization/deserialization support; required by applications using `AvroFormat` |
 | `avro-processor`       | `prefab-avro-processor`       | AVSC-first events  | AVSC schema → Java record code generation      |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2; session login and CSRF for `/ui/**` when Thymeleaf is present, stateless bearer-token API |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
@@ -96,6 +96,13 @@ Replace `LATEST_VERSION` with the current release version:
     <artifactId>prefab-annotation-processor</artifactId>
     <version>LATEST_VERSION</version>
     <scope>provided</scope>
+</dependency>
+
+<!-- Add for Avro serialization at runtime; pair with prefab-avro-processor on the annotation-processor path -->
+<dependency>
+    <groupId>be.appify.prefab</groupId>
+    <artifactId>prefab-avro</artifactId>
+    <version>LATEST_VERSION</version>
 </dependency>
 
 <!-- PostgreSQL persistence -->

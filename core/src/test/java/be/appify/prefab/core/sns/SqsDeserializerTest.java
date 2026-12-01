@@ -1,11 +1,12 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import be.appify.prefab.core.spring.JsonUtil;
+import be.appify.prefab.core.versioning.EventMigrator;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.convert.support.GenericConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,8 +16,10 @@ class SqsDeserializerTest {
 
     private final JsonUtil jsonUtil = new JsonUtil(JsonMapper.builder().build());
     private final EventRegistry eventRegistry = new EventRegistry();
+    private final SerializationFormats formats =
+            SerializationFormats.of(new JsonFormat(jsonUtil.mapper()));
     private final SqsDeserializer deserializer = new SqsDeserializer(
-            jsonUtil, eventRegistry, new GenericConversionService());
+            formats, eventRegistry, EventMigrator.none(), jsonUtil.mapper());
 
     @Test
     void deserializeThrowsUnknownEventTypeExceptionForUnregisteredTypeName() {
@@ -89,4 +92,3 @@ class SqsDeserializerTest {
 
     private record KnownEvent(String field) {}
 }
-

@@ -1,7 +1,6 @@
 package be.appify.prefab.core.diagnostics;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.kafka.EventRegistryCustomizer;
 import be.appify.prefab.core.kafka.KafkaConfiguration;
@@ -48,16 +47,6 @@ class StartupDiagnosticsTest {
         assertThat(output)
                 .contains("The property spring.application.name is not set")
                 .contains("Set spring.application.name in application.yml");
-    }
-
-    @Test
-    void missingSchemaRegistryUrl(CapturedOutput output) {
-        startExpectingFailure(KafkaWithAvroWithoutRegistry.class, "spring.application.name=test-app");
-
-        assertThat(output)
-                .contains("Missing Kafka property 'schema.registry.url' for AVRO event serialization")
-                .contains("orders")
-                .contains("Configure a real schema registry URL");
     }
 
     @Test
@@ -139,18 +128,6 @@ class StartupDiagnosticsTest {
         @Bean
         EventRegistryCustomizer events() {
             return registry -> registry.register("orders", JsonFormat.class);
-        }
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @EnablePrefab
-    @Import(Infrastructure.class)
-    @ImportAutoConfiguration({KafkaAutoConfiguration.class, PrefabRegistryConfiguration.class,
-            KafkaConfiguration.class})
-    static class KafkaWithAvroWithoutRegistry {
-        @Bean
-        EventRegistryCustomizer events() {
-            return registry -> registry.register("orders", AvroFormat.class);
         }
     }
 

@@ -1,6 +1,7 @@
 package be.appify.prefab.streams.snssqs;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.testcontainers.containers.localstack.LocalStackContainer.Service.SNS;
 import static org.testcontainers.containers.localstack.LocalStackContainer.Service.SQS;
@@ -11,6 +12,7 @@ import be.appify.prefab.core.sns.SqsDeserializer;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;
 import be.appify.prefab.core.sns.SqsUtil;
 import be.appify.prefab.core.spring.JsonUtil;
+import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.streams.AggregationWindow;
 import be.appify.prefab.streams.GlobalStore;
 import be.appify.prefab.streams.JoinWindow;
@@ -41,7 +43,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.testcontainers.containers.localstack.LocalStackContainer;
@@ -117,11 +118,11 @@ class SnsSqsStreamsIntegrationTest {
         registry.register("it-refunded-sales", RefundedSale.class, JsonFormat.class, RefundedSale::saleId);
 
         var jsonUtil = new JsonUtil(JsonMapper.builder().findAndAddModules().build());
-        var conversion = new DefaultConversionService();
+        var formats = SerializationFormats.of(new JsonFormat(jsonUtil.mapper()));
         sqsUtil = new SqsUtil("it", "", 3, 100, 500, 1.5, snsClient, sqsClient,
-                new SqsDeserializer(jsonUtil, registry, conversion), registry);
+                new SqsDeserializer(formats, registry, EventMigrator.none(), jsonUtil.mapper()), registry);
         snsTemplate = new SnsTemplate(snsClient);
-        var serializer = new SnsSerializer(jsonUtil, registry, conversion);
+        var serializer = new SnsSerializer(formats, registry);
         sink = new SnsSqsStreamSink(snsTemplate, sqsUtil, serializer, registry);
         var source = new SnsSqsStreamSource(sqsUtil, registry, "it", Duration.ofSeconds(60));
         var streams = new InProcessPrefabStreams(source, sink, repository, new SnsSqsTopicResolver(registry),

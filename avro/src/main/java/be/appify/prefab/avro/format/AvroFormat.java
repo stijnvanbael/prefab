@@ -9,7 +9,6 @@ import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
-import be.appify.prefab.core.versioning.AvroTrees;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroDeserializer;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroSerializer;
 import java.io.ByteArrayOutputStream;
@@ -50,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The format owns the reader schemas and the converters between events and Avro records. Generated
  * {@link AvroFormatCustomizer}s register them at startup.
  *
- * <p>For now the format lives in {@code prefab-core}; the package will move to {@code prefab-avro} unchanged.
+ * <p>The runtime is supplied by {@code prefab-avro}; its package remains stable for source compatibility.
  */
 public class AvroFormat implements SerializationFormat {
     /** The media type of the format. */

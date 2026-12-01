@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
 import be.appify.prefab.core.kafka.EventRegistry;
@@ -11,7 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
-import org.springframework.core.convert.support.DefaultConversionService;
+import be.appify.prefab.core.versioning.EventMigrator;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -38,9 +39,9 @@ class InMemoryEventBusTest {
         registry.register("users", UserCreated.class, JsonFormat.class);
         registry.register("deleted-users", UserDeleted.class, JsonFormat.class);
         var properties = new KafkaProperties();
-        var conversion = new DefaultConversionService();
-        var codec = new KafkaMessageCodec(new DynamicSerializer(properties, conversion, registry),
-                new DynamicDeserializer(properties, conversion, registry), registry);
+        var formats = SerializationFormats.of(new JsonFormat());
+        var codec = new KafkaMessageCodec(new DynamicSerializer(properties, formats, registry),
+                new DynamicDeserializer(properties, formats, registry, EventMigrator.none()), registry);
         var transactionManager = new InMemoryTransactionManager();
         var outsideTransaction = new TransactionTemplate(transactionManager);
         outsideTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);

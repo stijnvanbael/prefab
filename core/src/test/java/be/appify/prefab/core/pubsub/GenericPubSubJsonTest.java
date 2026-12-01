@@ -1,6 +1,7 @@
 package be.appify.prefab.core.pubsub;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -8,6 +9,7 @@ import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.versioning.EventVersions;
+import be.appify.prefab.core.versioning.EventMigrator;
 import com.google.protobuf.ByteString;
 import com.google.pubsub.v1.PubsubMessage;
 import com.google.pubsub.v1.Subscription;
@@ -23,7 +25,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,10 +50,11 @@ class GenericPubSubJsonTest {
     private final EventType<Changed<Product>> products = new EventType<>() {};
     private final EventRegistry registry = new EventRegistry();
     private final JsonUtil json = new JsonUtil(JsonMapper.builder().build());
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat(json.mapper()));
     private final PubSubSerializer serializer =
-            new PubSubSerializer(json, registry, new DefaultConversionService());
+            new PubSubSerializer(formats, registry);
     private final PubSubDeserializer deserializer =
-            new PubSubDeserializer(json, registry, new DefaultConversionService());
+            new PubSubDeserializer(formats, registry, EventMigrator.none(), json.mapper());
 
     GenericPubSubJsonTest() {
         registry.register("shared", customers, JsonFormat.class);

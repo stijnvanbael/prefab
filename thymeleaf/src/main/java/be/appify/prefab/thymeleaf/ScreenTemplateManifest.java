@@ -1,7 +1,6 @@
 package be.appify.prefab.thymeleaf;
 
 import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,11 +14,22 @@ import java.util.Set;
  * @param kinds  the generated screen kinds
  * @param fields the screen/form field paths and their raw Java types
  */
-public record ScreenTemplateManifest(String screen, Set<String> kinds, Map<String, String> fields) {
+public record ScreenTemplateManifest(
+        String screen,
+        Set<String> kinds,
+        Map<String, String> fields,
+        Set<String> additionalMessageKeys
+) {
     /** Copies the collections so the manifest stays immutable. */
     public ScreenTemplateManifest {
         kinds = Set.copyOf(kinds);
         fields = Map.copyOf(fields);
+        additionalMessageKeys = Set.copyOf(additionalMessageKeys);
+    }
+
+    /** Compatibility constructor for callers without processor-provided message keys. */
+    public ScreenTemplateManifest(String screen, Set<String> kinds, Map<String, String> fields) {
+        this(screen, kinds, fields, Set.of());
     }
 
     /**
@@ -43,7 +53,59 @@ public record ScreenTemplateManifest(String screen, Set<String> kinds, Map<Strin
                 components(request, "", fields, new LinkedHashSet<>());
             }
         }
-        return new ScreenTemplateManifest(screen, kinds, fields);
+        return new ScreenTemplateManifest(screen, kinds, fields, Set.of());
+    }
+
+    /**
+     * The message keys that can be derived from this screen's fields, including enum choices.
+     *
+     * @return the expected label and enum message keys
+     */
+    public Set<String> messageKeys() {
+        var keys = new LinkedHashSet<String>();
+        keys.addAll(additionalMessageKeys);
+        keys.add("prefab.%s.title".formatted(screen));
+        fields.forEach((path, typeName) -> {
+            keys.add("prefab.%s.%s.label".formatted(screen, path));
+            if (typeName.equals("boolean") || typeName.equals(Boolean.class.getCanonicalName())) {
+                keys.add("prefab.boolean.true");
+                keys.add("prefab.boolean.false");
+            }
+            enumClass(typeName).ifPresent(type -> {
+                for (var constant : type.getEnumConstants()) {
+                    var value = ((Enum<?>) constant).name();
+                    keys.add("prefab.enum.%s.%s.label".formatted(type.getCanonicalName(), value));
+                }
+            });
+        });
+        return Set.copyOf(keys);
+    }
+
+    /** Adds message keys that cannot be derived from Java field types, such as documented help text. */
+    public ScreenTemplateManifest withMessageKeys(Set<String> messageKeys) {
+        var all = new LinkedHashSet<>(additionalMessageKeys);
+        all.addAll(messageKeys);
+        return new ScreenTemplateManifest(screen, kinds, fields, all);
+    }
+
+    private static java.util.Optional<Class<?>> enumClass(String typeName) {
+        if (typeName.endsWith("[]") || Set.of("boolean", "byte", "short", "int", "long", "float", "double", "char")
+                .contains(typeName)) {
+            return java.util.Optional.empty();
+        }
+        var binaryName = typeName;
+        while (true) {
+            try {
+                var type = Class.forName(binaryName);
+                return type.isEnum() ? java.util.Optional.of(type) : java.util.Optional.empty();
+            } catch (ClassNotFoundException exception) {
+                var lastDot = binaryName.lastIndexOf('.');
+                if (lastDot < 0) {
+                    throw new IllegalStateException("Cannot inspect screen field type " + typeName, exception);
+                }
+                binaryName = binaryName.substring(0, lastDot) + "$" + binaryName.substring(lastDot + 1);
+            }
+        }
     }
 
     private static void components(

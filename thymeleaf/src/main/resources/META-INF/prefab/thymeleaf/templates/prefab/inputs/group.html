@@ -4,7 +4,7 @@
 <th:block th:fragment="input(field)">
     <fieldset th:id="${field.id()}" th:attr="aria-describedby=${field.described() ? field.describedBy() : null}">
         <legend>
-            <span th:text="${field.label()}">Address</span>
+            <span th:text="${#messages.msgOrNull(field.labelKey()) ?: field.label()}">Address</span>
             <span th:if="${field.required()}" class="prefab-required" aria-hidden="true">*</span>
         </legend>
         <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>

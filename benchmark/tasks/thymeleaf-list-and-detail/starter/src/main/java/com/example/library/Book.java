@@ -3,6 +3,8 @@ package com.example.library;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.service.Reference;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -14,10 +16,28 @@ public record Book(
         @NotNull String title,
         @NotNull String author,
         int pages,
-        String internalNote
+        String internalNote,
+        String staffMemo,
+        @NotNull BigDecimal price,
+        @NotNull LocalDate publishedOn,
+        @NotNull Status status
 ) {
     @Create
-    public Book(@NotNull String title, @NotNull String author, int pages, String internalNote) {
-        this(Reference.create(), 0L, title, author, pages, internalNote);
+    public Book(
+            @NotNull String title,
+            @NotNull String author,
+            int pages,
+            String internalNote,
+            String staffMemo,
+            @NotNull BigDecimal price,
+            @NotNull LocalDate publishedOn,
+            @NotNull Status status
+    ) {
+        this(Reference.create(), 0L, title, author, pages, internalNote, staffMemo, price, publishedOn, status);
+    }
+
+    public enum Status {
+        DRAFT,
+        PUBLISHED
     }
 }

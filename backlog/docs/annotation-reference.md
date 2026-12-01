@@ -929,6 +929,42 @@ public record User(
 
 ---
 
+### `@DisplayField`
+
+**Target:** `TYPE`
+**Package:** `be.appify.prefab.core.annotations`
+**Retention:** `RUNTIME`
+
+Names the text component used to identify an aggregate in generated reference pickers. Without it, Prefab infers the
+display component only when exactly one text component is named `name`, `title` or `label`; a missing or ambiguous
+convention is reported during compilation, and Prefab does not generate a picker that silently shows opaque IDs.
+
+**Attributes:** `value` — the name of a text component included in the aggregate's response.
+
+```java
+@Aggregate
+@DisplayField("sku")
+public record Product(/* ... */) {}
+```
+
+### `@ScreenField`
+
+**Target:** `FIELD`, `RECORD_COMPONENT`
+**Package:** `be.appify.prefab.core.annotations`
+**Retention:** `RUNTIME`
+
+Changes only the generated list/detail presentation of an aggregate or view; it does not change response records,
+OpenAPI or persistence. Explicitly ordered fields appear first in ascending order, followed by unspecified fields in
+record order. `hidden = true` omits the field from generated list and detail screens. It is not a substitute for
+`@Omit`, which changes the response contract.
+
+| Attribute | Type | Default | Description |
+|---|---|---|---|
+| `order` | `int` | `Integer.MAX_VALUE` | Position among explicitly ordered screen fields |
+| `hidden` | `boolean` | `false` | Omit from generated list and detail screens |
+
+---
+
 ### `@Parent`
 
 **Target:** `FIELD`, `METHOD`
@@ -1857,8 +1893,10 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | `@Download`           | Field                     | SOURCE    | HTTP binary download endpoint                                                                                                                                                                                                                                         |
 | `@Streaming`          | Method                    | SOURCE    | SSE streaming endpoint                                                                                                                                                                                                                                                |
 | `@Computed`           | Method                    | RUNTIME   | Synthetic read-only field in REST responses                                                                                                                                                                                                                           |
+| `@DisplayField`       | Type                      | RUNTIME   | Names the aggregate's readable text component for reference pickers                                                                                                                                                                                                   |
 | `@Omit`               | Field, Record component   | RUNTIME   | Keeps a field out of every generated response (still stored)                                                                                                                                                                                                          |
 | `@Parent`             | Field, Method             | SOURCE    | Parent aggregate reference for nested paths                                                                                                                                                                                                                           |
+| `@ScreenField`        | Field, Record component   | RUNTIME   | Orders or hides generated screen fields without changing the response contract                                                                                                                                                                                        |
 | `@Security`           | (attribute only)          | SOURCE    | Security settings for REST endpoints                                                                                                                                                                                                                                  |
 | `@Event`              | Type                      | CLASS     | Domain event for a messaging topic                                                                                                                                                                                                                                    |
 | `@Avsc`               | Type                      | CLASS     | AVSC-first event generation                                                                                                                                                                                                                                           |

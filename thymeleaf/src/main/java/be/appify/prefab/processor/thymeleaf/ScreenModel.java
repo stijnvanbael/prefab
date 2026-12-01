@@ -1,9 +1,13 @@
 package be.appify.prefab.processor.thymeleaf;
 
+import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Computed;
+import be.appify.prefab.core.annotations.DisplayField;
+import be.appify.prefab.core.annotations.ScreenField;
 import be.appify.prefab.processor.CaseUtil;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -12,19 +16,21 @@ import be.appify.prefab.processor.operation.OperationField;
 import be.appify.prefab.processor.operation.ParameterRole;
 import be.appify.prefab.processor.operation.ViewOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
-import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.thymeleaf.FieldType;
 import be.appify.prefab.thymeleaf.Screens;
 import com.palantir.javapoet.ClassName;
+import org.springframework.data.annotation.Version;
+
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.TypeElement;
+import javax.tools.Diagnostic;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.TypeElement;
-import org.springframework.data.annotation.Version;
 
 /** Derives the {@link Screen} of an aggregate or view from its operations, which is all the writer works from. */
 final class ScreenModel {
@@ -64,9 +70,10 @@ final class ScreenModel {
         var fields = list.or(() -> detail).map(operation -> operation.result().fields()).orElse(List.of());
         var service = ClassName.get(aggregate.packageName() + ".application", aggregate.simpleName() + "Service");
         var hidden = hiddenInLists(manifest);
+        var displayedFields = screenFields(fields, manifest);
         var computed = manifest.methodsWith(Computed.class).stream()
                 .map(method -> method.getSimpleName().toString()).collect(Collectors.toSet());
-        var columns = fields.stream()
+        var columns = displayedFields.stream()
                 .filter(field -> !hidden.contains(field.name()))
                 .filter(field -> !HIDDEN_IN_LISTS.contains(classification.typeOf(field.type())))
                 .map(OperationField::name)
@@ -83,7 +90,7 @@ final class ScreenModel {
                 "/ui/" + ControllerUtil.pathOf(aggregate),
                 Screens.humanize(aggregate.simpleName()),
                 Screens.humanize(aggregate.plural()),
-                fields,
+                displayedFields,
                 columns,
                 sortable,
                 manifest.idField().map(VariableManifest::name),
@@ -95,7 +102,7 @@ final class ScreenModel {
                 parent,
                 parent.flatMap(ref -> targets.detailPath(ref.type())),
                 forms(exposed),
-                displayField(fields),
+                displayField(fields, element),
                 Optional.empty(),
                 Screens.humanize(aggregate.simpleName()),
                 element)).filter(Screen::hasScreens);
@@ -108,7 +115,9 @@ final class ScreenModel {
         var detail = exposed.stream().filter(operation -> operation instanceof Operation.ViewQuery query
                 && query.mode() == Operation.ViewQuery.ViewMode.BY_ID).findFirst();
         var fields = list.or(() -> detail).map(operation -> operation.result().fields()).orElse(List.of());
-        var columns = fields.stream()
+        var displayedFields = screenFields(fields, ClassManifest.of((TypeElement) view.source(),
+                context.processingEnvironment()));
+        var columns = displayedFields.stream()
                 .filter(field -> !HIDDEN_IN_LISTS.contains(classification.typeOf(field.type())))
                 .map(OperationField::name)
                 .toList();
@@ -120,7 +129,7 @@ final class ScreenModel {
                 "/ui/" + CaseUtil.toKebabCase(plural),
                 Screens.humanize(type.simpleName()),
                 Screens.humanize(plural),
-                fields,
+                displayedFields,
                 columns,
                 Set.of(),
                 viewIdAccessor(view, fields),
@@ -211,12 +220,32 @@ final class ScreenModel {
         return element == null || element.getKind() == ElementKind.RECORD;
     }
 
-    // The name of an item to a person; TASK-420 replaces this convention with configurable display metadata
-    private Optional<String> displayField(List<OperationField> fields) {
-        return Stream.of("name", "title", "label")
+    // Prefer explicit metadata; infer only when a single conventional text component exists.
+    private Optional<String> displayField(List<OperationField> fields, TypeElement type) {
+        var configured = Optional.ofNullable(type.getAnnotation(DisplayField.class)).map(DisplayField::value);
+        if (configured.isPresent()) {
+            var name = configured.orElseThrow();
+            if (fields.stream().noneMatch(field -> field.name().equals(name)
+                    && classification.typeOf(field.type()) == FieldType.TEXT)) {
+                context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.ERROR,
+                        "@DisplayField must name a text component of the aggregate: " + name, type);
+                return Optional.empty();
+            }
+            return configured;
+        }
+        var candidates = Stream.of("name", "title", "label")
                 .filter(candidate -> fields.stream().anyMatch(field -> field.name().equals(candidate)
                         && classification.typeOf(field.type()) == FieldType.TEXT))
-                .findFirst();
+                .toList();
+        if (candidates.size() > 1 && type.getAnnotation(Aggregate.class) != null) {
+            context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.WARNING,
+                    "Ambiguous display field candidates " + candidates
+                            + "; annotate the aggregate with @DisplayField", type);
+        } else if (candidates.isEmpty() && type.getAnnotation(Aggregate.class) != null) {
+            context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.WARNING,
+                    "No display field named name, title or label; annotate the aggregate with @DisplayField", type);
+        }
+        return candidates.size() == 1 ? Optional.of(candidates.getFirst()) : Optional.empty();
     }
 
     private static Set<String> hiddenInLists(ClassManifest manifest) {
@@ -227,6 +256,23 @@ final class ScreenModel {
         manifest.idField().map(VariableManifest::name).ifPresent(hidden::add);
         manifest.parent().map(VariableManifest::name).ifPresent(hidden::add);
         return hidden;
+    }
+
+    private static List<OperationField> screenFields(List<OperationField> fields, ClassManifest manifest) {
+        var byName = manifest.fields().stream().collect(Collectors.toMap(
+                VariableManifest::name,
+                field -> field,
+                (first, ignored) -> first));
+        return fields.stream()
+                .sorted(Comparator.comparingInt(field -> Optional.ofNullable(byName.get(field.name()))
+                        .flatMap(candidate -> candidate.getAnnotation(ScreenField.class))
+                        .map(annotation -> annotation.value().order())
+                        .orElse(Integer.MAX_VALUE)))
+                .filter(field -> Optional.ofNullable(byName.get(field.name()))
+                        .flatMap(candidate -> candidate.getAnnotation(ScreenField.class))
+                        .map(annotation -> !annotation.value().hidden())
+                        .orElse(true))
+                .toList();
     }
 
     private static <T extends Operation> Optional<Operation> first(List<Operation> operations, Class<T> type) {

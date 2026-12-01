@@ -1,22 +1,23 @@
 package be.appify.prefab.processor.thymeleaf;
 
-import static com.google.testing.compile.CompilationSubject.assertThat;
-import static com.google.testing.compile.Compiler.javac;
-import static org.assertj.core.api.Assertions.assertThat;
-
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.List;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardLocation;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import javax.tools.JavaFileObject;
+import javax.tools.StandardLocation;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+
+import static com.google.testing.compile.CompilationSubject.assertThat;
+import static com.google.testing.compile.Compiler.javac;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ScreenControllerGenerationTest {
     // The fixtures are compiled with the processor in this module's test sources as well; a different package keeps the
@@ -69,8 +70,9 @@ class ScreenControllerGenerationTest {
     @Test
     void listShowsScalarFieldsAndSortsByThemButNotByTheIdVersionOrBinary() {
         var source = sourceOf(SCREENS + "ProductScreenController");
-        assertThat(source).contains("ScreenColumn.of(\"name\", true)").contains("ScreenColumn.of(\"price\", true)")
-                .contains("ScreenColumn.of(\"category\", false)");
+        assertThat(source).contains("ScreenColumn.of(\"name\", true).withScreen(SCREEN)")
+                .contains("ScreenColumn.of(\"price\", true).withScreen(SCREEN)")
+                .contains("ScreenColumn.of(\"category\", false).withScreen(SCREEN)");
         assertThat(source).doesNotContain("ScreenColumn.of(\"id\"").doesNotContain("ScreenColumn.of(\"version\"")
                 .doesNotContain("ScreenColumn.of(\"image\"");
     }
@@ -78,12 +80,13 @@ class ScreenControllerGenerationTest {
     @Test
     void everyFilterBecomesAnInputBoundToItsQueryParameter() {
         var source = sourceOf(SCREENS + "ProductScreenController");
-        assertThat(source).contains("ScreenFilter.of(\"query\", Filter.Operator.FULL_TEXT, FilterWidget.SEARCH)")
-                .contains("ScreenFilter.of(\"brand\", Filter.Operator.EQUAL, FilterWidget.TEXT)")
+        assertThat(source).contains("ScreenFilter.of(\"query\", Filter.Operator.FULL_TEXT, FilterWidget.SEARCH)"
+                        + ".withScreen(SCREEN)")
+                .contains("ScreenFilter.of(\"brand\", Filter.Operator.EQUAL, FilterWidget.TEXT).withScreen(SCREEN)")
                 .contains("ScreenFilter.of(\"priceGreaterThanOrEqual\", Filter.Operator.GREATER_THAN_OR_EQUAL, "
-                        + "FilterWidget.NUMBER)")
+                        + "FilterWidget.NUMBER).withScreen(SCREEN)")
                 .contains("ScreenFilter.of(\"priceLessThanOrEqual\", Filter.Operator.LESS_THAN_OR_EQUAL, "
-                        + "FilterWidget.NUMBER)");
+                        + "FilterWidget.NUMBER).withScreen(SCREEN)");
         assertThat(source).contains("request.query(Screens.blankToNull(queryFilter))")
                 .contains("request.priceGreaterThanOrEqual(priceGreaterThanOrEqualFilter)");
     }
@@ -94,7 +97,7 @@ class ScreenControllerGenerationTest {
         List.of("CONTAINS", "STARTS_WITH", "ENDS_WITH", "MATCHES_REGEX", "EQUAL", "GREATER_THAN", "LESS_THAN",
                         "GREATER_THAN_OR_EQUAL", "LESS_THAN_OR_EQUAL")
                 .forEach(operator -> assertThat(source).contains("Filter.Operator." + operator));
-        assertThat(source).contains("FilterWidget.SELECT).withOptions(Article.Status.class)")
+        assertThat(source).contains("FilterWidget.SELECT).withScreen(SCREEN).withOptions(Article.Status.class)")
                 .contains("FilterWidget.BOOLEAN").contains("FilterWidget.DATE");
     }
 
@@ -186,6 +189,17 @@ class ScreenControllerGenerationTest {
         assertThat(sourceOf(SCREENS + "CategoryScreenController")).contains("ReferenceChoiceProvider")
                 .contains("public List<FormOption> choices(int limit)").contains("Screens.label(item.name(), id)");
         assertThat(sourceOf(SCREENS + "ProductVariantScreenController")).doesNotContain("ReferenceChoiceProvider");
+    }
+
+    @Test
+    void displayMetadataOrdersAndHidesScreenFieldsWithoutChangingFormsOrRestModels() {
+        var source = sourceOf(SCREENS + "BookingScreenController");
+        assertThat(source).contains("ScreenColumn.of(\"email\", true).withScreen(SCREEN)")
+                .contains("ScreenColumn.of(\"guest\", true).withScreen(SCREEN)")
+                .contains("Screens.label(item.guest(), id)")
+                .doesNotContain("ScreenField.dateTime(\"checkIn\"");
+        assertThat(source.indexOf("ScreenColumn.of(\"email\""))
+                .isLessThan(source.indexOf("ScreenColumn.of(\"guest\""));
     }
 
     @Test

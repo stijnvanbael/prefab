@@ -14,6 +14,7 @@ With `prefab-thymeleaf`, every public `@Create`, `@Update` and `@Delete` becomes
 - A `Reference<T>` is a select of what the user may list through `T`'s screens; without a list it asks for the id.
 - Invalid input answers `422` with the form again, a message per input and everything typed; success redirects (`302`) with a one-time message.
 - `@Doc` becomes help text, `@Example` a placeholder; `@Omit` fields are never shown or prefilled.
+- Field labels and help resolve using `prefab.<fully.qualified.Type>.<field>.label` and `.help`; help falls back to `@Doc`. Enum choices use `prefab.enum.<fully.qualified.Enum>.<CONSTANT>.label`.
 - Operations with REST path keys, scalar `ViewCommands` bodies and polymorphic aggregates get no form yet.
 
 **Test:** `@Mock` the generated `{Aggregate}Service`, POST the form fields with MockMvc and assert `302` with `Location`, or `422` with the message and the typed value.

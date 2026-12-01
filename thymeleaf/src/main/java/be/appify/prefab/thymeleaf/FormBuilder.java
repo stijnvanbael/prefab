@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+
 import java.lang.annotation.Annotation;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -53,23 +54,26 @@ final class FormBuilder {
     private final Map<String, List<String>> errors;
     private final ReferenceChoices choices;
     private final Optional<String> growing;
+    private final String screen;
 
     FormBuilder(
             FormDefinition definition,
             FormValues values,
             Map<String, List<String>> errors,
             ReferenceChoices choices,
-            Optional<String> growing
+            Optional<String> growing,
+            String screen
     ) {
         this.definition = definition;
         this.values = values;
         this.errors = errors;
         this.choices = choices;
         this.growing = growing;
+        this.screen = screen;
     }
 
     List<FormField> fields() {
-        return components(definition.request(), "");
+        return components(definition.request(), "").stream().map(field -> field.withScreen(screen)).toList();
     }
 
     private List<FormField> components(Class<?> record, String prefix) {
@@ -167,7 +171,11 @@ final class FormBuilder {
 
     private static List<FormOption> enumOptions(Class<?> type) {
         return Stream.of(type.getEnumConstants())
-                .map(constant -> new FormOption(((Enum<?>) constant).name(), Screens.humanize(((Enum<?>) constant).name())))
+                .map(constant -> {
+                    var value = ((Enum<?>) constant).name();
+                    return new FormOption(value, Screens.humanize(value),
+                            "prefab.enum.%s.%s.label".formatted(type.getCanonicalName(), value));
+                })
                 .toList();
     }
 

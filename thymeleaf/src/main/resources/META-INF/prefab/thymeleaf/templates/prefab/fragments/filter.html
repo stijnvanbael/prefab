@@ -3,12 +3,12 @@
 <body>
 <div class="prefab-filter" th:fragment="filter(filter)">
     <label th:for="${'filter-' + filter.name()}">
-        <span th:text="${filter.label()}">Name</span>
+        <span th:text="${#messages.msgOrNull(filter.labelKey()) ?: filter.label()}">Name</span>
         <small th:text="${filter.hint()}">contains</small>
     </label>
     <select th:if="${filter.widget().dropDown()}" th:id="${'filter-' + filter.name()}" th:name="${filter.name()}">
         <option value="">Any</option>
-        <option th:each="choice : ${filter.choices()}" th:value="${choice}" th:text="${filter.optionLabel(choice)}"
+        <option th:each="choice : ${filter.choices()}" th:value="${choice}" th:text="${#messages.msgOrNull(filter.optionKey(choice)) ?: filter.optionLabel(choice)}"
                 th:selected="${filter.selected(choice)}">Choice
         </option>
     </select>

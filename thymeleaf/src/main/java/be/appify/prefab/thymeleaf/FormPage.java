@@ -4,6 +4,8 @@ import be.appify.prefab.core.problem.BadRequestException;
 import be.appify.prefab.core.problem.ConflictException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import org.springframework.ui.Model;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import org.springframework.ui.Model;
 
 /**
  * One form of one operation, ready to be shown and submitted. It shows the form with the values it was given, and on
@@ -148,7 +149,7 @@ public final class FormPage {
             List<String> formErrors,
             Optional<String> growing
     ) {
-        var fields = new FormBuilder(definition, shown, errors, choices, growing).fields();
+        var fields = new FormBuilder(definition, shown, errors, choices, growing, screen).fields();
         var unplaced = new ArrayList<>(formErrors);
         var placed = new LinkedHashSet<String>();
         fields.forEach(field -> paths(field, placed));

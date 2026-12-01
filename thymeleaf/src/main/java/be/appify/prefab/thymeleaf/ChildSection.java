@@ -1,9 +1,11 @@
 package be.appify.prefab.thymeleaf;
 
+import org.springframework.data.domain.Page;
+
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
-import org.springframework.data.domain.Page;
 
 /**
  * The children of one type that a parent's detail screen lists, with a link to the full child list.
@@ -32,7 +34,8 @@ public record ChildSection(ListScreen list) {
             Function<T, ScreenRow> mapper
     ) {
         var query = ScreenQuery.of(0, Screens.CHILD_PAGE_SIZE, null, Map.of());
-        var plain = columns.stream().map(column -> ScreenColumn.of(column.name(), false)).toList();
+        var plain = columns.stream().map(column -> new ScreenColumn(column.name(), column.label(), false,
+                Optional.empty(), "none", column.screen())).toList();
         return new ChildSection(ListScreen.of(title, path, plain, List.of(), query, result, mapper));
     }
 

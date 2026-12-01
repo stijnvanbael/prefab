@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 <release-version> <next-development-version>" >&2
+    echo "Usage: $0 <release-version> <next-development-version> [confirmed-central-deployment-id]" >&2
     exit 1
 }
 
@@ -15,7 +15,9 @@ validate_version() {
     local label="$1"
     local version="$2"
 
-    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$label must use x.y.z format."
+    [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*)(\.([0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*))*)?$ ]] \
+        && [[ "$version" != *-SNAPSHOT ]] \
+        || fail "$label must use x.y.z format, optionally followed by a semantic-version prerelease suffix."
 }
 
 validate_changelog_entry() {
@@ -66,27 +68,166 @@ verify_version_state() {
     actual_project_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
     actual_prefab_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=prefab.version -q -DforceStdout)
 
-    [[ "$actual_project_version" == "$expected_project_version" ]] || fail "$phase left project.version at $actual_project_version instead of $expected_project_version."
-    [[ "$actual_prefab_version" == "$expected_prefab_version" ]] || fail "$phase left prefab.version at $actual_prefab_version instead of $expected_prefab_version."
+    [[ "$actual_project_version" == "$expected_project_version" ]] \
+        || fail "$phase left project.version at $actual_project_version instead of $expected_project_version."
+    [[ "$actual_prefab_version" == "$expected_prefab_version" ]] \
+        || fail "$phase left prefab.version at $actual_prefab_version instead of $expected_prefab_version."
 }
 
-if [ "$#" -ne 2 ]; then
+publication_record() {
+    awk -F '\t' -v version="$1" '$1 == version { print $2 "\t" $3; found = 1 } END { if (!found) exit 1 }' \
+        release/central-publications.tsv
+}
+
+record_publication() {
+    local version="$1"
+    local tag_commit="$2"
+    local deployment_id="$3"
+
+    if publication_record "$version" >/dev/null 2>&1; then
+        fail "Central publication for $version is already recorded."
+    fi
+    printf '%s\t%s\t%s\n' "$version" "$tag_commit" "$deployment_id" >> release/central-publications.tsv
+}
+
+release_exists() {
+    local actual_tag
+
+    if ! actual_tag=$(gh release view "$release_version" --json tagName --jq .tagName 2>/dev/null); then
+        return 1
+    fi
+    [[ "$actual_tag" == "$release_version" ]] || fail "GitHub Release $release_version does not point at its matching tag."
+}
+
+create_github_release() {
+    local changelog_section=""
+    local changelog_available=false
+    local changes=""
+    local previous_tag=""
+
+    git cat-file -e "$release_version:release/central-artifacts.txt" \
+        || fail "Tag $release_version does not contain its Central artifact manifest."
+    if git cat-file -e "$release_version:CHANGELOG.md" 2>/dev/null; then
+        changelog_available=true
+        changelog_section=$(git show "$release_version:CHANGELOG.md" | awk -v version="$release_version" '
+            /^## / {
+                heading = $0
+                sub(/^## /, "", heading)
+                if (heading == "[" version "]" || index(heading, "[" version "] ") == 1 ||
+                        heading == version || index(heading, version " ") == 1) {
+                    found = 1
+                    next
+                }
+                if (found) {
+                    exit
+                }
+            }
+            found { print }
+        ')
+    fi
+
+    if [[ -n "${changelog_section//[[:space:]]/}" ]]; then
+        changes="$changelog_section"
+    else
+        previous_tag=$(git describe --tags --abbrev=0 "$release_version^" 2>/dev/null || true)
+        if [[ -n "$previous_tag" ]]; then
+            changes=$(git log --no-merges --format='- %s%n%b' "$previous_tag..$release_version^")
+        else
+            changes=$(git log --no-merges --format='- %s%n%b' "$release_version^")
+        fi
+        [[ -n "${changes//[[:space:]]/}" ]] || changes="No commit messages were available."
+    fi
+
+    release_notes_file=$(mktemp)
+    {
+        printf '# Prefab %s\n\n' "$release_version"
+        printf '## Changes\n\n%s\n\n' "$changes"
+        printf '## Breaking changes and upgrade guidance\n\n'
+        printf 'Review the changes above; consult the changelog section when present for breaking changes and upgrade guidance.\n\n'
+        printf '## Maven coordinates\n\n'
+        while read -r artifact packaging classifier; do
+            classifier=${classifier%$'\r'}
+            [[ -z "$artifact" || "$artifact" == \#* ]] && continue
+            if [[ -n "$classifier" ]]; then
+                printf '`be.appify.prefab:%s:%s` (classifier: `%s`)\n' "$artifact" "$release_version" "$classifier"
+            else
+                printf '`be.appify.prefab:%s:%s`\n' "$artifact" "$release_version"
+            fi
+        done < <(git show "$release_version:release/central-artifacts.txt")
+        printf '\n## Documentation\n\n'
+        printf -- '- [Developer guide](https://github.com/stijnvanbael/prefab/tree/%s/backlog/docs/developer-guide.md)\n' \
+            "$release_version"
+        if [[ "$changelog_available" == true ]]; then
+            printf -- '- [Changelog](https://github.com/stijnvanbael/prefab/blob/%s/CHANGELOG.md)\n' "$release_version"
+        fi
+    } > "$release_notes_file"
+
+    if release_exists; then
+        echo "GitHub Release $release_version already exists; leaving it unchanged."
+        return
+    fi
+
+    local -a release_args=(release create "$release_version" --verify-tag --title "Prefab $release_version"
+        --notes-file "$release_notes_file")
+    if [[ "$release_version" == *-* ]]; then
+        release_args+=(--prerelease)
+    else
+        release_args+=(--latest)
+    fi
+    gh "${release_args[@]}"
+}
+
+resume_development_version() {
+    local current_project_version
+    local next_snapshot_version="$next_development_version-SNAPSHOT"
+
+    current_project_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
+    if [[ "$current_project_version" == "$release_version" ]]; then
+        mvn --no-transfer-progress versions:set -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
+        mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version \
+            -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
+        verify_version_state "$next_snapshot_version" "$next_snapshot_version" "Setting the next development version"
+    elif [[ "$current_project_version" == "$next_snapshot_version" ]]; then
+        verify_version_state "$next_snapshot_version" "$next_snapshot_version" "Resuming the release"
+    else
+        fail "Cannot resume $release_version from project.version $current_project_version."
+    fi
+}
+
+commit_publication_record() {
+    git add .
+    if git diff --cached --quiet; then
+        fail "Publication record or next development version produced no changes to commit."
+    fi
+    git commit -m "Record Maven Central publication for $release_version"
+    git push origin main
+}
+
+if [[ "$#" -lt 2 || "$#" -gt 3 ]]; then
     usage
 fi
 
 release_version="$1"
 next_development_version="$2"
+confirmed_deployment_id="${3:-}"
+release_notes_file=""
+trap 'if [[ -n "$release_notes_file" ]]; then rm -f -- "$release_notes_file"; fi' EXIT
 
 validate_version "Release version" "$release_version"
-validate_version "Next development version" "$next_development_version"
-[[ "$release_version" != "$next_development_version" ]] || fail "Release version and next development version must differ."
+[[ "$next_development_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+    || fail "Next development version must use x.y.z format."
+[[ "$release_version" != "$next_development_version" ]] \
+    || fail "Release version and next development version must differ."
+[[ -z "$confirmed_deployment_id" || "$confirmed_deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] \
+    || fail "Confirmed Central deployment ID must be a UUID."
 [[ "${MAVEN_USERNAME:-}" =~ [^[:space:]] ]] || fail "MAVEN_USERNAME must contain the Central user token username."
 [[ "${MAVEN_PASSWORD:-}" =~ [^[:space:]] ]] || fail "MAVEN_PASSWORD must contain the Central user token password."
 validate_changelog_entry "$release_version"
+[[ "${GH_TOKEN:-}" =~ [^[:space:]] ]] || fail "GH_TOKEN must be set to create a GitHub Release."
+command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required to create a GitHub Release."
 
 current_branch=$(git branch --show-current)
 [[ "$current_branch" == "main" ]] || fail "Release must run from main, found $current_branch."
-
 [[ -z "$(git status --porcelain)" ]] || fail "Git working tree must be clean before releasing."
 
 git fetch origin main --tags
@@ -95,14 +236,52 @@ local_head=$(git rev-parse HEAD)
 remote_main_head=$(git rev-parse origin/main)
 [[ "$local_head" == "$remote_main_head" ]] || fail "Local HEAD must match origin/main before releasing."
 
+mkdir -p target/release-tools
+javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
+
+if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
+    tag_commit=$(git rev-parse "$release_version^{commit}")
+    remote_tag=$(git ls-remote --tags origin "refs/tags/$release_version")
+    [[ -n "$remote_tag" ]] || fail "Tag $release_version exists locally but not on origin."
+    remote_tag_commit=$(printf '%s\n' "$remote_tag" | cut -f1)
+    [[ "$tag_commit" == "$remote_tag_commit" ]] \
+        || fail "Local tag commit $tag_commit and remote tag commit $remote_tag_commit for $release_version do not match."
+
+    if release_exists; then
+        echo "GitHub Release $release_version already exists; skipping publication and tag creation."
+        exit 0
+    fi
+
+    if publication=$(publication_record "$release_version"); then
+        recorded_tag_commit="${publication%%$'\t'*}"
+        recorded_deployment_id="${publication#*$'\t'}"
+        [[ "$recorded_tag_commit" == "$tag_commit" ]] \
+            || fail "Recorded publication for $release_version points at a different tag commit."
+        [[ "$recorded_deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] \
+            || fail "Recorded Central deployment ID for $release_version is invalid."
+        create_github_release
+        exit 0
+    fi
+
+    [[ -n "$confirmed_deployment_id" ]] \
+        || fail "Tag $release_version already exists without a confirmed publication record. Inspect Central; rerun with its PUBLISHED deployment ID to recover without retagging or uploading again."
+    java -cp target/release-tools ReleasePublisher confirm "$confirmed_deployment_id"
+    resume_development_version
+    record_publication "$release_version" "$tag_commit" "$confirmed_deployment_id"
+    commit_publication_record
+    create_github_release
+    exit 0
+fi
+
+[[ -z "$(git ls-remote --tags origin "refs/tags/$release_version")" ]] \
+    || fail "Tag $release_version already exists on origin but is missing locally."
+
 current_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
 [[ "$current_version" == *-SNAPSHOT ]] || fail "Current project version must end with -SNAPSHOT before releasing."
 
-git rev-parse -q --verify "refs/tags/$release_version" >/dev/null && fail "Tag $release_version already exists locally."
-git ls-remote --exit-code --tags origin "refs/tags/$release_version" >/dev/null 2>&1 && fail "Tag $release_version already exists on origin."
-
 mvn --no-transfer-progress versions:set -DnewVersion="$release_version" -DgenerateBackupPoms=false
-mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version -DnewVersion="$release_version" -DgenerateBackupPoms=false
+mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version -DnewVersion="$release_version" \
+    -DgenerateBackupPoms=false
 verify_version_state "$release_version" "$release_version" "Setting the release version"
 
 if grep -R -n --include pom.xml -- '-SNAPSHOT' . >/dev/null; then
@@ -112,24 +291,25 @@ fi
 mvn --no-transfer-progress clean deploy -P '!development' -DskipUpload=true
 bundle="target/central-publishing/central-bundle.zip"
 manifest="release/central-artifacts.txt"
-javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
 java -cp target/release-tools ReleasePublisher verify "$manifest" "$bundle" "$release_version"
 
 git add .
-git diff --cached --quiet && fail "Release version update produced no changes to commit."
+if git diff --cached --quiet; then
+    fail "Release version update produced no changes to commit."
+fi
 git commit -m "Release version $release_version"
 git tag "$release_version"
 git push --dry-run origin main "refs/tags/$release_version" >/dev/null
 git push origin main "refs/tags/$release_version"
 
-java -cp target/release-tools ReleasePublisher upload "$manifest" "$bundle" "$release_version"
+upload_output=$(java -cp target/release-tools ReleasePublisher upload "$manifest" "$bundle" "$release_version") \
+    || { printf '%s\n' "$upload_output" >&2; exit 1; }
+printf '%s\n' "$upload_output"
+deployment_id=$(printf '%s\n' "$upload_output" | sed -n 's/^Central deployment ID: //p' | tail -n 1)
+[[ "$deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "Central publication completed without a valid deployment ID."
 
-next_snapshot_version="$next_development_version-SNAPSHOT"
-mvn --no-transfer-progress versions:set -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
-mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
-verify_version_state "$next_snapshot_version" "$next_snapshot_version" "Setting the next development version"
-
-git add .
-git diff --cached --quiet && fail "Next development version update produced no changes to commit."
-git commit -m "Start next development iteration"
-git push origin main
+resume_development_version
+tag_commit=$(git rev-parse "$release_version^{commit}")
+record_publication "$release_version" "$tag_commit" "$deployment_id"
+commit_publication_record
+create_github_release

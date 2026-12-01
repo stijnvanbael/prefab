@@ -93,12 +93,21 @@ matching `## [x.y.z]` section to `CHANGELOG.md` with non-empty `### Breaking Cha
 `### Bug Fixes` categories; use `- None.` to explicitly mark an empty category. `release.sh` validates this section
 before changing versions or creating a tag, and refuses to release if it is missing or incomplete.
 
-The upload remains user-managed: the script waits for Central validation, not final publication. Publish the
-validated deployment in the Central Portal. Its deployment ID is printed by the script. If validation or the upload
-fails after the release commit/tag was pushed, inspect the tag and the Central Portal before retrying; an upload may
-have succeeded even if the response was lost. Resolve or drop the existing deployment deliberately, and resume the
-next-development version only after deciding how to recover. If staging or the guard fails before the push, inspect
-the working-tree version edits and correct the cause before trying again. Never republish an already released GAV.
+The workflow requests automatic Central publication and waits for the deployment to reach `PUBLISHED` before recording
+the publication or creating the GitHub Release. The deployment ID and tag commit are recorded in
+`release/central-publications.tsv`; this record is the durable guard against publishing or tagging the same version
+again. Release notes use the matching `CHANGELOG.md` section and include Maven coordinates, documentation links, and a
+breaking-change/upgrade-guidance section. Stable versions
+are marked as the latest GitHub Release; a semantic-version prerelease suffix (for example `1.2.3-rc.1`) is explicitly
+marked as a prerelease. The tag remains the plain version without a `v` prefix.
+
+If GitHub Release creation fails after Central publication, rerun the Release workflow with the same version inputs;
+the publication record makes the rerun skip Maven publication and tag creation. If a run stops after pushing the tag
+but before recording publication, inspect the Central Portal first. For a deployment confirmed as `PUBLISHED`, dispatch
+the workflow with its deployment ID in **Confirmed Central deployment ID**; the script verifies that state and resumes
+without uploading or retagging. Failed or ambiguous Central deployments must be resolved in the Central Portal before
+recovery. Never publish a GitHub Release for an unconfirmed deployment or republish an already released GAV. If staging
+or the guard fails before the push, inspect the working-tree version edits and correct the cause before trying again.
 
 When adding or removing a public artifact, review `release/central-artifacts.txt` alongside its POM. Keep internal
 examples and benchmark out of the bundle, but do not remove them from the reactor. Run the guard's focused tests with:

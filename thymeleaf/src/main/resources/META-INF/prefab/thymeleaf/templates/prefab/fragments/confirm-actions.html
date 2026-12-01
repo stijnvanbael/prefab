@@ -3,7 +3,8 @@
 <body>
 <form th:fragment="actions(screen)" method="post" th:action="${screen.action()}">
     <button type="submit" class="prefab-danger" th:text="${screen.submit()}">Delete</button>
-    <a th:href="${screen.cancel().href()}" th:text="${screen.cancel().text()}">Cancel</a>
+    <a th:if="${screen.cancel().isPresent()}" th:href="${screen.cancel().get().href()}"
+       th:text="${screen.cancel().get().text()}">Cancel</a>
 </form>
 </body>
 </html>

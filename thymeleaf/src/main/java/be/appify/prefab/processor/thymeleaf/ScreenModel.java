@@ -32,7 +32,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Derives the {@link Screen} of an aggregate or view from its operations, which is all the writer works from. */
+/**
+ * Derives the {@link Screen} of an aggregate or view from its operations, which is all the writer works from.
+ */
 final class ScreenModel {
     private static final Set<FieldType> SORTABLE_TYPES =
             Set.of(FieldType.TEXT, FieldType.NUMBER, FieldType.BOOLEAN, FieldType.DATE_TIME, FieldType.ENUM);
@@ -58,7 +60,9 @@ final class ScreenModel {
         return targets;
     }
 
-    /** The screen of an aggregate, or empty when it is polymorphic or none of its operations becomes a screen. */
+    /**
+     * The screen of an aggregate, or empty when it is polymorphic or none of its operations becomes a screen.
+     */
     Optional<Screen> of(AggregateOperations aggregate, List<Operation> exposed) {
         if (aggregate.isPolymorphic()) {
             return Optional.empty();
@@ -104,19 +108,24 @@ final class ScreenModel {
                 forms(exposed),
                 displayField(fields, element),
                 Optional.empty(),
+                Optional.empty(),
                 Screens.humanize(aggregate.simpleName()),
                 element)).filter(Screen::hasScreens);
     }
 
-    /** The screen of a view, or empty when none of its operations becomes a screen. */
+    /**
+     * The screen of a view, or empty when none of its operations becomes a screen.
+     */
     Optional<Screen> of(ViewOperations view, List<Operation> exposed) {
         var list = exposed.stream().filter(operation -> operation instanceof Operation.ViewQuery query
                 && query.mode() == Operation.ViewQuery.ViewMode.LIST).findFirst();
         var detail = exposed.stream().filter(operation -> operation instanceof Operation.ViewQuery query
                 && query.mode() == Operation.ViewQuery.ViewMode.BY_ID).findFirst();
         var fields = list.or(() -> detail).map(operation -> operation.result().fields()).orElse(List.of());
-        var displayedFields = screenFields(fields, ClassManifest.of((TypeElement) view.source(),
-                context.processingEnvironment()));
+        var displayedFields = screenFields(
+                fields, ClassManifest.of(
+                        (TypeElement) view.source(),
+                        context.processingEnvironment()));
         var columns = displayedFields.stream()
                 .filter(field -> !HIDDEN_IN_LISTS.contains(classification.typeOf(field.type())))
                 .map(OperationField::name)
@@ -142,6 +151,7 @@ final class ScreenModel {
                 forms(exposed),
                 Optional.empty(),
                 targets.detailPath(view.aggregate()),
+                targets.detailAccess(view.aggregate()),
                 Screens.humanize(view.aggregate().simpleName()),
                 (TypeElement) view.source())).filter(Screen::hasScreens);
     }
@@ -227,7 +237,8 @@ final class ScreenModel {
             var name = configured.orElseThrow();
             if (fields.stream().noneMatch(field -> field.name().equals(name)
                     && classification.typeOf(field.type()) == FieldType.TEXT)) {
-                context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.ERROR,
+                context.processingEnvironment().getMessager().printMessage(
+                        Diagnostic.Kind.ERROR,
                         "@DisplayField must name a text component of the aggregate: " + name, type);
                 return Optional.empty();
             }
@@ -238,11 +249,13 @@ final class ScreenModel {
                         && classification.typeOf(field.type()) == FieldType.TEXT))
                 .toList();
         if (candidates.size() > 1 && type.getAnnotation(Aggregate.class) != null) {
-            context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.WARNING,
+            context.processingEnvironment().getMessager().printMessage(
+                    Diagnostic.Kind.WARNING,
                     "Ambiguous display field candidates " + candidates
                             + "; annotate the aggregate with @DisplayField", type);
         } else if (candidates.isEmpty() && type.getAnnotation(Aggregate.class) != null) {
-            context.processingEnvironment().getMessager().printMessage(Diagnostic.Kind.WARNING,
+            context.processingEnvironment().getMessager().printMessage(
+                    Diagnostic.Kind.WARNING,
                     "No display field named name, title or label; annotate the aggregate with @DisplayField", type);
         }
         return candidates.size() == 1 ? Optional.of(candidates.getFirst()) : Optional.empty();

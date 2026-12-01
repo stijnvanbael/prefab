@@ -7,11 +7,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
@@ -29,6 +32,41 @@ import static org.springframework.security.config.Customizer.withDefaults;
 public class WebSecurityConfiguration {
 
     WebSecurityConfiguration() {
+    }
+
+    /**
+     * Configures cookie-authenticated Thymeleaf pages separately from the stateless bearer-token API.
+     * CSRF stays enabled for browser forms; the login and OAuth2 callback endpoints remain public.
+     *
+     * @param http        the security builder
+     * @param customizers additional path-scoped rules
+     * @return the UI filter chain
+     * @throws Exception when the chain cannot be built
+     */
+    @Bean("prefabThymeleafSecurityFilterChain")
+    @Order(Ordered.HIGHEST_PRECEDENCE + 10)
+    @ConditionalOnClass(name = "org.thymeleaf.spring6.SpringTemplateEngine")
+    @ConditionalOnMissingBean(name = "prefabThymeleafSecurityFilterChain")
+    SecurityFilterChain prefabThymeleafSecurityFilterChain(
+            HttpSecurity http,
+            ObjectProvider<HttpSecurityCustomizer> customizers,
+            ObjectProvider<ClientRegistrationRepository> clientRegistrations
+    ) throws Exception {
+        http.securityMatcher("/ui/**", "/login", "/logout", "/oauth2/**", "/login/oauth2/**")
+                .csrf(withDefaults())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .formLogin(withDefaults())
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'"))
+                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
+        if (clientRegistrations.getIfAvailable() != null) {
+            http.oauth2Login(withDefaults());
+        }
+        applyCustomizers(http, customizers);
+        http.authorizeHttpRequests(auth -> auth
+                .requestMatchers("/login", "/oauth2/**", "/login/oauth2/**").permitAll()
+                .anyRequest().authenticated());
+        return http.build();
     }
 
     /**

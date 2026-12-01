@@ -12,13 +12,15 @@ Add `prefab-thymeleaf`: every public `@GetList` and `@GetById` of an aggregate o
 - Fields come from the response fields, so `@Omit` fields never appear on a screen.
 - Use `@ScreenField(order = n)` to order fields and `@ScreenField(hidden = true)` to hide them only from list/detail; unlike `@Omit`, neither changes REST responses.
 - Use `@DisplayField("sku")` when a referenced aggregate has no unique text field named `name`, `title` or `label`. Missing or ambiguous choices are diagnosed instead of rendered as opaque IDs.
-- Localize labels with `prefab.<fully.qualified.Type>.<field>.label`, titles with `prefab.<fully.qualified.Type>.title`, and enum values with `prefab.enum.<fully.qualified.Enum>.<CONSTANT>.label`; dates and numbers use the request locale. `ScreenMessages.missingTranslations(manifest, messageSource, locale)` checks generated keys. For Spring Boot, include `messages.properties` even when entries are only in locale-specific bundles. See [Feature Guides 7.22](../feature-guides.md#722-thymeleaf-screens) for help keys and fallback rules.
+- Localize labels with `prefab.<Type>.<field>.label`, titles with `prefab.<Type>.title`, and enum values with `prefab.enum.<Enum>.<CONSTANT>.label`; dates and numbers use the request locale. Check keys with `ScreenMessages.missingTranslations(...)`. Spring Boot also needs base `messages.properties`. See [Feature Guides 7.22](../feature-guides.md#722-thymeleaf-screens) for help and fallback rules.
 - Page, size, sort and every filter stay in the URL query string (`/ui/products?brand=Acme&sort=price,desc&page=1`); there is one input per `@Filter` operator and no JavaScript is needed.
-- A `Reference<T>` links to the detail screen of `T` when it has one; a `Binary` links to its `@Download`.
-- Unknown ids and children under the wrong parent answer `404` with an error page; access follows `@Security` like REST.
+- A `Reference<T>` link requires read access; a binary link requires detail and `@Download` access.
+- Handlers enforce `@Security`; inaccessible links, actions, navigation and breadcrumbs are omitted.
+- Lists, details, pickers, children and totals use generated services; tenant scoping remains there.
+- With `prefab-security`, browser login uses sessions and forms use CSRF; the JWT API remains stateless. Built-ins escape output.
 - Replace one screen with `src/main/resources/templates/prefab/screens/{fully.qualified.Type}/list.html` (or `detail.html`); everything else keeps the shared pages.
 - `frontends` and `Exposure.INTERNAL` apply as for REST (see [Choose frontends](choose-frontends.md)); see [Thymeleaf overrides](thymeleaf-overrides.md) to eject or customize templates.
 
-**Test:** GET the page with MockMvc and assert its fields, filters and omitted data.
+**Test:** Assert rendered fields/filters, omitted data and that a denied role sees no protected links/actions.
 
-**Common mistake:** sorting by a column the list does not offer. Unknown sort properties are ignored, not passed to the service.
+**Common mistake:** sorting by an unlisted field (ignored, not sent to the service).

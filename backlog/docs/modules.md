@@ -24,7 +24,7 @@
 | `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer support       |
 | `avro`                 | `prefab-avro`                 | Avro serialization | Avro serialization/deserialization support     |
 | `avro-processor`       | `prefab-avro-processor`       | AVSC-first events  | AVSC schema → Java record code generation      |
-| `security`             | `prefab-security`             | Security           | Spring Security + OAuth2 integration           |
+| `security`             | `prefab-security`             | Security           | Spring Security + OAuth2; session login and CSRF for `/ui/**` when Thymeleaf is present, stateless bearer-token API |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |

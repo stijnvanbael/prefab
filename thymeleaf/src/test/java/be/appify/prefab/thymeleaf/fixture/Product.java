@@ -31,8 +31,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
 @Aggregate
-@GetById(security = @Security(enabled = false))
-@GetList(sorted = @SortOrder(property = "name"), security = @Security(enabled = false))
+@GetById(security = @Security(role = "CATALOG_READER"))
+@GetList(sorted = @SortOrder(property = "name"), security = @Security(role = "CATALOG_READER"))
 @Delete(security = @Security(enabled = false))
 public record Product(
         @Id Reference<Product> id,
@@ -44,7 +44,7 @@ public record Product(
         @Nullable @Download Binary image,
         @Omit String internalNote
 ) {
-    @Create(security = @Security(enabled = false))
+    @Create(security = @Security(role = "CATALOG_WRITER"))
     public Product(
             @NotBlank @Doc("The name shown in the catalog") String name,
             @NotBlank String brand,
@@ -59,7 +59,7 @@ public record Product(
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }
 
-    @Update(path = "/price", security = @Security(enabled = false))
+    @Update(path = "/price", security = @Security(role = "PRICE_EDITOR"))
     public Product reprice(@NotNull @Positive BigDecimal price) {
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }

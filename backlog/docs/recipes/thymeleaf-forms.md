@@ -13,11 +13,13 @@ With `prefab-thymeleaf`, every public `@Create`, `@Update` and `@Delete` becomes
 - Inputs follow the record: enums are selects, nested records groups, `List`s rows (empty rows are dropped), `Binary` a file input (`@ContentType`, `@FileSize` are checked by the form).
 - A `Reference<T>` is a select of what the user may list through `T`'s screens; without a list it asks for the id.
 - Invalid input answers `422` with the form again, a message per input and everything typed; success redirects (`302`) with a one-time message.
+- Generated handlers and services enforce each operation's `@Security`; unavailable forms, actions and cancel links are not rendered.
+- When `prefab-security` is present, built-in unsafe forms receive Spring Security's CSRF token through `th:action`; the browser uses session-based form login, separate from the stateless JWT API.
 - `@Doc` becomes help text, `@Example` a placeholder; `@Omit` fields are never shown or prefilled.
 - Field labels and help resolve using `prefab.<fully.qualified.Type>.<field>.label` and `.help`; help falls back to `@Doc`. Enum choices use `prefab.enum.<fully.qualified.Enum>.<CONSTANT>.label`.
 - Operations with REST path keys, scalar `ViewCommands` bodies and polymorphic aggregates get no form yet.
 
-**Test:** `@Mock` the generated `{Aggregate}Service`, POST the form fields with MockMvc and assert `302` with `Location`, or `422` with the message and the typed value.
+**Test:** `@Mock` the generated `{Aggregate}Service`, POST with MockMvc and assert the redirect or validation feedback; also assert an unauthorized role does not see protected controls.
 
 **Common mistake:** adding validation by hand in a handler or template. Constraints on the parameters already drive the inputs and the errors.
 

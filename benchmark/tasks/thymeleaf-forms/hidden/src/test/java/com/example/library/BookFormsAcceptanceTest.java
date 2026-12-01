@@ -4,10 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import be.appify.prefab.test.IntegrationTest;
 import benchmark.support.Api;
+
 import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,7 +23,8 @@ class BookFormsAcceptanceTest {
     MockMvc mockMvc;
 
     private MvcResult html(String url, int expectedStatus) throws Exception {
-        return mockMvc.perform(get(url).accept("text/html")).andExpect(status().is(expectedStatus)).andReturn();
+        return mockMvc.perform(get(url).accept("text/html").with(user("librarian").roles("CATALOG_READER", "LIBRARIAN")))
+                .andExpect(status().is(expectedStatus)).andReturn();
     }
 
     private static String body(MvcResult result) throws Exception {
@@ -27,7 +32,8 @@ class BookFormsAcceptanceTest {
     }
 
     private MvcResult submit(String url, String... nameValues) throws Exception {
-        var request = post(url).accept("text/html");
+        var request = post(url).accept("text/html").with(user("librarian").roles("CATALOG_READER", "LIBRARIAN"))
+                .with(csrf());
         for (var i = 0; i < nameValues.length; i += 2) {
             request.param(nameValues[i], nameValues[i + 1]);
         }
@@ -35,16 +41,46 @@ class BookFormsAcceptanceTest {
     }
 
     private String createBook(String title) throws Exception {
-        return new Api(mockMvc).create("/books", """
-                {"title": "%s", "author": "Le Guin", "pages": 320, "internalNote": "shelf B7, water damage"}
-                """.formatted(title));
+        return new Api(mockMvc).with(user("librarian").roles("CATALOG_READER", "LIBRARIAN")).create(
+                "/books", """
+                        {"title": "%s", "author": "Le Guin", "pages": 320, "internalNote": "shelf B7, water damage"}
+                        """.formatted(title));
+    }
+
+    @Test
+    void hidesLibrarianControlsAndRejectsLibrarianRoutesForReaders() throws Exception {
+        var list = mockMvc.perform(get("/ui/books").accept("text/html").with(user("reader").roles("CATALOG_READER")))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(body(list)).doesNotContain("/ui/books/new");
+
+        var id = createBook("Reader-visible");
+        var detail = mockMvc.perform(get("/ui/books/" + id).accept("text/html")
+                                .with(user("reader").roles("CATALOG_READER")))
+                        .andExpect(status().isOk()).andReturn();
+        assertThat(body(detail)).doesNotContain("/revise", "/withdraw", "/delete");
+
+        mockMvc.perform(get("/ui/books/new").accept("text/html").with(user("reader").roles("CATALOG_READER")))
+                        .andExpect(status().isForbidden());
+        mockMvc.perform(get("/ui/books/" + id + "/revise").accept("text/html")
+                                .with(user("reader").roles("CATALOG_READER")))
+                        .andExpect(status().isForbidden());
+        mockMvc.perform(get("/ui/books/" + id + "/delete").accept("text/html")
+                                .with(user("reader").roles("CATALOG_READER")))
+                        .andExpect(status().isForbidden());
+        mockMvc.perform(post("/ui/books/new").with(user("reader").roles("CATALOG_READER")).with(csrf())
+                        .param("title", "Unauthorized").param("author", "Reader").param("pages", "1"))
+                        .andExpect(status().isForbidden());
+        mockMvc.perform(post("/ui/books/" + id + "/withdraw")
+                                .with(user("reader").roles("CATALOG_READER")).with(csrf()))
+                        .andExpect(status().isForbidden());
     }
 
     @Test
     void offersAFormThatListsTheFieldsOfANewBook() throws Exception {
         var page = body(html("/ui/books/new", 200));
 
-        assertThat(page).contains("name=\"title\"", "name=\"author\"", "name=\"pages\"").contains("method=\"post\"");
+        assertThat(page).contains("name=\"title\"", "name=\"author\"", "name=\"pages\"", "name=\"_csrf\"")
+                .contains("method=\"post\"");
         assertThat(page).doesNotContain("<script");
     }
 
@@ -89,7 +125,8 @@ class BookFormsAcceptanceTest {
         var id = createBook("Dune");
 
         var form = body(html("/ui/books/" + id + "/revise", 200));
-        assertThat(form).contains("value=\"Dune\"", "value=\"320\"").doesNotContain("water damage");
+        assertThat(form).contains("value=\"Dune\"", "value=\"320\"", "name=\"_csrf\"")
+                .doesNotContain("water damage");
 
         var result = submit("/ui/books/" + id + "/revise", "title", "Dune Messiah", "pages", "256");
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/ui/books/" + id);
@@ -104,7 +141,8 @@ class BookFormsAcceptanceTest {
         var result = submit("/ui/books/" + id + "/withdraw");
 
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/ui/books/" + id);
-        new Api(mockMvc).get("/books/{id}", id).andExpect(status().isOk());
+        new Api(mockMvc).with(user("librarian").roles("CATALOG_READER", "LIBRARIAN"))
+                .get("/books/{id}", id).andExpect(status().isOk());
     }
 
     @Test
@@ -112,7 +150,7 @@ class BookFormsAcceptanceTest {
         var id = createBook("Neuromancer");
 
         assertThat(body(html("/ui/books/" + id, 200))).contains("/ui/books/" + id + "/delete");
-        assertThat(body(html("/ui/books/" + id + "/delete", 200))).contains("method=\"post\"");
+        assertThat(body(html("/ui/books/" + id + "/delete", 200))).contains("method=\"post\"", "name=\"_csrf\"");
         html("/ui/books/" + id, 200);
 
         var result = submit("/ui/books/" + id + "/delete");
@@ -123,7 +161,8 @@ class BookFormsAcceptanceTest {
 
     @Test
     void acceptsTheInternalNoteFromTheFormButNeverShowsItAgain() throws Exception {
-        var result = submit("/ui/books/new", "title", "Ubik", "author", "Dick", "pages", "200",
+        var result = submit(
+                "/ui/books/new", "title", "Ubik", "author", "Dick", "pages", "200",
                 "internalNote", "shelf C2, torn cover");
         var location = result.getResponse().getRedirectedUrl();
 

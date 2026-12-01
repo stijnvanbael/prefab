@@ -7,6 +7,7 @@ Add one non-null `@TenantId` component to an aggregate. Provide exactly one `Ten
 **Rules**
 - Tenant identity comes from the authenticated request context, not a client-writable aggregate field.
 - Use one tenant component per aggregate.
+- Thymeleaf screens, reference pickers and child lists call the same generated services; keep tenant filtering there rather than adding frontend lookups.
 - Test that a tenant cannot read or mutate another tenant's aggregate.
 
 **Common mistake:** filtering only the list endpoint or accepting tenant IDs from request bodies. Tenant isolation applies to generated operations; use the provider as the trusted source.

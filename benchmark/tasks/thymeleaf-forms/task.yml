@@ -1,8 +1,8 @@
 title: Create, edit and delete an aggregate in the browser with validated forms
 category: thymeleaf-screens
-modules: [postgres, thymeleaf]
+modules: [postgres, security, thymeleaf]
 notes: >
-  Exercises the Thymeleaf forms (decision-017, TASK-416). The starter already has the read screens' operations; the
-  reference adds the `@Update`, an update without input and `@Delete`. The create and update forms come from the request
-  records, so the reference only adds Bean Validation constraints. The hidden test reads rendered HTML and redirects only,
-  so it does not depend on template details.
+  Exercises the Thymeleaf forms and operation authorization (decision-017, TASK-416, TASK-421). The starter already has
+  the read screens' operations; the reference adds the `@Update`, an update without input and `@Delete`, then restricts
+  writes to librarians. Forms come from request records. The hidden test reads rendered HTML and redirects, including
+  CSRF and role-based visibility, without depending on template details.

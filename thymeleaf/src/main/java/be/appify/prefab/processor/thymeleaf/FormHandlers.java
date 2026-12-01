@@ -1,9 +1,9 @@
 package be.appify.prefab.processor.thymeleaf;
 
-import be.appify.prefab.core.problem.NotFoundException;
-import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
+import be.appify.prefab.core.problem.NotFoundException;
+import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.thymeleaf.ConfirmScreen;
 import be.appify.prefab.thymeleaf.FieldType;
 import be.appify.prefab.thymeleaf.FormDefinition;
@@ -20,20 +20,21 @@ import com.palantir.javapoet.FieldSpec;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.constraints.NotNull;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.TypeElement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import static be.appify.prefab.processor.thymeleaf.ScreenControllerWriter.BASE;
 
@@ -59,12 +60,15 @@ final class FormHandlers {
     List<FieldSpec> constants(Screen screen) {
         var constants = new ArrayList<FieldSpec>();
         screen.forms().stream().filter(form -> form.request().isPresent())
-                .forEach(form -> constants.add(ScreenControllerWriter.constant(form.constant(),
+                .forEach(form -> constants.add(ScreenControllerWriter.constant(
+                        form.constant(),
                         ClassName.get(FormDefinition.class), definition(screen, form))));
         if (hasPrefill(screen)) {
-            constants.add(ScreenControllerWriter.constant("READABLE", ParameterizedTypeName.get(SET, STRING),
-                    CodeBlock.of("$T.of($L)", SET, screen.fields().stream()
-                            .map(field -> CodeBlock.of("$S", field.name())).collect(CodeBlock.joining(", ")))));
+            constants.add(ScreenControllerWriter.constant(
+                    "READABLE", ParameterizedTypeName.get(SET, STRING),
+                    CodeBlock.of(
+                            "$T.of($L)", SET, screen.fields().stream()
+                                    .map(field -> CodeBlock.of("$S", field.name())).collect(CodeBlock.joining(", ")))));
         }
         return constants;
     }
@@ -73,14 +77,15 @@ final class FormHandlers {
         var title = form.kind() == ScreenForm.Kind.CREATE ? "New " + subject(screen)
                 : screen.subject() + ": " + form.label().toLowerCase(Locale.ROOT);
         var submit = form.kind() == ScreenForm.Kind.CREATE ? "Create" : form.label();
-        var code = CodeBlock.builder().add("$T.of($T.class, $S, $S)", FormDefinition.class,
+        var code = CodeBlock.builder().add(
+                "$T.of($T.class, $S, $S)", FormDefinition.class,
                 form.request().orElseThrow(), title, submit);
         uploadRules(form).forEach(code::add);
         for (var field : form.operation().input().fields()) {
             field.doc().ifPresent(doc -> code.add("\n.withHelp($S, $S)", field.name(), doc));
             field.example().ifPresent(example -> code.add("\n.withExample($S, $S)", field.name(), example));
             model.classification().referenceTarget(field.type()).filter(ignoredTarget ->
-                    model.classification().typeOf(field.type()) == FieldType.REFERENCE)
+                            model.classification().typeOf(field.type()) == FieldType.REFERENCE)
                     .ifPresent(target -> code.add("\n.withReference($S, $S)", field.name(), target.canonicalName()));
         }
         return code.build();
@@ -99,7 +104,8 @@ final class FormHandlers {
                     var size = Optional.ofNullable(parameter.getAnnotation(FileSize.class)).map(FileSize::max);
                     var types = Optional.ofNullable(parameter.getAnnotation(ContentType.class))
                             .map(ContentType::value).orElse(new String[0]);
-                    var arguments = CodeBlock.builder().add("$S, $L, $LL", parameter.getSimpleName().toString(),
+                    var arguments = CodeBlock.builder().add(
+                            "$S, $L, $LL", parameter.getSimpleName().toString(),
                             parameter.getAnnotation(NotNull.class) != null,
                             size.filter(max -> max != Integer.MAX_VALUE).map(Object::toString).orElse("-1"));
                     Stream.of(types).forEach(type -> arguments.add(", $S", type));
@@ -115,22 +121,37 @@ final class FormHandlers {
     private boolean prefills(Screen screen, ScreenForm form) {
         return screen.detail().isPresent() && form.kind() == ScreenForm.Kind.EDIT && form.request().isPresent()
                 && form.operation().input().fields().stream().anyMatch(field ->
-                        model.classification().typeOf(field.type()) != FieldType.BINARY
-                                && screen.fields().stream().anyMatch(shown -> shown.name().equals(field.name())));
+                model.classification().typeOf(field.type()) != FieldType.BINARY
+                        && screen.fields().stream().anyMatch(shown -> shown.name().equals(field.name())));
     }
 
     // ---- detail actions ----
 
     CodeBlock actions(Screen screen) {
-        return screen.forms().stream().filter(ScreenForm::onItem).map(form -> {
-            var path = CodeBlock.of("$T.child($T.child($N, id), $S)", Screens.class, Screens.class, BASE,
+        var forms = screen.forms().stream().filter(ScreenForm::onItem).toList();
+        if (forms.isEmpty()) {
+            return CodeBlock.of("");
+        }
+        var code = CodeBlock.builder().addStatement("var actions = new $T<$T>()", ArrayList.class, ScreenAction.class);
+        forms.forEach(form -> {
+            var path = CodeBlock.of(
+                    "$T.child($T.child($N, id), $S)", Screens.class, Screens.class, BASE,
                     form.command());
-            return switch (form.kind()) {
+            var action = switch (form.kind()) {
                 case ACTION -> CodeBlock.of("$T.button($S, $L)", ScreenAction.class, form.label(), path);
                 case DELETE -> CodeBlock.of("$T.link($S, $L)", ScreenAction.class, "Delete", path);
                 default -> CodeBlock.of("$T.link($S, $L)", ScreenAction.class, form.label(), path);
             };
-        }).collect(CodeBlock.joining(", "));
+            code.beginControlFlow("if (canAccess($S))", actionAccess(screen, form))
+                    .addStatement("actions.add($L)", action)
+                    .endControlFlow();
+        });
+        return code.build();
+    }
+
+    private static String actionAccess(Screen screen, ScreenForm form) {
+        return form.kind() == ScreenForm.Kind.EDIT && screen.detail().isPresent() && form.request().isPresent()
+                ? accessWithRead(screen, form) : form.operation().access().expression();
     }
 
     // ---- handlers ----
@@ -149,9 +170,12 @@ final class FormHandlers {
         ScreenControllerWriter.pathVariables(screen).forEach(method::addParameter);
         method.addParameter(Model.class, "model");
         base(method, screen);
-        var page = CodeBlock.builder().add("forms.page(SCREEN, $N, $N + $S)", form.constant(), BASE, form.segment());
-        cancel(screen, form).ifPresent(link -> page.add(".up($L)", link));
-        return method.addStatement("return $L.open(model)", page.build()).build();
+        method.addStatement("var page = forms.page(SCREEN, $N, $N + $S)", form.constant(), BASE, form.segment());
+        cancel(screen, form).ifPresent(link -> method
+                .beginControlFlow("if (canAccess($S))", link.access())
+                .addStatement("page.up($L)", link.link())
+                .endControlFlow());
+        return method.addStatement("return page.open(model)").build();
     }
 
     private MethodSpec submitCreate(Screen screen, ScreenForm form) {
@@ -159,9 +183,13 @@ final class FormHandlers {
         ScreenControllerWriter.pathVariables(screen).forEach(method::addParameter);
         exchangeParameters(method);
         base(method, screen);
-        var page = CodeBlock.builder().add("forms.page(SCREEN, $N, $N + $S)", form.constant(), BASE, form.segment());
-        cancel(screen, form).ifPresent(link -> page.add(".up($L)", link));
-        return method.addCode(submission(page.build(), form, createCall(screen, form),
+        method.addStatement("var page = forms.page(SCREEN, $N, $N + $S)", form.constant(), BASE, form.segment());
+        cancel(screen, form).ifPresent(link -> method
+                .beginControlFlow("if (canAccess($S))", link.access())
+                .addStatement("page.up($L)", link.link())
+                .endControlFlow());
+        return method.addCode(submission(
+                CodeBlock.of("page"), form, createCall(screen, form),
                 createTarget(screen, form), createMessage(screen, form))).build();
     }
 
@@ -174,7 +202,8 @@ final class FormHandlers {
             String message
     ) {
         return CodeBlock.builder()
-                .add("return $L.submit(new $T(http, response, model, redirect), ($T request) -> {\n", page,
+                .add(
+                        "return $L.submit(new $T(http, response, model, redirect), ($T request) -> {\n", page,
                         FormExchange.class, form.request().orElseThrow())
                 .indent()
                 .add(call)
@@ -187,10 +216,12 @@ final class FormHandlers {
     private CodeBlock createCall(Screen screen, ScreenForm form) {
         var arguments = ScreenControllerWriter.arguments(screen, form.operation());
         return returnsId(form)
-                ? CodeBlock.builder().addStatement("var created = service.$N($L)", form.operation().service().method(),
-                        arguments).build()
-                : CodeBlock.builder().addStatement("service.$N($L)", form.operation().service().method(),
-                        arguments).build();
+                ? CodeBlock.builder().addStatement(
+                "var created = service.$N($L)", form.operation().service().method(),
+                arguments).build()
+                : CodeBlock.builder().addStatement(
+                "service.$N($L)", form.operation().service().method(),
+                arguments).build();
     }
 
     // Only a create of the aggregate itself, or of the create form of a view, answers the id of what it created
@@ -219,23 +250,30 @@ final class FormHandlers {
     }
 
     private MethodSpec showEdit(Screen screen, ScreenForm form) {
-        var method = ScreenControllerWriter.handler("show" + capitalize(form.name()),
-                prefills(screen, form) ? accessWithRead(screen, form) : form.operation().access().expression())
+        var method = ScreenControllerWriter.handler(
+                        "show" + capitalize(form.name()),
+                        prefills(screen, form) ? accessWithRead(screen, form) : form.operation().access().expression())
                 .addAnnotation(get(form));
         ScreenControllerWriter.pathVariables(screen).forEach(method::addParameter);
         method.addParameter(ScreenControllerWriter.pathVariable("id")).addParameter(Model.class, "model");
         ScreenControllerWriter.guardParent(method, screen);
         base(method, screen);
-        var page = CodeBlock.builder().add("forms.page(SCREEN, $N, $T.child($T.child($N, id), $S))", form.constant(),
+        method.addStatement(
+                "var page = forms.page(SCREEN, $N, $T.child($T.child($N, id), $S))", form.constant(),
                 Screens.class, Screens.class, BASE, form.command());
-        cancel(screen, form).ifPresent(link -> page.add(".up($L)", link));
+        cancel(screen, form).ifPresent(link -> method
+                .beginControlFlow("if (canAccess($S))", link.access())
+                .addStatement("page.up($L)", link.link())
+                .endControlFlow());
         if (prefills(screen, form)) {
-            method.addStatement("var $N = service.getById(id).orElseThrow(() -> new $T($S + id))", ITEM,
+            method.addStatement(
+                    "var $N = service.getById(id).orElseThrow(() -> new $T($S + id))", ITEM,
                     NotFoundException.class, screen.subject() + " ");
-            page.add(".prefilled($T.prefill($N, $T.class, READABLE))", FormValues.class, ITEM,
+            method.addStatement(
+                    "page.prefilled($T.prefill($N, $T.class, READABLE))", FormValues.class, ITEM,
                     form.request().orElseThrow());
         }
-        return method.addStatement("return $L.open(model)", page.build()).build();
+        return method.addStatement("return page.open(model)").build();
     }
 
     private MethodSpec submitEdit(Screen screen, ScreenForm form) {
@@ -245,10 +283,15 @@ final class FormHandlers {
         exchangeParameters(method);
         ScreenControllerWriter.guardParent(method, screen);
         base(method, screen);
-        var page = CodeBlock.builder().add("forms.page(SCREEN, $N, $T.child($T.child($N, id), $S))", form.constant(),
+        method.addStatement(
+                "var page = forms.page(SCREEN, $N, $T.child($T.child($N, id), $S))", form.constant(),
                 Screens.class, Screens.class, BASE, form.command());
-        cancel(screen, form).ifPresent(link -> page.add(".up($L)", link));
-        return method.addCode(submission(page.build(), form, itemCall(screen, form), itemTarget(screen),
+        cancel(screen, form).ifPresent(link -> method
+                .beginControlFlow("if (canAccess($S))", link.access())
+                .addStatement("page.up($L)", link.link())
+                .endControlFlow());
+        return method.addCode(submission(
+                CodeBlock.of("page"), form, itemCall(screen, form), itemTarget(screen),
                 updateMessage(screen))).build();
     }
 
@@ -259,18 +302,21 @@ final class FormHandlers {
         ScreenControllerWriter.guardParent(method, screen);
         base(method, screen);
         method.addCode(itemCall(screen, form));
-        return method.addStatement("return $T.redirect(redirect, $L, $S)", Screens.class, itemTarget(screen),
+        return method.addStatement(
+                "return $T.redirect(redirect, $L, $S)", Screens.class, itemTarget(screen),
                 updateMessage(screen)).build();
     }
 
     // An update answers with the aggregate or empty when it does not exist; a view command answers whatever it likes
     private CodeBlock itemCall(Screen screen, ScreenForm form) {
-        var call = CodeBlock.of("service.$N($L)", form.operation().service().method(),
+        var call = CodeBlock.of(
+                "service.$N($L)", form.operation().service().method(),
                 ScreenControllerWriter.arguments(screen, form.operation()));
         var absent = form.operation() instanceof Operation.Update || form.operation() instanceof Operation.AsyncUpdate;
         return absent
-                ? CodeBlock.builder().addStatement("$L.orElseThrow(() -> new $T($S + id))", call,
-                        NotFoundException.class, screen.subject() + " ").build()
+                ? CodeBlock.builder().addStatement(
+                "$L.orElseThrow(() -> new $T($S + id))", call,
+                NotFoundException.class, screen.subject() + " ").build()
                 : CodeBlock.builder().addStatement("$L", call).build();
     }
 
@@ -281,12 +327,17 @@ final class FormHandlers {
         ScreenControllerWriter.guardParent(method, screen);
         base(method, screen);
         var singular = subject(screen);
-        return method.addStatement("model.addAttribute($S, new $T($S, $S, $T.child($T.child($N, id), $S), $S, "
-                                + "new $T($S, $L)))",
+        method.addStatement("var cancel = $T.<$T>empty()", Optional.class, ScreenLink.class)
+                .beginControlFlow("if (canAccess($S))", itemAccess(screen))
+                .addStatement(
+                        "cancel = $T.of(new $T($S, $L))", Optional.class, ScreenLink.class,
+                        "Cancel", itemTarget(screen))
+                .endControlFlow();
+        return method.addStatement(
+                        "model.addAttribute($S, new $T($S, $S, $T.child($T.child($N, id), $S), $S, cancel))",
                         "screen", ConfirmScreen.class, "Delete " + singular,
                         "This permanently deletes the %s. Are you sure?".formatted(singular),
-                        Screens.class, Screens.class, BASE, form.command(), "Delete",
-                        ScreenLink.class, "Cancel", itemTarget(screen))
+                        Screens.class, Screens.class, BASE, form.command(), "Delete")
                 .addStatement("model.addAttribute($S, SCREEN)", "prefabScreenType")
                 .addStatement("model.addAttribute($S, $S)", "prefabScreenKind", "confirm")
                 .addStatement("return views.confirm(SCREEN)").build();
@@ -298,9 +349,11 @@ final class FormHandlers {
         method.addParameter(ScreenControllerWriter.pathVariable("id")).addParameter(RedirectAttributes.class, "redirect");
         ScreenControllerWriter.guardParent(method, screen);
         base(method, screen);
-        method.addStatement("service.$N($L)", form.operation().service().method(),
+        method.addStatement(
+                "service.$N($L)", form.operation().service().method(),
                 ScreenControllerWriter.arguments(screen, form.operation()));
-        return method.addStatement("return $T.redirect(redirect, $L, $S)", Screens.class, collection(screen),
+        return method.addStatement(
+                "return $T.redirect(redirect, $L, $S)", Screens.class, collection(screen),
                 "%s deleted.".formatted(screen.subject())).build();
     }
 
@@ -312,11 +365,14 @@ final class FormHandlers {
 
     // Prefilling an update form reads the item, so the user needs the read access of the item as well
     private static String accessWithRead(Screen screen, ScreenForm form) {
-        return both(form.operation().access().expression(),
+        return both(
+                form.operation().access().expression(),
                 screen.detail().map(operation -> operation.access().expression()).orElse(PERMIT_ALL));
     }
 
-    /** The expression that holds when both hold; {@code permitAll()} adds nothing. */
+    /**
+     * The expression that holds when both hold; {@code permitAll()} adds nothing.
+     */
     static String both(String first, String second) {
         if (second.equals(PERMIT_ALL) || second.equals(first)) {
             return first;
@@ -346,9 +402,12 @@ final class FormHandlers {
     }
 
     // Where the user lands after leaving a form without saving it
-    private Optional<CodeBlock> cancel(Screen screen, ScreenForm form) {
+    private Optional<CancelLink> cancel(Screen screen, ScreenForm form) {
         Optional<CodeBlock> target = form.onItem() ? Optional.of(itemTarget(screen)) : collectionOrEmpty(screen);
-        return target.map(path -> CodeBlock.of("new $T($S, $L)", ScreenLink.class, "Cancel", path));
+        var access = form.onItem() ? itemAccess(screen) : collectionAccess(screen);
+        return target.map(path -> new CancelLink(
+                CodeBlock.of("new $T($S, $L)", ScreenLink.class, "Cancel", path),
+                access));
     }
 
     private Optional<CodeBlock> collectionOrEmpty(Screen screen) {
@@ -377,6 +436,26 @@ final class FormHandlers {
             return CodeBlock.of("$L.href()", parent.get());
         }
         return CodeBlock.of("$S", screen.itemRoute().orElse(ScreenTargets.ROOT));
+    }
+
+    private String itemAccess(Screen screen) {
+        return screen.detail().map(operation -> operation.access().expression())
+                .or(() -> screen.itemAccess())
+                .or(() -> screen.list().map(operation -> operation.access().expression()))
+                .orElseGet(() -> parentAccess(screen));
+    }
+
+    private String collectionAccess(Screen screen) {
+        return screen.list().map(operation -> operation.access().expression())
+                .or(() -> screen.itemAccess())
+                .orElseGet(() -> parentAccess(screen));
+    }
+
+    private String parentAccess(Screen screen) {
+        return screen.parent().flatMap(parent -> model.targets().detailAccess(parent.type())).orElse(PERMIT_ALL);
+    }
+
+    private record CancelLink(CodeBlock link, String access) {
     }
 
     private static String updateMessage(Screen screen) {

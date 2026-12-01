@@ -19,6 +19,7 @@ public class Breadcrumbs {
     private final Supplier<List<ScreenRoute>> routes;
     private final Navigation navigation;
     private final String homePath;
+    private final ScreenAuthorization authorization;
 
     /**
      * Creates the breadcrumb builder.
@@ -29,9 +30,27 @@ public class Breadcrumbs {
      * @param homePath   the path of the landing page, which is the first step
      */
     public Breadcrumbs(Supplier<List<ScreenRoute>> routes, Navigation navigation, String homePath) {
+        this(routes, navigation, homePath, ScreenAuthorization.allowAll());
+    }
+
+    /**
+     * Creates the breadcrumb builder with operation visibility checks.
+     *
+     * @param routes        the generated screen routes
+     * @param navigation    names the pages of the application that are not generated screens
+     * @param homePath      the path of the landing page
+     * @param authorization evaluates generated operation access expressions
+     */
+    public Breadcrumbs(
+            Supplier<List<ScreenRoute>> routes,
+            Navigation navigation,
+            String homePath,
+            ScreenAuthorization authorization
+    ) {
         this.routes = routes;
         this.navigation = navigation;
         this.homePath = homePath;
+        this.authorization = authorization;
     }
 
     /**
@@ -70,15 +89,19 @@ public class Breadcrumbs {
     private Optional<Breadcrumb> stepAt(List<ScreenRoute> all, List<String> segments, String href, boolean last) {
         var collection = all.stream().filter(route -> route.matches(segments)).findFirst();
         if (collection.isPresent()) {
-            return Optional.of(new Breadcrumb(collection.get().plural(),
-                    collection.get().list() ? Optional.of(href) : Optional.empty()));
+            var route = collection.get();
+            return Optional.of(new Breadcrumb(
+                    route.plural(),
+                    route.list() && authorization.allows(route.listAccess()) ? Optional.of(href) : Optional.empty()));
         }
         var parent = segments.subList(0, segments.size() - 1);
         var item = segments.getLast().equals(NEW) ? Optional.<ScreenRoute>empty()
                 : all.stream().filter(route -> route.matches(parent)).findFirst();
         if (item.isPresent()) {
-            return Optional.of(new Breadcrumb(item.get().singular(),
-                    item.get().detail() ? Optional.of(href) : Optional.empty()));
+            var route = item.get();
+            return Optional.of(new Breadcrumb(
+                    route.singular(),
+                    route.detail() && authorization.allows(route.detailAccess()) ? Optional.of(href) : Optional.empty()));
         }
         return navigation.labelOf(href).map(label -> new Breadcrumb(label, Optional.of(href)))
                 .or(() -> last ? Optional.of(new Breadcrumb(humanize(segments.getLast()), Optional.empty()))

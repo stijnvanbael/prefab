@@ -15,8 +15,8 @@ import be.appify.prefab.thymeleaf.DetailScreen;
 import be.appify.prefab.thymeleaf.FieldType;
 import be.appify.prefab.thymeleaf.FilterWidget;
 import be.appify.prefab.thymeleaf.FormOption;
-import be.appify.prefab.thymeleaf.ListScreen;
 import be.appify.prefab.thymeleaf.Forms;
+import be.appify.prefab.thymeleaf.ListScreen;
 import be.appify.prefab.thymeleaf.NavigationContributor;
 import be.appify.prefab.thymeleaf.NavigationEntry;
 import be.appify.prefab.thymeleaf.PrefabScreens;
@@ -42,16 +42,6 @@ import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
-import java.security.Principal;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import javax.annotation.processing.ProcessingEnvironment;
-import javax.lang.model.element.Modifier;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
@@ -60,6 +50,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.Modifier;
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Writes the thin screen controller of one aggregate or view (decision-017): it binds the request, calls the generated
@@ -177,12 +178,19 @@ final class ScreenControllerWriter {
                 .collect(CodeBlock.joining(", "));
         var requests = screen.forms().stream().filter(form -> form.request().isPresent())
                 .map(form -> CodeBlock.of("$T.class", form.request().orElseThrow())).collect(CodeBlock.joining(", "));
+        var helpKeys = screen.forms().stream().filter(form -> form.request().isPresent())
+                .flatMap(form -> form.operation().input().fields().stream()
+                        .filter(field -> field.doc().isPresent())
+                        .map(field -> "prefab.%s.%s.help".formatted(screen.type().canonicalName(), field.name())))
+                .distinct()
+                .map(key -> CodeBlock.of("$S", key))
+                .collect(CodeBlock.joining(", "));
         var code = CodeBlock.builder().add("$T.of(SCREEN, $T.of($L), $T.ofEntries($L)",
                 ScreenTemplateManifest.class, SET, kindsCode, java.util.Map.class, fieldEntries);
         if (!requests.isEmpty()) {
             code.add(", $L", requests);
         }
-        code.add(")");
+        code.add(").withMessageKeys($T.of($L))", SET, helpKeys);
         return MethodSpec.methodBuilder("templateManifest").addAnnotation(Override.class)
                 .addModifiers(Modifier.PUBLIC).returns(ScreenTemplateManifest.class)
                 .addStatement("return $L", code.build()).build();
@@ -201,7 +209,7 @@ final class ScreenControllerWriter {
     // Other aggregates offer this one as the choices of a reference; a child needs its parent to be listed
     private static boolean isReferenceChoiceProvider(Screen screen) {
         return screen.list().filter(Operation.GetList.class::isInstance).isPresent() && screen.parent().isEmpty()
-                && screen.itemRoute().isEmpty() && screen.idAccessor().isPresent();
+                && screen.itemRoute().isEmpty() && screen.idAccessor().isPresent() && screen.displayField().isPresent();
     }
 
     private static MethodSpec targetTypeMethod() {
@@ -211,9 +219,8 @@ final class ScreenControllerWriter {
 
     private MethodSpec choicesMethod(Screen screen) {
         var operation = screen.list().orElseThrow();
-        var label = screen.displayField()
-                .map(field -> CodeBlock.of("$T.label(item.$N(), id)", Screens.class, field))
-                .orElse(CodeBlock.of("id"));
+        var field = screen.displayField().orElseThrow();
+        var label = CodeBlock.of("$T.label(item.$N(), id)", Screens.class, field);
         var method = MethodSpec.methodBuilder("choices").addAnnotation(Override.class).addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(LIST, ClassName.get(FormOption.class)))
                 .addParameter(TypeName.INT, "limit");
@@ -240,7 +247,7 @@ final class ScreenControllerWriter {
         if (screen.list().isPresent()) {
             constants.add(constant("COLUMNS", ParameterizedTypeName.get(LIST, ClassName.get(ScreenColumn.class)),
                     CodeBlock.of("$T.of($L)", LIST, screen.columns().stream()
-                            .map(name -> CodeBlock.of("$T.of($S, $L)", ScreenColumn.class, name,
+                            .map(name -> CodeBlock.of("$T.of($S, $L).withScreen(SCREEN)", ScreenColumn.class, name,
                                     screen.sortable().contains(name)))
                             .collect(CodeBlock.joining(", ")))));
             constants.add(constant("SORTABLE", ParameterizedTypeName.get(SET, ClassName.get(String.class)),
@@ -260,8 +267,8 @@ final class ScreenControllerWriter {
     }
 
     private CodeBlock filter(FilterSpec spec) {
-        var declaration = CodeBlock.of("$T.of($S, $T.$L, $T.$L)", ScreenFilter.class, spec.name(), FILTER_OPERATOR,
-                spec.operator().name(), FilterWidget.class, widgetOf(spec).name());
+        var declaration = CodeBlock.of("$T.of($S, $T.$L, $T.$L).withScreen(SCREEN)", ScreenFilter.class,
+                spec.name(), FILTER_OPERATOR, spec.operator().name(), FilterWidget.class, widgetOf(spec).name());
         return model.classification().isEnum(spec.type())
                 ? CodeBlock.of("$L.withOptions($T.class)", declaration, spec.type())
                 : declaration;

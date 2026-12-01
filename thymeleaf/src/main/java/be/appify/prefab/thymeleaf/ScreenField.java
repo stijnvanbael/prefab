@@ -2,7 +2,20 @@ package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.service.Reference;
+import org.springframework.context.i18n.LocaleContextHolder;
+
 import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -59,6 +72,23 @@ public record ScreenField(
         return type.widget();
     }
 
+    /** The message key of this field's label, or empty when no screen type was supplied. */
+    public String labelKey() {
+        return screen.isEmpty() ? "" : "prefab.%s.%s.label".formatted(screen, name);
+    }
+
+    /** The message key of this enum or boolean value, or empty for other fields. */
+    public String valueKey() {
+        if (value instanceof Enum<?> enumeration) {
+            return "prefab.enum.%s.%s.label".formatted(
+                    enumeration.getDeclaringClass().getCanonicalName(), enumeration.name());
+        }
+        if (value instanceof Boolean bool) {
+            return "prefab.boolean.%s".formatted(bool);
+        }
+        return "";
+    }
+
     /**
      * Adds the declared Java type used to resolve a type-specific widget.
      *
@@ -93,7 +123,7 @@ public record ScreenField(
      * @return the field
      */
     public static ScreenField number(String name, Object value) {
-        var text = value instanceof BigDecimal decimal ? decimal.toPlainString() : string(value);
+        var text = value == null ? "" : formatNumber((Number) value, LocaleContextHolder.getLocale());
         return of(name, FieldType.NUMBER, value, text, null);
     }
 
@@ -109,14 +139,14 @@ public record ScreenField(
     }
 
     /**
-     * A date, time or timestamp field, shown in ISO-8601.
+     * A date, time or timestamp field, formatted for the request locale.
      *
      * @param name  the field name
      * @param value the value, possibly {@code null}
      * @return the field
      */
     public static ScreenField dateTime(String name, Object value) {
-        return of(name, FieldType.DATE_TIME, value, string(value), null);
+        return of(name, FieldType.DATE_TIME, value, formatDateTime(value, LocaleContextHolder.getLocale()), null);
     }
 
     /**
@@ -177,5 +207,34 @@ public record ScreenField(
 
     private static String string(Object value) {
         return value == null ? "" : value.toString();
+    }
+
+    private static String formatNumber(Number value, Locale locale) {
+        var format = NumberFormat.getNumberInstance(locale);
+        format.setMaximumFractionDigits(20);
+        if (value instanceof BigDecimal decimal) {
+            format.setMinimumFractionDigits(Math.max(0, decimal.scale()));
+        }
+        return format.format(value);
+    }
+
+    private static String formatDateTime(Object value, Locale locale) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof LocalDate date) {
+            return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date);
+        }
+        if (value instanceof LocalTime time) {
+            return DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withLocale(locale).format(time);
+        }
+        var formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale);
+        return switch (value) {
+            case LocalDateTime dateTime -> formatter.format(dateTime);
+            case ZonedDateTime dateTime -> formatter.format(dateTime);
+            case OffsetDateTime dateTime -> formatter.format(dateTime);
+            case Instant instant -> formatter.withZone(ZoneId.systemDefault()).format(instant);
+            default -> string(value);
+        };
     }
 }

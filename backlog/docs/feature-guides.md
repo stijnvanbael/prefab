@@ -2465,7 +2465,10 @@ record adds it to its screens without touching a template.
 Every public operation is exposed unless `frontends` selects frontends (decision-016); `Exposure.INTERNAL` always wins.
 
 **List screens** show the scalar fields of `ClassManifest.responseFields()` as columns. `id`, `@Version`, the `@Parent`
-field, binary and structured values are left out of the table (the detail screen shows them). Sorting, paging and every
+field, binary and structured values are left out of the table (the detail screen shows them). `@ScreenField(order = n)`
+puts explicitly ordered fields first; unspecified fields follow in record order. `@ScreenField(hidden = true)` omits a
+field from both generated list and detail screens without changing its REST response. Use `@Omit` only when the field
+must also leave the response contract. Sorting, paging and every
 `@Filter` live in the URL query string, so a screen can be bookmarked and works without JavaScript:
 
 | Query parameter | Meaning |
@@ -2474,9 +2477,10 @@ field, binary and structured values are left out of the table (the detail screen
 | `sort=property,asc\|desc` | Only properties of a column the list can sort by; anything else is ignored |
 | the filter's own parameter | One input per `@Filter` operator: `EQUAL`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `MATCHES_REGEX`, `GREATER_THAN[_OR_EQUAL]`, `LESS_THAN[_OR_EQUAL]` and `FULL_TEXT` (a search box). Enums and booleans become drop-downs, dates date inputs. Empty inputs mean "not set" |
 
-**Detail screens** show every response field. `@Omit` fields never appear (they are not in `responseFields()`). A
-`Reference<T>` links to the detail screen of the referenced aggregate when that aggregate has one, otherwise it shows the
-id. A `Binary` field links to its `@Download` and shows the file name. The detail screen of a parent also lists the first
+**Detail screens** show every response field except those marked `@ScreenField(hidden = true)`. `@Omit` fields never
+appear (they are not in `responseFields()`). A `Reference<T>` links to the detail screen of the referenced aggregate
+when that aggregate has one, otherwise it shows the id. A `Binary` field links to its `@Download` and shows the file
+name. The detail screen of a parent also lists the first
 children of every child aggregate (`@Parent`) with a "view all" link; a child's screens keep the parent in their path and
 link back to it. A child whose list the user may not read is left out of the parent's page.
 
@@ -2512,6 +2516,15 @@ forms, actions and the delete confirmation. A child aggregate keeps its parent i
 REST path variable (a `KEY` service parameter), take scalar body parameters (`ViewCommands`), or belong to a polymorphic
 aggregate get no form yet.
 
+**Labels and locale.** Labels use `prefab.<fully.qualified.Type>.<field>.label`, help uses
+`prefab.<fully.qualified.Type>.<field>.help`, and enum constants use
+`prefab.enum.<fully.qualified.Enum>.<CONSTANT>.label`. Screen titles use `prefab.<fully.qualified.Type>.title`; boolean
+values use `prefab.boolean.true` and `prefab.boolean.false`. Form help falls back to `@Doc`; labels, titles and enum
+values fall back to readable names. Generated templates resolve messages with the request locale, and displayed dates
+and numbers are formatted with it. With Spring Boot's default message source, include `messages.properties` even if
+translations are only in locale-specific bundles such as `messages_de.properties`. `ScreenTemplateManifest.messageKeys()`
+and `ScreenMessages.missingTranslations(...)` let an application test translation coverage, including help keys from `@Doc`.
+
 **Inputs** follow the record components: text, number, checkbox, date, time and date-time inputs (`<input type=...>`),
 a select for an enum, a nested record as a group, a `List` as one row per element, and a file input for a `Binary`.
 Bean Validation constraints become HTML attributes so the browser already helps (`required`, `maxlength`, `minlength`,
@@ -2536,10 +2549,12 @@ by the form itself, because they are not on the request record. An unknown aggre
 and that screen shows a one-time message ("Product created.", "Product updated.", "Product deleted.") from the flash
 scope. Forms use `th:action`, so Spring Security adds its CSRF token to them.
 
-**References.** A `Reference<T>` input is a select of the instances of `T`, labelled with its `name`, `title` or `label`
-(otherwise its id), loaded through `T`'s own screen controller. That controller carries the access rule of `T`'s list and
-calls `T`'s generated service, so a picker offers what the current user may list, in the current tenant, and nothing else.
-When `T` has no list screen or the user may not list it, the input asks for the id as text. The select shows at most 200
+**References.** A `Reference<T>` input is a select of the instances of `T`, labelled with its `@DisplayField` or its
+unique conventional text field (`name`, `title` or `label`), loaded through `T`'s own screen controller. Missing or
+ambiguous display fields produce a compiler diagnostic; no picker silently substitutes an opaque ID. That controller
+carries the access rule of `T`'s list and calls `T`'s generated service, so a picker offers what the current user may list,
+in the current tenant, and nothing else. When `T` has no list screen or the user may not list it, the input asks for the
+id as text. The select shows at most 200
 instances. `@Autocomplete` suggests values of a field, not ids, so it cannot identify a referenced aggregate and is not
 used by the pickers.
 

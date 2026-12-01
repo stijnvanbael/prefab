@@ -22,6 +22,7 @@ import java.util.Optional;
  * @param children   the fields of a group or the rows of a list
  * @param help       an explanation of the field, from {@code @Doc}
  * @param example    an example value, from {@code @Example}
+ * @param screen     the fully qualified aggregate or view name
  */
 public record FormField(
         String path,
@@ -36,7 +37,8 @@ public record FormField(
         List<String> errors,
         List<FormField> children,
         Optional<String> help,
-        Optional<String> example
+        Optional<String> example,
+        String screen
 ) {
 
     /** Copies the collections so that the record stays immutable. */
@@ -63,7 +65,27 @@ public record FormField(
             Optional<String> example
     ) {
         this(path, Object.class.getName(), label, kind, inputType, required, attributes, value, options, errors,
-                children, help, example);
+                children, help, example, "");
+    }
+
+    /** Compatibility constructor for callers without screen localization metadata. */
+    public FormField(
+            String path,
+            String javaType,
+            String label,
+            InputKind kind,
+            String inputType,
+            boolean required,
+            Map<String, String> attributes,
+            String value,
+            List<FormOption> options,
+            List<String> errors,
+            List<FormField> children,
+            Optional<String> help,
+            Optional<String> example
+    ) {
+        this(path, javaType, label, kind, inputType, required, attributes, value, options, errors, children, help,
+                example, "");
     }
 
     /**
@@ -83,6 +105,27 @@ public record FormField(
      */
     public String input() {
         return kind.input();
+    }
+
+    /** The message key of this field's label, or empty when no screen type was supplied. */
+    public String labelKey() {
+        return screen.isEmpty() ? "" : "prefab.%s.%s.label".formatted(screen, normalizedPath());
+    }
+
+    /** The message key of this field's help text, or empty when no screen type was supplied. */
+    public String helpKey() {
+        return screen.isEmpty() ? "" : "prefab.%s.%s.help".formatted(screen, normalizedPath());
+    }
+
+    /** Whether help text is available from the annotation or a message bundle. */
+    public boolean hasHelp() {
+        return help.isPresent();
+    }
+
+    /** Adds the screen type used to resolve labels and help, including on nested fields. */
+    public FormField withScreen(String screenName) {
+        return new FormField(path, javaType, label, kind, inputType, required, attributes, value, options, errors,
+                children.stream().map(child -> child.withScreen(screenName)).toList(), help, example, screenName);
     }
 
     /**
@@ -128,7 +171,7 @@ public record FormField(
      * @return {@code true} when the field has help or errors
      */
     public boolean described() {
-        return help.isPresent() || invalid();
+        return help.isPresent() || !screen.isEmpty() || invalid();
     }
 
     /**
@@ -176,6 +219,10 @@ public record FormField(
      */
     public FormField withErrors(List<String> newErrors) {
         return new FormField(path, javaType, label, kind, inputType, required, attributes, value, options, newErrors,
-                children, help, example);
+                children, help, example, screen);
+    }
+
+    private String normalizedPath() {
+        return path.replaceAll("\\[\\d+\\]", "[]");
     }
 }

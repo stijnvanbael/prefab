@@ -7,8 +7,10 @@
     <tr>
         <th th:each="column : ${list.columns()}" scope="col"
             th:attr="aria-sort=${column.sortable() ? column.ariaSort() : null}">
-            <a th:if="${column.href().isPresent()}" th:href="${column.href().get()}" th:text="${column.label()}">Name</a>
-            <span th:unless="${column.href().isPresent()}" th:text="${column.label()}">Name</span>
+            <a th:if="${column.href().isPresent()}" th:href="${column.href().get()}"
+               th:text="${#messages.msgOrNull(column.labelKey()) ?: column.label()}">Name</a>
+            <span th:unless="${column.href().isPresent()}"
+                  th:text="${#messages.msgOrNull(column.labelKey()) ?: column.label()}">Name</span>
         </th>
     </tr>
     </thead>

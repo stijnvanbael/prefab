@@ -1,6 +1,8 @@
 package be.appify.prefab.thymeleaf.fixture;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.DisplayField;
+import be.appify.prefab.core.annotations.ScreenField;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Delete;
 import be.appify.prefab.core.annotations.rest.GetById;
@@ -15,15 +17,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
 /** Has every kind of input a form offers: nested records, lists, enums, dates and a file. */
 @Aggregate
+@DisplayField("guest")
 @GetById(security = @Security(enabled = false))
 @GetList(security = @Security(enabled = false))
 @Delete(security = @Security(enabled = false))
@@ -31,10 +35,10 @@ public record Booking(
         @Id Reference<Booking> id,
         @Version long version,
         @NotBlank @Size(max = 60) String guest,
-        @Email String email,
+        @Email @ScreenField(order = 0) String email,
         @NotNull Priority priority,
         @NotNull LocalDate arrival,
-        @Nullable LocalDateTime checkIn,
+        @Nullable @ScreenField(hidden = true) LocalDateTime checkIn,
         @NotNull Address address,
         List<String> tags,
         List<Room> rooms,

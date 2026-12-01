@@ -1,10 +1,11 @@
 package be.appify.prefab.thymeleaf;
 
+import org.springframework.data.domain.Page;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import org.springframework.data.domain.Page;
 
 /**
  * A list screen: a table with sort links, filter inputs and previous/next links, all plain links and forms.
@@ -160,6 +161,6 @@ public record ListScreen(
         var target = column.name() + (ascending ? ",desc" : ",asc");
         return new ScreenColumn(column.name(), column.label(), true,
                 Optional.of(query.href(path, 0, Optional.of(target))),
-                descending ? "descending" : ascending ? "ascending" : "none");
+                descending ? "descending" : ascending ? "ascending" : "none", column.screen());
     }
 }

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<h1 th:fragment="heading(title)" th:text="${title}">Page title</h1>
+<h1 th:fragment="heading(title)"
+    th:text="${#messages.msgOrNull('prefab.' + prefabScreenType + '.title') ?: title}">Page title</h1>
 </body>
 </html>

@@ -3,6 +3,7 @@ package com.example.library;
 import be.appify.prefab.test.IntegrationTest;
 import benchmark.support.Api;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,7 +25,9 @@ class BookScreensAcceptanceTest {
 
     private String createBook(String title, String author) throws Exception {
         return new Api(mockMvc).create("/books", """
-                {"title": "%s", "author": "%s", "pages": 320, "internalNote": "shelf B7, water damage"}
+                {"title": "%s", "author": "%s", "pages": 320, "internalNote": "shelf B7, water damage",
+                 "staffMemo": "staff-only note", "price": 1234.50, "publishedOn": "2026-12-31",
+                 "status": "PUBLISHED"}
                 """.formatted(title, author));
     }
 
@@ -65,6 +68,37 @@ class BookScreensAcceptanceTest {
         assertThat(html("/ui/books/" + id, 200)).doesNotContain("water damage");
         new Api(mockMvc).get("/books/{id}", id).andExpect(status().isOk())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString()).doesNotContain("water damage"));
+    }
+
+    @Test
+    void localizesLabelsHelpAndEnumChoicesForTheRequestLocale() throws Exception {
+        createBook("A Wizard of Earthsea", "Le Guin");
+
+        var list = mockMvc.perform(get("/ui/books").locale(Locale.GERMANY).accept("text/html"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        var form = mockMvc.perform(get("/ui/books/new").locale(Locale.GERMANY).accept("text/html"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(list).contains("Buchtitel");
+        assertThat(form).contains("Buchtitel", "Der Titel im Katalog", "Veröffentlicht");
+    }
+
+    @Test
+    void appliesScreenOnlyVisibilityAndLocaleFormattingWithoutChangingRestResponses() throws Exception {
+        var id = createBook("Dune", "Herbert");
+
+        var list = mockMvc.perform(get("/ui/books").locale(Locale.GERMANY).accept("text/html"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        var detail = mockMvc.perform(get("/ui/books/" + id).locale(Locale.GERMANY).accept("text/html"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(list.indexOf("Preis")).isLessThan(list.indexOf("Buchtitel"));
+        assertThat(list).contains("1.234,50").doesNotContain("staff-only note");
+        assertThat(detail).contains("1.234,50", "31.12.2026").doesNotContain("staff-only note");
+        new Api(mockMvc).get("/books/{id}", id).andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("staffMemo").contains("staff-only note")
+                        .doesNotContain("internalNote"));
     }
 
     @Test

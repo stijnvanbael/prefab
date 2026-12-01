@@ -5,7 +5,7 @@
     <input type="checkbox" th:id="${field.id()}" th:name="${field.path()}" value="true"
            th:checked="${field.checked()}"
            th:attr="aria-describedby=${field.described() ? field.describedBy() : null}">
-    <label th:for="${field.id()}" th:text="${field.label()}">Yes</label>
+    <label th:for="${field.id()}" th:text="${#messages.msgOrNull(field.labelKey()) ?: field.label()}">Yes</label>
     <th:block th:replace="~{prefab/fragments/field-description :: description(${field})}"></th:block>
 </th:block>
 </body>

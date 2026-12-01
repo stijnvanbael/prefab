@@ -1,6 +1,7 @@
 package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.core.annotations.rest.Filter;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -15,7 +16,9 @@ import java.util.stream.Stream;
  * @param hint     the operator in words, such as {@code at least}
  * @param widget   the input
  * @param value    the value of the current request; empty when the filter is not set
- * @param options  the values of a drop-down; empty for other inputs
+ * @param options    the values of a drop-down; empty for other inputs
+ * @param optionType the enum type when the choices are enum constants
+ * @param screen     the fully qualified aggregate or view name
  */
 public record ScreenFilter(
         String name,
@@ -24,7 +27,9 @@ public record ScreenFilter(
         String hint,
         FilterWidget widget,
         String value,
-        List<String> options
+        List<String> options,
+        String optionType,
+        String screen
 ) {
 
     private static final List<String> RANGE_SUFFIXES =
@@ -33,6 +38,33 @@ public record ScreenFilter(
     /** Copies the options so that the record stays immutable. */
     public ScreenFilter {
         options = List.copyOf(options);
+    }
+
+    /** Compatibility constructor for filters without enum choices. */
+    public ScreenFilter(
+            String name,
+            String label,
+            Filter.Operator operator,
+            String hint,
+            FilterWidget widget,
+            String value,
+            List<String> options
+    ) {
+        this(name, label, operator, hint, widget, value, options, "", "");
+    }
+
+    /** Compatibility constructor for filters without screen localization metadata. */
+    public ScreenFilter(
+            String name,
+            String label,
+            Filter.Operator operator,
+            String hint,
+            FilterWidget widget,
+            String value,
+            List<String> options,
+            String optionType
+    ) {
+        this(name, label, operator, hint, widget, value, options, optionType, "");
     }
 
     /**
@@ -44,7 +76,8 @@ public record ScreenFilter(
      * @return the filter
      */
     public static ScreenFilter of(String name, Filter.Operator operator, FilterWidget widget) {
-        return new ScreenFilter(name, Screens.humanize(fieldOf(name)), operator, hintOf(operator), widget, "", List.of());
+        return new ScreenFilter(name, Screens.humanize(fieldOf(name)), operator, hintOf(operator), widget, "", List.of(),
+                "", "");
     }
 
     /**
@@ -54,7 +87,7 @@ public record ScreenFilter(
      * @return the filter with those options
      */
     public ScreenFilter withOptions(List<String> values) {
-        return new ScreenFilter(name, label, operator, hint, widget, value, values);
+        return new ScreenFilter(name, label, operator, hint, widget, value, values, optionType, screen);
     }
 
     /**
@@ -64,7 +97,8 @@ public record ScreenFilter(
      * @return the filter with one option per constant
      */
     public ScreenFilter withOptions(Class<? extends Enum<?>> type) {
-        return withOptions(Stream.of(type.getEnumConstants()).map(Enum::name).toList());
+        return new ScreenFilter(name, label, operator, hint, widget, value,
+                Stream.of(type.getEnumConstants()).map(Enum::name).toList(), type.getCanonicalName(), screen);
     }
 
     /**
@@ -74,7 +108,7 @@ public record ScreenFilter(
      * @return the filter with that value
      */
     public ScreenFilter withValue(String current) {
-        return new ScreenFilter(name, label, operator, hint, widget, current, options);
+        return new ScreenFilter(name, label, operator, hint, widget, current, options, optionType, screen);
     }
 
     /**
@@ -117,6 +151,25 @@ public record ScreenFilter(
             case "false" -> "No";
             default -> Screens.humanize(option.toLowerCase(Locale.ROOT));
         };
+    }
+
+    /** The message key of an enum or boolean choice, or empty for a textual option. */
+    public String optionKey(String option) {
+        if (option.equals("true") || option.equals("false")) {
+            return "prefab.boolean.%s".formatted(option);
+        }
+        return !optionType.isEmpty() && options.contains(option)
+                ? "prefab.enum.%s.%s.label".formatted(optionType, option) : "";
+    }
+
+    /** The message key of this filter's label, or empty when no screen type was supplied. */
+    public String labelKey() {
+        return screen.isEmpty() ? "" : "prefab.%s.%s.label".formatted(screen, fieldOf(name));
+    }
+
+    /** Adds the screen type used to resolve this filter's label. */
+    public ScreenFilter withScreen(String screenName) {
+        return new ScreenFilter(name, label, operator, hint, widget, value, options, optionType, screenName);
     }
 
     // Range filters are named <field><Operator>; the label is the field, the hint carries the operator

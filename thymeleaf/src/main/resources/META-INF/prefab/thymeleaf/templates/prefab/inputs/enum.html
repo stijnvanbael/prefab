@@ -6,7 +6,8 @@
     <select th:id="${field.id()}" th:name="${field.path()}" th:required="${field.required()}"
             th:attr="aria-invalid=${field.invalid() ? 'true' : null},aria-describedby=${field.described() ? field.describedBy() : null}">
         <option value="" th:text="${field.required() ? 'Choose…' : 'None'}">None</option>
-        <option th:each="option : ${field.options()}" th:value="${option.value()}" th:text="${option.label()}"
+        <option th:each="option : ${field.options()}" th:value="${option.value()}"
+                th:text="${#messages.msgOrNull(option.messageKey()) ?: option.label()}"
                 th:selected="${field.selected(option.value())}">Option
         </option>
     </select>

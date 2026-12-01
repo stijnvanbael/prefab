@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<th:block th:fragment="value(field)"><span th:text="${field.text()}">value</span></th:block>
+<th:block th:fragment="value(field)">
+    <span th:text="${#messages.msgOrNull(field.valueKey()) ?: field.text()}">value</span>
+</th:block>
 </body>
 </html>

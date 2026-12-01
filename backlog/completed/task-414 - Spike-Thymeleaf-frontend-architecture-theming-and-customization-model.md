@@ -38,8 +38,9 @@ To prototype on two showcase aggregates (one with a parent, filters and a `Refer
 
 Decision-016 fixes the frontend side: the Thymeleaf frontend has id `Frontend.THYMELEAF` and default policy
 `ALL_PUBLIC`, generates its controllers from the operation model (TASK-430), relies on service-level validation
-(TASK-425) for form feedback and on service-level authorization and parent scoping (TASK-424, TASK-426), and owns its
-representation of results. This spike only decides generation, customization and theming.
+(TASK-425) for form feedback and on service-level parent scoping (TASK-426), enforces operation `Access` in its
+generated controllers (decision-016; TASK-424 was rejected), and owns its representation of results. This spike
+only decides generation, customization and theming.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Analysis

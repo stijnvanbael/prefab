@@ -94,7 +94,7 @@ coarse per-aggregate switch.
 
 | Concern | Owner |
 |---|---|
-| Authorization from `@Security` | Shared declaration (`Access`). Every frontend enforces it from the model from day one; the service enforces it too once TASK-424 is done |
+| Authorization from `@Security` | Shared declaration (`Access`); each server-side frontend enforces it. Direct service calls are trusted; handwritten adapters enforce their own rules |
 | Bean validation of requests and binary constraints | Service (TASK-425) |
 | Tenant scoping, audit fields, events, transactions | Service (already) |
 | Parent scoping of child aggregates | Service (TASK-426) |
@@ -109,10 +109,11 @@ coarse per-aggregate switch.
 | Test clients | Frontend; the service stays callable directly from tests |
 | Agent context | Shared operations section plus one section per frontend (below) |
 
-Security, in detail: the target is enforcement in the service as defence in depth, so that a hand-written adapter or
-a new frontend cannot forget it. Method security on service methods affects in-process callers of public operations
-(schedulers, hand-written handlers), so TASK-424 decides the compatibility path before switching. Until then the rule
-is: one declaration, rendered by every frontend from `Access`, which the prototype shows.
+Security, in detail: `Access` is the shared declaration, and each server-side frontend renders and tests it at its
+entry point. Generated application services remain callable by trusted in-process code without authorization. A
+handwritten adapter is responsible for enforcing its own authorization; frontend checks do not make a direct service
+call safe for untrusted callers. This keeps authorization at the server adapter boundary, as in ordinary Spring
+applications, without imposing a generated facade or changing the contract of existing service methods.
 
 ### 5. Documentation and agent context
 
@@ -127,7 +128,7 @@ is: one declaration, rendered by every frontend from `Access`, which the prototy
 
 ### 6. Rollout
 
-1. In parallel, with REST unchanged: close the gaps in the service (TASK-424 to TASK-429, TASK-431), and introduce
+1. In parallel, with REST unchanged: close the shared service gaps (TASK-425 to TASK-429, TASK-431), and introduce
    the operation model, the frontend hook and `frontends` selection, moving the REST-only consumers onto it
    (TASK-430).
 2. Extract REST into `prefab-rest` (TASK-412, after TASK-428 and TASK-430). The dependency applications use today
@@ -139,7 +140,7 @@ is: one declaration, rendered by every frontend from `Access`, which the prototy
 
 | # | Gap | Follow-up |
 |---|---|---|
-| G1 | `@PreAuthorize` only on controller methods (aggregates, views, view commands, download, stream, autocomplete) | TASK-424 |
+| G1 | Authorization is frontend-owned: each server-side frontend enforces operation `Access`; direct service calls are trusted and handwritten adapters authorize themselves | Resolved by this decision; TASK-424 rejected |
 | G2 | `@Valid` on service parameters is inert (service not `@Validated`); `@ContentType` / `@FileSize` checked by Spring MVC only | TASK-425 |
 | G3 | `belongsToParent` guard runs in controllers before get by id, update, delete, download and stream | TASK-426 |
 | G4 | Default sort of `getList(Pageable, ...)` comes from `@SortDefault` on the controller; page size capped by Spring Data web only | TASK-427 |
@@ -159,7 +160,7 @@ is: one declaration, rendered by every frontend from `Access`, which the prototy
 | Only `@Generate(plugin = ..., enabled = false)` per frontend plugin | Rejected as the main mechanism: per aggregate only, references processor classes, cannot express "MCP for this one command". Kept as a coarse switch |
 | Only configuration (`-Aprefab.frontend.<id>.include=...` patterns) | Rejected: selection belongs next to the operation it exposes, where agents and reviewers see it. Kept for the default policy |
 | Every frontend exposes every public operation | Rejected for MCP (see default policies) |
-| A generated secured facade between frontends and the service | Rejected for now: a second entry point per aggregate that agents and adapters must choose correctly; revisit in TASK-424 if method security on the service cannot be made compatible |
+| A generated secured facade between frontends and the service | Rejected: it adds a second entry point that agents and adapters must choose correctly; frontend adapters enforce their operation `Access` instead |
 | Frontends call the REST controllers | Rejected: couples every frontend to HTTP types and REST being present |
 
 ## Prototype evidence
@@ -176,8 +177,21 @@ variables, binary parts, views, streaming and polymorphic aggregates.
 
 - Existing applications keep their API, generated types and packages; `Exposure` documentation changes from "HTTP"
   to "frontend".
-- Applications gain authorization, validation and parent scoping on in-process service calls as the gap tasks land;
-  TASK-424 and TASK-425 must call out the behaviour change in release notes.
+- Frontend adapters enforce their operation `Access`; in-process service calls remain trusted. Validation and parent
+  scoping become shared service responsibilities as TASK-425 and TASK-426 land.
 - The plugin API grows (model, frontend hook, ids); it stays provisional until TASK-367.
 - Each frontend owns its representation types, so a field added to an aggregate appears in every frontend without
   shared DTOs, and frontend-specific annotations stay out of the shared records.
+
+## Amendment (2026-12-01): Authorization remains frontend-owned
+
+TASK-424 was rejected after considering the consequences of enforcing per-operation rules on shared service methods.
+Operations such as aggregate reads, downloads, streams, views and forms can have different access rules while sharing
+service methods; enforcing the rule for one operation at that shared method would change the authorization contract of
+the others. A generated secured facade would add a second application entry point and require callers to select it
+consistently. Neither approach is adopted.
+
+Each generated server-side frontend must enforce `Access` at its own adapter entry point and test denied as well as
+authorized callers. This protects calls through that frontend, not direct service calls. Applications that add a
+handwritten adapter are responsible for its authorization; calls from trusted in-process code remain unrestricted by
+`@Security`. This is not a claim that frontend checks secure arbitrary Java callers.

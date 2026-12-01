@@ -2487,14 +2487,14 @@ the parent's page.
 
 **Empty, not-found and error states** are rendered by the server with the right status: an empty list says so (and offers
 to clear active filters), an unknown id or a child under the wrong parent is `404`, invalid input `400`, a conflict `409`
-and anything unexpected `500` with a message that never reveals the cause. Generated screen handlers carry the same
-`@PreAuthorize` rule as the REST controllers (from `@Security`); the generated service remains the authoritative boundary
-for operation access and tenant scoping.
+and anything unexpected `500` with a message that never reveals the cause. With method security enabled, generated
+screen handlers enforce operation `@Security` using `@PreAuthorize`. Generated services apply tenant scoping but do not
+enforce operation authorization; handwritten adapters must authorize their own callers.
 
 **Operation visibility.** Generated links, buttons, create controls, reference links and breadcrumbs are shown only
 when the current user satisfies the corresponding operation's `@Security` rule. Prefilled update forms also require the
 detail operation's read access. Navigation entries and child sections follow the same rules. Hiding a control is only a
-usability measure: direct requests are still protected by method security and the generated service.
+usability measure: direct requests are protected by method security on the generated handlers.
 
 **Browser security.** When both `prefab-security` and `prefab-thymeleaf` are present, `/ui/**` uses a separate
 session-based security chain with CSRF enabled and Spring Security's form login. OAuth2 login is enabled when the

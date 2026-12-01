@@ -14,7 +14,6 @@ related_tasks:
   - TASK-421
   - TASK-422
   - TASK-430
-  - TASK-424
   - TASK-425
   - TASK-426
 ---
@@ -87,10 +86,10 @@ override must not be silently ignored. TASK-419 owns the exact diagnostics and c
 - Pages are server-rendered, and list filter, sort and page state stays in the URL. Forms use normal POST and
   post/redirect/get; all essential workflows work without JavaScript. Optional htmx enhancement may request the same
   server-rendered fragments, but the frontend is not a SPA and has no default remote script dependency.
-- Session authentication, Spring Security CSRF, output escaping and operation `Access` are respected. Authorization,
-  validation and parent scoping remain service responsibilities as TASK-424, TASK-425 and TASK-426 land. Reference
-  pickers and navigation must call only operations available to the current user and tenant; they must not create
-  an alternate unscoped lookup path.
+- Session authentication, Spring Security CSRF, output escaping and operation `Access` are respected. The generated
+  screen adapter enforces authorization from `Access` (decision-016); validation and parent scoping remain service
+  responsibilities as TASK-425 and TASK-426 land. Reference pickers and navigation must call only operations
+  available to the current user and tenant; they must not create an alternate unscoped lookup path.
 - Presentation metadata does not change the REST contract. `@Omit` controls response exposure; screen-only hiding
   is separate. Message bundles are the primary source for localized screen/field labels, help text and enum labels,
   with humanized names as readable defaults. Existing `@Doc` descriptions can supply help text. Record component
@@ -191,4 +190,3 @@ URLs are checked; serving those resources over HTTP belongs to TASK-418.
   the forms and filters. The checker (`ThemeAccessibility`) ships in the module's test-jar, which the example theme
   `examples/theme-high-contrast` uses with a 7:1 minimum. Automated checks do not replace a manual review of focus order,
   zoom and screen readers.
-

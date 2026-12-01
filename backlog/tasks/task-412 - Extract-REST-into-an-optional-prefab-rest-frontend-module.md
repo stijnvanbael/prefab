@@ -4,7 +4,7 @@ title: Extract REST into an optional prefab-rest frontend module
 status: To Do
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-11-29 20:30'
+updated_date: '2026-12-01 12:00'
 labels:
   - frontend
   - refactoring
@@ -45,4 +45,5 @@ mapping of TASK-429, the hand-written controller check and the "REST endpoints" 
 
 <!-- SECTION:NOTES:BEGIN -->
 Note from TASK-042: keep `OmittedFields` validation and `SortRestrictions` in the shared layer; only the response record writer (`HttpWriter`) moves to `prefab-rest`. See decision-018.
+Note from the pre-1.0 API boundary scan (decision-020): TASK-448 moves the REST *runtime* (`BinaryControllerUtil`, `SseStreams`, multipart handling) and core's web-stack dependencies out of `prefab-core`; TASK-449 moves the frontend-neutral operation annotations out of `core.annotations.rest`. Agree the module and package layout with both.
 <!-- SECTION:NOTES:END -->

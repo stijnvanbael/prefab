@@ -30,3 +30,9 @@ Make the boundary explicit and enforced, without moving packages in this story.
 - [ ] #3 An ArchUnit test keeps built-in plugins and external plugin modules (`kafka`, `pubsub`, `sns-sqs`, `avro-processor`, `terraform`) from depending on internal processor types, or lists the remaining exceptions explicitly.
 - [ ] #4 The extension point guide states the compatibility promise, including that the javapoet major version is part of it, and decision-009 is updated from "provisional" to "stable".
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from the pre-1.0 API boundary scan: decision-020 (proposed) defines API, generated-code support, internal and incubating tiers for all published artifacts. TASK-454 applies them to the runtime artifacts and should reuse the markers and compatibility check introduced here. Until this task is done, decision-020 treats the plugin API as incubating.
+<!-- SECTION:NOTES:END -->

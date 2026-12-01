@@ -37,3 +37,9 @@ The test module's `KafkaTestAutoConfiguration#testConsumerFactory` has the same 
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from the pre-1.0 API boundary scan (decision-020): TASK-447 moves the Kafka runtime out of `prefab-core`. Fix this before or together with that move.
+<!-- SECTION:NOTES:END -->

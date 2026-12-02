@@ -4,10 +4,11 @@ title: Configurable precision and scale for decimal fields, and BigInteger suppo
 status: To Do
 assignee: []
 created_date: '2025-12-26 14:34'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - feature
   - persistence
+milestone: m-11
 dependencies: []
 priority: medium
 ordinal: 231.93359375

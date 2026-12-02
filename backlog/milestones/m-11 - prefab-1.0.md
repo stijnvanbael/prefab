@@ -1,0 +1,31 @@
+---
+id: m-11
+title: "Prefab 1.0"
+---
+
+## Description
+
+Release Prefab 1.0: the first version under the full [versioning policy](../../CHANGELOG.md#versioning-policy), so
+applications can upgrade within 1.x without source changes. The milestone holds the work that is cheap before 1.0 and
+breaking after it: settling module boundaries and the public API surface, removing deprecated contracts, and closing
+correctness gaps that a stable release must not carry. New capabilities that can be added compatibly belong in 1.x.
+
+[Decision-020](../decisions/decision-020%20-%20Public-API-boundary-for-1.0.md) defines what "public" means: API,
+generated-code support, internal and incubating tiers.
+
+Owner decisions (2026-12-02):
+
+- The Thymeleaf frontend ships **incubating**; its open tasks (milestone "Thymeleaf frontend") are not 1.0 work.
+- REST and Avro move out of `prefab-core` in 1.0.
+- Decision-020 is accepted.
+
+Scope:
+
+- API boundary: TASK-454 (tier markers), TASK-051 and TASK-367 (plugin API).
+- Module layout: TASK-412, TASK-448, TASK-449 (REST); TASK-423 (Avro); TASK-446, TASK-447 (messaging).
+- API shape: TASK-450, TASK-451, TASK-452, TASK-453, TASK-061, TASK-429.
+- Safety and correctness: TASK-445, TASK-403.
+- Release: TASK-024 (at least the BOM).
+
+Recommended release approach: ship every breaking change in one last 0.x release (or `1.0.0-rc.1`), so applications
+migrate once, then release 1.0 without further breaks.

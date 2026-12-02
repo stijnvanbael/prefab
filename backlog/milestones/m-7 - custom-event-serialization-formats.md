@@ -19,3 +19,5 @@ Scope:
 
 Out of scope: REST content negotiation (see the "Custom frontends" milestone) and schema registries other than the
 ones a format module needs.
+
+TASK-423 moved to the "Prefab 1.0" milestone (m-11): Avro leaves `prefab-core` in 1.0.

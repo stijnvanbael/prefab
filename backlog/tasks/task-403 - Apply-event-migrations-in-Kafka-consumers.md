@@ -4,9 +4,11 @@ title: Apply event migrations in Kafka consumers
 status: To Do
 assignee: []
 created_date: '2026-11-23 18:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - kafka
   - versioning
+milestone: m-11
 dependencies: []
 priority: high
 type: bug
@@ -37,3 +39,9 @@ The test module's `KafkaTestAutoConfiguration#testConsumerFactory` has the same 
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Note from the pre-1.0 API boundary scan (decision-020): TASK-447 moves the Kafka runtime out of `prefab-core`. Fix this before or together with that move.
+<!-- SECTION:NOTES:END -->

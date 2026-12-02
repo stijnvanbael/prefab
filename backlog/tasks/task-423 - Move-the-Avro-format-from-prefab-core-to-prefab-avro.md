@@ -4,12 +4,12 @@ title: Move the Avro format from prefab-core to prefab-avro
 status: To Do
 assignee: []
 created_date: '2026-11-29 16:00'
-updated_date: '2026-11-29 16:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - events
   - avro
   - breaking-change
-milestone: m-7
+milestone: m-11
 dependencies:
   - TASK-408
 priority: low
@@ -33,3 +33,9 @@ core), so this ships in a major release.
 - [ ] #4 Release notes, the Avro recipe, cheat sheet entry and module docs state the new dependency
 - [ ] #5 Shipped in a major release
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+1.0 scope (owner decision 2026-12-02): Avro moves out of `prefab-core` in 1.0, which is the major release AC #5 asks for.
+<!-- SECTION:NOTES:END -->

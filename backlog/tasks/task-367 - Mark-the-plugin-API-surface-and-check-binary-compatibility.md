@@ -37,4 +37,6 @@ Make the boundary explicit and enforced, without moving packages in this story.
 
 <!-- SECTION:NOTES:BEGIN -->
 Note from the pre-1.0 API boundary scan: decision-020 (proposed) defines API, generated-code support, internal and incubating tiers for all published artifacts. TASK-454 applies them to the runtime artifacts and should reuse the markers and compatibility check introduced here. Until this task is done, decision-020 treats the plugin API as incubating.
+
+TASK-454 introduced the tier markers (`@PrefabApi`, `@GeneratedCodeSupport`, `@Incubating`, `@PrefabInternal` in `be.appify.prefab.core.api`) and the `api-boundary` ArchUnit module; reuse them for the plugin API. TASK-456 extends the compatibility check created here to the API tier of the runtime artifacts.
 <!-- SECTION:NOTES:END -->

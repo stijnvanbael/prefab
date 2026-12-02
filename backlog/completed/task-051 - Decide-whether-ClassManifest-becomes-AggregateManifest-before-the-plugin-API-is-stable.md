@@ -62,4 +62,5 @@ tests are in this verification scope.
 PR #312 follow-up: Thymeleaf resolves linked aggregates independently of the frontend callbacks.
 Both `ScreenTargets` lookups now use `AggregateManifest.from(TypeElement, ProcessingEnvironment)` so they can
 derive operations without widening `AggregateOperations.of` back to `ClassManifest`.
+`ScreenModel` uses the same factory for aggregate ID metadata and keeps `ClassManifest` for view fields.
 <!-- SECTION:NOTES:END -->

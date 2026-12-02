@@ -23,7 +23,6 @@ import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
-import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SetQueueAttributesRequest;
@@ -437,19 +436,22 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     }
 
     /**
-     * Gives every subscription a clean slate, for test isolation: interrupts the handlers that are processing a
-     * message, waits until they are done and purges every subscribed queue. Polling is never stopped.
+     * Interrupts the handler of every subscription that is processing a message, waits until each is done, and makes
+     * the polling threads discard the batch they are working on. Polling is never stopped and no queue is touched.
      * <p>
      * Tests clean their persistence before each test, while queues keep messages published by earlier tests. Such a
      * stale message targets rows that no longer exist, so its handler fails and is retried inline on the queue's
-     * single worker, starving the valid events that follow. Production processing semantics (retry, redelivery,
-     * dead-letter) are unchanged; this only drops messages that were not processed yet.
+     * single worker, starving the valid events that follow. The caller purges the returned queues to drop the
+     * messages that were not processed yet, as the test isolation of {@code prefab-test} does. Production processing
+     * semantics (retry, redelivery, dead-letter) are unchanged.
+     *
+     * @return the URLs of the queues of the active subscriptions, without duplicates
      */
-    public void resetSubscriptions() {
+    public List<String> interruptInFlightHandlers() {
         var snapshot = List.copyOf(activeSubscriptions);
         snapshot.forEach(active -> active.generation().incrementAndGet());
         snapshot.forEach(this::interruptInFlight);
-        snapshot.forEach(this::purgeQuietly);
+        return snapshot.stream().map(ActiveSubscription::queueUrl).distinct().toList();
     }
 
     private void interruptInFlight(ActiveSubscription active) {
@@ -464,17 +466,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
         }
     }
 
-    private void purgeQuietly(ActiveSubscription active) {
-        try {
-            sqsClient.purgeQueue(PurgeQueueRequest.builder().queueUrl(active.queueUrl()).build()).get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (Exception e) {
-            log.warn("Could not purge SQS queue [{}]: {}", active.request().queueName(), e.getMessage(), e);
-        }
-    }
-
-    /** A running subscription, retained so test isolation can interrupt its handler and purge its queue. */
+    /** A running subscription, retained so test isolation can interrupt its handler and find its queue. */
     private record ActiveSubscription(
             SqsSubscriptionRequest<?> request,
             String queueUrl,
@@ -574,37 +566,6 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             ).get();
         } catch (Exception e) {
             log.warn("Failed to delete SQS message: {}", message.messageId(), e);
-        }
-    }
-
-    /**
-     * Deletes all SQS queues.
-     */
-    public void deleteAllQueues() {
-        try {
-            var queueUrls = sqsClient.listQueues().get().queueUrls();
-            for (var url : queueUrls) {
-                sqsClient.deleteQueue(
-                                software.amazon.awssdk.services.sqs.model.DeleteQueueRequest.builder().queueUrl(url).build())
-                        .get();
-            }
-        } catch (Exception e) {
-            log.warn("Failed to delete all SQS queues", e);
-        }
-    }
-
-    /**
-     * Deletes all SNS topics.
-     */
-    public void deleteAllTopics() {
-        try {
-            var topics = snsClient.listTopics().topics();
-            for (var topic : topics) {
-                snsClient.deleteTopic(software.amazon.awssdk.services.sns.model.DeleteTopicRequest.builder()
-                        .topicArn(topic.topicArn()).build());
-            }
-        } catch (Exception e) {
-            log.warn("Failed to delete all SNS topics", e);
         }
     }
 

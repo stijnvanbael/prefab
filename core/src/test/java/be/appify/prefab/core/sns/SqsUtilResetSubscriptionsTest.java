@@ -39,8 +39,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link SqsUtil#resetSubscriptions()} isolates tests: interrupt the handler of a stale message, purge the queues,
- * and keep polling, without touching production retry/dead-letter behavior.
+ * {@link SqsUtil#interruptInFlightHandlers()} supports test isolation: interrupt the handler of a stale message,
+ * report the queues to purge and keep polling, without touching production retry/dead-letter behavior.
  */
 class SqsUtilResetSubscriptionsTest {
     private static final String QUEUE_URL = "http://localhost/000000000000/queue";
@@ -60,14 +60,14 @@ class SqsUtilResetSubscriptionsTest {
     }
 
     @Test
-    void resetInterruptsTheRetryOfAStaleMessageAndPurgesTheQueue() throws Exception {
+    void resetInterruptsTheRetryOfAStaleMessageAndReportsTheQueue() throws Exception {
         sqsUtil = subscribeToFailingHandler();
         assertTrue(firstDelivery.await(5, TimeUnit.SECONDS));
 
         // The handler is now in a one minute retry back-off; reset must not wait for it.
-        assertTimeoutPreemptively(Duration.ofSeconds(10), sqsUtil::resetSubscriptions);
+        var queues = assertTimeoutPreemptively(Duration.ofSeconds(10), sqsUtil::interruptInFlightHandlers);
 
-        verify(sqsClient).purgeQueue(argThat((PurgeQueueRequest request) -> request.queueUrl().equals(QUEUE_URL)));
+        assertEquals(java.util.List.of(QUEUE_URL), queues);
         assertEquals(1, deliveries.get());
     }
 
@@ -76,7 +76,7 @@ class SqsUtilResetSubscriptionsTest {
         sqsUtil = subscribeToFailingHandler();
         assertTrue(firstDelivery.await(5, TimeUnit.SECONDS));
 
-        sqsUtil.resetSubscriptions();
+        sqsUtil.interruptInFlightHandlers();
 
         // The poller is never interrupted: it moves on to the next receive once the stale batch is discarded, and
         // no second poller is started that could swallow messages on an abandoned request.
@@ -89,7 +89,7 @@ class SqsUtilResetSubscriptionsTest {
         sqsUtil = subscribe(ReceiveMessageResponse.builder().messages(java.util.List.<Message>of()).build());
         verify(sqsClient, timeout(5000).times(2)).receiveMessage(any(ReceiveMessageRequest.class));
 
-        sqsUtil.resetSubscriptions();
+        sqsUtil.interruptInFlightHandlers();
         // A new event published after the reset is delivered to the long poll that was already waiting.
         secondPoll.complete(ReceiveMessageResponse.builder().messages(
                 Message.builder().messageId("fresh").receiptHandle("receipt-2").body("fresh-body").build()).build());
@@ -101,21 +101,28 @@ class SqsUtilResetSubscriptionsTest {
     void resetKeepsTheQueueAndItsTopicSubscription() {
         sqsUtil = subscribeToFailingHandler();
 
-        sqsUtil.resetSubscriptions();
+        sqsUtil.interruptInFlightHandlers();
 
         verify(sqsClient, never()).deleteQueue(any(software.amazon.awssdk.services.sqs.model.DeleteQueueRequest.class));
+        verify(sqsClient, never()).purgeQueue(any(PurgeQueueRequest.class));
         verify(snsClient).subscribe(any(software.amazon.awssdk.services.sns.model.SubscribeRequest.class));
     }
 
     @Test
-    void closedSubscriptionIsNotPurgedByReset() {
+    void subscriptionsSharingAQueueReportItOnce() {
         sqsUtil = subscribeToFailingHandler();
-        var subscription = sqsUtil.subscribe(request());
-        subscription.close();
-        // both subscriptions share the queue; closing one must leave exactly the other to be reset
-        sqsUtil.resetSubscriptions();
+        sqsUtil.subscribe(request());
 
-        verify(sqsClient, org.mockito.Mockito.times(1)).purgeQueue(any(PurgeQueueRequest.class));
+        assertEquals(java.util.List.of(QUEUE_URL), sqsUtil.interruptInFlightHandlers());
+    }
+
+    @Test
+    void closingOneOfTwoSubscriptionsOnAQueueKeepsTheQueueReported() {
+        sqsUtil = subscribeToFailingHandler();
+        var second = sqsUtil.subscribe(request());
+
+        second.close();
+        assertEquals(java.util.List.of(QUEUE_URL), sqsUtil.interruptInFlightHandlers());
     }
 
     private SqsUtil subscribeToFailingHandler() {

@@ -1,6 +1,5 @@
 package be.appify.prefab.test.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
@@ -21,36 +20,36 @@ class PubSubTestExecutionListenerTest {
 
     @Test
     void containersMode_resetsPubSubSubscriptionsBeforeEachTest() {
-        var pubSubUtil = mock(PubSubUtil.class);
-        var context = context(pubSubUtil, "true");
+        var cleaner = mock(PubSubTestCleaner.class);
+        var context = context(cleaner, "true");
 
         listener.prepareTestInstance(context);
 
-        verify(pubSubUtil).resetSubscriptions();
+        verify(cleaner).resetSubscriptions();
     }
 
     @Test
     void inMemoryMode_doesNotResetAnything() {
-        var pubSubUtil = mock(PubSubUtil.class);
-        var context = context(pubSubUtil, "false");
+        var cleaner = mock(PubSubTestCleaner.class);
+        var context = context(cleaner, "false");
 
         listener.prepareTestInstance(context);
 
-        verify(pubSubUtil, never()).resetSubscriptions();
+        verify(cleaner, never()).resetSubscriptions();
     }
 
     @SuppressWarnings("unchecked")
-    private static TestContext context(PubSubUtil pubSubUtil, String containers) {
+    private static TestContext context(PubSubTestCleaner cleaner, String containers) {
         var environment = new MockEnvironment().withProperty("prefab.test.containers", containers);
         var applicationContext = mock(ApplicationContext.class);
         when(applicationContext.getEnvironment()).thenReturn(environment);
-        ObjectProvider<PubSubUtil> provider = mock(ObjectProvider.class);
+        ObjectProvider<PubSubTestCleaner> provider = mock(ObjectProvider.class);
         doAnswer(invocation -> {
             var consumer = invocation.getArgument(0, java.util.function.Consumer.class);
-            consumer.accept(pubSubUtil);
+            consumer.accept(cleaner);
             return null;
         }).when(provider).ifAvailable(any());
-        when(applicationContext.getBeanProvider(eq(PubSubUtil.class))).thenReturn(provider);
+        when(applicationContext.getBeanProvider(eq(PubSubTestCleaner.class))).thenReturn(provider);
         var testContext = mock(TestContext.class);
         when(testContext.getApplicationContext()).thenReturn(applicationContext);
         return testContext;

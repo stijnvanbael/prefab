@@ -160,25 +160,21 @@ public class PubSubUtil implements PubSubSubscriptions {
     }
 
     /**
-     * Resets every active subscription for test isolation: stops delivery, waits for in-flight messages to settle,
-     * discards any unprocessed backlog, and recreates the subscription empty and re-subscribed.
+     * Stops every active subscriber, waits for in-flight messages to settle and forgets the subscriptions, without
+     * touching anything on the broker. Messages that were not delivered yet stay on their subscriptions.
      * <p>
-     * Production processing semantics are unchanged; this only drops messages that were never delivered yet, so
-     * events published by earlier tests cannot leak into later ones once their targets have been removed.
+     * The caller owns what happens next: subscribing the returned requests again via
+     * {@link #subscribeWithHandle(SubscriptionRequest)} resumes consumption, optionally after the subscriptions were
+     * recreated, as the test isolation of {@code prefab-test} does.
+     *
+     * @return the requests of the subscriptions that were stopped, in subscription order
      */
-    public void resetSubscriptions() {
+    public List<SubscriptionRequest<?>> suspendSubscriptions() {
         var snapshot = List.copyOf(activeSubscriptions);
         snapshot.forEach(active -> stopQuietly(active.subscriber().get()));
         awaitQuiescent();
         activeSubscriptions.clear();
-        for (var active : snapshot) {
-            try {
-                deleteSubscription(active.subscription());
-                subscribeWithHandle(active.request());
-            } catch (Throwable e) {
-                log.warn("Could not reset Pub/Sub subscription [{}]: {}", active.subscription(), e.getMessage(), e);
-            }
-        }
+        return snapshot.stream().<SubscriptionRequest<?>>map(ActiveSubscription::request).toList();
     }
 
     /**
@@ -269,30 +265,6 @@ public class PubSubUtil implements PubSubSubscriptions {
      */
     public static String simpleTopicName(String fullyQualifiedTopic) {
         return fullyQualifiedTopic.substring(fullyQualifiedTopic.lastIndexOf("/") + 1);
-    }
-
-    /** Deletes all Pub/Sub subscriptions in the project. */
-    public void deleteAllSubscriptions() {
-        pubSubAdmin.listSubscriptions().forEach(subscription ->
-                pubSubAdmin.deleteSubscription(subscription.getName()));
-    }
-
-    /** Deletes all Pub/Sub topics in the project. */
-    public void deleteAllTopics() {
-        pubSubAdmin.listTopics().forEach(topic ->
-                pubSubAdmin.deleteTopic(topic.getName()));
-    }
-
-    /**
-     * Deletes the specified Pub/Sub subscription if it exists.
-     *
-     * @param subscription the subscription name to delete
-     */
-    public void deleteSubscription(String subscription) {
-        var subscriptionName = ProjectSubscriptionName.of(projectId, subscription).toString();
-        if (pubSubAdmin.getSubscription(subscriptionName) != null) {
-            pubSubAdmin.deleteSubscription(subscriptionName);
-        }
     }
 
     /**

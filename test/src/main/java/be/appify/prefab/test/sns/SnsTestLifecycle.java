@@ -11,15 +11,15 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnBean(SqsUtil.class)
 public class SnsTestLifecycle {
-    private final SqsUtil sqsUtil;
+    private final SnsTestCleaner cleaner;
 
     /**
      * Constructs a new SnsTestLifecycle.
      *
-     * @param sqsUtil the SQS utility
+     * @param cleaner the SNS/SQS test cleaner
      */
-    public SnsTestLifecycle(SqsUtil sqsUtil) {
-        this.sqsUtil = sqsUtil;
+    public SnsTestLifecycle(SnsTestCleaner cleaner) {
+        this.cleaner = cleaner;
     }
 
     /**
@@ -27,7 +27,7 @@ public class SnsTestLifecycle {
      */
     @PreDestroy
     public void cleanUp() {
-        sqsUtil.deleteAllQueues();
-        sqsUtil.deleteAllTopics();
+        cleaner.deleteAllQueues();
+        cleaner.deleteAllTopics();
     }
 }

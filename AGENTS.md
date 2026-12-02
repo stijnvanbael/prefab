@@ -81,6 +81,8 @@ Checklist before saying "done":
 - [ ] `backlog/docs/` updated if a feature, annotation, artefact, extension point or config property changed
 - [ ] If public behaviour changed: the affected agent cheat sheet entry and recipe are updated, and a benchmark
       task is added or updated (see "Living document rule")
+- [ ] If a public contract was broken or deprecated: the changelog entry names its `prefab-rewrite` recipe or says
+      why it is `Not automated`
 - [ ] Task is `Done`, has implementation notes, and is in `backlog/completed/`
 - [ ] Branch has a meaningful name and is rebased on the latest `origin/main`
 - [ ] Pull request opened and being watched
@@ -138,10 +140,14 @@ deprecation/removal of any of these) is not finished until, in the same pull req
    plus the relevant example compilation and behavioural tests.
 4. **Benchmark**: a task in `benchmark/tasks/` exercising the new or changed behaviour is added or updated
    (`backlog/docs/benchmark.md`, "Adding a task").
-5. **Generated agent context**: if the change alters what is generated, check that the per-project agent
+5. **Upgrade recipe**: a breaking change or deprecation in the changelog ends with `Recipe: \`<name>\`` (a recipe in
+   `rewrite/`, tested with before/after tests) or `Not automated: <reason>`, and `backlog/docs/upgrading.md` lists it.
+   `release.sh` refuses a release without one. A removed or renamed generated type, annotation or package is a
+   breaking change even when only generated code used it.
+6. **Generated agent context**: if the change alters what is generated, check that the per-project agent
    context file still describes it correctly (TASK-345, `generated-artefacts.md` §6.12).
 
-Items 2, 3 and 5 apply as soon as the artefact exists on `main`; until then, record the follow-up in the
+Items 2, 3 and 6 apply as soon as the artefact exists on `main`; until then, record the follow-up in the
 relevant backlog task. If a change does not warrant one of these, say why in the pull request description
 (for example "internal refactor, no public behaviour change").
 

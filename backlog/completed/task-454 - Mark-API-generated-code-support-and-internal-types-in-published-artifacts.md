@@ -87,6 +87,8 @@ applications, benchmark task sources, recipes, cheat sheet and the agent-context
 incubating types only. The application-facing check works on source imports, not on compiled examples, because the
 examples compile from several source roots and variants. Unresolvable names are ignored (the compiler checks code).
 
+**CI.** `api-boundary` depends on every runtime artifact, so the CI planner selects it whenever one changes; a docs or example change runs `ApplicationFacingMaterialTest` through a new CI step. The release manifest test skips the module like `benchmark` (unpublished).
+
 **Docs.** Extension point guide 8.13 "Compatibility tiers", CONTRIBUTING "Marking the API boundary", modules guide,
 feature guide 7.22, cheat sheet (Thymeleaf entry and a "Do not"), the five Thymeleaf recipes (incubating line,
 `thymeleaf-screens` is at the 3,000 character budget), CHANGELOG. No benchmark task: the markers are metadata and change

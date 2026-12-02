@@ -53,7 +53,7 @@ class PlanTest(unittest.TestCase):
 
     def test_isolated_production_module_does_not_run_unrelated_tests(self):
         self.assertEqual(
-            {"streams-sns-sqs", "examples/showcase-sns-sqs"},
+            {"streams-sns-sqs", "examples/showcase-sns-sqs", "api-boundary"},
             self.modules("streams-sns-sqs/src/main/java/Changed.java"),
         )
 
@@ -125,7 +125,7 @@ class PlanTest(unittest.TestCase):
     def test_release_manifest_matches_public_reactor_artifacts_and_classifiers(self):
         expected = set()
         for module in [".", *ci_plan.reactor(ROOT)]:
-            if module.startswith(("examples/", "benchmark")):
+            if module.startswith(("examples/", "benchmark", "api-boundary")):
                 continue
             directory = ROOT / module
             pom = ET.parse(directory / "pom.xml").getroot()

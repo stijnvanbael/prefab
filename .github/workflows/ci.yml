@@ -72,6 +72,13 @@ jobs:
           -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest,AgentGuidanceBundleTest,AgentGuidanceInstallerTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
+      - name: Verify that application-facing material uses application-facing types only
+        if: steps.scope.outputs.documentation == 'true'
+        run: >-
+          mvn --batch-mode --no-transfer-progress test -pl api-boundary -am
+          -Dtest=ApplicationFacingMaterialTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
+
       - name: Test release bundle guard
         if: steps.scope.outputs.release == 'true'
         run: |

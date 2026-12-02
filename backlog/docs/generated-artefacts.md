@@ -627,6 +627,10 @@ exists: change behaviour by editing the annotated domain types and recompiling, 
 When `prefab-test` is a test dependency, use `mvn test-compile spring-boot:test-run` to run the application against
 the in-memory repositories and event bus; use the printed URL and docs links to verify behaviour over HTTP.
 
+The guidance that tells agents to read this file is installed by `prefab-maven-plugin` (see
+[Getting Started](getting-started.md#guidance-for-ai-coding-agents)): the cheat sheet in `.claude/rules/prefab.md` and
+the `AGENTS.md` block both name `target/prefab/agent-context.md`. The plugin never writes this file; the compile does.
+
 ---
 
 ## 6.13 Hand-Written Code Checks

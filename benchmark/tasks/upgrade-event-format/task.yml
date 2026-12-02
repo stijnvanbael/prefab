@@ -1,0 +1,6 @@
+title: Upgrade a deprecated event serialization setting
+category: upgrade
+modules: [postgres, kafka]
+notes: >
+  Mirrors the MigrateEventSerialization step of the prefab-rewrite recipe: an application written against the previous
+  Prefab release uses the deprecated serialization attribute of @Event.

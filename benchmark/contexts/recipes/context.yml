@@ -73,3 +73,5 @@ copy:
     to: examples/theme-high-contrast/src/test/java/be/appify/prefab/example/theme/HighContrastThemeTest.java
   - from: examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast
     to: examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast
+  - from: rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java
+    to: rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java

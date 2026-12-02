@@ -11,6 +11,7 @@ prefab-mongodb jar
 prefab-openapi jar
 prefab-postgres jar
 prefab-pubsub jar
+prefab-rewrite jar
 prefab-security jar
 prefab-sns-sqs jar
 prefab-streams jar

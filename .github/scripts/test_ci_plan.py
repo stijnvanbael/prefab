@@ -45,6 +45,12 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(result["documentation"])
         self.assertFalse(result["release"])
 
+    def test_agent_guidance_plugin_changes_are_verified_with_the_benchmark_that_installs_it(self):
+        self.assertEqual(
+            {"maven-plugin", "benchmark"},
+            self.modules("maven-plugin/src/main/java/be/appify/prefab/maven/GuidanceBundle.java"),
+        )
+
     def test_isolated_production_module_does_not_run_unrelated_tests(self):
         self.assertEqual(
             {"streams-sns-sqs", "examples/showcase-sns-sqs"},
@@ -120,6 +126,8 @@ class PlanTest(unittest.TestCase):
             pom = ET.parse(directory / "pom.xml").getroot()
             artifact = pom.findtext("m:artifactId", namespaces=MAVEN_NS)
             packaging = pom.findtext("m:packaging", namespaces=MAVEN_NS) or "jar"
+            if packaging == "maven-plugin":
+                packaging = "jar"  # published as an ordinary jar with sources and Javadoc
             classifier = None
             for plugin in pom.findall("m:build/m:plugins/m:plugin", MAVEN_NS):
                 if plugin.findtext("m:artifactId", namespaces=MAVEN_NS) != "maven-jar-plugin":

@@ -64,8 +64,9 @@ jobs:
       - name: Verify documentation contracts
         if: steps.scope.outputs.documentation == 'true'
         run: >-
-          mvn --batch-mode --no-transfer-progress test -pl benchmark
-          -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest -Dgpg.skip=true
+          mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark
+          -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest,AgentGuidanceBundleTest,AgentGuidanceInstallerTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
       - name: Test release bundle guard
         if: steps.scope.outputs.release == 'true'

@@ -1,0 +1,4 @@
+description: The guidance exactly as users receive it from prefab-maven-plugin (install-agent-guidance for Claude Code and AGENTS.md); same content as recipes.
+agentGuidance:
+  - claude
+  - agents

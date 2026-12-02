@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
+import be.appify.prefab.maven.AgentGuidanceInstaller;
+import be.appify.prefab.maven.GuidanceTarget;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
@@ -22,8 +24,17 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * @param instructionsFile workspace-relative file the instructions are written to
  * @param instructions     sources concatenated into the instructions file, in order
  * @param copy             repository files or directories copied into the workspace
+ * @param agentGuidance    agents to install the Prefab guidance for with the installer users run
+ *                         ({@code prefab-maven-plugin}, goal {@code install-agent-guidance}); empty for none
  */
-record ContextSetup(String name, String description, String instructionsFile, List<Source> instructions, List<Copy> copy) {
+record ContextSetup(
+        String name,
+        String description,
+        String instructionsFile,
+        List<Source> instructions,
+        List<Copy> copy,
+        List<String> agentGuidance
+) {
 
     private static final YAMLMapper YAML = YAMLMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -33,6 +44,7 @@ record ContextSetup(String name, String description, String instructionsFile, Li
         instructionsFile = instructionsFile == null ? "CLAUDE.md" : instructionsFile;
         instructions = instructions == null ? List.of() : List.copyOf(instructions);
         copy = copy == null ? List.of() : List.copyOf(copy);
+        agentGuidance = agentGuidance == null ? List.of() : List.copyOf(agentGuidance);
     }
 
     static ContextSetup load(Path contextsDirectory, String name) {
@@ -41,7 +53,8 @@ record ContextSetup(String name, String description, String instructionsFile, Li
             throw new IllegalArgumentException("Unknown context '" + name + "': " + file + " does not exist");
         }
         var spec = YAML.readValue(file.toFile(), ContextSetup.class);
-        return new ContextSetup(name, spec.description(), spec.instructionsFile(), spec.instructions(), spec.copy());
+        return new ContextSetup(name, spec.description(), spec.instructionsFile(), spec.instructions(), spec.copy(),
+                spec.agentGuidance());
     }
 
     static List<String> available(Path contextsDirectory) {
@@ -80,6 +93,10 @@ record ContextSetup(String name, String description, String instructionsFile, Li
             }
             for (var entry : copy) {
                 FileTrees.copy(paths.repository().resolve(entry.from()), workspace.resolve(entry.to()));
+            }
+            if (!agentGuidance.isEmpty()) {
+                // The same installer and bundle as `mvn prefab:install-agent-guidance`: the benchmark measures what users get.
+                AgentGuidanceInstaller.packaged().install(workspace, GuidanceTarget.parse(String.join(",", agentGuidance)));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot apply context " + name, e);

@@ -3,6 +3,8 @@ package be.appify.prefab.core.kafka;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.versioning.EventMigrator;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,7 @@ import org.springframework.boot.kafka.autoconfigure.DefaultKafkaConsumerFactoryC
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.core.convert.support.DefaultConversionService;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.kafka.transaction.KafkaTransactionManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -149,8 +152,9 @@ class KafkaConfigurationTest {
         eventRegistry.register("test-topic", JsonFormat.class);
         return new DynamicDeserializer(
                 kafkaProperties,
-                new DefaultConversionService(),
-                eventRegistry);
+                SerializationFormats.of(new JsonFormat(JsonMapper.builder().build())),
+                eventRegistry,
+                EventMigrator.none());
     }
 
     private KafkaConnectionDetails kafkaConnectionDetails() {

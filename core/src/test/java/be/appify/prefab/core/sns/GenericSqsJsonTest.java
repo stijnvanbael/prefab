@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -8,6 +9,7 @@ import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.UnknownEventTypeException;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.versioning.EventVersions;
+import be.appify.prefab.core.versioning.EventMigrator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ArrayList;
@@ -16,7 +18,6 @@ import io.awspring.cloud.sns.core.SnsNotification;
 import io.awspring.cloud.sns.core.SnsTemplate;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.core.convert.support.DefaultConversionService;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageResponse;
@@ -43,8 +44,10 @@ class GenericSqsJsonTest {
     private final EventType<Changed<Product>> products = new EventType<>() {};
     private final EventRegistry registry = new EventRegistry();
     private final JsonUtil json = new JsonUtil(JsonMapper.builder().build());
-    private final SnsSerializer serializer = new SnsSerializer(json, registry, new DefaultConversionService());
-    private final SqsDeserializer deserializer = new SqsDeserializer(json, registry, new DefaultConversionService());
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat(json.mapper()));
+    private final SnsSerializer serializer = new SnsSerializer(formats, registry);
+    private final SqsDeserializer deserializer =
+            new SqsDeserializer(formats, registry, EventMigrator.none(), json.mapper());
 
     GenericSqsJsonTest() {
         registry.register("shared", customers, JsonFormat.class);

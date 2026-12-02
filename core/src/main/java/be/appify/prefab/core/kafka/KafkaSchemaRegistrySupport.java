@@ -8,7 +8,7 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
  * <p>The Avro format requires a real schema registry whenever an Avro Kafka registration is present. Tests that
  * intentionally avoid an external registry may explicitly opt into Confluent's in-memory mock registry via
  * {@value #MOCK_SCHEMA_REGISTRY_ENABLED}. The validation itself lives in
- * {@link be.appify.prefab.avro.format.AvroFormat#clientProperties(java.util.Map)}.
+ * {@code AvroFormat.clientProperties(...)}.
  */
 public final class KafkaSchemaRegistrySupport {
 

@@ -2,6 +2,7 @@ package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.avro.format.AvroFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
@@ -121,6 +122,8 @@ public class InMemoryMessagingAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
                 .withBean(EventRegistry.class, registry)
                 .withBean(ConversionService.class, DefaultConversionService::new)
+                .withBean(SerializationFormats.class, () -> SerializationFormats.of(
+                        new JsonFormat(), new AvroFormat(new DefaultConversionService(), registry.get())))
                 .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
                 .withBean(JsonUtil.class, () -> new JsonUtil(JsonMapper.builder().build()))
                 .withPropertyValues("prefab.test.containers=false", "topics.users=users",

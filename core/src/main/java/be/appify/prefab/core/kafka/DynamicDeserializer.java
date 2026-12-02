@@ -1,10 +1,8 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.evolution.EventEvolutionModule;
 import be.appify.prefab.core.format.FormatDecoding;
-import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.SerializationFormat.DecodeContext;
 import be.appify.prefab.core.format.SerializationFormat.Target;
@@ -21,7 +19,6 @@ import org.apache.kafka.common.serialization.Deserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.support.JacksonMapperUtils;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -60,40 +57,6 @@ public class DynamicDeserializer implements Deserializer<Object> {
         this.eventRegistry = eventRegistry;
         this.wire = Wire.kafka(kafkaProperties.buildConsumerProperties());
         formats.all().forEach(format -> format.prepare(wire));
-    }
-
-    /**
-     * Constructs a deserializer with the built-in JSON and Avro formats.
-     *
-     * @param kafkaProperties   the Kafka properties of the consumer
-     * @param conversionService converts Avro records to events
-     * @param eventRegistry     the event registry for type resolution and format lookup
-     */
-    public DynamicDeserializer(
-            KafkaProperties kafkaProperties,
-            ConversionService conversionService,
-            EventRegistry eventRegistry
-    ) {
-        this(kafkaProperties, conversionService, eventRegistry, EventMigrator.none());
-    }
-
-    /**
-     * Constructs a deserializer with the built-in JSON and Avro formats that migrates older messages.
-     *
-     * @param kafkaProperties   the Kafka properties of the consumer
-     * @param conversionService converts Avro records to events
-     * @param eventRegistry     the event registry for type resolution and format lookup
-     * @param eventMigrator     the migrator that reads messages written with an older version
-     */
-    public DynamicDeserializer(
-            KafkaProperties kafkaProperties,
-            ConversionService conversionService,
-            EventRegistry eventRegistry,
-            EventMigrator eventMigrator
-    ) {
-        this(kafkaProperties,
-                SerializationFormats.of(new JsonFormat(), new AvroFormat(conversionService, eventRegistry)),
-                eventRegistry, eventMigrator);
     }
 
     /**

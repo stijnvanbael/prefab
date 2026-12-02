@@ -14,7 +14,6 @@ import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubSerializer;
 import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.spring.JsonUtil;
 import com.google.protobuf.ByteString;
 import java.util.Map;
 import org.apache.avro.Schema;
@@ -61,7 +60,6 @@ class GenericAvroTransportTest {
         assertThatThrownBy(() -> kafka.serialize("integer-avro", new RecordHeaders(), event))
                 .hasMessageContaining(strings.id());
 
-        var json = new JsonUtil(JsonMapper.builder().build());
         var pubsubBytes = new PubSubSerializer(formats, registry).serialize("string-avro", event);
         var attributes = Map.of(EventType.HEADER, strings.id());
         assertThat(new PubSubDeserializer(formats, registry, EventMigrator.none(), JsonMapper.builder().build()).deserialize(

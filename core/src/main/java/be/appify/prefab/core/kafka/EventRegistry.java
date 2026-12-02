@@ -3,7 +3,6 @@ package be.appify.prefab.core.kafka;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.annotations.PublishTo;
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.JsonFormat;
@@ -786,6 +785,14 @@ public class EventRegistry {
      */
     @SuppressWarnings("deprecation")
     public static Class<? extends SerializationFormat> formatOf(Event.Serialization serialization) {
-        return serialization == Event.Serialization.AVRO ? AvroFormat.class : JsonFormat.class;
+        if (serialization != Event.Serialization.AVRO) {
+            return JsonFormat.class;
+        }
+        try {
+            return Class.forName("be.appify.prefab.avro.format.AvroFormat")
+                    .asSubclass(SerializationFormat.class);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("AVRO event serialization requires the prefab-avro module", e);
+        }
     }
 }

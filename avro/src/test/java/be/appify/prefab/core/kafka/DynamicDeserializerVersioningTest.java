@@ -41,12 +41,12 @@ class DynamicDeserializerVersioningTest {
 
     private final EventMigrator migrator = new EventMigrator(List.of(new Migrate()));
 
-    private DynamicDeserializer deserializer(Class<? extends SerializationFormat> format, GenericConversionService conversion) {
+    private DynamicDeserializer deserializer(Class<? extends SerializationFormat> format) {
         var registry = new EventRegistry();
         registry.register("users", UserCreated.class, format);
         var properties = new KafkaProperties();
         KafkaSchemaRegistrySupport.enableMockSchemaRegistry(properties);
-        return new DynamicDeserializer(properties, conversion, registry, migrator);
+        return new DynamicDeserializer(properties, SerializationFormats.of(new JsonFormat()), registry, migrator);
     }
 
     private static RecordHeaders version(String version) {
@@ -63,7 +63,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void migratesJsonMessagesOfAnOlderMajor() {
-        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class).deserialize("users",
                 version("1.3.0"), json("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada Lovelace"));
@@ -71,7 +71,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void readsJsonMessagesOfAHigherMinorAndIgnoresUnknownFields() {
-        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class).deserialize("users",
                 version("2.9.0"), json("{\"fullName\":\"Ada\",\"newField\":1}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada"));
@@ -79,7 +79,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void readsJsonMessagesWithoutHeaderAsVersionOne() {
-        var result = deserializer(JsonFormat.class, new GenericConversionService()).deserialize("users",
+        var result = deserializer(JsonFormat.class).deserialize("users",
                 version(null), json("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"));
 
         assertThat(result).isEqualTo(new UserCreated("Ada Lovelace"));
@@ -87,7 +87,7 @@ class DynamicDeserializerVersioningTest {
 
     @Test
     void rejectsJsonMessagesOfAHigherMajor() {
-        var deserializer = deserializer(JsonFormat.class, new GenericConversionService());
+        var deserializer = deserializer(JsonFormat.class);
 
         assertThatThrownBy(() -> deserializer.deserialize("users", version("3.0.0"), json("{}")))
                 .isInstanceOf(UnsupportedEventVersionException.class);
@@ -120,7 +120,7 @@ class DynamicDeserializerVersioningTest {
     void serializerStampsTheVersionHeader() {
         var registry = new EventRegistry();
         registry.register("users", UserCreated.class, JsonFormat.class);
-        var serializer = new DynamicSerializer(new KafkaProperties(), new GenericConversionService(), registry);
+        var serializer = new DynamicSerializer(new KafkaProperties(), SerializationFormats.of(new JsonFormat()), registry);
         var headers = new RecordHeaders();
 
         serializer.serialize("users", headers, new UserCreated("Ada"));
@@ -132,7 +132,7 @@ class DynamicDeserializerVersioningTest {
     @Test
     void serializerDoesNotStampKeys() {
         var registry = new EventRegistry();
-        var serializer = new DynamicSerializer(new KafkaProperties(), new GenericConversionService(), registry);
+        var serializer = new DynamicSerializer(new KafkaProperties(), SerializationFormats.of(new JsonFormat()), registry);
         var headers = new RecordHeaders();
 
         serializer.serialize("users", headers, "key");

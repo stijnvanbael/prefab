@@ -90,8 +90,9 @@ class DynamicDeserializerTest {
 
         var deserializer = new DynamicDeserializer(
                 new KafkaProperties(),
-                new GenericConversionService(),
-                eventRegistry
+                SerializationFormats.of(new JsonFormat()),
+                eventRegistry,
+                EventMigrator.none()
         );
 
         var payload = "{}".getBytes(StandardCharsets.UTF_8);

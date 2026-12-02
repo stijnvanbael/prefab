@@ -22,8 +22,8 @@
 | `kafka`                | `prefab-kafka`                | Kafka events       | Kafka producer/consumer configuration          |
 | `pubsub`               | `prefab-pubsub`               | GCP Pub/Sub        | Google Cloud Pub/Sub support                   |
 | `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer support       |
-| `avro`                 | `prefab-avro`                 | Avro serialization | Avro serialization/deserialization support     |
-| `avro-processor`       | `prefab-avro-processor`       | AVSC-first events  | AVSC schema → Java record code generation      |
+| `avro`                 | `prefab-avro`                 | Avro serialization | Optional Avro runtime serialization/deserialization support; required by applications using `AvroFormat` |
+| `avro-processor`       | `prefab-avro-processor`       | Avro events        | Avro serialization generation and AVSC schema → Java record generation |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2; session login and CSRF for `/ui/**` when Thymeleaf is present, stateless bearer-token API |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
@@ -39,7 +39,7 @@
 | REST CRUD (PostgreSQL)  | `core`, `annotation-processor`, `postgres`                        |
 | REST CRUD (MongoDB)     | `core`, `annotation-processor`, `mongodb`                         |
 | Kafka JSON events       | `core`, `annotation-processor`, `kafka`                           |
-| Kafka Avro events       | `core`, `annotation-processor`, `kafka`, `avro`                   |
+| Kafka Avro events       | `core`, `annotation-processor`, `kafka`, `avro`, `avro-processor` |
 | Kafka AVSC-first events | `core`, `annotation-processor`, `kafka`, `avro`, `avro-processor` |
 | Kafka Streams source/sink DSL | `core`, `annotation-processor`, `kafka`, `streams`, `streams-kafka` |
 | In-process Streams engine | `core`, `streams`, `streams-engine` |
@@ -96,6 +96,13 @@ Replace `LATEST_VERSION` with the current release version:
     <artifactId>prefab-annotation-processor</artifactId>
     <version>LATEST_VERSION</version>
     <scope>provided</scope>
+</dependency>
+
+<!-- Add for Avro serialization at compile time and runtime; pair with prefab-avro-processor on the processor path -->
+<dependency>
+    <groupId>be.appify.prefab</groupId>
+    <artifactId>prefab-avro</artifactId>
+    <version>LATEST_VERSION</version>
 </dependency>
 
 <!-- PostgreSQL persistence -->

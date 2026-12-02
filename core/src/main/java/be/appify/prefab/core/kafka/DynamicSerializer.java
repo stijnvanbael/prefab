@@ -1,9 +1,7 @@
 package be.appify.prefab.core.kafka;
 
-import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
-import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
@@ -14,7 +12,6 @@ import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
-import org.springframework.core.convert.ConversionService;
 
 /**
  * A Kafka serializer that encodes events with the {@link SerializationFormat} registered for the topic in the
@@ -43,23 +40,6 @@ public class DynamicSerializer implements Serializer<Object> {
         this.eventRegistry = eventRegistry;
         this.wire = Wire.kafka(kafkaProperties.buildProducerProperties());
         formats.all().forEach(format -> format.prepare(wire));
-    }
-
-    /**
-     * Constructs a serializer with the built-in JSON and Avro formats.
-     *
-     * @param kafkaProperties   the Kafka properties of the producer
-     * @param conversionService converts events to Avro records
-     * @param eventRegistry     the event registry that holds the format of each topic
-     */
-    public DynamicSerializer(
-            KafkaProperties kafkaProperties,
-            ConversionService conversionService,
-            EventRegistry eventRegistry
-    ) {
-        this(kafkaProperties,
-                SerializationFormats.of(new JsonFormat(), new AvroFormat(conversionService, eventRegistry)),
-                eventRegistry);
     }
 
     /**

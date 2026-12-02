@@ -1087,9 +1087,10 @@ for stream tokens, migrations and transport limits.
 `serialization`, the compiler option `-Aprefab.events.format=<fully qualified class name>` (the default of a module,
 for example in the `maven-compiler-plugin` configuration), and finally `JsonFormat`. Setting both `format` and
 `serialization` is a compile error. A format class without a matching `SerializationFormatPlugin` on the annotation
-processor path is a compile error that names the module to add (`prefab-avro-processor` for `AvroFormat`). Each generated
-registrar records the resolved format class, so modules compiled with different defaults work together. Writing a
-format of your own: [extension points](extension-points.md#810-serialization-formats).
+processor path is a compile error that names the module to add (`prefab-avro-processor` for `AvroFormat`). Avro also
+requires the `prefab-avro` runtime module as an application dependency; the processor reports a compile error when it
+is missing. Each generated registrar records the resolved format class, so modules compiled with different defaults
+work together. Writing a format of your own: [extension points](extension-points.md#810-serialization-formats).
 
 **Platforms:**
 

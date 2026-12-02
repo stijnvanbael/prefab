@@ -4,6 +4,8 @@ import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.versioning.EventMigrator;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -14,7 +16,6 @@ import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnectionAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -50,8 +51,9 @@ public class KafkaTestAutoConfiguration {
             KafkaConnectionDetails connectionDetails,
             ObjectProvider<DefaultKafkaConsumerFactoryCustomizer> customizers,
             KafkaProperties kafkaProperties,
-            ConversionService conversionService,
-            ObjectProvider<EventRegistry> eventRegistry
+            SerializationFormats formats,
+            ObjectProvider<EventRegistry> eventRegistry,
+            ObjectProvider<EventMigrator> eventMigrator
     ) {
         var consumerProperties = (properties != null ? properties : kafkaProperties).buildConsumerProperties();
         consumerProperties.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
@@ -60,9 +62,10 @@ public class KafkaTestAutoConfiguration {
         var factory = new DefaultKafkaConsumerFactory<String, Object>(consumerProperties);
         try (var dynamicDeserializer = new DynamicDeserializer(
                 kafkaProperties,
-                conversionService,
+                formats,
                 // No registry exists while the application does not declare any events yet
-                eventRegistry.getIfAvailable(EventRegistry::new)
+                eventRegistry.getIfAvailable(EventRegistry::new),
+                eventMigrator.getIfAvailable(EventMigrator::none)
         )) {
             factory.setValueDeserializer(dynamicDeserializer);
         }

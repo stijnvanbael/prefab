@@ -1,11 +1,13 @@
 package be.appify.prefab.core.kafka;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PublishTo;
 import be.appify.prefab.core.annotations.Versioned;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
+import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.EventVersions;
 import be.appify.prefab.core.versioning.UnsupportedEventVersionException;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +15,6 @@ import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
-import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +40,15 @@ class GenericJsonEventTest {
     private final EventType<Changed<Customer>> customers = new EventType<>() {};
     private final EventType<Changed<Product>> products = new EventType<>() {};
     private final EventRegistry registry = registry();
+    private final SerializationFormats formats = SerializationFormats.of(new JsonFormat());
+
+    private DynamicSerializer serializer() {
+        return new DynamicSerializer(new KafkaProperties(), formats, registry);
+    }
+
+    private DynamicDeserializer deserializer() {
+        return new DynamicDeserializer(new KafkaProperties(), formats, registry, EventMigrator.none());
+    }
 
     private EventRegistry registry() {
         var result = new EventRegistry();
@@ -49,8 +59,8 @@ class GenericJsonEventTest {
 
     @Test
     void serializesOnlyPayloadAndReadsConcreteRecordArgument() {
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
+        var deserializer = deserializer();
         var headers = new RecordHeaders();
         var event = new Changed<>("id", new Customer("Alice"));
 
@@ -67,7 +77,7 @@ class GenericJsonEventTest {
 
     @Test
     void rejectsIdentityRegisteredOnlyOnAnotherTopic() {
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
         assertThatThrownBy(() -> serializer.serialize("products", new RecordHeaders(),
                 new TypedEvent<>(customers, new Changed<>("id", new Customer("Alice")))))
                 .isInstanceOf(UnknownEventTypeException.class);
@@ -75,7 +85,7 @@ class GenericJsonEventTest {
 
     @Test
     void rejectsMissingIdentityRatherThanBindingToRawClass() {
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var deserializer = deserializer();
         assertThatThrownBy(() -> deserializer.deserialize("customers", new RecordHeaders(),
                 "{\"id\":\"id\",\"payload\":{\"name\":\"Alice\"}}".getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("prefab-event-type");
@@ -83,7 +93,7 @@ class GenericJsonEventTest {
 
     @Test
     void rejectsUntypedGenericSerialization() {
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
 
         assertThatThrownBy(() -> serializer.serialize("customers", new RecordHeaders(),
                 new Changed<>("c", new Customer("Alice"))))
@@ -94,8 +104,8 @@ class GenericJsonEventTest {
     void roundTripsTwoBindingsSharingATopic() {
         registry.register("shared", customers, JsonFormat.class);
         registry.register("shared", products, JsonFormat.class);
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
+        var deserializer = deserializer();
         var customer = new TypedEvent<>(customers, new Changed<>("c", new Customer("Alice")));
         var product = new TypedEvent<>(products, new Changed<>("p", new Product("sku")));
         for (var event : java.util.List.of(customer, product)) {
@@ -110,7 +120,7 @@ class GenericJsonEventTest {
 
     @Test
     void rejectsSpoofedIdentityWithoutLoadingArbitraryClasses() {
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var deserializer = deserializer();
         var headers = new RecordHeaders().add(EventType.HEADER, "java.lang.String".getBytes(StandardCharsets.UTF_8));
 
         assertThatThrownBy(() -> deserializer.deserialize("customers", headers, "{}".getBytes(StandardCharsets.UTF_8)))
@@ -119,7 +129,7 @@ class GenericJsonEventTest {
 
     @Test
     void enforcesBindingMinimumSupportedVersion() {
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var deserializer = deserializer();
         var headers = new RecordHeaders()
                 .add(EventType.HEADER, customers.id().getBytes(StandardCharsets.UTF_8))
                 .add(EventVersions.EVENT_VERSION_HEADER, "1.0".getBytes(StandardCharsets.UTF_8));
@@ -130,8 +140,8 @@ class GenericJsonEventTest {
 
     @Test
     void rejectsComponentMajorMismatchInsteadOfBindingAnUnmigratedPayload() {
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
+        var deserializer = deserializer();
         var headers = new RecordHeaders();
         var bytes = serializer.serialize("customers", headers,
                 new TypedEvent<>(customers, new Changed<>("c", new Customer("Alice"))));
@@ -144,8 +154,8 @@ class GenericJsonEventTest {
     @Test
     void preservesOrdinaryJsonOnATopicAlsoContainingGenericEvents() {
         registry.register("customers", Ordinary.class, JsonFormat.class);
-        var serializer = new DynamicSerializer(new KafkaProperties(), new DefaultConversionService(), registry);
-        var deserializer = new DynamicDeserializer(new KafkaProperties(), new DefaultConversionService(), registry);
+        var serializer = serializer();
+        var deserializer = deserializer();
         var headers = new RecordHeaders();
         var event = new Ordinary("id");
 

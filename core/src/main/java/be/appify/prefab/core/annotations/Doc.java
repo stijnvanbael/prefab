@@ -15,7 +15,7 @@ import java.lang.annotation.Target;
  *   <li>AsyncAPI documentation: the annotation processor includes a {@code "description"} key in the JSON Schema
  *       for the field of the generated event schema document.</li>
  *   <li>Avro schemas: the annotation processor sets the {@code "doc"} property on the generated
- *       {@link org.apache.avro.Schema.Field}.</li>
+ *       Avro schema field.</li>
  * </ul>
  */
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.PARAMETER})
@@ -29,4 +29,3 @@ public @interface Doc {
      */
     String value();
 }
-

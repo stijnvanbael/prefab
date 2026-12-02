@@ -379,7 +379,7 @@ A serialization format has two halves that you ship together, like `prefab-avro`
 
 | Half | Interface | Where | Found by |
 |---|---|---|---|
-| Runtime | `be.appify.prefab.core.format.SerializationFormat` | `prefab-core` | Spring bean, one per class |
+| Runtime | `be.appify.prefab.core.format.SerializationFormat` | `prefab-core` (interface); format implementation module such as `prefab-avro` | Spring bean, one per class |
 | Compile time | `be.appify.prefab.processor.format.SerializationFormatPlugin` | `prefab-annotation-processor` | `ServiceLoader` (a `PrefabPlugin`) |
 
 JSON (`JsonFormat`, `be.appify.prefab.core.format`) and Avro (`AvroFormat`, `be.appify.prefab.avro.format`) are the two
@@ -467,8 +467,8 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
   stable contracts ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md));
   the plugin hook stays provisional until the plugin contract is frozen.
 * Settings that only one format needs go on that format's own annotation, never on `@Event`.
-* Avro currently lives in `prefab-core` (package `be.appify.prefab.avro.format`); it moves to `prefab-avro` in the next
-  major release without source changes (TASK-423).
+* Avro runtime support lives in `prefab-avro` (package `be.appify.prefab.avro.format`); add that module to application
+  dependencies and keep `prefab-avro-processor` on the annotation-processor path (TASK-423).
 
 ---
 

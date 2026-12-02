@@ -6,6 +6,7 @@ import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.kafka.PrefabRegistryConfiguration;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubMessageDecoder;
 import be.appify.prefab.core.pubsub.PubSubMessageEncoder;
@@ -16,7 +17,6 @@ import be.appify.prefab.core.sns.SnsSerializer;
 import be.appify.prefab.core.sns.SqsDeserializer;
 import be.appify.prefab.core.sns.SqsMessageDecoder;
 import be.appify.prefab.core.sns.SqsSubscriptions;
-import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.core.versioning.EventMigrator;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
@@ -33,7 +33,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -86,23 +85,23 @@ public class InMemoryMessagingAutoConfiguration {
         @ConditionalOnMissingBean(DynamicSerializer.class)
         DynamicSerializer dynamicSerializer(
                 KafkaProperties kafkaProperties,
-                ConversionService conversionService,
+                SerializationFormats formats,
                 EventRegistry eventRegistry
         ) {
             useMockSchemaRegistry(kafkaProperties);
-            return new DynamicSerializer(kafkaProperties, conversionService, eventRegistry);
+            return new DynamicSerializer(kafkaProperties, formats, eventRegistry);
         }
 
         @Bean
         @ConditionalOnMissingBean(DynamicDeserializer.class)
         DynamicDeserializer dynamicDeserializer(
                 KafkaProperties kafkaProperties,
-                ConversionService conversionService,
+                SerializationFormats formats,
                 EventRegistry eventRegistry,
                 ObjectProvider<EventMigrator> eventMigrator
         ) {
             useMockSchemaRegistry(kafkaProperties);
-            return new DynamicDeserializer(kafkaProperties, conversionService, eventRegistry,
+            return new DynamicDeserializer(kafkaProperties, formats, eventRegistry,
                     eventMigrator.getIfAvailable(EventMigrator::none));
         }
 
@@ -138,23 +137,21 @@ public class InMemoryMessagingAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(PubSubSerializer.class)
         PubSubSerializer pubSubSerializer(
-                JsonUtil jsonUtil,
-                EventRegistry eventRegistry,
-                ConversionService conversionService
+                SerializationFormats formats,
+                EventRegistry eventRegistry
         ) {
-            return new PubSubSerializer(jsonUtil, eventRegistry, conversionService);
+            return new PubSubSerializer(formats, eventRegistry);
         }
 
         @Bean
         @ConditionalOnMissingBean(PubSubDeserializer.class)
         PubSubDeserializer pubSubDeserializer(
-                JsonUtil jsonUtil,
+                SerializationFormats formats,
                 EventRegistry eventRegistry,
-                ConversionService conversionService,
                 ObjectProvider<EventMigrator> eventMigrator,
                 JsonMapper jsonMapper
         ) {
-            return new PubSubDeserializer(jsonUtil, eventRegistry, conversionService,
+            return new PubSubDeserializer(formats, eventRegistry,
                     eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper);
         }
 
@@ -187,23 +184,21 @@ public class InMemoryMessagingAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(SnsSerializer.class)
         SnsSerializer snsSerializer(
-                JsonUtil jsonUtil,
-                EventRegistry eventRegistry,
-                ConversionService conversionService
+                SerializationFormats formats,
+                EventRegistry eventRegistry
         ) {
-            return new SnsSerializer(jsonUtil, eventRegistry, conversionService);
+            return new SnsSerializer(formats, eventRegistry);
         }
 
         @Bean
         @ConditionalOnMissingBean(SqsDeserializer.class)
         SqsDeserializer sqsDeserializer(
-                JsonUtil jsonUtil,
+                SerializationFormats formats,
                 EventRegistry eventRegistry,
-                ConversionService conversionService,
                 ObjectProvider<EventMigrator> eventMigrator,
                 JsonMapper jsonMapper
         ) {
-            return new SqsDeserializer(jsonUtil, eventRegistry, conversionService,
+            return new SqsDeserializer(formats, eventRegistry,
                     eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper);
         }
 

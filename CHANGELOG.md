@@ -18,6 +18,9 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 ### Breaking Changes
 
 - Remove the unused `prefab-terraform` artifact and compile-time GCP generator. This owner-approved removal needs no migration or deprecation; no replacement provider is included.
+- Avro runtime support is now optional and lives in `prefab-avro`; applications using `AvroFormat` must add
+  `prefab-avro` as a compile and runtime dependency and keep `prefab-avro-processor` on the annotation-processor path.
+  The `AvroFormat` class name and package are unchanged.
 
 ### New Features
 

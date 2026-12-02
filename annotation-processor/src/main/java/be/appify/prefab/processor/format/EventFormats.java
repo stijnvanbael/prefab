@@ -6,6 +6,13 @@ import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.TreeScanner;
+import com.sun.source.util.Trees;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +23,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 
 /**
  * Resolves the serialization format of {@code @Event} declarations at compile time. The order is: an explicit
@@ -83,6 +91,14 @@ public final class EventFormats {
      * @return whether the declarations are valid
      */
     public static boolean validate(TypeElement element, PrefabContext context) {
+        if (declarations(element).stream().anyMatch(mirror ->
+                value(mirror, "format").isPresent() && explicitFormat(mirror).isEmpty())
+                && context.processingEnvironment().getElementUtils().getTypeElement(AVRO) == null
+                && referencesMissingAvroFormat(element, context)) {
+            context.logError("Avro events require the prefab-avro runtime module on the compilation classpath. "
+                    + "Add prefab-avro to the application's dependencies.", element);
+            return false;
+        }
         var valid = true;
         for (var mirror : declarations(element)) {
             if (explicitFormat(mirror).isPresent() && explicitSerialization(mirror).isPresent()) {
@@ -97,9 +113,61 @@ public final class EventFormats {
                         + "Add %s to the annotation processor path of this module.")
                         .formatted(format, moduleFor(format)), element);
                 valid = false;
+                continue;
+            }
+            if (AVRO.equals(format)
+                    && context.processingEnvironment().getElementUtils().getTypeElement(format) == null) {
+                context.logError("Avro events require the prefab-avro runtime module on the compilation classpath. "
+                        + "Add prefab-avro to the application's dependencies.", element);
+                valid = false;
             }
         }
         return valid;
+    }
+
+    private static boolean referencesMissingAvroFormat(TypeElement element, PrefabContext context) {
+        var trees = Trees.instance(context.processingEnvironment());
+        var path = trees.getPath(element);
+        if (path == null || !(path.getLeaf() instanceof ClassTree type)) {
+            return false;
+        }
+        var unit = path.getCompilationUnit();
+        var imported = unit.getImports().stream()
+                .filter(importTree -> !importTree.isStatic())
+                .map(importTree -> importTree.getQualifiedIdentifier().toString())
+                .anyMatch(name -> name.equals(AVRO) || name.equals("be.appify.prefab.avro.format.*"));
+        var samePackage = unit.getPackageName() != null
+                && unit.getPackageName().toString().equals("be.appify.prefab.avro.format");
+        return Boolean.TRUE.equals(new TreeScanner<Boolean, Void>() {
+            @Override
+            public Boolean visitAnnotation(AnnotationTree annotation, Void unused) {
+                var name = annotation.getAnnotationType().toString();
+                if ((name.equals("Event") || name.equals(Event.class.getName()))
+                        && annotation.getArguments().stream().anyMatch(argument ->
+                        argument instanceof AssignmentTree assignment
+                                && assignment.getVariable().toString().equals("format")
+                                && assignment.getExpression() instanceof MemberSelectTree member
+                                && member.getIdentifier().contentEquals("class")
+                                && unresolved(member)
+                                && (member.getExpression().toString().equals(AVRO)
+                                || (imported || samePackage)
+                                && member.getExpression().toString().equals("AvroFormat")))) {
+                    return true;
+                }
+                return super.visitAnnotation(annotation, unused);
+            }
+
+            private boolean unresolved(MemberSelectTree member) {
+                var memberPath = TreePath.getPath(unit, member.getExpression());
+                var type = memberPath == null ? null : trees.getTypeMirror(memberPath);
+                return type == null || type.getKind() == TypeKind.ERROR;
+            }
+
+            @Override
+            public Boolean reduce(Boolean left, Boolean right) {
+                return Boolean.TRUE.equals(left) || Boolean.TRUE.equals(right);
+            }
+        }.scan(type.getModifiers(), null));
     }
 
     static boolean hasPlugin(String format, PrefabContext context) {

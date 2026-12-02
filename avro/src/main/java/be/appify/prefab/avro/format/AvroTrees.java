@@ -1,4 +1,4 @@
-package be.appify.prefab.core.versioning;
+package be.appify.prefab.avro.format;
 
 import java.nio.ByteBuffer;
 import java.util.Collection;

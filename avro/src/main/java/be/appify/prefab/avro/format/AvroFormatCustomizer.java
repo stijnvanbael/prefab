@@ -1,10 +1,13 @@
 package be.appify.prefab.avro.format;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * Callback that registers the schemas and converters of generated Avro events with the {@link AvroFormat}. The
  * annotation processor generates one per Avro event; all beans of this type are applied when the format is created.
  */
 @FunctionalInterface
+@PrefabApi
 public interface AvroFormatCustomizer {
 
     /**

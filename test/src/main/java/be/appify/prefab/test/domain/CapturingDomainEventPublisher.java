@@ -1,5 +1,6 @@
 package be.appify.prefab.test.domain;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.domain.TypedEvent;
 
@@ -12,6 +13,7 @@ import java.util.List;
  * <p>Intended for use with {@link PublishedEventsExtension}, which installs and uninstalls
  * this publisher around each test method.
  */
+@PrefabApi
 public class CapturingDomainEventPublisher extends DomainEventPublisher {
 
     private final List<Object> capturedEvents = new ArrayList<>();

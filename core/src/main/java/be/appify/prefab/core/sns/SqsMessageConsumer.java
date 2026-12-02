@@ -1,5 +1,7 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
+
 /**
  * Consumer of SQS deliveries that controls when the message is deleted from the queue.
  *
@@ -10,6 +12,7 @@ package be.appify.prefab.core.sns;
  * @param <T> the type of the event
  */
 @FunctionalInterface
+@GeneratedCodeSupport
 public interface SqsMessageConsumer<T> {
 
     /**

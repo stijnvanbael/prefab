@@ -1,5 +1,6 @@
 package be.appify.prefab.core.spring;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Function;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Sort;
  * @param <T>
  *         the type of the content
  */
+@PrefabApi
 public record Page<T>(
         List<T> content,
         PageInfo page

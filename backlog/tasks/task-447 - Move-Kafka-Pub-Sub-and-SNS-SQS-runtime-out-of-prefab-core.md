@@ -44,6 +44,13 @@ Fix TASK-403 before or with this move. Coordinate the artifact split with TASK-4
 - [ ] #5 `CHANGELOG.md` upgrade guidance, `modules.md`, cheat sheet, recipes and the generated agent context reflect the new module contents
 <!-- AC:END -->
 
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+
+TASK-454 marked the tiers of the types this task moves (`package-info.java` per package, or a marker per type). Carry the markers along: a moved package needs its own `package-info.java`, otherwise the `api-boundary` test fails.
+<!-- SECTION:NOTES:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 All acceptance criteria are tested

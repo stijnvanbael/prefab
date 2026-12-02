@@ -1,5 +1,6 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import java.util.List;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.RecordDeserializationException;
@@ -14,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
  * <p>The class includes a predefined list of exceptions that are considered non-retryable
  * in Kafka-related operations.</p>
  */
+@GeneratedCodeSupport
 public class KafkaUtil {
     private KafkaUtil() {
     }

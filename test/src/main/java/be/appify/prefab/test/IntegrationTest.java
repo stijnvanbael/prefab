@@ -1,5 +1,6 @@
 package be.appify.prefab.test;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.test.persistence.FlywayChecksumMismatchMigrationStrategy;
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
@@ -36,6 +37,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(FlywayChecksumMismatchMigrationStrategy.class)
+@PrefabApi
 public @interface IntegrationTest {
 
     /**

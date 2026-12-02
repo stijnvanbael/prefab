@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.engine;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.versioning.EventVersions;
 import be.appify.prefab.streams.PrefabStreams;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Provides synchronous, container-free topology tests backed by the in-process engine. */
+@PrefabApi
 public final class InMemoryTopologyTestHarness implements TopologyTestHarness {
     private final InMemoryStreamSource source = new InMemoryStreamSource();
     private final InMemoryStreamSink sink = new InMemoryStreamSink(source);

@@ -2,6 +2,8 @@
 
 **Budget:** 750 tokens. **Verified examples:** [override resolution and stale-path tests](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/TemplateOverridesTest.java) and [rendered page overrides](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/DetailScreenTest.java).
 
+**Incubating:** may change in any minor release (see the changelog).
+
 Add templates under `src/main/resources/templates/prefab/`. Resolution is application > selected theme > Prefab defaults.
 
 **Choose the smallest override**

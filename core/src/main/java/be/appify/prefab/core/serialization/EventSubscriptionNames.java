@@ -1,11 +1,13 @@
 package be.appify.prefab.core.serialization;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /** Deterministic broker-safe names for independent concrete event subscriptions. */
+@GeneratedCodeSupport
 public final class EventSubscriptionNames {
     private EventSubscriptionNames() {}
 

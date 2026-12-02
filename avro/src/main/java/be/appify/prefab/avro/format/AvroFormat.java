@@ -1,5 +1,6 @@
 package be.appify.prefab.avro.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.diagnostics.PrefabConfigurationException;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.domain.EventType;
@@ -51,6 +52,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>The runtime is supplied by {@code prefab-avro}; its package remains stable for source compatibility.
  */
+@PrefabApi
 public class AvroFormat implements SerializationFormat {
     /** The media type of the format. */
     public static final String CONTENT_TYPE = "avro/binary";

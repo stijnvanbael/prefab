@@ -41,7 +41,7 @@ jobs:
           python3 .github/scripts/ci_plan.py "${args[@]}"
 
       - name: Set up JDK 21
-        if: steps.scope.outputs.modules != '' || steps.scope.outputs.documentation == 'true' || steps.scope.outputs.release == 'true'
+        if: steps.scope.outputs.modules != '' || steps.scope.outputs.documentation == 'true' || steps.scope.outputs.boundary == 'true' || steps.scope.outputs.release == 'true'
         uses: actions/setup-java@v6
         with:
           java-version: '21'
@@ -70,6 +70,13 @@ jobs:
         run: >-
           mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark
           -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest,AgentGuidanceBundleTest,AgentGuidanceInstallerTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
+
+      - name: Verify that application-facing material uses application-facing types only
+        if: steps.scope.outputs.boundary == 'true'
+        run: >-
+          mvn --batch-mode --no-transfer-progress test -pl api-boundary -am
+          -Dtest=ApplicationFacingMaterialTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
       - name: Test release bundle guard

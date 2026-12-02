@@ -1,5 +1,6 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import org.springframework.util.ClassUtils;
  * The {@link SerializationFormat} beans of the application, by class. Transports look a format up here from the
  * format class that the event registry holds for a topic.
  */
+@PrefabApi
 public final class SerializationFormats {
     private final Map<Class<?>, SerializationFormat> formats = new LinkedHashMap<>();
 

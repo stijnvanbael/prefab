@@ -2,6 +2,8 @@
 
 **Budget:** 750 tokens. **Verified example:** [Booking](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Booking.java) and [Product](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Product.java) submitted by [FormScreenTest](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/FormScreenTest.java).
 
+**Incubating:** may change in any minor release (see the changelog).
+
 With `prefab-thymeleaf`, every public `@Create`, `@Update` and `@Delete` becomes a server-rendered form built from its request record. Do not write controllers, HTML or error handling.
 
 **Steps**

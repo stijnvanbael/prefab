@@ -1,5 +1,6 @@
 package be.appify.prefab.avro;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,6 +23,7 @@ import org.apache.avro.generic.GenericRecord;
 /**
  * Utility class for creating Avro schemas with logical types.
  */
+@GeneratedCodeSupport
 public class SchemaSupport {
     private SchemaSupport() {
     }

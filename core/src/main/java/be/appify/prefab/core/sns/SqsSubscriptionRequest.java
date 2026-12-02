@@ -1,6 +1,7 @@
 package be.appify.prefab.core.sns;
 
 import be.appify.prefab.core.annotations.EventHandlerConfig;
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.domain.EventType;
 import java.time.Duration;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import org.springframework.core.retry.RetryTemplate;
  * @param <T>
  *         The type of the event to subscribe to.
  */
+@GeneratedCodeSupport
 public class SqsSubscriptionRequest<T> {
     /** The default dead letter queue name sentinel to use if none is provided. */
     public static final String DEFAULT_DEAD_LETTER_QUEUE_NAME = EventHandlerConfig.DEFAULT_DEAD_LETTER_TOPIC;

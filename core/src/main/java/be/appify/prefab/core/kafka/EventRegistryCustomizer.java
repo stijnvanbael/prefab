@@ -1,5 +1,7 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * Callback interface for customizing an {@link EventRegistry} at startup.
  *
@@ -9,6 +11,7 @@ package be.appify.prefab.core.kafka;
  * consumers always see a fully-populated registry.
  */
 @FunctionalInterface
+@PrefabApi
 public interface EventRegistryCustomizer {
 
     /**

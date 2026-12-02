@@ -1,5 +1,6 @@
 package be.appify.prefab.core.annotations.validation;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Binary;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -8,6 +9,7 @@ import java.util.Collections;
 import java.util.Set;
 
 /** Validator for the ContentType annotation */
+@PrefabInternal
 public class ContentTypeValidator implements ConstraintValidator<ContentType, Binary> {
     private Set<String> contentTypes = Collections.emptySet();
 

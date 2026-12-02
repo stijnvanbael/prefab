@@ -1,6 +1,9 @@
 package be.appify.prefab.core.util;
 
+import be.appify.prefab.core.api.PrefabInternal;
+
 /** Thrown when a class cannot be loaded by its name. */
+@PrefabInternal
 public class UnknownClassException extends IllegalArgumentException {
     private final String className;
 

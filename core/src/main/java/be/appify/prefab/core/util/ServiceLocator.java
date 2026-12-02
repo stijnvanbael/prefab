@@ -1,6 +1,9 @@
 package be.appify.prefab.core.util;
 
+import be.appify.prefab.core.api.PrefabInternal;
+
 /** Service locator interface for retrieving service instances. */
+@PrefabInternal
 public interface ServiceLocator {
     /**
      * Gets an instance of the specified service type.

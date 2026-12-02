@@ -1,5 +1,6 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import tools.jackson.databind.JsonNode;
  * generates what the format needs from the event types. Transports keep type identity, version headers and generic
  * binding identity as transport metadata; schema identity is the responsibility of the format.
  */
+@PrefabApi
 public interface SerializationFormat {
 
     /** The header or attribute in which transports stamp {@link #contentType()}. */

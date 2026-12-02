@@ -124,6 +124,9 @@ def plan(root, changed, full=False):
         "full": full,
         "modules": ",".join(sorted(modules)),
         "documentation": (documentation or full) and "benchmark" not in modules,
+        # The boundary check reads docs, examples and benchmark tasks, so it must run for each of them, also when
+        # the benchmark module suppresses the documentation checks. Selecting api-boundary already runs it.
+        "boundary": (documentation or full or "benchmark" in modules) and "api-boundary" not in modules,
         "release": release or full,
         "reasons": reasons,
     }
@@ -166,7 +169,7 @@ def main():
     print(json.dumps(result, indent=2))
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as file:
-            for key in ("modules", "documentation", "release", "full"):
+            for key in ("modules", "documentation", "boundary", "release", "full"):
                 value = result[key]
                 file.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

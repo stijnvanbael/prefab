@@ -1,5 +1,6 @@
 package be.appify.prefab.test;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -23,6 +24,7 @@ import java.lang.annotation.Target;
 @Documented
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)
+@PrefabApi
 public @interface TestEventConsumer {
     /**
      * The topic to consume from. Supports both plain text topic names and Spring property placeholders.

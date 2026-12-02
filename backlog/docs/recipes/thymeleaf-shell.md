@@ -2,6 +2,8 @@
 
 **Budget:** 750 tokens. **Verified example:** [ReportsPage](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ReportsPage.java) rendered by [ShellScreenTest](../../../thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ShellScreenTest.java).
 
+**Incubating:** may change in any minor release (see the changelog).
+
 With `prefab-thymeleaf`, every generated screen sits in one shell: header, navigation, breadcrumbs and a landing page at `/ui`. Do not copy the layout or the menu markup.
 
 **Steps**

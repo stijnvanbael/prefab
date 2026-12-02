@@ -1,5 +1,6 @@
 package be.appify.prefab.core.service;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.problem.BadRequestException;
 import java.util.Collection;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Pageable;
  * responses (see {@link be.appify.prefab.core.annotations.Omit}) cannot be a sort criterion either. The check lives in
  * the service layer, so it applies to every frontend that passes client-provided paging on to the service.</p>
  */
+@GeneratedCodeSupport
 public final class SortRestrictions {
     private SortRestrictions() {
     }

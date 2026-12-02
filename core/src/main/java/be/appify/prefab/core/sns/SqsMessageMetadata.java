@@ -1,5 +1,6 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import java.util.Optional;
  * @param sentTimestamp when SQS received the message ({@code SentTimestamp})
  * @param messageGroupId the FIFO message group, empty on standard queues
  */
+@GeneratedCodeSupport
 public record SqsMessageMetadata(
         String messageId,
         Map<String, String> attributes,

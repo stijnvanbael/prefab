@@ -45,6 +45,26 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(result["documentation"])
         self.assertFalse(result["release"])
 
+    def test_boundary_check_runs_for_documentation_examples_and_benchmark_changes(self):
+        for paths in (
+            ("backlog/docs/recipes/aggregate-rest-crud.md",),
+            ("benchmark/tasks/thymeleaf-forms/task.yml",),
+            ("benchmark/src/main/java/Changed.java", "backlog/docs/recipes/index.md"),
+            ("examples/showcase/src/main/java/Changed.java",),
+        ):
+            with self.subTest(paths=paths):
+                self.assertTrue(self.scope(*paths)["boundary"])
+
+    def test_boundary_check_is_not_repeated_when_the_module_is_selected(self):
+        for path in ("core/src/main/java/Changed.java", "api-boundary/src/test/java/Changed.java"):
+            with self.subTest(path=path):
+                result = self.scope(path, "backlog/docs/recipes/index.md")
+                self.assertIn("api-boundary", result["modules"].split(","))
+                self.assertFalse(result["boundary"])
+
+    def test_boundary_check_is_skipped_for_unrelated_changes(self):
+        self.assertFalse(self.scope("CONTRIBUTING.md")["boundary"])
+
     def test_agent_guidance_plugin_changes_are_verified_with_the_benchmark_that_installs_it(self):
         self.assertEqual(
             {"maven-plugin", "benchmark"},
@@ -53,7 +73,7 @@ class PlanTest(unittest.TestCase):
 
     def test_isolated_production_module_does_not_run_unrelated_tests(self):
         self.assertEqual(
-            {"streams-sns-sqs", "examples/showcase-sns-sqs"},
+            {"streams-sns-sqs", "examples/showcase-sns-sqs", "api-boundary"},
             self.modules("streams-sns-sqs/src/main/java/Changed.java"),
         )
 
@@ -125,7 +145,7 @@ class PlanTest(unittest.TestCase):
     def test_release_manifest_matches_public_reactor_artifacts_and_classifiers(self):
         expected = set()
         for module in [".", *ci_plan.reactor(ROOT)]:
-            if module.startswith(("examples/", "benchmark")):
+            if module.startswith(("examples/", "benchmark", "api-boundary")):
                 continue
             directory = ROOT / module
             pom = ET.parse(directory / "pom.xml").getroot()

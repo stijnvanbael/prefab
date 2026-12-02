@@ -1,5 +1,6 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Map;
 
 /**
@@ -10,6 +11,7 @@ import java.util.Map;
  * semantics: a transport creates one when it is constructed and passes the same instance on every call, so that a
  * format can cache its configured codecs per wire.
  */
+@PrefabApi
 public final class Wire {
     private static final Wire PUB_SUB = new Wire(Transport.PUB_SUB, Map.of());
     private static final Wire SNS_SQS = new Wire(Transport.SNS_SQS, Map.of());

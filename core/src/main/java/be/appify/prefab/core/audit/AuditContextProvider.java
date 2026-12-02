@@ -1,5 +1,7 @@
 package be.appify.prefab.core.audit;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * Strategy interface for resolving the identifier of the currently authenticated principal.
  * <p>
@@ -23,6 +25,7 @@ package be.appify.prefab.core.audit;
  * }
  * }</pre>
  */
+@PrefabApi
 public interface AuditContextProvider {
 
     /**

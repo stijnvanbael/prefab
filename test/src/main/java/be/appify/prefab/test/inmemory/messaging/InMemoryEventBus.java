@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
@@ -33,6 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * test execution listener fails the test that caused it. A test that expects a handler to fail can clear the
  * recorded failures with {@link #drainFailures()}.
  */
+@PrefabApi
 public class InMemoryEventBus implements DomainEventDispatcher {
     private static final Logger log = LoggerFactory.getLogger(InMemoryEventBus.class);
     // ScopedValue is unavailable because the project compiles for release 21; the queue is removed again when the

@@ -1,5 +1,6 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.evolution.EventEvolutionModule;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Payloads are UTF-8 JSON documents. On Kafka they are written and read with Spring Kafka's JSON mapper, as before
  * the format contract existed; on the other transports and for Prefab Streams keys the application's mapper is used.
  */
+@PrefabApi
 public class JsonFormat implements SerializationFormat {
     /** The media type of the format. */
     public static final String CONTENT_TYPE = "application/json";

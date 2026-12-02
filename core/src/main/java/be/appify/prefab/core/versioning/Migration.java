@@ -1,5 +1,7 @@
 package be.appify.prefab.core.versioning;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * Migrates a historic snapshot of an event (or component) to the next shape. Implementations are annotated with
  * {@link be.appify.prefab.core.annotations.EventMigration} and are plain objects, so they can be unit-tested without a
@@ -9,6 +11,7 @@ package be.appify.prefab.core.versioning;
  * @param <N> the new shape, either the next snapshot or the current type
  */
 @FunctionalInterface
+@PrefabApi
 public interface Migration<O, N> {
     /**
      * Migrates the old shape to the new shape.

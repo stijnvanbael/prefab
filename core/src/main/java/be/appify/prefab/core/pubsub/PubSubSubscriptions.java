@@ -1,9 +1,12 @@
 package be.appify.prefab.core.pubsub;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
+
 /**
  * Subscribes consumers to Pub/Sub topics. Generated subscribers depend on this interface rather than on
  * {@link PubSubUtil}, so another transport, such as the in-memory bus of {@code prefab-test}, can replace the real one.
  */
+@GeneratedCodeSupport
 public interface PubSubSubscriptions {
 
     /**

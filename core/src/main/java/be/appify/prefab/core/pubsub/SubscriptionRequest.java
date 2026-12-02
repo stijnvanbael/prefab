@@ -1,6 +1,7 @@
 package be.appify.prefab.core.pubsub;
 
 import be.appify.prefab.core.annotations.EventHandlerConfig;
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.domain.EventType;
 import com.google.pubsub.v1.DeadLetterPolicy;
 import com.google.pubsub.v1.PubsubMessage;
@@ -17,6 +18,7 @@ import org.springframework.core.retry.RetryTemplate;
  * @param <T>
  *         The type of the event to subscribe to.
  */
+@GeneratedCodeSupport
 public class SubscriptionRequest<T> {
     /** The default dead letter policy to use if none is provided. */
     public static final DeadLetterPolicy DEFAULT_DEAD_LETTER_POLICY = DeadLetterPolicy.newBuilder()

@@ -1,9 +1,12 @@
 package be.appify.prefab.core.sns;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
+
 /**
  * Subscribes consumers to SNS topics through SQS queues. Generated subscribers depend on this interface rather than
  * on {@link SqsUtil}, so another transport, such as the in-memory bus of {@code prefab-test}, can replace the real one.
  */
+@GeneratedCodeSupport
 public interface SqsSubscriptions {
 
     /**

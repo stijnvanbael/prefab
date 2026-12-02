@@ -1,5 +1,6 @@
 package be.appify.prefab.core.spring;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.domain.BinaryUpload;
 import org.springframework.stereotype.Component;
@@ -11,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Service for storing files temporarily. */
 @Component
+@GeneratedCodeSupport
 public class StorageService {
 
     StorageService() {

@@ -1,5 +1,7 @@
 package be.appify.prefab.core.tenant;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * Resolves the current tenant identifier for the ongoing request.
  *
@@ -26,6 +28,7 @@ package be.appify.prefab.core.tenant;
  * }
  * }</pre>
  */
+@PrefabApi
 public interface TenantContextProvider {
 
     /**

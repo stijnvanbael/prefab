@@ -47,6 +47,7 @@
         <module>maven-plugin</module>
         <module>rewrite</module>
         <module>benchmark</module>
+        <module>api-boundary</module>
     </modules>
 
     <properties>
@@ -62,6 +63,7 @@
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <compile-testing.version>0.24.0</compile-testing.version>
+        <archunit.version>1.5.1</archunit.version>
         <confluent.version>8.4.1</confluent.version>
         <avro.version>1.12.2</avro.version>
         <commons-io.version>2.22.0</commons-io.version>
@@ -182,6 +184,11 @@
                 <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-thymeleaf</artifactId>
                 <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
             </dependency>
             <dependency>
                 <groupId>be.appify.prefab</groupId>

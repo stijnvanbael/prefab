@@ -1,5 +1,7 @@
 package be.appify.prefab.core.versioning;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /**
  * A semantic version of an event or component contract.
  *
@@ -7,6 +9,7 @@ package be.appify.prefab.core.versioning;
  * @param minor the minor version, changed for backward-compatible changes
  * @param patch the patch version, changed when the contract does not change
  */
+@PrefabApi
 public record EventVersion(int major, int minor, int patch) implements Comparable<EventVersion> {
     /** The version that is assumed when a message carries no version. */
     public static final EventVersion INITIAL = new EventVersion(1, 0, 0);

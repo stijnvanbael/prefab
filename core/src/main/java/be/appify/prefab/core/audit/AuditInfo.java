@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.audit.CreatedAt;
 import be.appify.prefab.core.annotations.audit.CreatedBy;
 import be.appify.prefab.core.annotations.audit.LastModifiedAt;
 import be.appify.prefab.core.annotations.audit.LastModifiedBy;
+import be.appify.prefab.core.api.PrefabApi;
 import java.time.Instant;
 
 /**
@@ -31,6 +32,7 @@ import java.time.Instant;
  * @param lastModifiedAt  timestamp of the most recent write
  * @param lastModifiedBy  user ID of the last modifier
  */
+@PrefabApi
 public record AuditInfo(
         @CreatedAt Instant createdAt,
         @CreatedBy String createdBy,

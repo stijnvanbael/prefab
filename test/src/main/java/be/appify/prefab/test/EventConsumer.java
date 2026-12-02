@@ -1,5 +1,6 @@
 package be.appify.prefab.test;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +31,7 @@ import java.util.List;
  *
  * @param <T>      the type of events
  */
+@PrefabApi
 public class EventConsumer<T> {
     private List<T> messages;
 

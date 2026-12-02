@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.engine;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.streams.GlobalStore;
@@ -19,6 +20,7 @@ import org.springframework.core.ResolvableType;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Running test session backed by the in-memory engine. */
+@PrefabApi
 public final class InMemoryTopologySession implements TopologySession {
     private static final JsonMapper JSON = JsonMapper.builder().findAndAddModules().build();
     private final String appId;

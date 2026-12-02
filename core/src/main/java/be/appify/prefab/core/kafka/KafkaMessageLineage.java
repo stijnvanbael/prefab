@@ -1,5 +1,6 @@
 package be.appify.prefab.core.kafka;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.support.KafkaHeaders;
 
 /** Stable lineage for Kafka records that do not have a message ID. */
+@GeneratedCodeSupport
 public final class KafkaMessageLineage {
     private KafkaMessageLineage() {
     }

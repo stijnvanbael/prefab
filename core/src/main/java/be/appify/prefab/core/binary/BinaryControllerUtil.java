@@ -1,5 +1,6 @@
 package be.appify.prefab.core.binary;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.domain.BinaryUpload;
 import org.springframework.core.io.InputStreamResource;
@@ -12,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 
 /** Utility class for Binary controller operations */
+@GeneratedCodeSupport
 public class BinaryControllerUtil {
 
     private BinaryControllerUtil() {

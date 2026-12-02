@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Map;
 import java.util.Optional;
 
@@ -13,6 +14,7 @@ import java.util.Optional;
  * @param payload the serialized event
  * @param codec   the codec that encoded the message and decodes it again
  */
+@PrefabApi
 public record EncodedMessage(String topic, Map<String, String> headers, byte[] payload, MessageCodec codec) {
 
     /**

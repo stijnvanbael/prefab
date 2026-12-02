@@ -1,5 +1,6 @@
 package be.appify.prefab.test;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.binary.BinaryControllerUtil;
 import be.appify.prefab.core.domain.BinaryUpload;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * Utility class for test-related operations.
  */
+@GeneratedCodeSupport
 public class TestUtil {
 
     private TestUtil() {

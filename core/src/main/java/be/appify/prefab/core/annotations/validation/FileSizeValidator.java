@@ -1,5 +1,6 @@
 package be.appify.prefab.core.annotations.validation;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Binary;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 /** Validator to check that a Binary's file size does not exceed a maximum limit. */
+@PrefabInternal
 public class FileSizeValidator implements ConstraintValidator<FileSize, Binary> {
 
     private int maxFileSize;

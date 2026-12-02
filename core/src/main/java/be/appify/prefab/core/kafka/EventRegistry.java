@@ -3,6 +3,7 @@ package be.appify.prefab.core.kafka;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.annotations.PublishTo;
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.JsonFormat;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
  * configuration class all customizers have been applied atomically, so any bean that receives an
  * {@code EventRegistry} via constructor injection is guaranteed to see a fully-populated registry.
  */
+@PrefabApi
 public class EventRegistry {
     private final Map<EventType<?>, Set<String>> concreteTopics = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> concreteTopicAliases = new ConcurrentHashMap<>();

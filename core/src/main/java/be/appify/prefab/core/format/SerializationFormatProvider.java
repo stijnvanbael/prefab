@@ -1,5 +1,6 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.kafka.EventRegistry;
 import org.springframework.core.convert.ConversionService;
 
@@ -7,6 +8,7 @@ import org.springframework.core.convert.ConversionService;
  * Creates a serialization format for non-Spring integrations that assemble their own event registry, such as the
  * Kafka Streams test harness.
  */
+@PrefabApi
 public interface SerializationFormatProvider {
 
     /**

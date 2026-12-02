@@ -1,5 +1,6 @@
 package be.appify.prefab.test.domain;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.extension.ParameterResolver;
  * }
  * }</pre>
  */
+@PrefabApi
 public class PublishedEventsExtension implements BeforeEachCallback, AfterEachCallback, ParameterResolver {
 
     private static final ExtensionContext.Namespace NAMESPACE =

@@ -1,11 +1,13 @@
 package be.appify.prefab.core.evolution;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import java.util.List;
 
 /**
  * Parses the literal of a {@link be.appify.prefab.core.annotations.Default} annotation into a value of the component
  * type.
  */
+@GeneratedCodeSupport
 public final class DefaultLiterals {
     private static final String EMPTY_LIST = "[]";
 

@@ -1,5 +1,6 @@
 package be.appify.prefab.mongodb.spring.data.mongodb;
 
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import org.springframework.data.mongodb.core.index.IndexField;
 import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.data.mongodb.core.index.IndexOperations;
@@ -10,6 +11,7 @@ import org.springframework.data.mongodb.core.index.TextIndexDefinition;
  * text index with other options, so a change of the text language needs the old index to be dropped first. Used by
  * the generated index configuration.
  */
+@GeneratedCodeSupport
 public final class MongoTextIndexes {
     private MongoTextIndexes() {
     }

@@ -2,6 +2,7 @@ package be.appify.prefab.test.pubsub;
 
 import be.appify.prefab.core.pubsub.PubSubUtil;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import com.google.pubsub.v1.ProjectSubscriptionName;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.pubsub.v1.PubsubMessage;
 import com.google.pubsub.v1.Subscription;
@@ -19,9 +20,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class PubSubTestCleanerTest {
+    private static final String PROJECT = "provisioning-project";
     private final PubSubUtil pubSubUtil = mock(PubSubUtil.class);
     private final PubSubAdmin pubSubAdmin = mock(PubSubAdmin.class);
-    private final PubSubTestCleaner cleaner = new PubSubTestCleaner(pubSubUtil, pubSubAdmin);
+    private final PubSubTestCleaner cleaner = new PubSubTestCleaner(PROJECT, pubSubUtil, pubSubAdmin);
 
     @Test
     void resetDeletesAndResubscribesEverySuspendedSubscription() {
@@ -34,9 +36,9 @@ class PubSubTestCleanerTest {
 
         InOrder order = inOrder(pubSubUtil, pubSubAdmin);
         order.verify(pubSubUtil).suspendSubscriptions();
-        order.verify(pubSubAdmin).deleteSubscription("first");
+        order.verify(pubSubAdmin).deleteSubscription(qualified("first"));
         order.verify(pubSubUtil).subscribeWithHandle(first);
-        order.verify(pubSubAdmin).deleteSubscription("second");
+        order.verify(pubSubAdmin).deleteSubscription(qualified("second"));
         order.verify(pubSubUtil).subscribeWithHandle(second);
     }
 
@@ -44,7 +46,7 @@ class PubSubTestCleanerTest {
     void resetSkipsDeletingASubscriptionThatDoesNotExist() {
         var request = request("topic", "first");
         when(pubSubUtil.suspendSubscriptions()).thenReturn(List.of(request));
-        when(pubSubAdmin.getSubscription("first")).thenReturn(null);
+        when(pubSubAdmin.getSubscription(qualified("first"))).thenReturn(null);
 
         cleaner.resetSubscriptions();
 
@@ -57,13 +59,27 @@ class PubSubTestCleanerTest {
         var first = request("topic", "first");
         var second = request("other-topic", "second");
         when(pubSubUtil.suspendSubscriptions()).thenReturn(List.of(first, second));
-        when(pubSubAdmin.getSubscription("first")).thenThrow(new IllegalStateException("unavailable"));
-        when(pubSubAdmin.getSubscription("second")).thenReturn(Subscription.getDefaultInstance());
+        when(pubSubAdmin.getSubscription(qualified("first"))).thenThrow(new IllegalStateException("unavailable"));
+        when(pubSubAdmin.getSubscription(qualified("second"))).thenReturn(Subscription.getDefaultInstance());
 
         cleaner.resetSubscriptions();
 
         verify(pubSubUtil, never()).subscribeWithHandle(first);
         verify(pubSubUtil).subscribeWithHandle(second);
+    }
+
+    @Test
+    void resetQualifiesSubscriptionsWithTheProvisioningProjectNotTheAdminDefault() {
+        var request = request("topic", "first");
+        when(pubSubUtil.suspendSubscriptions()).thenReturn(List.of(request));
+        when(pubSubAdmin.getSubscription(qualified("first"))).thenReturn(Subscription.getDefaultInstance());
+
+        cleaner.resetSubscriptions();
+
+        // A short name would resolve in the admin's own project, which may differ from the provisioning one.
+        verify(pubSubAdmin, never()).getSubscription("first");
+        verify(pubSubAdmin, never()).deleteSubscription("first");
+        verify(pubSubAdmin).deleteSubscription(qualified("first"));
     }
 
     @Test
@@ -79,6 +95,10 @@ class PubSubTestCleanerTest {
         verify(pubSubAdmin).deleteSubscription(eq("projects/p/subscriptions/a"));
         verify(pubSubAdmin).deleteSubscription(eq("projects/p/subscriptions/b"));
         verify(pubSubAdmin).deleteTopic(eq("projects/p/topics/t"));
+    }
+
+    private static String qualified(String subscription) {
+        return ProjectSubscriptionName.of(PROJECT, subscription).toString();
     }
 
     private static SubscriptionRequest<PubsubMessage> request(String topic, String subscription) {

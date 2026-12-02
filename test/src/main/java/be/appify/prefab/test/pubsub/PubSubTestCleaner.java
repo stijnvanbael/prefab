@@ -2,8 +2,10 @@ package be.appify.prefab.test.pubsub;
 
 import be.appify.prefab.core.pubsub.PubSubUtil;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
+import com.google.pubsub.v1.ProjectSubscriptionName;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;
 
@@ -17,16 +19,24 @@ import org.springframework.stereotype.Component;
 @ConditionalOnBean(PubSubUtil.class)
 public class PubSubTestCleaner {
     private static final Logger log = LoggerFactory.getLogger(PubSubTestCleaner.class);
+    private final String projectId;
     private final PubSubUtil pubSubUtil;
     private final PubSubAdmin pubSubAdmin;
 
     /**
      * Constructs a new PubSubTestCleaner.
      *
+     * @param projectId   the GCP project in which {@link PubSubUtil} provisions subscriptions; the admin client
+     *                    may default to another project, so subscription names are qualified with this one
      * @param pubSubUtil  the Pub/Sub utility whose subscriptions are managed
      * @param pubSubAdmin the Pub/Sub admin client used to delete topics and subscriptions
      */
-    public PubSubTestCleaner(PubSubUtil pubSubUtil, PubSubAdmin pubSubAdmin) {
+    public PubSubTestCleaner(
+            @Value("${spring.cloud.gcp.project-id}") String projectId,
+            PubSubUtil pubSubUtil,
+            PubSubAdmin pubSubAdmin
+    ) {
+        this.projectId = projectId;
         this.pubSubUtil = pubSubUtil;
         this.pubSubAdmin = pubSubAdmin;
     }
@@ -60,8 +70,9 @@ public class PubSubTestCleaner {
     }
 
     private void deleteSubscription(String subscription) {
-        if (pubSubAdmin.getSubscription(subscription) != null) {
-            pubSubAdmin.deleteSubscription(subscription);
+        var subscriptionName = ProjectSubscriptionName.of(projectId, subscription).toString();
+        if (pubSubAdmin.getSubscription(subscriptionName) != null) {
+            pubSubAdmin.deleteSubscription(subscriptionName);
         }
     }
 }

@@ -9,6 +9,7 @@ import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 
 /**
  * Renames the generated {@code {Aggregate}SseRegistry} (package {@code ...infrastructure.http}) to the generated
@@ -43,14 +44,27 @@ public class MigrateSseRegistry extends ScanningRecipe<Set<String>> {
         return new JavaIsoVisitor<>() {
             @Override
             public J.Import visitImport(J.Import anImport, ExecutionContext ctx) {
-                var name = anImport.getTypeName();
-                if (anImport.isStatic() || !REGISTRY.matcher(name).matches()) {
-                    return anImport;
+                if (!anImport.isStatic()) {
+                    addIfRegistry(anImport.getTypeName(), registries);
                 }
-                registries.add(name);
                 return anImport;
             }
+
+            @Override
+            public J.Identifier visitIdentifier(J.Identifier identifier, ExecutionContext ctx) {
+                // Covers wildcard imports and fully qualified references, which have no explicit import.
+                if (identifier.getType() instanceof JavaType.FullyQualified type) {
+                    addIfRegistry(type.getFullyQualifiedName(), registries);
+                }
+                return super.visitIdentifier(identifier, ctx);
+            }
         };
+    }
+
+    private static void addIfRegistry(String typeName, Set<String> registries) {
+        if (REGISTRY.matcher(typeName).matches()) {
+            registries.add(typeName);
+        }
     }
 
     @Override

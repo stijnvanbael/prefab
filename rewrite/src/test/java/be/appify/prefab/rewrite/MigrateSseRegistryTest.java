@@ -42,6 +42,46 @@ class MigrateSseRegistryTest implements RewriteTest {
     }
 
     @Test
+    void renamesRegistriesThatAreUsedThroughAWildcardImport() {
+        rewriteRun(java("""
+                package com.example.session;
+
+                import com.example.session.infrastructure.http.*;
+
+                class ChatSessionTest {
+                    ChatSessionSseRegistry registry;
+                }
+                """, """
+                package com.example.session;
+
+                import com.example.session.application.ChatSessionStreamPublisher;
+
+                class ChatSessionTest {
+                    ChatSessionStreamPublisher registry;
+                }
+                """));
+    }
+
+    @Test
+    void renamesFullyQualifiedRegistryReferences() {
+        rewriteRun(java("""
+                package com.example.session;
+
+                class ChatSessionTest {
+                    com.example.session.infrastructure.http.ChatSessionSseRegistry registry;
+                }
+                """, """
+                package com.example.session;
+
+                import com.example.session.application.ChatSessionStreamPublisher;
+
+                class ChatSessionTest {
+                    ChatSessionStreamPublisher registry;
+                }
+                """));
+    }
+
+    @Test
     void leavesOtherTypesUntouched() {
         rewriteRun(java("""
                 package com.example.session;

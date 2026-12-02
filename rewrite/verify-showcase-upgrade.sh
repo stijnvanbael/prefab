@@ -47,6 +47,8 @@ app="$work/$example"
 sed -i '/<relativePath>/d' "$app/pom.xml"
 grep -q "<version>$previous</version>" "$app/pom.xml" || fail "$example of $previous is not a release of $previous."
 
+# Maven output of the recipe run is not part of the application; keep it out of the idempotence check.
+printf 'target/\n' > "$work/.gitignore"
 git -C "$work" init --quiet
 git -C "$work" add --all
 git -C "$work" -c user.name=verify -c user.email=verify@localhost commit --quiet --message "$example $previous"
@@ -65,8 +67,9 @@ if grep -q "<version>$previous</version>" "$app/pom.xml"; then
     fail "The recipe left a reference to $previous in the pom of $example."
 fi
 
+# Clean first: the recipe run compiled against the previous release, and its generated types must not leak in.
 echo "Compiling the upgraded $example against $current."
-mvn --batch-mode --no-transfer-progress -f "$app/pom.xml" -Dgpg.skip=true test-compile
+mvn --batch-mode --no-transfer-progress -f "$app/pom.xml" -Dgpg.skip=true clean test-compile
 
 echo "Running the recipe again; an upgraded application must not change."
 git -C "$work" add --all

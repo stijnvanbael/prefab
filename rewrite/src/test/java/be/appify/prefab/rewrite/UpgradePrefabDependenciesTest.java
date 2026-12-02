@@ -155,4 +155,99 @@ class UpgradePrefabDependenciesTest implements RewriteTest {
                 </project>
                 """));
     }
+
+    @Test
+    void givesAPrefabReferenceTheLiteralVersionWhenThePropertyIsShared() {
+        rewriteRun(pom("""
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0.0</version>
+                    <properties>
+                        <library.version>0.13.2</library.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>be.appify.prefab</groupId>
+                            <artifactId>prefab-core</artifactId>
+                            <version>${library.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.example</groupId>
+                            <artifactId>other</artifactId>
+                            <version>${library.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """, """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0.0</version>
+                    <properties>
+                        <library.version>0.13.2</library.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>be.appify.prefab</groupId>
+                            <artifactId>prefab-core</artifactId>
+                            <version>0.14.0</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.example</groupId>
+                            <artifactId>other</artifactId>
+                            <version>${library.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """));
+    }
+
+    @Test
+    void upgradesAPropertyDefinedInTheParentAndUsedInAChild() {
+        rewriteRun(
+                xml("""
+                        <project>
+                            <modelVersion>4.0.0</modelVersion>
+                            <groupId>com.example</groupId>
+                            <artifactId>parent</artifactId>
+                            <version>1.0.0</version>
+                            <packaging>pom</packaging>
+                            <properties>
+                                <prefab.version>0.13.2</prefab.version>
+                            </properties>
+                        </project>
+                        """, """
+                        <project>
+                            <modelVersion>4.0.0</modelVersion>
+                            <groupId>com.example</groupId>
+                            <artifactId>parent</artifactId>
+                            <version>1.0.0</version>
+                            <packaging>pom</packaging>
+                            <properties>
+                                <prefab.version>0.14.0</prefab.version>
+                            </properties>
+                        </project>
+                        """, spec -> spec.path("pom.xml")),
+                xml("""
+                        <project>
+                            <modelVersion>4.0.0</modelVersion>
+                            <parent>
+                                <groupId>com.example</groupId>
+                                <artifactId>parent</artifactId>
+                                <version>1.0.0</version>
+                            </parent>
+                            <artifactId>child</artifactId>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>be.appify.prefab</groupId>
+                                    <artifactId>prefab-core</artifactId>
+                                    <version>${prefab.version}</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """, spec -> spec.path("child/pom.xml")));
+    }
 }

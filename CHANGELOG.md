@@ -34,6 +34,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### Breaking Changes
 
+- `PubSubUtil` and `SqsUtil` no longer expose the bulk-destructive test helpers `deleteAllTopics()`, `deleteAllSubscriptions()`, `deleteSubscription(String)`, `deleteAllQueues()` and `resetSubscriptions()`, so no application bean can delete topics, queues or subscriptions by mistake. `prefab-test` now performs this cleanup through `PubSubTestCleaner` and `SnsTestCleaner`, with unchanged test isolation. Not automated: the removed methods were only meant for `prefab-test`; applications that called them must delete the infrastructure through the Pub/Sub or AWS client instead.
 - Remove the unused `prefab-terraform` artifact and compile-time GCP generator. This owner-approved removal needs no migration or deprecation; no replacement provider is included. Not automated: there is no replacement to migrate to; remove the dependency.
 - Avro runtime support is now optional and lives in `prefab-avro`; applications using `AvroFormat` must add
   `prefab-avro` as a compile and runtime dependency and keep `prefab-avro-processor` on the annotation-processor path.

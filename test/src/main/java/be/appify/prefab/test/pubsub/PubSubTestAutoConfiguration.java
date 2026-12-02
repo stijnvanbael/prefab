@@ -31,7 +31,7 @@ import be.appify.prefab.test.TestContainerNameResolver;
 @AutoConfiguration(after = PubSubConfiguration.class)
 @ConditionalOnClass(PubSubAdmin.class)
 @ConditionalOnBean(PrefabCoreConfiguration.class)
-@Import(PubSubTestLifecycle.class)
+@Import({PubSubTestCleaner.class, PubSubTestLifecycle.class})
 public class PubSubTestAutoConfiguration {
     static final String PUBLISH_TIMEOUT_PROPERTY = "spring.cloud.gcp.pubsub.publisher.retry.total-timeout-seconds";
     static final String PUBLISH_RPC_TIMEOUT_PROPERTY = "spring.cloud.gcp.pubsub.publisher.retry.max-rpc-timeout-seconds";

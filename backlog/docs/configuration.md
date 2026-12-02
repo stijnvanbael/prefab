@@ -127,13 +127,13 @@ On real Pub/Sub infrastructure (`prefab.test.containers=true`), `prefab-test`'s 
 runs before persistence cleanup before every test: it stops delivery, lets in-flight messages settle, discards any
 unprocessed backlog, and recreates every subscription empty and re-subscribed. Events from earlier tests cannot leak
 into later ones once their targets have been removed; production retry and dead-letter policy is unchanged. No-op in
-in-memory mode. (`PubSubUtil.resetSubscriptions()` performs the reset.)
+in-memory mode. (`PubSubTestCleaner.resetSubscriptions()` in `prefab-test` performs the reset.)
 
 On real SNS/SQS infrastructure (LocalStack), `SnsTestExecutionListener` does the same before persistence cleanup:
 it interrupts any handler that is retrying a message, waits until it is done and purges each subscribed queue.
 Polling is never stopped, because cancelling a pending long poll does not cancel it on the broker and the abandoned
 request would still swallow the next message. Queues and their topic subscriptions are kept, and production retry,
-redelivery and dead-letter behavior is unchanged. (`SqsUtil.resetSubscriptions()` performs the reset.)
+redelivery and dead-letter behavior is unchanged. (`SnsTestCleaner.resetSubscriptions()` in `prefab-test` performs the reset.)
 
 **Migrating from 0.11.9 and earlier:** subscriptions used to be named `{handler-class}-on-{event-type}`,
 without the topic. After upgrading, the new subscriptions are created on startup. They only receive messages

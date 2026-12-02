@@ -1,6 +1,5 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
@@ -21,36 +20,36 @@ class SnsTestExecutionListenerTest {
 
     @Test
     void containersMode_resetsPubSubSubscriptionsBeforeEachTest() {
-        var sqsUtil = mock(SqsUtil.class);
-        var context = context(sqsUtil, "true");
+        var cleaner = mock(SnsTestCleaner.class);
+        var context = context(cleaner, "true");
 
         listener.prepareTestInstance(context);
 
-        verify(sqsUtil).resetSubscriptions();
+        verify(cleaner).resetSubscriptions();
     }
 
     @Test
     void inMemoryMode_doesNotResetAnything() {
-        var sqsUtil = mock(SqsUtil.class);
-        var context = context(sqsUtil, "false");
+        var cleaner = mock(SnsTestCleaner.class);
+        var context = context(cleaner, "false");
 
         listener.prepareTestInstance(context);
 
-        verify(sqsUtil, never()).resetSubscriptions();
+        verify(cleaner, never()).resetSubscriptions();
     }
 
     @SuppressWarnings("unchecked")
-    private static TestContext context(SqsUtil sqsUtil, String containers) {
+    private static TestContext context(SnsTestCleaner cleaner, String containers) {
         var environment = new MockEnvironment().withProperty("prefab.test.containers", containers);
         var applicationContext = mock(ApplicationContext.class);
         when(applicationContext.getEnvironment()).thenReturn(environment);
-        ObjectProvider<SqsUtil> provider = mock(ObjectProvider.class);
+        ObjectProvider<SnsTestCleaner> provider = mock(ObjectProvider.class);
         doAnswer(invocation -> {
             var consumer = invocation.getArgument(0, java.util.function.Consumer.class);
-            consumer.accept(sqsUtil);
+            consumer.accept(cleaner);
             return null;
         }).when(provider).ifAvailable(any());
-        when(applicationContext.getBeanProvider(eq(SqsUtil.class))).thenReturn(provider);
+        when(applicationContext.getBeanProvider(eq(SnsTestCleaner.class))).thenReturn(provider);
         var testContext = mock(TestContext.class);
         when(testContext.getApplicationContext()).thenReturn(applicationContext);
         return testContext;

@@ -1,6 +1,5 @@
 package be.appify.prefab.test.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubUtil;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import org.springframework.core.Ordered;
 import org.springframework.test.context.TestContext;
@@ -34,6 +33,7 @@ public class PubSubTestExecutionListener extends AbstractTestExecutionListener {
         if (!TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;
         }
-        testContext.getApplicationContext().getBeanProvider(PubSubUtil.class).ifAvailable(PubSubUtil::resetSubscriptions);
+        testContext.getApplicationContext().getBeanProvider(PubSubTestCleaner.class)
+                .ifAvailable(PubSubTestCleaner::resetSubscriptions);
     }
 }

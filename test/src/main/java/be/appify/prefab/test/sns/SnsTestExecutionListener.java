@@ -1,6 +1,5 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import org.springframework.core.Ordered;
 import org.springframework.test.context.TestContext;
@@ -34,6 +33,6 @@ public class SnsTestExecutionListener extends AbstractTestExecutionListener {
         if (!TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;
         }
-        testContext.getApplicationContext().getBeanProvider(SqsUtil.class).ifAvailable(SqsUtil::resetSubscriptions);
+        testContext.getApplicationContext().getBeanProvider(SnsTestCleaner.class).ifAvailable(SnsTestCleaner::resetSubscriptions);
     }
 }

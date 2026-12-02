@@ -25,7 +25,7 @@ import static org.testcontainers.containers.localstack.LocalStackContainer.Servi
 @AutoConfiguration(after = SnsConfiguration.class)
 @ConditionalOnClass(SnsTemplate.class)
 @ConditionalOnBean(PrefabCoreConfiguration.class)
-@Import(SnsTestLifecycle.class)
+@Import({SnsTestCleaner.class, SnsTestLifecycle.class})
 public class SnsTestAutoConfiguration {
     private static final String LOCALSTACK_IMAGE = "localstack/localstack:4";
 

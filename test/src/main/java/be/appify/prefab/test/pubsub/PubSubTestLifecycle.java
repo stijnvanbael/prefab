@@ -12,15 +12,15 @@ import javax.annotation.PreDestroy;
 @Component
 @ConditionalOnBean(PubSubUtil.class)
 public class PubSubTestLifecycle {
-    private final PubSubUtil pubSubUtil;
+    private final PubSubTestCleaner cleaner;
 
     /**
      * Constructs a new PubSubTestLifecycle.
      *
-     * @param pubSubUtil the Pub/Sub utility
+     * @param cleaner the Pub/Sub test cleaner
      */
-    public PubSubTestLifecycle(PubSubUtil pubSubUtil) {
-        this.pubSubUtil = pubSubUtil;
+    public PubSubTestLifecycle(PubSubTestCleaner cleaner) {
+        this.cleaner = cleaner;
     }
 
     /**
@@ -28,7 +28,7 @@ public class PubSubTestLifecycle {
      */
     @PreDestroy
     public void cleanUp() {
-        pubSubUtil.deleteAllSubscriptions();
-        pubSubUtil.deleteAllTopics();
+        cleaner.deleteAllSubscriptions();
+        cleaner.deleteAllTopics();
     }
 }

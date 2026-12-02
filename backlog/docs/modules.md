@@ -126,3 +126,18 @@ Replace `LATEST_VERSION` with the current release version:
     <version>LATEST_VERSION</version>
 </dependency>
 ```
+
+### Build-time dependencies stay off the runtime classpath
+
+`prefab-annotation-processor` and `prefab-avro-processor` generate code while the application compiles. Declare each
+with `<scope>provided</scope>` (as in the snippet above); they bring JavaPoet, JSqlParser and other generator
+libraries that must not ship with the application. The messaging modules (`prefab-kafka`, `prefab-pubsub`,
+`prefab-sns-sqs`) contribute their generator as a plugin of the processor and do not bring the processor along:
+the application always declares `prefab-annotation-processor` itself, and `prefab-avro-processor` when it uses Avro.
+Test libraries such as `compile-testing` are test-scoped in every Prefab module.
+
+The Prefab showcase and its variants enforce this with the Maven Enforcer `bannedDependencies` rule, which fails
+the build when a Prefab processor, JavaPoet, JSqlParser, JavaLite or `compile-testing` reaches the compile or
+runtime classpath. Copy the rule (`no-processor-on-runtime-classpath` in the root `pom.xml`) into an application
+that needs the same guarantee. Check an application yourself with
+`mvn dependency:tree -Dscope=runtime`.

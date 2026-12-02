@@ -200,6 +200,45 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!--
+                    Applications run without the annotation processors, their code generation libraries or the test
+                    libraries: those belong on the compiler's processor path (provided scope) or in test scope.
+                    A module opts in by declaring this plugin (see ADR decision-020, rule 4).
+                -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-enforcer-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>no-processor-on-runtime-classpath</id>
+                            <phase>validate</phase>
+                            <goals>
+                                <goal>enforce</goal>
+                            </goals>
+                            <configuration>
+                                <rules>
+                                    <bannedDependencies>
+                                        <excludes>
+                                            <exclude>be.appify.prefab:prefab-annotation-processor:*:*:compile</exclude>
+                                            <exclude>be.appify.prefab:prefab-annotation-processor:*:*:runtime</exclude>
+                                            <exclude>be.appify.prefab:prefab-avro-processor:*:*:compile</exclude>
+                                            <exclude>be.appify.prefab:prefab-avro-processor:*:*:runtime</exclude>
+                                            <exclude>com.palantir.javapoet:javapoet:*:*:compile</exclude>
+                                            <exclude>com.palantir.javapoet:javapoet:*:*:runtime</exclude>
+                                            <exclude>com.github.jsqlparser:jsqlparser:*:*:compile</exclude>
+                                            <exclude>com.github.jsqlparser:jsqlparser:*:*:runtime</exclude>
+                                            <exclude>org.javalite:javalite-common:*:*:compile</exclude>
+                                            <exclude>org.javalite:javalite-common:*:*:runtime</exclude>
+                                            <exclude>com.google.testing.compile:compile-testing:*:*:compile</exclude>
+                                            <exclude>com.google.testing.compile:compile-testing:*:*:runtime</exclude>
+                                        </excludes>
+                                        <message>An annotation processor or test library reached the runtime classpath. Declare prefab-annotation-processor and prefab-avro-processor with provided scope and compile-testing with test scope.</message>
+                                    </bannedDependencies>
+                                </rules>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-source-plugin</artifactId>

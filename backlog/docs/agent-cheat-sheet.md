@@ -90,7 +90,8 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 
 Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modules you need
 (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`,
-`prefab-security`, `prefab-test`).
+`prefab-security`, `prefab-test`). Declare `prefab-annotation-processor` and `prefab-avro-processor` with
+`<scope>provided</scope>` and `prefab-test` with `<scope>test</scope>`; messaging modules do not bring the processor.
 
 ## Intent → what to use
 
@@ -107,7 +108,7 @@ Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Add only the modul
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
 | Publish an event | `@Event(topic = "…")` record + `private static final EventPublisher<E> P = EventPublisher.bind(E.class)`, then `P.publish(event)` in a constructor or update method |
-| Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)` (`be.appify.prefab.avro.format`); add `prefab-avro` to application dependencies and `prefab-avro-processor` to the annotation-processor path; JSON is the default, `-Aprefab.events.format` changes the default of a module; `serialization = …` is deprecated |
+| Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)` (`be.appify.prefab.avro.format`); add `prefab-avro` to application dependencies and `prefab-avro-processor` with `provided` scope; JSON is the default, `-Aprefab.events.format` changes the default of a module; `serialization = …` is deprecated |
 | Keep Prefab Streams state in another format than JSON | `@StreamState(format = …)` on the state type (it must decode without transport metadata); stores rebuilt from a topic use the topic's format, changing the format needs a store reset |
 | Trace event causes | Enable `prefab.lineage.enabled=true`; inject `MessageLineage` to inspect the current message and correlation IDs. See [message lineage](feature-guides.md#message-lineage). |
 | Set a code-first Avro namespace | Defaults to the Java package; use `@AvroSchema(namespace = "…")` to override |

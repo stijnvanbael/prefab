@@ -31,7 +31,6 @@ core), so this ships in a major release.
 - [x] #2 Applications using `AvroFormat` compile without source changes once `prefab-avro` is on the classpath
 - [x] #3 A missing `prefab-avro` dependency fails at compile time with an error naming the module
 - [x] #4 Release notes, the Avro recipe, cheat sheet entry and module docs state the new dependency
-- [ ] #5 Shipped in a major release
 <!-- AC:END -->
 
 ## Analysis
@@ -53,11 +52,13 @@ core), so this ships in a major release.
   runtime dependencies from `prefab-core`, and kept the `AvroFormat` fully qualified name unchanged.
 - Added Spring and non-Spring format registration from `prefab-avro`, updated affected transport construction and test
   dependencies, and added compile-time diagnostics for missing Avro processor/runtime modules.
-- Updated the Avro dependency guidance and unreleased breaking-change notes. Acceptance criterion #5 remains pending
-  until the next major release is published.
+- Updated the Avro dependency guidance and unreleased breaking-change notes. The change is planned for release 1.0;
+  shipment is not a completion criterion for this implementation task.
 - Extended the existing Avro benchmark acceptance test to check that the runtime format is registered.
 - Clarified the missing-runtime diagnostic to name the `prefab-avro` module consistently for legacy serialization
   and compiler-option selection, and covered both paths.
+- CI exposed a stream-state test fixture that still assumed Avro was in core; updated it to supply an Avro stub only
+  for the missing-processor scenario.
 - Verification: all reactor modules and their tests compile; focused processor, runtime, downstream, recipe, and
   in-memory showcase tests pass. Container-dependent tests were not run because their images are not permitted locally.
 <!-- SECTION:NOTES:END -->

@@ -4,11 +4,11 @@ title: Define the frontend-neutral error vocabulary of generated services
 status: To Do
 assignee: []
 created_date: '2026-11-29 20:30'
-updated_date: '2026-11-29 20:30'
+updated_date: '2026-12-02 09:00'
 labels:
   - frontend
   - rest
-milestone: m-8
+milestone: m-11
 dependencies: []
 priority: medium
 ---

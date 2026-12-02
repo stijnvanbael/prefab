@@ -4,6 +4,7 @@ title: Mark API, generated-code support and internal types in published artifact
 status: To Do
 assignee: []
 created_date: '2026-12-01 12:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - api
   - architecture
@@ -39,7 +40,7 @@ packages where that is cheap.
 - [ ] #2 An ArchUnit test fails when an API-tier signature exposes an internal type, and when an application-facing example depends on a non-API type
 - [ ] #3 The Javadoc of each published artifact shows the tier, and the agent cheat sheet, recipes and generated agent context reference API-tier types only
 - [ ] #4 The binary-compatibility check from TASK-367 also covers the API tier of runtime artifacts, or a follow-up task records why not
-- [ ] #5 The incubating tier is either adopted (and applied to the agreed modules) or removed from decision-020
+- [ ] #5 The incubating marker is applied to the Thymeleaf frontend (`prefab-thymeleaf` and its processor plugin), and its docs, cheat sheet entry and recipe state that it is incubating
 <!-- AC:END -->
 
 ## Definition of Done

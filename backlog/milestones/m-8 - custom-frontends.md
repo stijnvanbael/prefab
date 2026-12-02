@@ -19,3 +19,5 @@ Scope:
 
 The server-rendered Thymeleaf UI is the largest frontend and has its own milestone, "Thymeleaf frontend", which builds
 on the contract defined here.
+
+TASK-412 and TASK-429 moved to the "Prefab 1.0" milestone (m-11): REST leaves `prefab-core` in 1.0.

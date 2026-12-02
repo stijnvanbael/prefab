@@ -4,10 +4,11 @@ title: Decide whether ClassManifest becomes AggregateManifest before the plugin 
 status: To Do
 assignee: []
 created_date: '2025-12-24 08:54'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - refactoring
   - annotation-processor
+milestone: m-11
 dependencies: []
 priority: low
 ordinal: 34000

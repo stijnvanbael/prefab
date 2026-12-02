@@ -4,9 +4,11 @@ title: Apply event migrations in Kafka consumers
 status: To Do
 assignee: []
 created_date: '2026-11-23 18:00'
+updated_date: '2026-12-02 09:00'
 labels:
   - kafka
   - versioning
+milestone: m-11
 dependencies: []
 priority: high
 type: bug

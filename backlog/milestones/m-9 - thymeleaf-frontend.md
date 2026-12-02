@@ -19,3 +19,6 @@ Two non-negotiable qualities:
 
 Builds on the frontend extension contract of the "Custom frontends" milestone (TASK-411). Security, tenant scoping,
 validation and paging come from the generated services, never re-implemented in templates.
+
+Ships **incubating** in 1.0 (decision-020): the Thymeleaf frontend may change in any minor release, with a changelog
+entry. Its remaining tasks are not 1.0 work.

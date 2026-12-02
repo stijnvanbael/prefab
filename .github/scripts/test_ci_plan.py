@@ -77,6 +77,10 @@ class PlanTest(unittest.TestCase):
             self.modules("streams-sns-sqs/src/main/java/Changed.java"),
         )
 
+    def test_bom_is_verified_by_the_boundary_tests_and_never_by_module_changes(self):
+        self.assertEqual({"bom", "api-boundary"}, self.modules("bom/pom.xml"))
+        self.assertNotIn("bom", self.modules("core/src/main/java/Changed.java"))
+
     def test_production_changes_include_transitive_consumers(self):
         modules = self.modules("streams/src/main/java/Changed.java")
         self.assertTrue({"streams", "streams-engine", "streams-kafka", "examples/showcase"} <= modules)

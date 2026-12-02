@@ -33,7 +33,11 @@ def reactor(root, test_artifacts=False):
 
     graph = {}
     for directory, pom in projects.items():
-        references = pom.findall(".//m:dependency", NS) + pom.findall(".//m:path", NS)
+        # Managed versions are not usage: the BOM lists every module without depending on any of them.
+        managed = set(pom.findall(".//m:dependencyManagement//m:dependency", NS))
+        references = [
+            reference for reference in pom.findall(".//m:dependency", NS) if reference not in managed
+        ] + pom.findall(".//m:path", NS)
         if test_artifacts:
             references = [
                 reference for reference in references

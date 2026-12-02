@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.AvscFiles;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.CompilerResources;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -51,7 +52,7 @@ public class KafkaPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> aggregates) {
+    public void writeAdditionalFiles(List<AggregateManifest> aggregates) {
         writePublishers();
         writeConsumerConfigs();
         writeConsumers();

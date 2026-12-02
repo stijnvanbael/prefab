@@ -2,6 +2,7 @@ package be.appify.prefab.processor.event.handler.byreference;
 
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -30,7 +31,7 @@ public class ByReferenceEventHandlerPlugin implements EventHandlerPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         byReferenceEventHandlers(manifest).forEach(handler ->
                 builder.addMethod(byReferenceEventHandlerWriter.byReferenceEventHandlerMethod(manifest, handler)));
     }

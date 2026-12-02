@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
@@ -27,7 +27,7 @@ import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 
 class CreateOrUpdateControllerWriter {
 
-    MethodSpec createOrUpdateMethod(ClassManifest manifest, CreateOrUpdateManifest createOrUpdate, PrefabContext context) {
+    MethodSpec createOrUpdateMethod(AggregateManifest manifest, CreateOrUpdateManifest createOrUpdate, PrefabContext context) {
         var create = createOrUpdate.createConstructor().getAnnotation(Create.class);
         var pathVarNames = PathVariables.extractFrom(create.path());
         var lookupVar = createOrUpdate.lookupVariable();

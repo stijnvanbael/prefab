@@ -92,7 +92,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private final Set<ExecutableElement> deferredEventHandlers = new LinkedHashSet<>();
 
     // All aggregate manifests resolved across all rounds, used for global file generation.
-    private final List<ClassManifest> allResolvedAggregates = new ArrayList<>();
+    private final List<AggregateManifest> allResolvedAggregates = new ArrayList<>();
     private final List<PolymorphicAggregateManifest> allResolvedPolymorphicAggregates = new ArrayList<>();
     private boolean globalFilesWritten = false;
     private boolean eventFilesWritten = false;
@@ -228,7 +228,7 @@ public class PrefabProcessor extends AbstractProcessor {
      */
     private void writeFrontends(
             PrefabContext context,
-            List<ClassManifest> aggregates,
+            List<AggregateManifest> aggregates,
             List<PolymorphicAggregateManifest> polymorphicAggregates
     ) {
         var frontends = context.frontends();
@@ -403,7 +403,7 @@ public class PrefabProcessor extends AbstractProcessor {
                 || !context.roundEnvironment().getElementsAnnotatedWith(EventSnapshot.class).isEmpty();
     }
 
-    private List<ClassManifest> resolveAggregates(PrefabContext context, RoundEnvironment environment) {
+    private List<AggregateManifest> resolveAggregates(PrefabContext context, RoundEnvironment environment) {
         var aggregateElements = Stream.concat(
                         environment.getElementsAnnotatedWith(Aggregate.class).stream()
                                 .filter(e -> e.getKind().isClass() && !e.getModifiers().contains(Modifier.ABSTRACT))
@@ -413,7 +413,8 @@ public class PrefabProcessor extends AbstractProcessor {
 
         var aggregates = aggregateElements.stream()
                 .filter(element -> !ClassManifest.hasUnresolvedFields(element))
-                .flatMap(element -> guarded(context, element, () -> ClassManifest.of(element, processingEnv)))
+                .flatMap(element -> guarded(context, element,
+                        () -> AggregateManifest.from(element, processingEnv)))
                 .toList();
 
         deferredAggregates.clear();
@@ -462,9 +463,9 @@ public class PrefabProcessor extends AbstractProcessor {
         return result.stream();
     }
 
-    private List<ClassManifest> writeAggregates(PrefabContext context, List<ClassManifest> aggregates) {
+    private List<AggregateManifest> writeAggregates(PrefabContext context, List<AggregateManifest> aggregates) {
         var testClientWriter = createTestClientWriter(context);
-        var written = new ArrayList<ClassManifest>();
+        var written = new ArrayList<AggregateManifest>();
         aggregates.forEach(manifest -> {
             if (!processedAggregateNames.add(manifest.qualifiedName())) {
                 // Already handled in an earlier round: only keep it unless that attempt failed.
@@ -527,7 +528,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private void writeAdditionalFilesIfNeeded(
             PrefabContext context,
             List<PrefabPlugin> plugins,
-            List<ClassManifest> aggregates,
+            List<AggregateManifest> aggregates,
             List<PolymorphicAggregateManifest> polymorphicAggregates) {
         var newAggregates = aggregates.stream()
                 .filter(m -> !processedAdditionalFilesAggregates.contains(m.qualifiedName()))
@@ -614,7 +615,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private void writeAdditionalFilesForPlugin(
             PrefabContext context,
             PrefabPlugin plugin,
-            List<ClassManifest> aggregates,
+            List<AggregateManifest> aggregates,
             List<PolymorphicAggregateManifest> polymorphicAggregates) {
         var globallyEnabled = context.configuration().isPluginEnabled(plugin.getClass());
         var defaultAggregates = aggregates.stream()

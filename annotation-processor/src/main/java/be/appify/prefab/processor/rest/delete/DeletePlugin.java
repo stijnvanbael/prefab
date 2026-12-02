@@ -2,6 +2,7 @@ package be.appify.prefab.processor.rest.delete;
 
 import be.appify.prefab.core.annotations.rest.Delete;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
@@ -26,7 +27,7 @@ public class DeletePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         var typeDelete = typeDelete(manifest);
         typeDelete.filter(delete -> ExposureResolver.isExposed(
@@ -48,7 +49,7 @@ public class DeletePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         typeDelete(manifest).ifPresentOrElse(ignored ->
                         builder.addMethod(ObservationCodeWriter.serviceMethod(context,
@@ -59,7 +60,7 @@ public class DeletePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         var context = context();
         typeDelete(manifest)
                 .filter(delete -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), delete.exposure(), delete.frontends()))

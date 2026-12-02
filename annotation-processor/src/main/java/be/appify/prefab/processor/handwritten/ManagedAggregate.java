@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.handwritten;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.frontend.FrontendSelection;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -32,7 +32,7 @@ record ManagedAggregate(
         List<RestEndpoints.Endpoint> endpoints
 ) {
 
-    static ManagedAggregate of(ClassManifest manifest, FrontendSelection rest) {
+    static ManagedAggregate of(AggregateManifest manifest, FrontendSelection rest) {
         return new ManagedAggregate(manifest.simpleName(), manifest.packageName(),
                 Set.of(manifest.qualifiedName()), RestEndpoints.of(AggregateOperations.of(manifest), rest));
     }
@@ -40,7 +40,7 @@ record ManagedAggregate(
     static ManagedAggregate of(PolymorphicAggregateManifest manifest) {
         var names = Stream.concat(
                 Stream.of(manifest.packageName() + "." + manifest.simpleName()),
-                manifest.subtypes().stream().map(ClassManifest::qualifiedName)).collect(Collectors.toSet());
+                manifest.subtypes().stream().map(AggregateManifest::qualifiedName)).collect(Collectors.toSet());
         return new ManagedAggregate(manifest.simpleName(), manifest.packageName(), names, List.of());
     }
 

@@ -12,6 +12,7 @@ import be.appify.prefab.core.annotations.rest.Filter;
 import be.appify.prefab.core.annotations.rest.Filters;
 import be.appify.prefab.core.annotations.rest.MatchStrategy;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.ListUtil;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -51,7 +52,7 @@ class DbMigrationWriter {
         this.context = context;
     }
 
-    MigrationInput input(ClassManifest manifest) {
+    MigrationInput input(AggregateManifest manifest) {
         warnUnconstrainedStringFields(manifest);
         var manifests = List.of(manifest);
         return new MigrationInput(manifest.qualifiedName(), desiredDatabaseState(manifests, List.of()),
@@ -266,7 +267,7 @@ class DbMigrationWriter {
         }
     }
 
-    private List<Table> desiredDatabaseState(List<ClassManifest> classManifests,
+    private List<Table> desiredDatabaseState(List<AggregateManifest> classManifests,
             List<PolymorphicAggregateManifest> polymorphicManifests) {
         var tables = new ArrayList<Table>();
         classManifests.forEach(manifest -> {
@@ -404,7 +405,7 @@ class DbMigrationWriter {
                 .toList();
     }
 
-    private static boolean hasFuzzyFullText(List<ClassManifest> classManifests) {
+    private static boolean hasFuzzyFullText(List<? extends ClassManifest> classManifests) {
         return classManifests.stream().anyMatch(manifest -> !FullTextFields.fuzzyNamesOf(manifest).isEmpty());
     }
 
@@ -480,7 +481,7 @@ class DbMigrationWriter {
         return List.of();
     }
 
-    private boolean hasFuzzyAutocompleteFields(List<ClassManifest> classManifests,
+    private boolean hasFuzzyAutocompleteFields(List<? extends ClassManifest> classManifests,
             List<PolymorphicAggregateManifest> polymorphicManifests) {
         var hasInClassManifests = classManifests.stream()
                 .anyMatch(this::hasFuzzyAutocompleteField);
@@ -589,7 +590,7 @@ class DbMigrationWriter {
         return toSnakeCase(manifest.simpleName()).replace('.', '_');
     }
 
-    private static String idColumnNameOf(ClassManifest manifest) {
+    private static String idColumnNameOf(AggregateManifest manifest) {
         return manifest.idField()
                 .map(field -> toSnakeCase(field.name()))
                 .orElse("id");

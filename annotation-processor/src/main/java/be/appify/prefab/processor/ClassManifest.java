@@ -1,9 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.EventHandler;
-import be.appify.prefab.core.annotations.TenantId;
 import be.appify.prefab.core.annotations.rest.Parent;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
@@ -25,7 +23,6 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.tools.Diagnostic;
-import org.springframework.data.annotation.Id;
 
 /** Manifest representing a class in the Prefab domain model. */
 public class ClassManifest {
@@ -35,9 +32,7 @@ public class ClassManifest {
     private final List<VariableManifest> fields;
     private final VariableManifest parent;
     private final TypeManifest type;
-    private final boolean isAggregate;
     private final TypeElement typeElement;
-    private final VariableManifest idField;
     // Lazy caches for repeated enclosed-element scans. Keys are annotation types.
     private final Map<Class<?>, List<ExecutableElement>> constructorsWithCache = new HashMap<>();
     private final Map<Class<?>, List<ExecutableElement>> methodsWithCache = new HashMap<>();
@@ -79,17 +74,16 @@ public class ClassManifest {
         this.fields = getFields(typeElement);
         this.parent = getParent(fields);
         this.type = TypeManifest.of(typeElement.asType(), processingEnvironment);
-        this.isAggregate = typeElement.getAnnotationsByType(Aggregate.class).length > 0;
         this.typeElement = typeElement;
-        this.idField = getIdField();
         validate(typeElement);
     }
 
-    private VariableManifest getIdField() {
-        return fields.stream()
-                .filter(field -> field.hasAnnotation(Id.class))
-                .findFirst()
-                .orElse(null);
+    protected ClassManifest(ClassManifest manifest) {
+        this.processingEnvironment = manifest.processingEnvironment;
+        this.fields = manifest.fields;
+        this.parent = manifest.parent;
+        this.type = manifest.type;
+        this.typeElement = manifest.typeElement;
     }
 
     private VariableManifest getParent(List<VariableManifest> fields) {
@@ -123,14 +117,6 @@ public class ClassManifest {
                     var parameters = getParametersOf(element);
                     return fields.size() == parameters.size() && new HashSet<>(fields).containsAll(parameters);
                 });
-        if (isAggregate && idField == null) {
-            processingEnvironment.getMessager().printMessage(
-                    Diagnostic.Kind.ERROR,
-                    "[@Aggregate] " + typeElement.getSimpleName() + ": aggregates must have exactly one field annotated with @Id.\n"
-                            + "Suggested fix: add @Id annotation to the primary key field",
-                    typeElement
-            );
-        }
         if (!hasConstructor) {
             String message = """
                     [@Aggregate/@Event] %s: class must have a public constructor with all fields as parameters (exact types and names).
@@ -274,10 +260,6 @@ public class ClassManifest {
         return ClassName.get(packageName(), simpleName());
     }
 
-    public boolean isAggregate() {
-        return isAggregate;
-    }
-
     @Override
     public String toString() {
         return type.toString();
@@ -324,10 +306,6 @@ public class ClassManifest {
                         .toList());
     }
 
-    public boolean isAsyncCommit() {
-        return typeElement.getAnnotationsByType(AsyncCommit.class).length > 0;
-    }
-
     public boolean dependsOn(ClassManifest manifest) {
         return fields.stream().anyMatch(field -> field.dependsOn(manifest.type));
     }
@@ -345,13 +323,4 @@ public class ClassManifest {
         return Objects.hashCode(type);
     }
 
-    public Optional<VariableManifest> idField() {
-        return Optional.ofNullable(idField);
-    }
-
-    public Optional<VariableManifest> tenantIdField() {
-        return fields.stream()
-                .filter(field -> field.hasAnnotation(TenantId.class))
-                .findFirst();
-    }
 }

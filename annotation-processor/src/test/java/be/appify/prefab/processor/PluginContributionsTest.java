@@ -144,6 +144,71 @@ class PluginContributionsTest {
         assertThat(compilation).succeeded();
     }
 
+    @Test
+    @DisplayName("aggregate callbacks receive aggregate-specific metadata")
+    void aggregateManifestExposesAggregateMetadata() {
+        var plugin = new ManifestCapturingPlugin();
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor(List.of(plugin)))
+                .compile(JavaFileObjects.forSourceString("test.contributions.Invoice", """
+                        package test.contributions;
+
+                        import be.appify.prefab.core.annotations.Aggregate;
+                        import be.appify.prefab.core.annotations.AsyncCommit;
+                        import be.appify.prefab.core.annotations.TenantId;
+                        import be.appify.prefab.core.service.Reference;
+                        import org.springframework.data.annotation.Id;
+                        import org.springframework.data.annotation.Version;
+
+                        @Aggregate
+                        @AsyncCommit
+                        public record Invoice(
+                                @Id Reference<Invoice> id,
+                                @Version long version,
+                                @TenantId String tenant
+                        ) {
+                        }
+                        """));
+
+        assertThat(compilation).succeeded();
+        assertThat(plugin.manifest).isNotNull();
+        assertThat(plugin.manifest.idField().orElseThrow().name()).isEqualTo("id");
+        assertThat(plugin.manifest.tenantIdField().orElseThrow().name()).isEqualTo("tenant");
+        assertThat(plugin.manifest.isAsyncCommit()).isTrue();
+    }
+
+    @Test
+    @DisplayName("polymorphic subtypes receive aggregate manifests without requiring @Aggregate")
+    void polymorphicSubtypesReceiveAggregateManifests() {
+        var plugin = new PolymorphicManifestCapturingPlugin();
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor(List.of(plugin)))
+                .compile(JavaFileObjects.forSourceString("test.contributions.Shape", """
+                        package test.contributions;
+
+                        import be.appify.prefab.core.annotations.Aggregate;
+                        import be.appify.prefab.core.service.Reference;
+                        import org.springframework.data.annotation.Id;
+                        import org.springframework.data.annotation.Version;
+
+                        @Aggregate
+                        public sealed interface Shape permits Shape.Circle, Shape.Rectangle {
+                            record Circle(@Id Reference<Shape> id, @Version long version, double radius)
+                                    implements Shape {
+                            }
+
+                            record Rectangle(@Id Reference<Shape> id, @Version long version, double width)
+                                    implements Shape {
+                            }
+                        }
+                        """));
+
+        assertThat(compilation).succeeded();
+        assertThat(plugin.subtypes.stream().map(AggregateManifest::simpleName).toList())
+                .containsExactly("Shape.Circle", "Shape.Rectangle");
+        plugin.subtypes.forEach(manifest -> assertThat(manifest.idField()).isPresent());
+    }
+
     private static Compilation compile(List<PrefabPlugin> plugins) {
         return javac()
                 .withProcessors(new PrefabProcessor(plugins))
@@ -211,7 +276,7 @@ class PluginContributionsTest {
         }
 
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(method("early"));
         }
     }
@@ -223,35 +288,35 @@ class PluginContributionsTest {
         }
 
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(method("late"));
         }
     }
 
     static class AlphaPlugin implements PrefabPlugin {
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(method("alpha"));
         }
     }
 
     static class ZuluPlugin implements PrefabPlugin {
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(method("zulu"));
         }
     }
 
     static class DuplicateAlphaPlugin implements PrefabPlugin {
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(method("alpha"));
         }
     }
 
     static class AlphaOverloadPlugin implements PrefabPlugin {
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addMethod(MethodSpec.methodBuilder("alpha")
                     .addModifiers(Modifier.PUBLIC)
                     .addParameter(String.class, "reason")
@@ -261,20 +326,43 @@ class PluginContributionsTest {
 
     static class LoggerPlugin implements PrefabPlugin {
         @Override
-        public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
             builder.addField(FieldSpec.builder(String.class, "log", Modifier.PRIVATE).build());
         }
     }
 
     static class ParentLookupPlugin implements PrefabPlugin {
         @Override
-        public void writeRepository(ClassManifest manifest, TypeSpec.Builder builder) {
+        public void writeRepository(AggregateManifest manifest, TypeSpec.Builder builder) {
             manifest.parent().ifPresent(parent -> builder.addMethod(MethodSpec.methodBuilder("findByBasket")
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .addParameter(String.class, "basket")
                     .addParameter(Pageable.class, "pageable")
                     .returns(Object.class)
                     .build()));
+        }
+    }
+
+    static class ManifestCapturingPlugin implements PrefabPlugin {
+        private AggregateManifest manifest;
+
+        @Override
+        public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
+            this.manifest = manifest;
+        }
+    }
+
+    static class PolymorphicManifestCapturingPlugin implements PrefabPlugin {
+        private List<AggregateManifest> subtypes = List.of();
+
+        @Override
+        public void writeGlobalFiles(
+                List<AggregateManifest> manifests,
+                List<PolymorphicAggregateManifest> polymorphicManifests
+        ) {
+            subtypes = polymorphicManifests.stream()
+                    .flatMap(manifest -> manifest.subtypes().stream())
+                    .toList();
         }
     }
 

@@ -45,7 +45,7 @@ class HttpWriter {
         fileWriter = new OutputTargetFileOutput(context, "infrastructure.http", OutputTarget.MAIN);
     }
 
-    void writeHttpLayer(ClassManifest manifest) {
+    void writeHttpLayer(AggregateManifest manifest) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
         writeController(manifest);
         writeResponseRecord(manifest);
@@ -57,7 +57,7 @@ class HttpWriter {
         writePolymorphicResponseType(manifest);
     }
 
-    private void writeController(ClassManifest manifest) {
+    private void writeController(AggregateManifest manifest) {
         var serviceType = ClassName.get("%s.application".formatted(manifest.packageName()),
                 "%sService".formatted(manifest.simpleName()));
         var type = TypeSpec.classBuilder("%sController".formatted(manifest.simpleName()))

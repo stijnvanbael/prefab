@@ -7,6 +7,7 @@ import be.appify.prefab.core.annotations.rest.Update;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -39,7 +40,7 @@ public class MotherPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         var writer = new MotherWriter(context, writtenTypes);
 
         manifests.forEach(manifest -> writeRequestMothers(manifest, writer));

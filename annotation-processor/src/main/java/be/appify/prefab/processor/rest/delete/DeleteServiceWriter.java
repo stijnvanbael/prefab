@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.delete;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import com.palantir.javapoet.MethodSpec;
 
@@ -10,7 +10,7 @@ import javax.lang.model.element.Modifier;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class DeleteServiceWriter {
-    MethodSpec deleteMethod(ClassManifest manifest) {
+    MethodSpec deleteMethod(AggregateManifest manifest) {
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
         var tenantField = manifest.tenantIdField();
         var method = MethodSpec.methodBuilder("delete")
@@ -32,7 +32,7 @@ class DeleteServiceWriter {
         return method.build();
     }
 
-    public MethodSpec deleteMethod(ClassManifest manifest, ExecutableElement method) {
+    public MethodSpec deleteMethod(AggregateManifest manifest, ExecutableElement method) {
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
         var tenantField = manifest.tenantIdField();
         var builder = MethodSpec.methodBuilder("delete")

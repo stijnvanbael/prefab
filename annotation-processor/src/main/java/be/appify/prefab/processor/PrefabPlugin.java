@@ -64,21 +64,21 @@ public interface PrefabPlugin {
      * Write controller code for the given manifest.
      *
      * @param manifest
-     *         The class manifest.
+     *         The aggregate manifest.
      * @param builder
      *         The TypeSpec builder for the controller.
      */
-    default void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    default void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
     }
 
     /**
      * Get service dependencies for the given manifest.
      *
-     * @param classManifest
-     *         The class manifest.
+     * @param manifest
+     *         The aggregate manifest.
      * @return A set of TypeNames representing the service dependencies.
      */
-    default Set<TypeName> getServiceDependencies(ClassManifest classManifest) {
+    default Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         return Collections.emptySet();
     }
 
@@ -86,11 +86,11 @@ public interface PrefabPlugin {
      * Write service code for the given manifest.
      *
      * @param manifest
-     *         The class manifest.
+     *         The aggregate manifest.
      * @param builder
      *         The TypeSpec builder for the service.
      */
-    default void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    default void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
     }
 
     /**
@@ -107,9 +107,9 @@ public interface PrefabPlugin {
      * Write additional files based on the given manifests.
      *
      * @param manifests
-     *         The list of class manifests.
+     *         The list of aggregate manifests.
      */
-    default void writeAdditionalFiles(List<ClassManifest> manifests) {
+    default void writeAdditionalFiles(List<AggregateManifest> manifests) {
     }
 
     /**
@@ -118,11 +118,11 @@ public interface PrefabPlugin {
      * together.
      *
      * @param manifests
-     *         The list of regular class manifests (already filtered to those with {@code @DbMigration}).
+     *         The list of regular aggregate manifests (already filtered to those with {@code @DbMigration}).
      * @param polymorphicManifests
      *         The list of polymorphic aggregate manifests.
      */
-    default void writeAdditionalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    default void writeAdditionalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         writeAdditionalFiles(manifests);
     }
 
@@ -145,11 +145,11 @@ public interface PrefabPlugin {
      * Called exactly once, after all deferred aggregates have been resolved.
      *
      * @param manifests
-     *         All resolved regular class manifests across all rounds.
+     *         All resolved regular aggregate manifests across all rounds.
      * @param polymorphicManifests
      *         All resolved polymorphic aggregate manifests across all rounds.
      */
-    default void writeGlobalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    default void writeGlobalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
     }
 
     /**
@@ -200,22 +200,22 @@ public interface PrefabPlugin {
      * Write repository code for the given manifest.
      *
      * @param manifest
-     *         The class manifest.
+     *         The aggregate manifest.
      * @param builder
      *         The TypeSpec builder for the repository.
      */
-    default void writeRepository(ClassManifest manifest, TypeSpec.Builder builder) {
+    default void writeRepository(AggregateManifest manifest, TypeSpec.Builder builder) {
     }
 
     /**
      * Write test REST client code for the given manifest.
      *
      * @param manifest
-     *         The class manifest.
+     *         The aggregate manifest.
      * @param builder
      *         The TypeSpec builder for the test client.
      */
-    default void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    default void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
     }
 
     /**

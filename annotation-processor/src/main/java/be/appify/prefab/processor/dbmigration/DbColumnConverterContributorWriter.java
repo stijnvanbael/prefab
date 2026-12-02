@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.dbmigration;
 
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.core.annotations.DbColumn;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.ClassManifest;
@@ -50,10 +51,10 @@ class DbColumnConverterContributorWriter {
      *
      * @param manifests all resolved aggregate manifests
      */
-    void writeContributors(List<ClassManifest> manifests) {
+    void writeContributors(List<AggregateManifest> manifests) {
         var byPackage = manifests.stream()
                 .filter(this::hasDbColumnConverters)
-                .collect(Collectors.groupingBy(ClassManifest::packageName));
+                .collect(Collectors.groupingBy(AggregateManifest::packageName));
 
         byPackage.forEach((packageName, packageManifests) -> {
             var converterTypes = packageManifests.stream()

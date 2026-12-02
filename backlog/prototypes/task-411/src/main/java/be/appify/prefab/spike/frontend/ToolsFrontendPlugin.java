@@ -1,7 +1,7 @@
 package be.appify.prefab.spike.frontend;
 
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -44,7 +44,7 @@ public class ToolsFrontendPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         var output = new OutputTargetFileOutput(context, "infrastructure.tools", OutputTarget.MAIN);
         manifests.forEach(manifest -> {
             var aggregateFrontends = AggregateOperations.declaredFrontends(manifest.element());
@@ -58,7 +58,7 @@ public class ToolsFrontendPlugin implements PrefabPlugin {
         });
     }
 
-    private static TypeSpec toolsType(ClassManifest manifest, List<AggregateOperation> operations) {
+    private static TypeSpec toolsType(AggregateManifest manifest, List<AggregateOperation> operations) {
         var service = ClassName.get(manifest.packageName() + ".application", manifest.simpleName() + "Service");
         var type = TypeSpec.classBuilder(manifest.simpleName() + "Tools")
                 .addModifiers(Modifier.PUBLIC)
@@ -75,7 +75,7 @@ public class ToolsFrontendPlugin implements PrefabPlugin {
         return type.build();
     }
 
-    private static MethodSpec tool(ClassManifest manifest, AggregateOperation operation) {
+    private static MethodSpec tool(AggregateManifest manifest, AggregateOperation operation) {
         var aggregate = manifest.type().asTypeName();
         var name = manifest.simpleName();
         var method = switch (operation) {

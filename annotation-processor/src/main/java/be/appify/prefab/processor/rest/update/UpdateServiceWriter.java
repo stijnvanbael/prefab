@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.update;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
@@ -18,7 +18,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class UpdateServiceWriter {
-    MethodSpec updateMethod(ClassManifest manifest, UpdateManifest update, PrefabContext context) {
+    MethodSpec updateMethod(AggregateManifest manifest, UpdateManifest update, PrefabContext context) {
         var method = MethodSpec.methodBuilder(update.operationName())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(ClassName.get(Optional.class), manifest.type().asTypeName()))
@@ -129,7 +129,7 @@ class UpdateServiceWriter {
     }
 
     private static void updateWithTenantAndAudit(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             VariableManifest tenantField,
@@ -173,7 +173,7 @@ class UpdateServiceWriter {
     }
 
     private static void updateWithAudit(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             CodeBlock aggregateFunction
@@ -228,7 +228,7 @@ class UpdateServiceWriter {
 
     MethodSpec updateMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             UpdateManifest update,
             PrefabContext context
     ) {

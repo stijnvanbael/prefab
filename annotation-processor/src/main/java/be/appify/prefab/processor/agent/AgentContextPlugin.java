@@ -3,6 +3,7 @@ package be.appify.prefab.processor.agent;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabPlugin;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -40,7 +41,7 @@ public class AgentContextPlugin implements PrefabPlugin {
 
     @Override
     public void writeGlobalFiles(
-            List<ClassManifest> manifests,
+            List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
         if (manifests.isEmpty() && polymorphicManifests.isEmpty()) {

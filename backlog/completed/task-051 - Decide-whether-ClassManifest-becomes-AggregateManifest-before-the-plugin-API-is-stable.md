@@ -1,7 +1,7 @@
 ---
 id: task-051
 title: Decide whether ClassManifest becomes AggregateManifest before the plugin API is stable
-status: In Progress
+status: Done
 assignee: []
 created_date: '2025-12-24 08:54'
 updated_date: '2026-12-02 09:00'
@@ -26,8 +26,8 @@ whether to introduce an `AggregateManifest` (with aggregate-specific accessors) 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Usages of `ClassManifest` for non-aggregate types are inventoried
-- [ ] #2 The decision (split, rename, or keep) is recorded in decision-009 and applied before TASK-367 completes
-- [ ] #3 If split, built-in and external plugin modules compile against the new types without behaviour change
+- [x] #2 The decision (split, rename, or keep) is recorded in decision-009 and applied before TASK-367 completes
+- [x] #3 If split, built-in and external plugin modules compile against the new types without behaviour change
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -45,7 +45,17 @@ Non-aggregate use inventory:
 `PolymorphicAggregateManifest` also builds class manifests for concrete subtypes. Those subtypes may not themselves
 carry `@Aggregate`; their aggregate role comes from the annotated sealed parent.
 
-Implementation remains open: define the aggregate wrapper and migrate the aggregate-facing callback surface,
-including built-in and external plugins, without changing generated behaviour. Update the extension documentation
-and applicable agent-facing documentation and benchmark contracts for the public API change before TASK-367.
+Implemented the split: `ClassManifest` remains the shared class/record description; `AggregateManifest` adds
+`idField()`, `tenantIdField()` and `isAsyncCommit()`. Aggregate plugin hooks, aggregate operation derivation,
+polymorphic subtype manifests, built-in plugins, and the Kafka, Pub/Sub, SNS/SQS and Avro plugin modules now use
+the aggregate-specific type. Concrete polymorphic subtypes are wrapped even when they do not declare `@Aggregate`.
+
+Updated the extension-point guide and the TASK-411 prototype to show the new callback types. The agent cheat sheet,
+recipes and benchmark tasks remain unchanged: this compile-time extension metadata split does not change application
+annotations, generated application behavior, or a common app-developer workflow. Generated files remain unchanged.
+
+Added processor tests for aggregate-only metadata and polymorphic subtype callbacks. Verification: all 726 annotation-processor tests pass, including the new manifest tests. Processor and external plugin
+modules compile their main and test sources with
+`mvn -pl annotation-processor,kafka,pubsub,sns-sqs,avro-processor -am -DskipTests test-compile`. No Testcontainers
+tests are in this verification scope.
 <!-- SECTION:NOTES:END -->

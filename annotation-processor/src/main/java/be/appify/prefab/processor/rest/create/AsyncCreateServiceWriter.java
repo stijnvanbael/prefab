@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.PathVariables;
@@ -27,7 +27,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
  */
 class AsyncCreateServiceWriter {
 
-    MethodSpec createMethod(ClassManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
+    MethodSpec createMethod(AggregateManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
         var operationName = factoryMethod.getSimpleName().toString();
         var method = MethodSpec.methodBuilder(operationName)
                 .addModifiers(Modifier.PUBLIC)
@@ -39,7 +39,7 @@ class AsyncCreateServiceWriter {
 
     private void addFactoryArgs(
             MethodSpec.Builder method,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement factoryMethod,
             PrefabContext context
     ) {
@@ -90,7 +90,7 @@ class AsyncCreateServiceWriter {
 
     static List<VariableManifest> nonParentNonPathParams(
             List<VariableManifest> params,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             Set<String> pathVarNames
     ) {
         var parentName = manifest.parent()

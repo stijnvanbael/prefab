@@ -2,6 +2,7 @@ package be.appify.prefab.processor.event.handler.multicast;
 
 import be.appify.prefab.core.annotations.Multicast;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.event.handler.EventHandlerPlugin;
 import com.palantir.javapoet.TypeSpec;
@@ -25,7 +26,7 @@ public class MulticastEventHandlerPlugin implements EventHandlerPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         multicastEventHandlers(manifest)
                 .forEach(handler ->
                         builder.addMethod(

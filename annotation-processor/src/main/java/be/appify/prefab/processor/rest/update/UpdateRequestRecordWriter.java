@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.update;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.RequestParameterBuilder;
@@ -21,7 +21,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 class UpdateRequestRecordWriter {
     void writeUpdateRequestRecord(
             FileOutput fileWriter,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
@@ -36,7 +36,7 @@ class UpdateRequestRecordWriter {
     void writeUnionUpdateRequestInterface(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<ClassManifest, UpdateManifest>> group,
+            List<Map.Entry<AggregateManifest, UpdateManifest>> group,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
     ) {
@@ -73,7 +73,7 @@ class UpdateRequestRecordWriter {
 
     private TypeSpec buildNestedRecord(
             ClassName unionClass,
-            Map.Entry<ClassManifest, UpdateManifest> entry,
+            Map.Entry<AggregateManifest, UpdateManifest> entry,
             String operationName,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
@@ -97,7 +97,7 @@ class UpdateRequestRecordWriter {
     }
 
     private static ClassName nestedClass(PolymorphicAggregateManifest polymorphic, String unionName,
-            ClassManifest subtype, String operationName) {
+            AggregateManifest subtype, String operationName) {
         return ClassName.get(polymorphic.packageName() + ".application", unionName,
                 "%s%sRequest".formatted(leafName(subtype.simpleName()), operationName));
     }

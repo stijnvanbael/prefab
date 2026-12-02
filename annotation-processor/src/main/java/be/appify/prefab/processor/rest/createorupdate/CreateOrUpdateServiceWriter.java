@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
@@ -23,7 +23,7 @@ import static org.apache.commons.text.WordUtils.uncapitalize;
 class CreateOrUpdateServiceWriter {
 
     MethodSpec createOrUpdateMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             CreateOrUpdateManifest createOrUpdate,
             PrefabContext context
     ) {
@@ -79,7 +79,7 @@ class CreateOrUpdateServiceWriter {
 
     private void addCreateOrUpdateStatement(
             MethodSpec.Builder method,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
             UpdateManifest update,
@@ -109,7 +109,7 @@ class CreateOrUpdateServiceWriter {
             String idName,
             String idSuffix,
             boolean noBodyParams,
-            ClassManifest manifest
+            AggregateManifest manifest
     ) {
         var saveAndReturn = updateReturnBlock(manifest, repositoryName, idName, idSuffix);
         method.addStatement("""
@@ -131,7 +131,7 @@ class CreateOrUpdateServiceWriter {
 
     private void addCreateOrUpdateWithAudit(
             MethodSpec.Builder method,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
             UpdateManifest update,
@@ -169,7 +169,7 @@ class CreateOrUpdateServiceWriter {
     }
 
     private static CodeBlock updateReturnBlock(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String repositoryName,
             String idName,
             String idSuffix
@@ -179,7 +179,7 @@ class CreateOrUpdateServiceWriter {
     }
 
     private static CodeBlock createReturnBlock(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String repositoryName,
             String idName,
             String idSuffix

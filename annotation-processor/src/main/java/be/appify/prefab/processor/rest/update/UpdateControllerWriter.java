@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.update;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.rest.ControllerUtil;
@@ -30,7 +30,7 @@ import static javax.lang.model.element.Modifier.PUBLIC;
 import static org.apache.commons.text.WordUtils.capitalize;
 
 class UpdateControllerWriter {
-    MethodSpec updateMethod(ClassManifest manifest, UpdateManifest update, PrefabContext context) {
+    MethodSpec updateMethod(AggregateManifest manifest, UpdateManifest update, PrefabContext context) {
         var responseType = responseType(manifest);
         var requestParts = update.requestParameters().stream()
                 .flatMap(parameter -> context.requestParameterBuilder().buildMethodParameter(parameter).stream())
@@ -95,7 +95,7 @@ class UpdateControllerWriter {
 
     MethodSpec updateDispatchMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<ClassManifest, UpdateManifest>> group
+            List<Map.Entry<AggregateManifest, UpdateManifest>> group
     ) {
         var update = group.getFirst().getValue();
         var operationName = capitalize(update.operationName());
@@ -131,7 +131,7 @@ class UpdateControllerWriter {
             PolymorphicAggregateManifest polymorphic,
             String unionName,
             String operationName,
-            Map.Entry<ClassManifest, UpdateManifest> entry
+            Map.Entry<AggregateManifest, UpdateManifest> entry
     ) {
         var leafName = leafName(entry.getKey().simpleName());
         var nestedClass = ClassName.get(polymorphic.packageName() + ".application", unionName,
@@ -147,7 +147,7 @@ class UpdateControllerWriter {
 
     MethodSpec updateMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             UpdateManifest update,
             PrefabContext context
     ) {

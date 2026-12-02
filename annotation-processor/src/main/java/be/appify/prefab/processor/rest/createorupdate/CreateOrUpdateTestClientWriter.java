@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
@@ -22,7 +22,7 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
 
 class CreateOrUpdateTestClientWriter {
 
-    List<MethodSpec> createOrUpdateMethods(ClassManifest manifest, CreateOrUpdateManifest createOrUpdate,
+    List<MethodSpec> createOrUpdateMethods(AggregateManifest manifest, CreateOrUpdateManifest createOrUpdate,
             PrefabContext context) {
         var create = createOrUpdate.createConstructor().getAnnotation(Create.class);
         var pathVarNames = PathVariables.extractFrom(create.path());
@@ -60,7 +60,7 @@ class CreateOrUpdateTestClientWriter {
                 buildRequestOverload(manifest, create, lookupVar, bodyType, requestVarName, path));
     }
 
-    private MethodSpec buildNoBodyMethod(ClassManifest manifest, Create create, String lookupVar, String path) {
+    private MethodSpec buildNoBodyMethod(AggregateManifest manifest, Create create, String lookupVar, String path) {
         return MethodSpec.methodBuilder("create" + manifest.simpleName())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(String.class)
@@ -80,7 +80,7 @@ class CreateOrUpdateTestClientWriter {
     }
 
     private MethodSpec buildIndividualParamsMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String lookupVar,
             List<ParameterSpec> allIndividualParams,
             ClassName bodyType,
@@ -98,7 +98,7 @@ class CreateOrUpdateTestClientWriter {
     }
 
     private MethodSpec buildRequestOverload(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             Create create,
             String lookupVar,
             ClassName bodyType,

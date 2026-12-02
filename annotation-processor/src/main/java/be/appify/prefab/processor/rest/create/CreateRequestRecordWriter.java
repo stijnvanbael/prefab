@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -27,7 +27,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 public class CreateRequestRecordWriter {
     public void writeRequestRecord(
             FileOutput fileWriter,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -40,7 +40,7 @@ public class CreateRequestRecordWriter {
 
     private void buildRequestRecord(
             FileOutput fileWriter,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement constructor,
             PrefabContext context,
             Set<String> pathVarNames,
@@ -66,7 +66,7 @@ public class CreateRequestRecordWriter {
     void writeUnionRequestInterface(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<ClassManifest, ExecutableElement>> group,
+            List<Map.Entry<AggregateManifest, ExecutableElement>> group,
             PrefabContext context
     ) {
         fileWriter.setOriginatingElements(Stream.concat(
@@ -100,7 +100,7 @@ public class CreateRequestRecordWriter {
 
     private TypeSpec buildNestedRecord(
             ClassName unionClass,
-            Map.Entry<ClassManifest, ExecutableElement> entry,
+            Map.Entry<AggregateManifest, ExecutableElement> entry,
             PrefabContext context
     ) {
         var leafName = leafName(entry.getKey().simpleName());
@@ -126,7 +126,7 @@ public class CreateRequestRecordWriter {
         return builder.build();
     }
 
-    private static ClassName nestedClass(PolymorphicAggregateManifest polymorphic, String unionName, ClassManifest subtype) {
+    private static ClassName nestedClass(PolymorphicAggregateManifest polymorphic, String unionName, AggregateManifest subtype) {
         return ClassName.get(polymorphic.packageName() + ".application", unionName,
                 "Create%sRequest".formatted(leafName(subtype.simpleName())));
     }
@@ -134,7 +134,7 @@ public class CreateRequestRecordWriter {
     void writeRequestRecordForPolymorphic(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -160,7 +160,7 @@ public class CreateRequestRecordWriter {
 
     void writeRequestRecordForFactory(
             FileOutput fileWriter,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement factoryMethod,
             PrefabContext context
     ) {

@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.frontend;
 
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
@@ -47,7 +48,7 @@ public class CapturingFrontend implements FrontendPlugin {
     }
 
     @Override
-    public void writeGlobalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphic) {
+    public void writeGlobalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphic) {
         Stream.concat(manifests.stream().map(AggregateOperations::of), polymorphic.stream().map(AggregateOperations::of))
                 .forEach(model -> models.put(model.simpleName(), model));
     }

@@ -2,6 +2,7 @@ package be.appify.prefab.processor.event.pubsub;
 
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.TypeManifest;
@@ -34,7 +35,7 @@ public class PubSubPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> aggregates) {
+    public void writeAdditionalFiles(List<AggregateManifest> aggregates) {
         writeRegistrars();
         writeConsumers();
     }

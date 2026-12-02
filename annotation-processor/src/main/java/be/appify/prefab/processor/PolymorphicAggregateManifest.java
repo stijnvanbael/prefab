@@ -22,14 +22,14 @@ import javax.lang.model.element.TypeElement;
 public class PolymorphicAggregateManifest {
 
     private final TypeManifest type;
-    private final List<ClassManifest> subtypes;
+    private final List<AggregateManifest> subtypes;
     private final List<VariableManifest> commonFields;
     private final List<VariableManifest> allFields;
     private final ProcessingEnvironment processingEnvironment;
 
     private PolymorphicAggregateManifest(
             TypeManifest type,
-            List<ClassManifest> subtypes,
+            List<AggregateManifest> subtypes,
             ProcessingEnvironment processingEnvironment
     ) {
         this.type = type;
@@ -52,7 +52,7 @@ public class PolymorphicAggregateManifest {
         var typeManifest = TypeManifest.of(typeElement.asType(), processingEnvironment);
         var subtypes = typeManifest.permittedSubtypes().stream()
                 .filter(subtype -> subtype.isRecord() || subtype.asElement().getKind() == ElementKind.CLASS)
-                .map(subtype -> ClassManifest.of(subtype.asElement(), processingEnvironment))
+                .map(subtype -> AggregateManifest.of(ClassManifest.of(subtype.asElement(), processingEnvironment)))
                 .toList();
         return new PolymorphicAggregateManifest(typeManifest, subtypes, processingEnvironment);
     }
@@ -104,7 +104,7 @@ public class PolymorphicAggregateManifest {
         return processingEnvironment;
     }
 
-    public List<ClassManifest> subtypes() {
+    public List<AggregateManifest> subtypes() {
         return subtypes;
     }
 

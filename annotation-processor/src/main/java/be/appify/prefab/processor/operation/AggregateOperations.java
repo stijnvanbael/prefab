@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
@@ -51,7 +51,7 @@ public record AggregateOperations(
      * @param manifest the aggregate
      * @return its operations; the list is empty when the aggregate declares none
      */
-    public static AggregateOperations of(ClassManifest manifest) {
+    public static AggregateOperations of(AggregateManifest manifest) {
         return new OperationFactory(manifest).operations();
     }
 

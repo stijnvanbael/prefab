@@ -2,6 +2,7 @@ package be.appify.prefab.processor.rest.getbyid;
 
 import be.appify.prefab.core.annotations.rest.GetById;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
@@ -23,14 +24,14 @@ public class GetByIdPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest)
                 .filter(getById -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getById.exposure(), getById.frontends()))
                 .ifPresent(getById -> builder.addMethod(controllerWriter.getByIdMethod(manifest, getById)));
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest).ifPresent(ignored ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
                         serviceWriter.getByIdMethod(manifest), manifest.simpleName())));
@@ -52,7 +53,7 @@ public class GetByIdPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         getByIdAnnotation(manifest)
                 .filter(getById -> ExposureResolver.isExposed(
                         context(), (TypeElement) manifest.element(), getById.exposure(), getById.frontends()))

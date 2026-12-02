@@ -7,7 +7,7 @@ import be.appify.prefab.core.annotations.rest.GetById;
 import be.appify.prefab.core.annotations.rest.GetList;
 import be.appify.prefab.core.annotations.rest.Security;
 import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import com.palantir.javapoet.ClassName;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public final class AggregateOperations {
      * @param manifest the aggregate
      * @return the operations; empty when the aggregate declares none
      */
-    public static List<AggregateOperation> of(ClassManifest manifest) {
+    public static List<AggregateOperation> of(AggregateManifest manifest) {
         var type = (TypeElement) manifest.element();
         var application = manifest.packageName() + ".application";
         var operations = new ArrayList<AggregateOperation>();
@@ -61,7 +61,7 @@ public final class AggregateOperations {
         return List.copyOf(operations);
     }
 
-    private static AggregateOperation update(ClassManifest manifest, TypeElement type, ExecutableElement method) {
+    private static AggregateOperation update(AggregateManifest manifest, TypeElement type, ExecutableElement method) {
         var update = method.getAnnotation(Update.class);
         var name = method.getSimpleName().toString();
         var request = method.getParameters().isEmpty()

@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Indexed;
 import be.appify.prefab.core.annotations.rest.Filter;
 import be.appify.prefab.core.annotations.rest.Filters;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -44,7 +45,7 @@ public class MongoIndexPlugin implements PrefabPlugin {
      * a second {@code MongoIndexConfiguration} that clashes with the first one as a Spring bean.
      */
     @Override
-    public void writeGlobalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    public void writeGlobalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         if (!MONGO_INCLUDED) {
             return;
         }

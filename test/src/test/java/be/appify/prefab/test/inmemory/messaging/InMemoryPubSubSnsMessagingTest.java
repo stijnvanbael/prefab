@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.domain.EventType;
@@ -169,6 +170,7 @@ public class InMemoryPubSubSnsMessagingTest {
                 registry.register("sns-shared", SNS_PRODUCTS, JsonFormat.class);
                 return registry;
             })
+            .withBean(SerializationFormats.class, () -> SerializationFormats.of(new JsonFormat()))
             .withBean(ConversionService.class, DefaultConversionService::new)
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(JsonUtil.class, () -> new JsonUtil(JsonMapper.builder().build()))

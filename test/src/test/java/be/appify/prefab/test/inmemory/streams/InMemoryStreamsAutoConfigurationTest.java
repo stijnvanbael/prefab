@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.streams;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
@@ -156,6 +157,7 @@ public class InMemoryStreamsAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(
                     InMemoryMessagingAutoConfiguration.class, InMemoryStreamsAutoConfiguration.class))
             .withBean(EventRegistry.class, InMemoryStreamsAutoConfigurationTest::registry)
+            .withBean(SerializationFormats.class, () -> SerializationFormats.of(new JsonFormat()))
             .withBean(ConversionService.class, DefaultConversionService::new)
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(JsonUtil.class, () -> new JsonUtil(JsonMapper.builder().build()))

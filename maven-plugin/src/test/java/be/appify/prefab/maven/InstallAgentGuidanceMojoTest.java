@@ -47,7 +47,7 @@ class InstallAgentGuidanceMojoTest {
         var warnings = new ArrayList<String>();
         var mojo = mojo("claude");
         mojo.setLog(new CapturingLog(warnings));
-        mojo.project = projectWith("be.appify.prefab", "prefab-core", "0.0.1-other");
+        mojo.projects = List.of(projectWith("be.appify.prefab", "prefab-core", "0.0.1-other"));
 
         mojo.execute();
 
@@ -60,7 +60,7 @@ class InstallAgentGuidanceMojoTest {
         var warnings = new ArrayList<String>();
         var mojo = mojo("claude");
         mojo.setLog(new CapturingLog(warnings));
-        mojo.project = projectWith("be.appify.prefab", "prefab-core", GuidanceBundle.fromClasspath().version());
+        mojo.projects = List.of(projectWith("be.appify.prefab", "prefab-core", GuidanceBundle.fromClasspath().version()));
 
         mojo.execute();
 
@@ -71,7 +71,7 @@ class InstallAgentGuidanceMojoTest {
         var mojo = new InstallAgentGuidanceMojo();
         mojo.directory = directory.toFile();
         mojo.targets = targets;
-        mojo.project = new MavenProject();
+        mojo.projects = List.of(new MavenProject());
         return mojo;
     }
 

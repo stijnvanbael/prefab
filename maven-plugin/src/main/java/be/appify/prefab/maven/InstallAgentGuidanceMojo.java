@@ -3,7 +3,6 @@ package be.appify.prefab.maven;
 import java.io.File;
 import java.util.List;
 import java.util.Set;
-import org.apache.maven.model.Dependency;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -16,7 +15,7 @@ import org.apache.maven.project.MavenProject;
  * <p>Run it once with the Prefab version the project uses, and again after upgrading Prefab:
  * {@code mvn be.appify.prefab:prefab-maven-plugin:<version>:install-agent-guidance}. No project descriptor is needed.
  */
-@Mojo(name = "install-agent-guidance", requiresProject = false, threadSafe = true)
+@Mojo(name = "install-agent-guidance", requiresProject = false, aggregator = true)
 public class InstallAgentGuidanceMojo extends AbstractMojo {
     private static final String GROUP_ID = "be.appify.prefab";
 
@@ -31,9 +30,12 @@ public class InstallAgentGuidanceMojo extends AbstractMojo {
     @Parameter(property = "prefab.agent.targets", defaultValue = "claude,agents")
     String targets;
 
-    /** The project Maven runs in; a stand-in without dependencies when there is no {@code pom.xml}. */
-    @Parameter(defaultValue = "${project}", readonly = true)
-    MavenProject project;
+    /**
+     * The projects of the build; a single stand-in without dependencies when there is no {@code pom.xml}. The goal is
+     * an aggregator so it runs once per build, however many modules the reactor has.
+     */
+    @Parameter(defaultValue = "${session.projects}", readonly = true)
+    List<MavenProject> projects;
 
     @Override
     public void execute() throws MojoExecutionException {
@@ -52,11 +54,11 @@ public class InstallAgentGuidanceMojo extends AbstractMojo {
     }
 
     private void warnAboutVersionMismatch(String guidanceVersion) {
-        if (project == null) {
+        if (projects == null) {
             return;
         }
-        List<Dependency> dependencies = project.getDependencies();
-        dependencies.stream()
+        projects.stream()
+                .flatMap(project -> project.getDependencies().stream())
                 .filter(dependency -> GROUP_ID.equals(dependency.getGroupId()))
                 .filter(dependency -> dependency.getVersion() != null
                         && !dependency.getVersion().equals(guidanceVersion))

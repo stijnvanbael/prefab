@@ -6,10 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -25,14 +27,22 @@ import java.util.stream.Stream;
  *   <li>with {@link GuidanceTarget#AGENTS}, a block between two markers in {@code AGENTS.md}. Everything outside the
  *       markers is the developer's and is left exactly as it was.</li>
  * </ul>
- * A file that exists but was not installed earlier is never overwritten; it is reported as skipped. Running the
+ * A file that exists but was not installed earlier is never overwritten, and nothing is read, written or deleted
+ * through a symbolic link; both are reported as skipped. A manifest that Prefab did not write stops the installation
+ * before anything changes. Running the
  * installer again with a newer plugin version updates what an older run installed and removes files the newer version
  * no longer ships.
  */
 public final class AgentGuidanceInstaller {
     static final String DOCS_DIRECTORY = "docs/prefab/";
     static final String MANIFEST = DOCS_DIRECTORY + "guidance-manifest.txt";
+    static final String CLAUDE_FILE = ".claude/rules/prefab.md";
+    static final String COPILOT_FILE = ".github/instructions/prefab.instructions.md";
+    static final String CURSOR_FILE = ".cursor/rules/prefab.mdc";
     static final String AGENTS_FILE = "AGENTS.md";
+    static final String MANIFEST_HEADER =
+            "# Written by prefab-maven-plugin. Lists the files it manages in this project; do not edit.";
+    private static final Set<String> INSTRUCTION_FILES = Set.of(CLAUDE_FILE, COPILOT_FILE, CURSOR_FILE);
     static final String BLOCK_BEGIN = "<!-- prefab-agent-guidance:begin -->";
     static final String BLOCK_END = "<!-- prefab-agent-guidance:end -->";
     private static final String OWNER_MARKER = "prefab-agent-guidance: generated";
@@ -40,6 +50,7 @@ public final class AgentGuidanceInstaller {
     private static final String RECIPE_INDEX = "backlog/docs/recipes/index.md";
     private static final String REPOSITORY_DOCS = "backlog/docs/";
     private static final String VERSION_PREFIX = "version=";
+    private static final String SYMLINK_REASON = "is, or lies behind, a symbolic link; Prefab does not write through links";
 
     private final GuidanceBundle bundle;
     private final LinkRebaser links;
@@ -72,8 +83,12 @@ public final class AgentGuidanceInstaller {
      */
     public InstallReport install(Path project, Set<GuidanceTarget> targets) {
         var root = project.toAbsolutePath().normalize();
-        var previous = readManifest(root);
         var outcome = new Outcome();
+        var manifest = readManifest(root, outcome);
+        if (manifest.isEmpty()) {
+            return report(outcome);
+        }
+        var previous = manifest.get();
         var managed = new LinkedHashSet<String>();
 
         for (var file : plannedFiles(targets).entrySet()) {
@@ -83,6 +98,8 @@ public final class AgentGuidanceInstaller {
         }
         if (targets.contains(GuidanceTarget.AGENTS)) {
             upsertAgentsBlock(root, outcome);
+        } else {
+            removeAgentsBlock(root, outcome);
         }
         for (var path : previous) {
             if (!managed.contains(path)) {
@@ -90,6 +107,10 @@ public final class AgentGuidanceInstaller {
             }
         }
         writeManifest(root, managed);
+        return report(outcome);
+    }
+
+    private InstallReport report(Outcome outcome) {
         return new InstallReport(bundle.version(), outcome.written, outcome.unchanged, outcome.removed, outcome.skipped);
     }
 
@@ -102,12 +123,11 @@ public final class AgentGuidanceInstaller {
         }
         for (var target : targets) {
             switch (target) {
-                case CLAUDE -> files.put(".claude/rules/prefab.md", instructions(".claude/rules/prefab.md", ""));
-                case COPILOT -> files.put(".github/instructions/prefab.instructions.md",
-                        instructions(".github/instructions/prefab.instructions.md", "---\napplyTo: \"**\"\n---\n\n"));
-                case CURSOR -> files.put(".cursor/rules/prefab.mdc", instructions(".cursor/rules/prefab.mdc", """
+                case CLAUDE -> files.put(CLAUDE_FILE, instructions(CLAUDE_FILE, ""));
+                case COPILOT -> files.put(COPILOT_FILE, instructions(COPILOT_FILE, "---\napplyTo: \"**\"\n---\n\n"));
+                case CURSOR -> files.put(CURSOR_FILE, instructions(CURSOR_FILE, """
                         ---
-                        description: Prefab application guidance: aggregates, events, generated code and task recipes
+                        description: "Prefab application guidance: aggregates, events, generated code and task recipes"
                         alwaysApply: true
                         ---
 
@@ -135,6 +155,10 @@ public final class AgentGuidanceInstaller {
 
     private boolean write(Path root, String path, String content, Set<String> previous, Outcome outcome) {
         var file = root.resolve(path);
+        if (throughSymlink(root, file)) {
+            outcome.skipped.add(path + ": " + SYMLINK_REASON);
+            return false;
+        }
         try {
             if (Files.exists(file)) {
                 var existing = Files.readString(file, StandardCharsets.UTF_8);
@@ -159,6 +183,10 @@ public final class AgentGuidanceInstaller {
 
     private void upsertAgentsBlock(Path root, Outcome outcome) {
         var file = root.resolve(AGENTS_FILE);
+        if (throughSymlink(root, file)) {
+            outcome.skipped.add(AGENTS_FILE + ": " + SYMLINK_REASON);
+            return;
+        }
         var block = agentsBlock();
         try {
             var existing = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
@@ -192,6 +220,37 @@ public final class AgentGuidanceInstaller {
         return text.substring(0, begin) + block + text.substring(end + BLOCK_END.length());
     }
 
+    private void removeAgentsBlock(Path root, Outcome outcome) {
+        var file = root.resolve(AGENTS_FILE);
+        if (throughSymlink(root, file) || !Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            var text = Files.readString(file, StandardCharsets.UTF_8);
+            var begin = text.indexOf(BLOCK_BEGIN);
+            var end = text.indexOf(BLOCK_END);
+            if (begin < 0 || end < begin || text.indexOf(BLOCK_BEGIN, begin + 1) >= 0
+                    || text.indexOf(BLOCK_END, end + 1) >= 0) {
+                return;
+            }
+            var before = text.substring(0, begin);
+            var after = text.substring(end + BLOCK_END.length());
+            after = after.startsWith("\n") ? after.substring(1) : after;
+            if (after.isEmpty() && before.endsWith("\n\n")) {
+                before = before.substring(0, before.length() - 1);
+            }
+            var remaining = before + after;
+            if (remaining.isBlank()) {
+                Files.delete(file);
+            } else {
+                Files.writeString(file, remaining, StandardCharsets.UTF_8);
+            }
+            outcome.removed.add(AGENTS_FILE + " (Prefab block)");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot update " + file, e);
+        }
+    }
+
     private String agentsBlock() {
         return BLOCK_BEGIN + "\n"
                 + "<!-- Managed by prefab-maven-plugin " + bundle.version() + ". Edit outside these markers; "
@@ -208,8 +267,12 @@ public final class AgentGuidanceInstaller {
 
     private void remove(Path root, String path, Outcome outcome) {
         var file = root.resolve(path).normalize();
+        if (throughSymlink(root, file)) {
+            outcome.skipped.add(path + ": " + SYMLINK_REASON);
+            return;
+        }
         try {
-            if (file.startsWith(root) && Files.isRegularFile(file)) {
+            if (Files.isRegularFile(file)) {
                 Files.delete(file);
                 outcome.removed.add(path);
                 pruneEmptyDirectories(root, file.getParent());
@@ -233,30 +296,72 @@ public final class AgentGuidanceInstaller {
         }
     }
 
-    private static Set<String> readManifest(Path root) {
+    /**
+     * Reads the manifest of an earlier installation.
+     *
+     * @return the managed paths (none for a first installation), or empty when a manifest exists that Prefab did not
+     *         write, in which case the reason is added to the outcome and nothing may be installed
+     */
+    private static Optional<Set<String>> readManifest(Path root, Outcome outcome) {
         var manifest = root.resolve(MANIFEST);
-        if (!Files.isRegularFile(manifest)) {
-            return Set.of();
+        if (throughSymlink(root, manifest)) {
+            outcome.skipped.add(MANIFEST + ": " + SYMLINK_REASON + "; nothing was installed");
+            return Optional.empty();
+        }
+        if (!Files.exists(manifest)) {
+            return Optional.of(Set.of());
         }
         try {
+            var lines = Files.readAllLines(manifest, StandardCharsets.UTF_8);
+            if (lines.isEmpty() || !lines.getFirst().equals(MANIFEST_HEADER)) {
+                outcome.skipped.add(MANIFEST + ": exists but was not written by Prefab; nothing was installed. "
+                        + "Move or delete it to install the guidance");
+                return Optional.empty();
+            }
             var paths = new LinkedHashSet<String>();
-            for (var line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
+            for (var line : lines.subList(1, lines.size())) {
                 var path = line.strip();
-                if (!path.isEmpty() && !path.startsWith("#") && !path.startsWith(VERSION_PREFIX)
-                        && root.resolve(path).normalize().startsWith(root)) {
+                if (path.isEmpty() || path.startsWith(VERSION_PREFIX)) {
+                    continue;
+                }
+                if (isManagedPath(path)) {
                     paths.add(path);
+                } else {
+                    outcome.skipped.add(path + ": listed in the manifest but not a file Prefab manages; ignored");
                 }
             }
-            return paths;
+            return Optional.of(paths);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + manifest, e);
         }
     }
 
+    /** Only canonical paths below {@code docs/prefab/} and the instruction files Prefab writes may be managed. */
+    private static boolean isManagedPath(String path) {
+        if (INSTRUCTION_FILES.contains(path)) {
+            return true;
+        }
+        if (!path.startsWith(DOCS_DIRECTORY) || path.equals(MANIFEST)) {
+            return false;
+        }
+        return Arrays.stream(path.split("/", -1))
+                .noneMatch(segment -> segment.isEmpty() || segment.equals(".") || segment.equals("..")
+                        || segment.contains("\\"));
+    }
+
+    private static boolean throughSymlink(Path root, Path file) {
+        var current = root;
+        for (var segment : root.relativize(file.normalize())) {
+            current = current.resolve(segment);
+            if (Files.isSymbolicLink(current)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void writeManifest(Path root, Set<String> managed) {
-        var lines = new ArrayList<String>(List.of(
-                "# Written by prefab-maven-plugin. Lists the files it manages in this project; do not edit.",
-                VERSION_PREFIX + bundle.version()));
+        var lines = new ArrayList<String>(List.of(MANIFEST_HEADER, VERSION_PREFIX + bundle.version()));
         lines.addAll(managed);
         var manifest = root.resolve(MANIFEST);
         try {

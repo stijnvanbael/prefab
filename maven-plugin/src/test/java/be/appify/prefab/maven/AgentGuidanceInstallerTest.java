@@ -179,6 +179,87 @@ class AgentGuidanceInstallerTest {
     }
 
     @Test
+    void removesOnlyItsOwnBlockFromAgentsMdWhenTheTargetIsDropped() throws IOException {
+        var own = "# Our rules\n\nUse tabs.\n";
+        Files.writeString(project.resolve("AGENTS.md"), own);
+        installer().install(project, GuidanceTarget.DEFAULTS);
+
+        var report = installer().install(project, EnumSet.of(GuidanceTarget.CLAUDE));
+
+        assertThat(Files.readString(project.resolve("AGENTS.md"))).isEqualTo(own);
+        assertThat(report.removed()).contains("AGENTS.md (Prefab block)");
+    }
+
+    @Test
+    void deletesAgentsMdWhenOnlyItsOwnBlockWasInIt() {
+        installer().install(project, GuidanceTarget.DEFAULTS);
+
+        installer().install(project, EnumSet.of(GuidanceTarget.CLAUDE));
+
+        assertThat(project.resolve("AGENTS.md")).doesNotExist();
+    }
+
+    @Test
+    void neverWritesThroughSymbolicLinks() throws IOException {
+        var elsewhere = Files.createDirectories(directory.resolve("elsewhere"));
+        Files.createSymbolicLink(project.resolve(".claude"), elsewhere);
+        Files.writeString(directory.resolve("CLAUDE.md"), "protected\n");
+        Files.createSymbolicLink(project.resolve("AGENTS.md"), directory.resolve("CLAUDE.md"));
+
+        var report = installer().install(project, GuidanceTarget.DEFAULTS);
+
+        assertThat(report.skipped()).anyMatch(entry -> entry.startsWith(".claude/rules/prefab.md: "))
+                .anyMatch(entry -> entry.startsWith("AGENTS.md: "));
+        assertThat(elsewhere.resolve("rules")).doesNotExist();
+        assertThat(Files.readString(directory.resolve("CLAUDE.md"))).isEqualTo("protected\n");
+        assertThat(project.resolve("docs/prefab/a.md")).exists();
+    }
+
+    @Test
+    void installsNothingWhenAForeignManifestIsInTheWay() throws IOException {
+        Files.createDirectories(project.resolve("docs/prefab"));
+        Files.writeString(project.resolve("docs/prefab/guidance-manifest.txt"), "somebody else's file\n");
+
+        var report = installer().install(project, GuidanceTarget.DEFAULTS);
+
+        assertThat(report.written()).isEmpty();
+        assertThat(report.skipped()).singleElement().satisfies(entry ->
+                assertThat(entry).startsWith("docs/prefab/guidance-manifest.txt: exists but was not written by Prefab"));
+        assertThat(Files.readString(project.resolve("docs/prefab/guidance-manifest.txt")))
+                .isEqualTo("somebody else's file\n");
+        assertThat(project.resolve("AGENTS.md")).doesNotExist();
+    }
+
+    @Test
+    void ignoresManifestEntriesOutsideTheFilesPrefabManages() throws IOException {
+        Files.writeString(project.resolve("CLAUDE.md"), "mine\n");
+        Files.writeString(project.resolve("pom.xml"), "<project/>\n");
+        Files.createDirectories(project.resolve("docs/prefab"));
+        Files.writeString(project.resolve("docs/prefab/guidance-manifest.txt"), String.join("\n",
+                AgentGuidanceInstaller.MANIFEST_HEADER, "version=0.0.1", "CLAUDE.md", "pom.xml",
+                "docs/prefab/../../pom.xml", "/etc/passwd", "docs/prefab/old.md") + "\n");
+        Files.writeString(project.resolve("docs/prefab/old.md"), "old\n");
+
+        var report = installer().install(project, GuidanceTarget.DEFAULTS);
+
+        assertThat(Files.readString(project.resolve("CLAUDE.md"))).isEqualTo("mine\n");
+        assertThat(project.resolve("pom.xml")).exists();
+        assertThat(report.removed()).containsExactly("docs/prefab/old.md");
+        assertThat(report.skipped()).hasSize(4).allMatch(entry -> entry.contains("not a file Prefab manages"));
+        assertThat(Files.readString(project.resolve("docs/prefab/guidance-manifest.txt")))
+                .doesNotContain("CLAUDE.md").doesNotContain("pom.xml");
+    }
+
+    @Test
+    void cursorFrontMatterIsValidYamlWithAQuotedDescription() throws IOException {
+        installer().install(project, EnumSet.of(GuidanceTarget.CURSOR));
+
+        assertThat(Files.readString(project.resolve(".cursor/rules/prefab.mdc")))
+                .contains("description: \"Prefab application guidance: aggregates, events, generated code and task "
+                        + "recipes\"\nalwaysApply: true\n");
+    }
+
+    @Test
     void installedPackagedGuidanceHasNoDeadLinksToBundledFiles() throws IOException {
         AgentGuidanceInstaller.packaged().install(project, EnumSet.allOf(GuidanceTarget.class));
 

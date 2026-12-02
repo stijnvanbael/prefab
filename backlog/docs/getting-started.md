@@ -132,7 +132,8 @@ what Prefab generated that every compile writes.
 
 **Your own instructions are safe.** The plugin only writes the files above. It never edits anything in `AGENTS.md`
 outside its markers, never touches `CLAUDE.md`, and skips (with a warning) any file that already exists and was not
-installed by an earlier run. Keep project rules in `CLAUDE.md`, `AGENTS.md` or your own files; treat the installed files
+installed by an earlier run. It also refuses to write through symbolic links, and installs nothing when
+`docs/prefab/guidance-manifest.txt` exists but was not written by the plugin. Keep project rules in `CLAUDE.md`, `AGENTS.md` or your own files; treat the installed files
 as generated and commit them with the project so every agent and CI run sees the same guidance.
 
 **Updating.** After raising the Prefab version, run the goal again with the new version. It rewrites the installed
@@ -142,7 +143,7 @@ dependency differs from the plugin version, the goal prints a warning with the v
 **Other agents.** `-Dprefab.agent.targets` selects what to prepare; the default is `claude,agents`. Add `copilot`
 (`.github/instructions/prefab.instructions.md`) or `cursor` (`.cursor/rules/prefab.mdc`) to give those agents the full
 cheat sheet as an always-applied instruction instead of relying on the `AGENTS.md` pointer, for example
-`-Dprefab.agent.targets=claude,agents,copilot,cursor`. Dropping a target removes its file on the next run.
+`-Dprefab.agent.targets=claude,agents,copilot,cursor`. Dropping a target removes its file (or, for `agents`, only the marked `AGENTS.md` block) on the next run. In a multi-module build the goal runs once, from the directory Maven was started in.
 `-Dprefab.agent.directory=<dir>` installs into another directory.
 
 ---

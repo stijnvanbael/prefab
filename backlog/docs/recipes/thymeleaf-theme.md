@@ -2,6 +2,8 @@
 
 **Budget:** 750 tokens. **Verified example:** [HighContrastThemeTest](../../../examples/theme-high-contrast/src/test/java/be/appify/prefab/example/theme/HighContrastThemeTest.java) checks the theme jar [`examples/theme-high-contrast`](../../../examples/theme-high-contrast).
 
+**Incubating:** may change in any minor release (see the changelog).
+
 With `prefab-thymeleaf`, every color, font, spacing and focus style is a CSS custom property (`--prefab-color-accent`, `--prefab-font-size`, `--prefab-gap`, …) and no template styles anything. Never edit templates or add `<style>` or `style=` to change the look.
 
 **A few colors (most common)**

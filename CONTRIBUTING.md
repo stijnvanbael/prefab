@@ -341,6 +341,30 @@ When you change or add any Prefab feature — annotation, generated artefact, mo
 or configuration property — **update the relevant document** in `backlog/docs/` in the same commit.
 The entry point is [backlog/docs/developer-guide.md](backlog/docs/developer-guide.md).
 
+### Marking the API boundary
+
+Every public type of a published runtime artifact (`prefab-core`, `prefab-test`, persistence, streams, security,
+OpenAPI, AsyncAPI, Thymeleaf, Avro) has one tier, defined in decision-020 and explained in the
+[extension point guide](backlog/docs/extension-points.md#813-compatibility-tiers):
+
+| Marker (`be.appify.prefab.core.api`) | Use for |
+|---|---|
+| `@PrefabApi` | what applications write against: annotations, value types, SPIs, customizers, exceptions they catch |
+| `@GeneratedCodeSupport` | what only generated code calls; public because generated code lives in the application's packages |
+| `@Incubating` | application-facing capabilities whose shape is still settling (the Thymeleaf frontend for 1.0) |
+| `@PrefabInternal` | implementation: auto-configurations, serializers, `*Util` classes |
+
+- Put the marker in `package-info.java` when all types of a package share a tier; mark single types otherwise (a type
+  marker wins over the package marker). A package marker does not cover subpackages, so every package needs its own.
+- A new package gets a `package-info.java` with its tier. New internal code goes into an `internal` package.
+- Verify callers before choosing a tier: a type that generated code calls is `@GeneratedCodeSupport`, not
+  `@PrefabInternal`. Adding to the API tier is a promise; when in doubt choose the narrower tier.
+- A signature of an API type must not expose a non-API type. Fix that by marking the exposed type API or by changing the
+  signature, not by weakening the rule.
+- Run `mvn test -pl api-boundary -am` (after `mvn install -DskipTests` for the modules it checks) to check the
+  rules. The module is not published; its tests also check that the example applications, benchmark task sources,
+  recipes and the cheat sheet refer to application-facing types only.
+
 ---
 
 ## Submitting Changes

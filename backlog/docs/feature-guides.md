@@ -2444,6 +2444,11 @@ and available documentation. The generated `target/prefab/agent-context.md` and 
 `prefab-thymeleaf` is a frontend (decision-016, decision-017): it turns the operations of an aggregate or `@ViewOf` view
 into server-rendered pages. Add the dependency; nothing else needs configuring.
 
+> **Incubating.** `prefab-thymeleaf`, its processor plugin, and the generated screens, templates and theme contract
+> are in the *incubating* tier (decision-020): you may use them, but their shape is still settling and they may change
+> in any minor release. Each such change has a changelog entry. See
+> [Compatibility tiers](extension-points.md#813-compatibility-tiers).
+
 ```xml
 <dependency>
     <groupId>be.appify.prefab</groupId>

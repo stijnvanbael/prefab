@@ -47,6 +47,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### New Features
 
+- Mark the compatibility tier of every public type of the published runtime artifacts with `@PrefabApi`, `@GeneratedCodeSupport`, `@Incubating` or `@PrefabInternal` (package `be.appify.prefab.core.api`), and check the tiers with an architecture test. Application code should only use API and incubating types; `prefab-thymeleaf` is incubating and may change in any minor release.
 - Add `prefab-rewrite`, OpenRewrite recipes that upgrade an application from the previous minor version: `be.appify.prefab.rewrite.UpgradePrefab` raises every `be.appify.prefab` dependency version and migrates deprecated code.
 - Add generated Thymeleaf screens, theme metadata, localization, and theme overrides.
 - Add opt-in Micrometer observations and propagate message lineage across application boundaries.

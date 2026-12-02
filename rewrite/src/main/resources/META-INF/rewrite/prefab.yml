@@ -11,3 +11,4 @@ recipeList:
   - be.appify.prefab.rewrite.UpgradePrefabDependencies:
       version: '@project.version@'
   - be.appify.prefab.rewrite.MigrateEventSerialization
+  - be.appify.prefab.rewrite.MigrateSseRegistry

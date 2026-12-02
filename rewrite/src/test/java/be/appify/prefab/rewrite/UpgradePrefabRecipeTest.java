@@ -17,7 +17,8 @@ class UpgradePrefabRecipeTest {
         assertThat(recipe.getRecipeList()).extracting(Recipe::getName)
                 .containsExactly(
                         UpgradePrefabDependencies.class.getName(),
-                        MigrateEventSerialization.class.getName());
+                        MigrateEventSerialization.class.getName(),
+                        MigrateSseRegistry.class.getName());
     }
 
     @Test

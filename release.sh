@@ -58,6 +58,59 @@ validate_changelog_entry() {
     ' "$changelog" || fail "$changelog must contain a $version section with non-empty Breaking Changes, New Features, and Bug Fixes categories (use '- None.' when empty)."
 }
 
+# Prints one line per Breaking Changes / Deprecations entry of the release, with continuation lines joined.
+upgrade_entries() {
+    awk -v version="$1" '
+        function flush() {
+            if (entry != "") print entry
+            entry = ""
+        }
+        /^## / {
+            flush()
+            in_release = ($0 == "## [" version "]" || index($0, "## [" version "] - ") == 1)
+            category = ""
+            next
+        }
+        in_release && /^### / {
+            flush()
+            category = ($0 == "### Breaking Changes" || $0 == "### Deprecations") ? "upgrade" : ""
+            next
+        }
+        in_release && category == "upgrade" && /^- / {
+            flush()
+            entry = $0
+            next
+        }
+        in_release && category == "upgrade" && /^[[:space:]]+[^[:space:]]/ && entry != "" {
+            line = $0
+            sub(/^[[:space:]]+/, " ", line)
+            entry = entry line
+            next
+        }
+        END { flush() }
+    ' CHANGELOG.md
+}
+
+# Every breaking change and deprecation needs an OpenRewrite recipe in prefab-rewrite or a stated reason why the
+# change cannot be automated, so that upgrading stays "run the recipe, then read what is left".
+validate_upgrade_recipes() {
+    local version="$1"
+    local entry recipe
+
+    while IFS= read -r entry; do
+        [[ "$entry" == "- None." ]] && continue
+        if [[ "$entry" =~ Recipe:\ \`([A-Za-z0-9_.]+)\` ]]; then
+            recipe="${BASH_REMATCH[1]}"
+            if [[ ! -f "rewrite/src/main/java/${recipe//.//}.java" ]] \
+                    && ! grep -qxF "name: $recipe" rewrite/src/main/resources/META-INF/rewrite/*.yml 2>/dev/null; then
+                fail "CHANGELOG.md names the recipe $recipe, which prefab-rewrite does not contain: $entry"
+            fi
+        elif [[ ! "$entry" =~ Not\ automated:\ [^[:space:]] ]]; then
+            fail "CHANGELOG.md entries under Breaking Changes and Deprecations must end with 'Recipe: \`<recipe name>\`' (a recipe in prefab-rewrite) or 'Not automated: <reason>': $entry"
+        fi
+    done < <(upgrade_entries "$version")
+}
+
 verify_version_state() {
     local expected_project_version="$1"
     local expected_prefab_version="$2"
@@ -223,6 +276,7 @@ validate_version "Release version" "$release_version"
 [[ "${MAVEN_USERNAME:-}" =~ [^[:space:]] ]] || fail "MAVEN_USERNAME must contain the Central user token username."
 [[ "${MAVEN_PASSWORD:-}" =~ [^[:space:]] ]] || fail "MAVEN_PASSWORD must contain the Central user token password."
 validate_changelog_entry "$release_version"
+validate_upgrade_recipes "$release_version"
 [[ "${GH_TOKEN:-}" =~ [^[:space:]] ]] || fail "GH_TOKEN must be set to create a GitHub Release."
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required to create a GitHub Release."
 

@@ -58,4 +58,8 @@ Added processor tests for aggregate-only metadata and polymorphic subtype callba
 modules compile their main and test sources with
 `mvn -pl annotation-processor,kafka,pubsub,sns-sqs,avro-processor -am -DskipTests test-compile`. No Testcontainers
 tests are in this verification scope.
+
+PR #312 follow-up: Thymeleaf resolves linked aggregates independently of the frontend callbacks.
+Both `ScreenTargets` lookups now use `AggregateManifest.from(TypeElement, ProcessingEnvironment)` so they can
+derive operations without widening `AggregateOperations.of` back to `ClassManifest`.
 <!-- SECTION:NOTES:END -->

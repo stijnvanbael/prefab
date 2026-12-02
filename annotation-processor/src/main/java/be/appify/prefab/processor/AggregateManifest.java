@@ -57,7 +57,7 @@ public final class AggregateManifest extends ClassManifest {
      * @param processingEnvironment the processing environment
      * @return the aggregate manifest
      */
-    static AggregateManifest from(TypeElement typeElement, ProcessingEnvironment processingEnvironment) {
+    public static AggregateManifest from(TypeElement typeElement, ProcessingEnvironment processingEnvironment) {
         return of(ClassManifest.of(typeElement, processingEnvironment));
     }
 

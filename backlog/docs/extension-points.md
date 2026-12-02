@@ -78,7 +78,8 @@ public class MyCustomPlugin implements PrefabPlugin {
 
 Aggregate callbacks receive `AggregateManifest`, which extends `ClassManifest`. Use it for aggregate-specific metadata
 such as `idField()`, `tenantIdField()` and `isAsyncCommit()`. Use `ClassManifest` for general class and record
-inspection, including views, create forms and nested value objects.
+inspection, including views, create forms and nested value objects. When a plugin resolves a known concrete aggregate
+itself, use `AggregateManifest.from(typeElement, processingEnvironment)`.
 
 **`META-INF/services/be.appify.prefab.processor.PrefabPlugin`:**
 ```

@@ -41,6 +41,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
   The `AvroFormat` class name and package are unchanged. Not automated: adding a dependency to the application's
   `pom.xml` is a choice (only applications that use Avro need it); no source changes are required.
 - The generated `{Aggregate}SseRegistry` (package `...infrastructure.http`) is replaced by the transport-neutral `{Aggregate}StreamPublisher` (package `...application`); several clients can now watch the same aggregate. Recipe: `be.appify.prefab.rewrite.MigrateSseRegistry` renames the type; calls to the registry's methods (`findById`, `register`) have no equivalent and need a hand edit.
+- `prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs`, `prefab-async-api` and `prefab-thymeleaf` no longer bring `prefab-annotation-processor`, `prefab-avro-processor` or `compile-testing` onto an application's compile and runtime classpath; the processors are `provided` and `compile-testing` is test-scoped, so JavaPoet, JSqlParser, JavaLite, Guava, Truth and JUnit 4 no longer ship with messaging applications. The showcase and its variants fail the build through the Maven Enforcer `bannedDependencies` rule when one returns. Not automated: adding a dependency to the application's `pom.xml` is a choice, and an application that followed the documented setup already declares `prefab-annotation-processor` with `provided` scope; add it (and `prefab-avro-processor` for Avro) if the build misses them.
 
 ### Deprecations
 

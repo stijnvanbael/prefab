@@ -1,7 +1,7 @@
 ---
 id: TASK-423
 title: Move the Avro format from prefab-core to prefab-avro
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29 16:00'
 updated_date: '2026-12-02 09:00'
@@ -61,4 +61,5 @@ core), so this ships in a major release.
   for the missing-processor scenario.
 - Verification: all reactor modules and their tests compile; focused processor, runtime, downstream, recipe, and
   in-memory showcase tests pass. Container-dependent tests were not run because their images are not permitted locally.
+- The complete annotation-processor suite passes, including the corrected stream-state format tests.
 <!-- SECTION:NOTES:END -->

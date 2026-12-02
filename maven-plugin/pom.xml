@@ -110,6 +110,7 @@
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ShellScreenTest.java</include>
                         <include>examples/theme-high-contrast/src/test/java/be/appify/prefab/example/theme/HighContrastThemeTest.java</include>
                         <include>examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast/**</include>
+                        <include>rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java</include>
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/TemplateOverridesTest.java</include>
                 </includes>
             </resource>

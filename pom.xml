@@ -45,6 +45,7 @@
         <module>openapi</module>
         <module>thymeleaf</module>
         <module>maven-plugin</module>
+        <module>rewrite</module>
         <module>benchmark</module>
     </modules>
 
@@ -66,6 +67,7 @@
         <commons-io.version>2.22.0</commons-io.version>
         <commons-compress.version>1.28.0</commons-compress.version>
         <jsr305.version>3.0.2</jsr305.version>
+        <openrewrite.version>8.90.4</openrewrite.version>
         <jspecify.version>1.0.1</jspecify.version>
         <springdoc.version>3.2.1</springdoc.version>
         <jsqlparser.version>5.4</jsqlparser.version>
@@ -179,6 +181,11 @@
             <dependency>
                 <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-thymeleaf</artifactId>
+                <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-rewrite</artifactId>
                 <version>${prefab.version}</version>
             </dependency>
         </dependencies>

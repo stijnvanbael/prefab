@@ -6,6 +6,7 @@ prefab-avro jar
 prefab-avro-processor jar
 prefab-core jar
 prefab-kafka jar
+prefab-maven-plugin jar
 prefab-mongodb jar
 prefab-openapi jar
 prefab-postgres jar

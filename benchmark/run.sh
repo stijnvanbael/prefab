@@ -19,6 +19,9 @@ if [[ "${BENCHMARK_SKIP_INSTALL:-0}" != "1" && "${1:-}" =~ ^(run|validate)$ ]]; 
     -pl '!examples/showcase,!examples/showcase-variant-parent,!examples/showcase-mongodb,!examples/showcase-sns-sqs,!examples/theme-high-contrast,!benchmark'
   rm -rf "$HOME"/.m2/repository/be/appify/prefab/*-example "$HOME"/.m2/repository/be/appify/prefab/*showcase*
 else
+  # The benchmark uses the installer of prefab-maven-plugin (the working-tree SNAPSHOT is not on Maven Central), so
+  # commands that skip the full installation still need that one module and its parent in the local repository.
+  "$MVN" -q -B -ntp -f "$ROOT/pom.xml" install -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip -pl maven-plugin -am
   "$MVN" -q -B -ntp -f "$ROOT/benchmark/pom.xml" compile
 fi
 "$MVN" -q -B -ntp -f "$ROOT/benchmark/pom.xml" dependency:build-classpath -Dmdep.outputFile="$CLASSPATH_FILE" >/dev/null

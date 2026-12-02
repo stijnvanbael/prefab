@@ -44,6 +44,7 @@
         <module>security</module>
         <module>openapi</module>
         <module>thymeleaf</module>
+        <module>maven-plugin</module>
         <module>benchmark</module>
     </modules>
 

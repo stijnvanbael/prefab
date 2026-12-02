@@ -106,6 +106,20 @@ public record Product(
 See [Getting Started](backlog/docs/getting-started.md) for a complete application setup, and the
 [module matrix](backlog/docs/modules.md) for the dependencies required by each feature.
 
+### Guidance for AI coding agents
+
+An agent working in your application never sees Prefab's documentation, only the published jars. One command installs
+the cheat sheet, task recipes and reference docs for the Prefab version you use (replace `RELEASE_VERSION` with it),
+so Claude Code loads them automatically and other agents are pointed to them from `AGENTS.md`:
+
+```shell
+mvn be.appify.prefab:prefab-maven-plugin:RELEASE_VERSION:install-agent-guidance
+```
+
+It writes `docs/prefab/` and `.claude/rules/prefab.md`, and adds a marked block to `AGENTS.md` without touching the
+rest of that file. Run it again with the new version after upgrading Prefab. See
+[Getting Started](backlog/docs/getting-started.md#guidance-for-ai-coding-agents).
+
 ## Real-world customization
 
 Prefab keeps generated infrastructure customizable without making generated sources the normal place for application

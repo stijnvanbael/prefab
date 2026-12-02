@@ -27,6 +27,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 - Add generated Thymeleaf screens, theme metadata, localization, and theme overrides.
 - Add opt-in Micrometer observations and propagate message lineage across application boundaries.
 - Add custom serialization formats for Prefab Streams state and in-process wall-clock punctuation.
+- Add `prefab-maven-plugin` with the `install-agent-guidance` goal, which installs the cheat sheet, task recipes and reference docs of the Prefab version in use into an application project for Claude Code and `AGENTS.md`-based agents without overwriting project-specific instructions.
 
 ### Bug Fixes
 

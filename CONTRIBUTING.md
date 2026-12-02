@@ -39,6 +39,7 @@ prefab/
 ├── openapi/            # SpringDoc OpenAPI / Swagger UI
 ├── async-api/          # AsyncAPI specification generation
 ├── test/               # Testcontainers-based integration test support + test utilities
+├── maven-plugin/       # prefab-maven-plugin: installs version-matched agent guidance into application projects
 ├── examples/           # Shop showcase and its technology variants (see examples/README.md)
 ├── benchmark/          # Agent benchmark: how well AI agents build Prefab apps (backlog/docs/benchmark.md)
 └── backlog/            # Project backlog, decisions, and developer guide

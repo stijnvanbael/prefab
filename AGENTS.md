@@ -132,9 +132,10 @@ deprecation/removal of any of these) is not finished until, in the same pull req
    changed: compilation alone does not check that its instructions, rules and fixes still match the example.
    Keep examples build-verified and on the current recommended API; update links when sources move. Add a
    recipe for a new common intent, add or remove index entries when recipes change, and respect the documented
-   budget. Keep `benchmark/contexts/recipes/` copy paths aligned with the examples recipes link to. Run
-   `RecipeDocumentationTest` and `WorkspaceFactoryTest`, plus the relevant example compilation and behavioural
-   tests.
+   budget. Keep `benchmark/contexts/recipes/` copy paths and the example includes of
+   `maven-plugin/pom.xml` (the guidance `prefab-maven-plugin` installs into application projects) aligned with the
+   examples recipes link to. Run `RecipeDocumentationTest`, `WorkspaceFactoryTest` and `AgentGuidanceBundleTest`,
+   plus the relevant example compilation and behavioural tests.
 4. **Benchmark**: a task in `benchmark/tasks/` exercising the new or changed behaviour is added or updated
    (`backlog/docs/benchmark.md`, "Adding a task").
 5. **Generated agent context**: if the change alters what is generated, check that the per-project agent

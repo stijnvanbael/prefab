@@ -1,8 +1,8 @@
 # Prefab Cheat Sheet for AI Agents
 
-Copy this file into your project's `AGENTS.md` / `CLAUDE.md`. Prefab is a Spring Boot code generator: you write
-annotated Java records, the annotation processor writes the rest at compile time. Do not use plain Spring Boot
-habits here.
+This guidance is installed into the project for the Prefab version it uses (`docs/prefab/`); do not copy it by hand
+and do not edit it. Prefab is a Spring Boot code generator: you write annotated Java records, the annotation
+processor writes the rest at compile time. Do not use plain Spring Boot habits here.
 
 ## Mental model
 
@@ -187,10 +187,9 @@ A clearly reported limitation beats a workaround that breaks on the next build.
 
 ## Where to read more
 
-Read only what the task needs. First choose one recipe from `docs/prefab/recipes/index.md` (or
-`backlog/docs/recipes/index.md` in the Prefab repository); do not load the whole recipe set. Each recipe links to a
-complete example source that is compiled or exercised by the Prefab build. For reference details, see `docs/prefab/`
-or, in the Prefab repository, `backlog/docs/`:
+Read only what the task needs. First choose one recipe from `docs/prefab/recipes/index.md`; do not load the whole
+recipe set. Each recipe links to a complete example source under `docs/prefab/sources/` that is compiled or exercised
+by the Prefab build. For reference details, see `docs/prefab/`:
 
 - `recipes/index.md`: intent lookup; open only the matching task recipe
 - `annotation-reference.md`: every annotation, its attributes and rules (look up one section, don't read it all)

@@ -107,6 +107,47 @@ and activate an app-specific profile such as `local-demo`; the showcase variant 
 
 ---
 
+## Guidance for AI coding agents
+
+An AI agent building your application sees only the published Prefab jars, not this documentation, and guidance that
+describes another Prefab version misleads it. `prefab-maven-plugin` carries the agent guidance of its own release, so
+the plugin version you run is the version the guidance describes. Run it once in the project directory, with the
+Prefab version the project depends on (no `pom.xml` is needed, so it works for a project that is still empty):
+
+```shell
+mvn be.appify.prefab:prefab-maven-plugin:RELEASE_VERSION:install-agent-guidance
+```
+
+It installs:
+
+| Path | Purpose |
+|---|---|
+| `.claude/rules/prefab.md` | The cheat sheet and the recipe index. Claude Code loads it at the start of every session. |
+| `AGENTS.md` | A short block between `<!-- prefab-agent-guidance:begin -->` and `<!-- prefab-agent-guidance:end -->` that points to the files below. Codex, Copilot, Cursor and other agents that read `AGENTS.md` follow it. |
+| `docs/prefab/` | The cheat sheet, task recipes, the reference docs, and the example sources the recipes link to (`docs/prefab/sources/`). Agents open one recipe for the current task; nothing else is loaded up front. |
+| `docs/prefab/guidance-manifest.txt` | The installed version and the files the plugin manages. |
+
+The cheat sheet and `AGENTS.md` block also point agents to `target/prefab/agent-context.md`, the per-project summary of
+what Prefab generated that every compile writes.
+
+**Your own instructions are safe.** The plugin only writes the files above. It never edits anything in `AGENTS.md`
+outside its markers, never touches `CLAUDE.md`, and skips (with a warning) any file that already exists and was not
+installed by an earlier run. It also refuses to write through symbolic links, and installs nothing when
+`docs/prefab/guidance-manifest.txt` exists but was not written by the plugin. Keep project rules in `CLAUDE.md`, `AGENTS.md` or your own files; treat the installed files
+as generated and commit them with the project so every agent and CI run sees the same guidance.
+
+**Updating.** After raising the Prefab version, run the goal again with the new version. It rewrites the installed
+files, removes the ones the new version no longer ships and leaves everything else alone. When the project's Prefab
+dependency differs from the plugin version, the goal prints a warning with the version to run.
+
+**Other agents.** `-Dprefab.agent.targets` selects what to prepare; the default is `claude,agents`. Add `copilot`
+(`.github/instructions/prefab.instructions.md`) or `cursor` (`.cursor/rules/prefab.mdc`) to give those agents the full
+cheat sheet as an always-applied instruction instead of relying on the `AGENTS.md` pointer, for example
+`-Dprefab.agent.targets=claude,agents,copilot,cursor`. Dropping a target removes its file (or, for `agents`, only the marked `AGENTS.md` block) on the next run. In a multi-module build the goal runs once, from the directory Maven was started in.
+`-Dprefab.agent.directory=<dir>` installs into another directory.
+
+---
+
 ## Next Steps
 
 - [Annotation Reference](annotation-reference.md) — full reference for every annotation
@@ -114,3 +155,4 @@ and activate an app-specific profile such as `local-demo`; the showcase variant 
 - [Generated Artefacts](generated-artefacts.md) — what gets generated and how
 - [Feature Guides](feature-guides.md) — hands-on guides for every feature
 - [Module Dependency Matrix](modules.md) — which modules to add for each feature
+- [Agent Cheat Sheet](agent-cheat-sheet.md) — what the installed agent guidance contains

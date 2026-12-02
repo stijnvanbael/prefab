@@ -21,6 +21,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-maven-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>

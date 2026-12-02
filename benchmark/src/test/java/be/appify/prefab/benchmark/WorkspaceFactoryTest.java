@@ -77,6 +77,27 @@ class WorkspaceFactoryTest {
     }
 
     @Test
+    void installedContextDeliversGuidanceWithTheUserInstaller() throws Exception {
+        var task = TaskCatalog.load(PATHS.tasks().resolve("rest-update-and-delete"));
+        var context = ContextSetup.load(PATHS.contexts(), "installed");
+        var workspace = directory.resolve("project");
+
+        var git = new WorkspaceFactory(PATHS, new ProjectVersions("9.9.9", "4.1.2", "21"))
+                .create(task, context, workspace, directory.resolve("git.log"));
+
+        assertThat(Files.readString(workspace.resolve(".claude/rules/prefab.md")))
+                .contains("# Prefab Cheat Sheet for AI Agents")
+                .contains("# Prefab Task Recipes");
+        assertThat(workspace.resolve("docs/prefab/recipes/aggregate-rest-crud.md")).exists();
+        assertThat(workspace.resolve(
+                "docs/prefab/sources/examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java"))
+                .exists();
+        assertThat(Files.readString(workspace.resolve("AGENTS.md"))).contains("docs/prefab/agent-cheat-sheet.md");
+        assertThat(workspace.resolve("CLAUDE.md")).doesNotExist();
+        assertThat(git.changesSince(WorkspaceFactory.STARTER_TAG)).isEmpty();
+    }
+
+    @Test
     void readsVersionsFromTheRootPom() {
         var versions = ProjectVersions.read(PATHS.repository());
 

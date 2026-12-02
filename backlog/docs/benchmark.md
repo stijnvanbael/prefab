@@ -215,6 +215,8 @@ instructions:                  # concatenated into the instructions file, in ord
 copy:                          # repository files or directories copied into the workspace
   - from: backlog/docs/feature-guides.md
     to: docs/prefab/feature-guides.md
+agentGuidance:                 # install the guidance with the installer users run (prefab-maven-plugin)
+  - claude                     # targets: claude, agents, copilot, cursor
 ```
 
 | Context | What the agent gets |
@@ -225,6 +227,7 @@ copy:                          # repository files or directories copied into the
 | `cheat-sheet` | Only the [agent cheat sheet](agent-cheat-sheet.md) (about 2k tokens) in CLAUDE.md, always loaded. |
 | `recipes` | Cheat sheet plus the recipe index in CLAUDE.md; recipes and their verified source examples are copied and opened on demand. |
 | `local-run` | Cheat sheet plus an explicit instruction to start the in-memory application and verify an affected endpoint over HTTP. |
+| `installed` | The guidance exactly as a user receives it from `prefab-maven-plugin` (`install-agent-guidance`, targets `claude` and `agents`): cheat sheet and recipe index in `.claude/rules/prefab.md`, recipes, reference docs and linked examples under `docs/prefab/`, a pointer block in `AGENTS.md`. |
 
 **`recipes` is the baseline context** (decision-014): measure new aids and documentation changes against it, not
 against `cheat-sheet` or `full-docs`. It was the fastest and cheapest setup on the local Qwen 3.8 baseline with the
@@ -235,9 +238,12 @@ pass `--context recipes` explicitly.
 
 The compact agent cheat sheet (TASK-344) has the `cheat-sheet` context. The `recipes` context makes the TASK-346
 recipe index available in the always-loaded instructions and copies recipe files to `docs/prefab/recipes/`, with
-their linked showcase and processor-test sources at repository-relative paths for on-demand reading. Once
-TASK-350 delivers agent guidance to application projects, the benchmark must use that same delivery path. Then add a
-context that reproduces the setup step, so the benchmark measures what users get.
+their linked showcase and processor-test sources at repository-relative paths for on-demand reading. The
+`installed` context (TASK-350) runs the same installer as the Maven goal users run, from the same bundle, so the
+benchmark measures what users get. Its content matches `recipes`; record it against `recipes` before treating the two as
+interchangeable, because Claude Code loads `.claude/rules/prefab.md` where `recipes` writes `CLAUDE.md`, and the
+examples live under `docs/prefab/sources/` instead of repository paths. `recipes` stays the documented baseline
+(decision-014) until `installed` has runs to compare.
 
 ## Reading the report
 

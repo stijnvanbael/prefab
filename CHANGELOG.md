@@ -49,6 +49,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### New Features
 
+- Add `prefab-bom`, a bill of materials that manages the version of every Prefab dependency artifact. Import it in `dependencyManagement` and declare Prefab artifacts without a version, so all of them stay on one version (generated code may call generated-code support types that change in any minor release). The benchmark template, readme and docs use it; `UpgradePrefab` raises the BOM import like any other Prefab version.
 - Mark the compatibility tier of every public type of the published runtime artifacts with `@PrefabApi`, `@GeneratedCodeSupport`, `@Incubating` or `@PrefabInternal` (package `be.appify.prefab.core.api`), and check the tiers with an architecture test. Application code should only use API and incubating types; `prefab-thymeleaf` is incubating and may change in any minor release.
 - Add `prefab-rewrite`, OpenRewrite recipes that upgrade an application from the previous minor version: `be.appify.prefab.rewrite.UpgradePrefab` raises every `be.appify.prefab` dependency version and migrates deprecated code.
 - Add generated Thymeleaf screens, theme metadata, localization, and theme overrides.

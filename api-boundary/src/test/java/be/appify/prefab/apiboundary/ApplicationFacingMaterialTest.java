@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ApplicationFacingMaterialTest {
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
+    private static final Pattern JAVA_LINK = Pattern.compile("\\]\\(([^)]+\\.java)\\)");
     private final ReferenceScan scan = new ReferenceScan(RuntimeArtifacts.classes());
 
     @Test
@@ -41,10 +44,37 @@ class ApplicationFacingMaterialTest {
     }
 
     @Test
+    void javaExamplesLinkedFromRecipesDependOnlyOnApplicationFacingTypes() {
+        var linked = files(ROOT.resolve("backlog/docs/recipes"), ".md")
+                .flatMap(ApplicationFacingMaterialTest::linkedJava)
+                .toList();
+
+        assertThat(linked).as("Java examples linked from recipes").hasSizeGreaterThan(10);
+        assertThat(scan.violations(linked.stream(), ROOT)).isEmpty();
+    }
+
+    @Test
     void generatedAgentContextNamesApplicationFacingTypesOnly() {
         var renderer = files(ROOT.resolve("annotation-processor/src/main/java/be/appify/prefab/processor/agent"), ".java");
 
         assertThat(scan.namedTypeViolations(renderer, ROOT)).isEmpty();
+    }
+
+    private static Stream<Path> linkedJava(Path recipe) {
+        var links = JAVA_LINK.matcher(read(recipe));
+        var examples = new ArrayList<Path>();
+        while (links.find()) {
+            examples.add(recipe.getParent().resolve(links.group(1)).normalize());
+        }
+        return examples.stream().filter(Files::isRegularFile).distinct();
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file, e);
+        }
     }
 
     private static Stream<Path> javaFiles(Path directory) {

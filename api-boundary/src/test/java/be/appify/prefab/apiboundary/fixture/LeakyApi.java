@@ -13,6 +13,9 @@ public class LeakyApi extends InternalHelper {
     public void accept(InternalHelper helper) {
     }
 
+    public <T extends SupportHelper> void bounded() {
+    }
+
     // Not visible to applications, so not part of the signature.
     InternalHelper packagePrivate() {
         return new InternalHelper();

@@ -85,9 +85,9 @@ tier its callers may not use (generated-code support may expose API and generate
 proves with fixtures that these rules and the reference scan fail. `ApplicationFacingMaterialTest` scans the example
 applications, benchmark task sources, recipes, cheat sheet and the agent-context renderer: they may refer to API and
 incubating types only. The application-facing check works on source imports, not on compiled examples, because the
-examples compile from several source roots and variants. Unresolvable names are ignored (the compiler checks code).
+examples compile from several source roots and variants. Unresolvable names are ignored (the compiler checks code). Java examples linked from recipes are scanned too. The signature rule also inspects generic supertypes and type-parameter bounds.
 
-**CI.** `api-boundary` depends on every runtime artifact, so the CI planner selects it whenever one changes; a docs or example change runs `ApplicationFacingMaterialTest` through a new CI step. The release manifest test skips the module like `benchmark` (unpublished).
+**CI.** `api-boundary` depends on every runtime artifact, so the CI planner selects it whenever one changes; a docs or example change runs `ApplicationFacingMaterialTest` through a new CI step. The planner has a `boundary` output so benchmark-only changes (which suppress the documentation checks) also run it; planner tests cover docs, example, benchmark and runtime changes. The release manifest test skips the module like `benchmark` (unpublished).
 
 **Docs.** Extension point guide 8.13 "Compatibility tiers", CONTRIBUTING "Marking the API boundary", modules guide,
 feature guide 7.22, cheat sheet (Thymeleaf entry and a "Do not"), the five Thymeleaf recipes (incubating line,

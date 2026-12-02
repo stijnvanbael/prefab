@@ -47,14 +47,19 @@ final class BoundaryRules {
     }
 
     private static Stream<Exposed> supertypes(JavaClass type) {
-        return Stream.concat(type.getRawSuperclass().stream(), type.getRawInterfaces().stream())
-                .map(supertype -> new Exposed(type.getName() + " extends/implements", supertype));
+        var where = type.getName() + " extends/implements";
+        var supertypes = Stream.concat(type.getSuperclass().stream(), type.getInterfaces().stream())
+                .flatMap(supertype -> involved(supertype, where));
+        var bounds = type.getTypeParameters().stream()
+                .flatMap(parameter -> parameter.getUpperBounds().stream())
+                .flatMap(bound -> involved(bound, type.getName() + " type parameter"));
+        return Stream.concat(supertypes, bounds);
     }
 
     private static Stream<Exposed> members(JavaClass type) {
         var fields = type.getFields().stream()
                 .filter(BoundaryRules::isVisible)
-                .flatMap(field -> involved(field.getType(), field));
+                .flatMap(field -> involved(field.getType(), field.getFullName()));
         var codeUnits = Stream.concat(type.getMethods().stream(), type.getConstructors().stream())
                 .filter(BoundaryRules::isVisible)
                 .flatMap(BoundaryRules::signature);
@@ -62,14 +67,18 @@ final class BoundaryRules {
     }
 
     private static Stream<Exposed> signature(JavaCodeUnit unit) {
-        var parameters = unit.getParameters().stream().flatMap(parameter -> involved(parameter.getType(), unit));
-        var thrown = unit.getThrowsClause().getTypes().stream().flatMap(type -> involved(type, unit));
-        var returned = involved(unit.getReturnType(), unit);
-        return Stream.of(parameters, thrown, returned).flatMap(stream -> stream);
+        var where = unit.getFullName();
+        var parameters = unit.getParameters().stream().flatMap(parameter -> involved(parameter.getType(), where));
+        var thrown = unit.getThrowsClause().getTypes().stream().flatMap(type -> involved(type, where));
+        var bounds = unit.getTypeParameters().stream()
+                .flatMap(parameter -> parameter.getUpperBounds().stream())
+                .flatMap(bound -> involved(bound, where));
+        var returned = involved(unit.getReturnType(), where);
+        return Stream.of(parameters, thrown, bounds, returned).flatMap(stream -> stream);
     }
 
-    private static Stream<Exposed> involved(JavaType type, JavaMember member) {
-        return type.getAllInvolvedRawTypes().stream().map(raw -> new Exposed(member.getFullName(), raw));
+    private static Stream<Exposed> involved(JavaType type, String where) {
+        return type.getAllInvolvedRawTypes().stream().map(raw -> new Exposed(where, raw));
     }
 
     private static boolean isVisible(JavaMember member) {

@@ -39,6 +39,16 @@ class BoundaryRulesTest {
     }
 
     @Test
+    void signatureViolations_givenLeakThroughTypeArgumentsAndBounds_reportsEachLeak() {
+        var violations = BoundaryRules.signatureViolations(fixtures);
+
+        assertThat(violations)
+                .anyMatch(v -> v.contains("GenericLeak extends/implements exposes " + FIXTURE + ".InternalHelper"))
+                .anyMatch(v -> v.contains("GenericLeak type parameter exposes " + FIXTURE + ".InternalHelper"))
+                .anyMatch(v -> v.contains("LeakyApi.bounded()") && v.contains("SupportHelper (GENERATED_CODE_SUPPORT)"));
+    }
+
+    @Test
     void signatureViolations_givenCleanApiAndNonVisibleMembers_reportsNothingForThem() {
         var violations = BoundaryRules.signatureViolations(fixtures);
 

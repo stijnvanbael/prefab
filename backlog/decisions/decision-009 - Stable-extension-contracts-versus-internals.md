@@ -4,6 +4,7 @@ title: Stable extension contracts versus internals
 date: '2026-11-23'
 status: accepted
 related_tasks:
+  - TASK-051
   - TASK-324
   - TASK-180
   - TASK-227
@@ -71,6 +72,18 @@ release first.
   `PolymorphicAggregateManifest`. These are **provisional** until TASK-367 marks the plugin API surface and adds
   binary-compatibility checks; until then they may change in a minor release with release notes. The plugin API
   exposes `com.palantir.javapoet` types, so the javapoet major version is part of this contract.
+
+### Manifest naming decision (TASK-051)
+
+Keep `ClassManifest` as the shared description of a Java class or record, rather than renaming it to
+`AggregateManifest`: the processor also uses it for views, create forms and nested value-object records.
+Introduce a separate `AggregateManifest` for aggregate-specific metadata and aggregate-facing plugin callbacks.
+The aggregate wrapper must represent both directly annotated aggregate roots and concrete subtypes of a sealed
+aggregate; a subtype's aggregate role cannot be inferred solely from its own `@Aggregate` annotation.
+
+This split is **decided but not yet implemented**. Apply it, migrate built-in and external plugins without changing
+generated behaviour, and update the extension documentation before TASK-367 stabilizes the plugin API. Until then,
+the existing `ClassManifest` callback signatures remain provisional.
 
 ### Internals
 

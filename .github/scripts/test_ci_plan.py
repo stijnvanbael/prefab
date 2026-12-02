@@ -101,6 +101,11 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(VARIANTS <= self.modules("security/src/main/java/Changed.java"))
         self.assertTrue(self.scope("security/pom.xml")["release"])
 
+    def test_recipe_changes_select_the_upgrade_module(self):
+        result = self.scope("rewrite/src/main/java/Changed.java")
+        self.assertEqual("rewrite", result["modules"])
+        self.assertIn("rewrite", self.modules("core/src/main/java/Changed.java"))
+
     def test_benchmark_changes_run_benchmark_once(self):
         for path in ("benchmark/src/main/java/Changed.java", "benchmark/contexts/recipes/context.yml"):
             with self.subTest(path=path):

@@ -67,6 +67,7 @@
                         <include>backlog/docs/developer-guide.md</include>
                         <include>backlog/docs/getting-started.md</include>
                         <include>backlog/docs/modules.md</include>
+                        <include>backlog/docs/upgrading.md</include>
                         <include>backlog/docs/annotation-reference.md</include>
                         <include>backlog/docs/built-in-types.md</include>
                         <include>backlog/docs/generated-artefacts.md</include>
@@ -110,6 +111,7 @@
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ShellScreenTest.java</include>
                         <include>examples/theme-high-contrast/src/test/java/be/appify/prefab/example/theme/HighContrastThemeTest.java</include>
                         <include>examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast/**</include>
+                        <include>rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java</include>
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/TemplateOverridesTest.java</include>
                 </includes>
             </resource>

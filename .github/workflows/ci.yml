@@ -61,6 +61,10 @@ jobs:
           MODULES: ${{ steps.scope.outputs.modules }}
         run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
 
+      - name: Verify the upgrade recipe on the previous release
+        if: contains(format(',{0},', steps.scope.outputs.modules), ',rewrite,')
+        run: rewrite/verify-showcase-upgrade.sh
+
       - name: Verify documentation contracts
         if: steps.scope.outputs.documentation == 'true'
         run: >-

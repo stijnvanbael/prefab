@@ -8,6 +8,9 @@ mkdir -p "$work/bin" "$work/release"
 cp "$root/release.sh" "$work/release.sh"
 cp "$root/release/central-artifacts.txt" "$work/release/central-artifacts.txt"
 cp "$root/release/central-publications.tsv" "$work/release/central-publications.tsv"
+mkdir -p "$work/rewrite/src/main/java/be/appify/prefab/rewrite" "$work/rewrite/src/main/resources/META-INF/rewrite"
+: > "$work/rewrite/src/main/java/be/appify/prefab/rewrite/MigrateThing.java"
+printf 'name: be.appify.prefab.rewrite.UpgradePrefab\n' > "$work/rewrite/src/main/resources/META-INF/rewrite/prefab.yml"
 
 cat > "$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
@@ -214,11 +217,43 @@ if [[ -s "$TRACE" ]]; then
     exit 1
 fi
 
+for entry in \
+    "- Rename the thing." \
+    "- Rename the thing. Recipe: \`be.appify.prefab.rewrite.DoesNotExist\`" \
+    "- Rename the thing. Not automated:"; do
+    cat > CHANGELOG.md <<EOF
+## [0.13.3]
+
+### Breaking Changes
+$entry
+
+### New Features
+- Add a feature.
+
+### Bug Fixes
+- Fix a bug.
+EOF
+    : > "$TRACE"
+    if bash release.sh 0.13.3 0.13.4; then
+        echo "Expected a breaking change without a valid recipe or reason to fail: $entry" >&2
+        exit 1
+    fi
+    if [[ -s "$TRACE" ]]; then
+        echo "Release started despite a breaking change without a valid recipe or reason: $entry" >&2
+        exit 1
+    fi
+done
+
 cat > CHANGELOG.md <<'EOF'
 ## [0.13.3] - 2026-12-01
 
 ### Breaking Changes
-- None.
+- Rename the thing. Recipe: `be.appify.prefab.rewrite.MigrateThing`
+- Remove the other thing, which has no replacement to migrate to.
+  Not automated: nothing in an application refers to it.
+
+### Deprecations
+- Deprecate the old thing. Recipe: `be.appify.prefab.rewrite.UpgradePrefab`
 
 ### New Features
 - Add the release notes fixture.

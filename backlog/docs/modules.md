@@ -29,6 +29,7 @@
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
 | `maven-plugin`         | `prefab-maven-plugin`         | AI agent guidance  | Maven plugin, not a dependency: `install-agent-guidance` writes the version-matched cheat sheet, recipes and reference docs for AI coding agents into the project; see [Getting Started](getting-started.md#guidance-for-ai-coding-agents) |
+| `rewrite`              | `prefab-rewrite`              | Upgrading (never a dependency) | OpenRewrite recipes that upgrade an application from the previous minor version; run through the OpenRewrite Maven plugin, see [Upgrading Prefab](upgrading.md) |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
 
 ---

@@ -1,0 +1,14 @@
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.UpgradePrefab
+displayName: Upgrade Prefab to @project.version@
+description: >-
+  Upgrades an application built with the previous minor version of Prefab to @project.version@: raises every
+  `be.appify.prefab` dependency version and applies the mechanical code changes of this release. Run it first, then
+  fix what is left by hand using the CHANGELOG. Lists every change that cannot be automated in
+  docs/upgrading.md in the Prefab repository.
+recipeList:
+  - be.appify.prefab.rewrite.UpgradePrefabDependencies:
+      version: '@project.version@'
+  - be.appify.prefab.rewrite.MigrateEventSerialization
+  - be.appify.prefab.rewrite.MigrateSseRegistry

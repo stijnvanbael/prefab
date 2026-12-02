@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -53,7 +54,7 @@ public class AggregateParameterPlugin implements PrefabPlugin {
     }
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         return aggregateTypedParamsOf(manifest)
                 .map(this::repositoryTypeFor)
                 .collect(Collectors.toSet());

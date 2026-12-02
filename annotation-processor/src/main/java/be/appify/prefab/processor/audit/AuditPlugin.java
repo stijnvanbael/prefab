@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.audit;
 
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabPlugin;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
@@ -21,7 +22,7 @@ public class AuditPlugin implements PrefabPlugin {
 
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         if (AuditFields.hasAuditFields(manifest)) {
             return Set.of(ClassName.get("be.appify.prefab.core.audit", "AuditContextProvider"));
         }

@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.autocomplete;
 import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.core.annotations.rest.Autocomplete;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
@@ -20,25 +21,25 @@ public class AutocompletePlugin extends RestOperationPlugin {
     private final AutocompleteTestClientWriter testClientWriter = new AutocompleteTestClientWriter();
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         controllerWriter.autocompleteMethods(manifest, annotation -> isExposed(manifest, annotation))
                 .forEach(builder::addMethod);
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         serviceWriter.autocompleteMethods(manifest).stream()
                 .map(method -> ObservationCodeWriter.serviceMethod(context(), method, manifest.simpleName()))
                 .forEach(builder::addMethod);
     }
 
     @Override
-    public void writeRepository(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeRepository(AggregateManifest manifest, TypeSpec.Builder builder) {
         repositoryWriter.autocompleteMethods(manifest).forEach(builder::addMethod);
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         testClientWriter.autocompleteMethods(manifest, annotation -> isExposed(manifest, annotation))
                 .forEach(builder::addMethod);
     }

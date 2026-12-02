@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.processor.format.SerializationFormatPlugin;
@@ -55,7 +56,7 @@ public class AvroPlugin implements SerializationFormatPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         var eventTypes = context.eventElements()
                 .filter(e -> EventPlatformPluginSupport.isAvscGeneratedRecord(e)
                         || EventFormats.uses(e, AvroFormat.class, context))

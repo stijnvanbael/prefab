@@ -31,7 +31,7 @@ class ApplicationWriter {
         fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
     }
 
-    void writeApplicationLayer(ClassManifest manifest) {
+    void writeApplicationLayer(AggregateManifest manifest) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
         writeService(manifest);
     }
@@ -41,7 +41,7 @@ class ApplicationWriter {
         writePolymorphicService(manifest);
     }
 
-    private void writeService(ClassManifest manifest) {
+    private void writeService(AggregateManifest manifest) {
         var serviceName = "%sService".formatted(manifest.simpleName());
         var type = TypeSpec.classBuilder(serviceName)
                 .addModifiers(Modifier.PUBLIC)
@@ -146,7 +146,7 @@ class ApplicationWriter {
                 : uncapitalize(type.toString().substring(type.toString().lastIndexOf('.') + 1));
     }
 
-    private Set<TypeName> collectDependencies(ClassManifest manifest) {
+    private Set<TypeName> collectDependencies(AggregateManifest manifest) {
         var aggregateType = manifest.type().asElement();
         return Stream.concat(context.plugins().stream()
                                 .filter(plugin -> context.isPluginEnabledFor(aggregateType, plugin.getClass()))

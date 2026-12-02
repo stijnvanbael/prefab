@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.rest.Streaming;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.rest.ExposureResolver;
@@ -55,7 +56,7 @@ public class StreamPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         pullStreamMethods(manifest).stream().filter(method -> isExposed(manifest, method)).forEach(method -> {
             var annotation = method.getAnnotation(Streaming.class);
             var returnType = TypeManifest.of(method.getReturnType(), context.processingEnvironment());
@@ -81,12 +82,12 @@ public class StreamPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         serviceWriter.writePushServiceMethods(manifest, builder);
     }
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         if (!serviceWriter.pushStreamMethods(manifest).isEmpty()) {
             return Set.of(StreamPublisherWriter.streamPublisherClassName(manifest));
         }
@@ -94,7 +95,7 @@ public class StreamPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         manifests.stream()
                 .filter(manifest -> !serviceWriter.pushStreamMethods(manifest).isEmpty())
                 .forEach(publisherWriter::writeStreamPublisher);

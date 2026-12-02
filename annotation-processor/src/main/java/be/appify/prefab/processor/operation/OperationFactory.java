@@ -18,7 +18,7 @@ import be.appify.prefab.core.annotations.rest.SortOrder;
 import be.appify.prefab.core.annotations.rest.Streaming;
 import be.appify.prefab.core.annotations.rest.Update;
 import be.appify.prefab.core.domain.Binary;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -68,12 +68,12 @@ final class OperationFactory {
     private final Optional<ParentRef> parent;
     private final Optional<String> tenantField;
     private final List<ClassName> subtypes;
-    private final List<ClassManifest> subtypeManifests;
-    private final ClassManifest manifest;
+    private final List<AggregateManifest> subtypeManifests;
+    private final AggregateManifest manifest;
     private final PolymorphicAggregateManifest polymorphic;
     private final List<VariableManifest> responseFields;
 
-    OperationFactory(ClassManifest manifest) {
+    OperationFactory(AggregateManifest manifest) {
         this.manifest = manifest;
         this.polymorphic = null;
         this.environment = manifest.processingEnvironment();
@@ -137,7 +137,7 @@ final class OperationFactory {
 
     // ---- creates ----
 
-    private List<Operation> creates(ClassManifest owner) {
+    private List<Operation> creates(AggregateManifest owner) {
         var ownerType = (TypeElement) owner.element();
         var asyncFactories = owner.staticMethodsWith(Create.class).stream()
                 .filter(factory -> owner.isAsyncCommit() || factory.getAnnotationsByType(AsyncCommit.class).length > 0)
@@ -150,7 +150,7 @@ final class OperationFactory {
                 .toList();
     }
 
-    private Operation create(ClassManifest owner, TypeElement ownerType, ExecutableElement constructor) {
+    private Operation create(AggregateManifest owner, TypeElement ownerType, ExecutableElement constructor) {
         var create = constructor.getAnnotation(Create.class);
         var pathVariables = PathVariables.extractFrom(create.path());
         var paired = pairedUpdate(owner, create);
@@ -179,7 +179,7 @@ final class OperationFactory {
         return new Operation.Create(header, subtype, paired.map(update -> lookupKey(create)));
     }
 
-    private Operation asyncCreate(ClassManifest owner, TypeElement ownerType, ExecutableElement factory) {
+    private Operation asyncCreate(AggregateManifest owner, TypeElement ownerType, ExecutableElement factory) {
         var create = factory.getAnnotation(Create.class);
         var pathVariables = PathVariables.extractFrom(create.path());
         var name = factory.getSimpleName().toString();
@@ -194,7 +194,7 @@ final class OperationFactory {
                 create.security(), ownerType, create.exposure(), create.frontends(), factory));
     }
 
-    private Optional<ExecutableElement> pairedUpdate(ClassManifest owner, Create create) {
+    private Optional<ExecutableElement> pairedUpdate(AggregateManifest owner, Create create) {
         var matcher = LEADING_PATH_VARIABLE.matcher(create.path());
         if (!matcher.matches()) {
             return Optional.empty();
@@ -214,7 +214,7 @@ final class OperationFactory {
     }
 
     private List<VariableManifest> bodyParameters(
-            ClassManifest owner,
+            AggregateManifest owner,
             ExecutableElement executable,
             Set<String> pathVariables
     ) {
@@ -235,7 +235,7 @@ final class OperationFactory {
 
     // ---- updates ----
 
-    private List<Operation> updates(ClassManifest owner) {
+    private List<Operation> updates(AggregateManifest owner) {
         var ownerType = (TypeElement) owner.element();
         return owner.methodsWith(Update.class).stream()
                 .filter(method -> !isPairedWithCreate(owner, method))
@@ -243,7 +243,7 @@ final class OperationFactory {
                 .toList();
     }
 
-    private boolean isPairedWithCreate(ClassManifest owner, ExecutableElement method) {
+    private boolean isPairedWithCreate(AggregateManifest owner, ExecutableElement method) {
         var update = method.getAnnotationsByType(Update.class)[0];
         return owner.constructorsWith(Create.class).stream()
                 .map(constructor -> constructor.getAnnotation(Create.class))
@@ -251,7 +251,7 @@ final class OperationFactory {
                         && create.method().equals(update.method()));
     }
 
-    private Operation update(ClassManifest owner, TypeElement ownerType, ExecutableElement method) {
+    private Operation update(AggregateManifest owner, TypeElement ownerType, ExecutableElement method) {
         var update = method.getAnnotationsByType(Update.class)[0];
         var command = method.getSimpleName().toString();
         var pathVariables = PathVariables.extractFrom(update.path());
@@ -473,12 +473,12 @@ final class OperationFactory {
         return new ServiceParameter(ParameterRole.REQUEST, "request", type);
     }
 
-    private Optional<ServiceParameter> parentParameter(ClassManifest owner) {
+    private Optional<ServiceParameter> parentParameter(AggregateManifest owner) {
         return parentFieldName(owner)
                 .map(name -> new ServiceParameter(ParameterRole.PARENT_ID, name + "Id", ClassName.get(String.class)));
     }
 
-    private Optional<String> parentFieldName(ClassManifest owner) {
+    private Optional<String> parentFieldName(AggregateManifest owner) {
         return owner.parent().filter(parent -> !parent.type().parameters().isEmpty()).map(VariableManifest::name);
     }
 
@@ -526,7 +526,7 @@ final class OperationFactory {
         return variable.getAnnotation(Example.class).map(annotation -> annotation.value().value());
     }
 
-    private Optional<ClassName> subtypeOf(ClassManifest owner) {
+    private Optional<ClassName> subtypeOf(AggregateManifest owner) {
         return polymorphic == null
                 ? Optional.empty()
                 : Optional.of(ClassName.get(owner.packageName(), owner.simpleName()));

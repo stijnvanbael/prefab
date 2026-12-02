@@ -20,7 +20,7 @@ import javax.tools.StandardLocation;
 
 class MongoMigrationWriter {
 
-    void writeMongoMigration(ProcessingEnvironment processingEnvironment, List<ClassManifest> classManifests) {
+    void writeMongoMigration(ProcessingEnvironment processingEnvironment, List<? extends ClassManifest> classManifests) {
         var state = currentState(processingEnvironment);
         var desired = desiredChanges(classManifests);
         var newChanges = desired.stream()
@@ -75,7 +75,7 @@ class MongoMigrationWriter {
         return changes;
     }
 
-    List<MongoChange> desiredChanges(List<ClassManifest> classManifests) {
+    List<MongoChange> desiredChanges(List<? extends ClassManifest> classManifests) {
         var changes = new ArrayList<MongoChange>();
         for (var manifest : classManifests) {
             var collectionName = collectionNameOf(manifest.type());
@@ -124,7 +124,7 @@ class MongoMigrationWriter {
 
     private void writeFile(
             ProcessingEnvironment processingEnvironment,
-            List<ClassManifest> classManifests,
+            List<? extends ClassManifest> classManifests,
             List<MongoChange> changes,
             int version
     ) {

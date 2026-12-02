@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
@@ -33,7 +33,7 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
 
 class CreateTestClientWriter {
 
-    List<MethodSpec> asyncCreateMethods(ClassManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
+    List<MethodSpec> asyncCreateMethods(AggregateManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
         var create = Objects.requireNonNull(factoryMethod.getAnnotation(Create.class));
         var pathVarNames = be.appify.prefab.processor.rest.PathVariables.extractFrom(create.path());
         var methodName = factoryMethod.getSimpleName().toString();
@@ -60,7 +60,7 @@ class CreateTestClientWriter {
     }
 
     private static CreateMethodInfo getCreateMethodInfo(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement factoryMethod,
             PrefabContext context,
             Set<String> pathVarNames
@@ -91,7 +91,7 @@ class CreateTestClientWriter {
     }
 
     private static MethodSpec buildAsyncNoBodyMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             Create create,
             String methodName,
             Optional<ParameterSpec> parentPathParam,
@@ -150,7 +150,7 @@ class CreateTestClientWriter {
     }
 
     private static MethodSpec buildAsyncRequestOverload(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             Create create,
             String methodName,
             ClassName bodyType,
@@ -184,13 +184,13 @@ class CreateTestClientWriter {
                 .build();
     }
 
-    private static CodeBlock asyncPathVariables(ClassManifest manifest, Create create, String pathVariables) {
+    private static CodeBlock asyncPathVariables(AggregateManifest manifest, Create create, String pathVariables) {
         return pathVariables.isBlank()
                 ? CodeBlock.of("$S", "/" + ControllerUtil.pathOf(manifest) + create.path())
                 : CodeBlock.of("$S, $L", "/" + ControllerUtil.pathOf(manifest) + create.path(), pathVariables);
     }
 
-    List<MethodSpec> createMethods(ClassManifest manifest, ExecutableElement constructor, PrefabContext context) {
+    List<MethodSpec> createMethods(AggregateManifest manifest, ExecutableElement constructor, PrefabContext context) {
         if (constructor.getParameters().isEmpty()) {
             return List.of(createNoBodyMethod(manifest, constructor));
         }
@@ -243,7 +243,7 @@ class CreateTestClientWriter {
 
     List<MethodSpec> createMethodsForPolymorphicUnion(
             PolymorphicAggregateManifest polymorphic,
-            Map.Entry<ClassManifest, ExecutableElement> entry,
+            Map.Entry<AggregateManifest, ExecutableElement> entry,
             PrefabContext context
     ) {
         var leafName = leafName(entry.getKey().simpleName());
@@ -280,7 +280,7 @@ class CreateTestClientWriter {
 
     List<MethodSpec> createMethodsForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -348,7 +348,7 @@ class CreateTestClientWriter {
     }
 
     private MethodSpec createIndividualParamsMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             List<ParameterSpec> allIndividualParams,
             boolean hasParentPathParam,
             String pathVarNamesStr,
@@ -388,7 +388,7 @@ class CreateTestClientWriter {
     }
 
     private MethodSpec createRequestOverload(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             ExecutableElement constructor,
             PrefabContext context,
             Optional<ParameterSpec> parentPathParam,
@@ -429,7 +429,7 @@ class CreateTestClientWriter {
         }
     }
 
-    private MethodSpec createNoBodyMethod(ClassManifest manifest, ExecutableElement constructor) {
+    private MethodSpec createNoBodyMethod(AggregateManifest manifest, ExecutableElement constructor) {
         var create = Objects.requireNonNull(constructor.getAnnotation(Create.class));
         var method = MethodSpec.methodBuilder("create" + manifest.simpleName())
                 .addModifiers(Modifier.PUBLIC)
@@ -442,7 +442,7 @@ class CreateTestClientWriter {
         return withoutRequestBody(manifest, method, create, pathVariables);
     }
 
-    private static MethodSpec withoutRequestBody(ClassManifest manifest, MethodSpec.Builder method, Create create, String pathVariables) {
+    private static MethodSpec withoutRequestBody(AggregateManifest manifest, MethodSpec.Builder method, Create create, String pathVariables) {
         return method.addStatement("""
                                 var result = mockMvc.perform($T.$N($L)$L)
                                         .andExpect($T.status().isCreated())""",
@@ -456,7 +456,7 @@ class CreateTestClientWriter {
     }
 
     private static MethodSpec withRequestBody(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             Create create,
             String pathVariables,
@@ -479,7 +479,7 @@ class CreateTestClientWriter {
     }
 
     private static MethodSpec withMultipart(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             Create create,
             String pathVariables,
@@ -522,7 +522,7 @@ class CreateTestClientWriter {
                 .build();
     }
 
-    private static CodeBlock pathVariables(ClassManifest manifest, Create create, String pathVariables) {
+    private static CodeBlock pathVariables(AggregateManifest manifest, Create create, String pathVariables) {
         return pathVariables.isBlank()
                 ? CodeBlock.of("$S", "/" + ControllerUtil.pathOf(manifest) + create.path())
                 : CodeBlock.of("$S, $L", "/" + ControllerUtil.pathOf(manifest) + create.path(),

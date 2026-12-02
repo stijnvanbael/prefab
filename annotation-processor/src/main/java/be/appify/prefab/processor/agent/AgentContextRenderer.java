@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.agent;
 
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.processor.ClassManifest;
@@ -63,7 +64,7 @@ final class AgentContextRenderer {
         this.context = context;
     }
 
-    String render(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    String render(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         var active = CAPABILITIES.stream().filter(this::isActive).toList();
         var out = new StringBuilder();
         out.append("# Prefab agent context\n\n")
@@ -104,7 +105,7 @@ final class AgentContextRenderer {
 
     private void appendAggregates(
             StringBuilder out,
-            List<ClassManifest> manifests,
+            List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests,
             List<AggregateOperations> operations,
             List<Capability> active
@@ -122,7 +123,7 @@ final class AgentContextRenderer {
                 });
     }
 
-    private static AggregateOperations operationsOf(List<AggregateOperations> operations, ClassManifest manifest) {
+    private static AggregateOperations operationsOf(List<AggregateOperations> operations, AggregateManifest manifest) {
         return operations.stream()
                 .filter(candidate -> candidate.aggregate().canonicalName().equals(manifest.qualifiedName()))
                 .findFirst()
@@ -142,7 +143,7 @@ final class AgentContextRenderer {
 
     private void appendAggregate(
             StringBuilder out,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             AggregateOperations operations,
             List<Capability> active
     ) {
@@ -188,7 +189,7 @@ final class AgentContextRenderer {
                 });
     }
 
-    private List<String> handledEvents(ClassManifest manifest) {
+    private List<String> handledEvents(AggregateManifest manifest) {
         return manifest.methodsWith(EventHandler.class).stream()
                 .map(this::describeHandler)
                 .sorted()
@@ -211,7 +212,7 @@ final class AgentContextRenderer {
         return Optional.empty();
     }
 
-    private Optional<String> persistence(ClassManifest manifest, List<Capability> active) {
+    private Optional<String> persistence(AggregateManifest manifest, List<Capability> active) {
         var simpleName = manifest.simpleName();
         var names = new ArrayList<String>();
         if (hasCapability(active, "Postgres persistence")) {

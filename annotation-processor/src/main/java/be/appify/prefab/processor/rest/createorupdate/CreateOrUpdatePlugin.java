@@ -3,7 +3,8 @@ package be.appify.prefab.processor.rest.createorupdate;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -37,7 +38,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     private final CreateOrUpdateServiceWriter serviceWriter = new CreateOrUpdateServiceWriter();
     private final CreateOrUpdateTestClientWriter testClientWriter = new CreateOrUpdateTestClientWriter();
     private final CreateRequestRecordWriter requestRecordWriter = new CreateRequestRecordWriter();
-    private final java.util.Map<ClassManifest, List<CreateOrUpdateManifest>> pairsCache =
+    private final java.util.Map<AggregateManifest, List<CreateOrUpdateManifest>> pairsCache =
             new java.util.concurrent.ConcurrentHashMap<>();
     private PrefabContext context;
 
@@ -47,7 +48,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).stream()
                 .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
                         pair.createConstructor().getAnnotation(Create.class).exposure(),
@@ -63,14 +64,14 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).forEach(pair ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context,
                         serviceWriter.createOrUpdateMethod(manifest, pair, context), manifest.simpleName())));
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).stream()
                 .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
                         pair.createConstructor().getAnnotation(Create.class).exposure(),
@@ -87,7 +88,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (!manifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
             manifests.forEach(manifest ->
@@ -109,11 +110,11 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     /**
      * Returns all create-or-update pairs for the given manifest.
      */
-    List<CreateOrUpdateManifest> createOrUpdatePairsOf(ClassManifest manifest) {
+    List<CreateOrUpdateManifest> createOrUpdatePairsOf(AggregateManifest manifest) {
         return pairsCache.computeIfAbsent(manifest, m -> buildPairs(m, context));
     }
 
-    private List<CreateOrUpdateManifest> buildPairs(ClassManifest manifest, PrefabContext context) {
+    private List<CreateOrUpdateManifest> buildPairs(AggregateManifest manifest, PrefabContext context) {
         var updateMethods = updateMethodsOf(manifest, context);
         return manifest.constructorsWith(Create.class).stream()
                 .flatMap(ctor -> findPairedUpdate(ctor, updateMethods).stream()
@@ -136,13 +137,13 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 .toList();
     }
 
-    private List<UpdateEntry> updateMethodsOf(ClassManifest manifest, PrefabContext context) {
+    private List<UpdateEntry> updateMethodsOf(AggregateManifest manifest, PrefabContext context) {
         return manifest.methodsWith(Update.class).stream()
                 .map(method -> new UpdateEntry(method, buildUpdateManifest(method, manifest, context)))
                 .toList();
     }
 
-    private UpdateManifest buildUpdateManifest(ExecutableElement method, ClassManifest manifest,
+    private UpdateManifest buildUpdateManifest(ExecutableElement method, AggregateManifest manifest,
             PrefabContext context) {
         var update = method.getAnnotationsByType(Update.class)[0];
         var allParams = method.getParameters().stream()

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.assertion;
 
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.SourceContributions;
@@ -37,7 +38,7 @@ public class AssertionPlugin implements PrefabPlugin {
 
     @Override
     public void writeAdditionalFiles(
-            List<ClassManifest> manifests,
+            List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
         var writer = new AssertionWriter(context, writtenTypes, entries);
@@ -52,7 +53,7 @@ public class AssertionPlugin implements PrefabPlugin {
 
     @Override
     public void writeGlobalFiles(
-            List<ClassManifest> manifests,
+            List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
         writeFactories(OutputTarget.MAIN);

@@ -7,6 +7,7 @@ import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -41,7 +42,7 @@ public class GetListPlugin extends RestOperationPlugin {
 
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest).ifPresent(getList -> {
             if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends())
                     && defaultSortIsValid(manifest, getList)) {
@@ -63,7 +64,7 @@ public class GetListPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         if (getListAnnotation(manifest).isEmpty()) {
             return Set.of();
         }
@@ -75,7 +76,7 @@ public class GetListPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest).ifPresent(getList -> {
             if (filtersAreValid(manifest)) {
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
@@ -87,7 +88,7 @@ public class GetListPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         var queryManifests = manifests.stream()
                 .filter(manifest -> getListAnnotation(manifest).isPresent())
                 .filter(this::filtersAreValid)
@@ -218,14 +219,14 @@ public class GetListPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeRepository(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeRepository(AggregateManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest)
                 .flatMap(getList -> repositoryWriter.getListMethod(manifest))
                 .ifPresent(builder::addMethod);
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest)
                 .filter(getList -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends()))
                 .map(getList -> testClientWriter.getListMethod(manifest))

@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.getbyid;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
@@ -13,7 +13,7 @@ import java.util.Optional;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class GetByIdServiceWriter {
-    MethodSpec getByIdMethod(ClassManifest manifest) {
+    MethodSpec getByIdMethod(AggregateManifest manifest) {
         TypeName typeName = manifest.type().asTypeName();
         var tenantField = manifest.tenantIdField();
         var method = MethodSpec.methodBuilder("getById")

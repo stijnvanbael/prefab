@@ -57,19 +57,18 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (context.processingEnvironment().getElementUtils().getTypeElement(INTEGRATION_TEST.canonicalName()) == null
                 && writer.getRootPath().isEmpty()) {
             return;
         }
         manifests.stream()
-                .filter(ClassManifest::isAggregate)
                 .filter(manifest -> manifest.type().asElement().getAnnotation(Aggregate.class).conformanceTest())
                 .forEach(this::writeSecurityTest);
         context.eventElements().forEach(this::writeEventTests);
     }
 
-    private void writeSecurityTest(ClassManifest manifest) {
+    private void writeSecurityTest(AggregateManifest manifest) {
         if (!ControllerUtil.SECURITY_INCLUDED || !writtenTests.add(manifest.qualifiedName() + ":security")) {
             return;
         }

@@ -5,7 +5,8 @@ import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -41,7 +42,7 @@ public class UpdatePlugin extends RestOperationPlugin {
     private final UpdateTestClientWriter updateTestClientWriter = new UpdateTestClientWriter();
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).forEach(update ->
                 {
                     if (ExposureResolver.isExposed(
@@ -54,14 +55,14 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).forEach(update ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
                         updateServiceWriter.updateMethod(manifest, update, context()), manifest.simpleName())));
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (!manifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context(), "application", OutputTarget.MAIN);
             manifests.forEach(manifest -> updateMethodsOf(manifest).forEach(update -> {
@@ -74,7 +75,7 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         writeAdditionalFiles(manifests);
         if (!polymorphicManifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context(), "application", OutputTarget.MAIN);
@@ -106,7 +107,7 @@ public class UpdatePlugin extends RestOperationPlugin {
     private void writePolymorphicUpdateRequestRecord(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             UpdateManifest update
     ) {
         var leafName = leafName(subtype.simpleName());
@@ -121,7 +122,7 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         updateMethodsOf(manifest).stream()
                 .filter(update -> ExposureResolver.isExposed(
                         context(), (TypeElement) manifest.element(),
@@ -168,7 +169,7 @@ public class UpdatePlugin extends RestOperationPlugin {
         });
     }
 
-    private Map<String, List<Map.Entry<ClassManifest, UpdateManifest>>> groupSubtypesByPath(
+    private Map<String, List<Map.Entry<AggregateManifest, UpdateManifest>>> groupSubtypesByPath(
             PolymorphicAggregateManifest manifest
     ) {
         return manifest.subtypes().stream()
@@ -180,7 +181,7 @@ public class UpdatePlugin extends RestOperationPlugin {
                         Collectors.toList()));
     }
 
-    private static boolean isUnionGroup(List<Map.Entry<ClassManifest, UpdateManifest>> entries) {
+    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, UpdateManifest>> entries) {
         return entries.size() >= 2 && entries.stream().anyMatch(e -> !e.getValue().requestParameters().isEmpty());
     }
 
@@ -189,7 +190,7 @@ public class UpdatePlugin extends RestOperationPlugin {
         return dotIndex >= 0 ? simpleName.substring(dotIndex + 1) : simpleName;
     }
 
-    private List<UpdateManifest> updateMethodsOf(ClassManifest manifest) {
+    private List<UpdateManifest> updateMethodsOf(AggregateManifest manifest) {
         var parentField = manifest.parent();
         var parentFieldName = parentField.map(VariableManifest::name);
         return manifest.methodsWith(Update.class).stream()
@@ -227,7 +228,7 @@ public class UpdatePlugin extends RestOperationPlugin {
                 .toList();
     }
 
-    private boolean isPairedWithCreate(ClassManifest manifest, ExecutableElement updateMethod) {
+    private boolean isPairedWithCreate(AggregateManifest manifest, ExecutableElement updateMethod) {
         var update = updateMethod.getAnnotationsByType(Update.class)[0];
         return manifest.constructorsWith(Create.class).stream()
                 .anyMatch(ctor -> {

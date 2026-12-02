@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.handwritten;
 
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -43,7 +44,7 @@ public class HandWrittenCodePlugin implements PrefabPlugin {
 
     @Override
     public void writeGlobalFiles(
-            List<ClassManifest> manifests,
+            List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
         var rest = context.frontends().selection(Frontend.REST);

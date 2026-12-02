@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest.update;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
@@ -31,7 +31,7 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
 
 class UpdateTestClientWriter {
     List<MethodSpec> updateMethods(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             PrefabContext context
     ) {
@@ -72,7 +72,7 @@ class UpdateTestClientWriter {
     }
 
     private static MethodSpec buildNoBodyMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             String parentPathVariables,
             List<ParameterSpec> pathVarParams,
@@ -83,7 +83,7 @@ class UpdateTestClientWriter {
         return withRequestBody(manifest, update, method, parentPathVariables, annotationPathVarNames);
     }
 
-    private static MethodSpec.Builder buildRequestMethod(ClassManifest manifest, UpdateManifest update, String parentPathVariables, List<ParameterSpec> pathVarParams) {
+    private static MethodSpec.Builder buildRequestMethod(AggregateManifest manifest, UpdateManifest update, String parentPathVariables, List<ParameterSpec> pathVarParams) {
         var method = MethodSpec.methodBuilder(update.operationName())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(void.class)
@@ -99,7 +99,7 @@ class UpdateTestClientWriter {
     }
 
     private static MethodSpec buildIndividualParamsMethod(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             String parentPathVariables,
             List<ParameterSpec> pathVarParams,
@@ -126,7 +126,7 @@ class UpdateTestClientWriter {
     }
 
     private static MethodSpec buildRequestOverload(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             String parentPathVariables,
             List<ParameterSpec> pathVarParams,
@@ -145,7 +145,7 @@ class UpdateTestClientWriter {
     }
 
     private static MethodSpec withRequestBody(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             MethodSpec.Builder method,
             String parentPathVariables,
@@ -171,7 +171,7 @@ class UpdateTestClientWriter {
     }
 
     private static MethodSpec withMultipart(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             UpdateManifest update,
             MethodSpec.Builder method,
             String parentPathVariables,
@@ -220,7 +220,7 @@ class UpdateTestClientWriter {
                 .build();
     }
 
-    private static CodeBlock pathVariables(ClassManifest manifest, UpdateManifest update, String parentPathVariables) {
+    private static CodeBlock pathVariables(AggregateManifest manifest, UpdateManifest update, String parentPathVariables) {
         return parentPathVariables.isBlank()
                 ? CodeBlock.of("$S", "/" + ControllerUtil.pathOf(manifest) + "/{id}" + update.path())
                 : CodeBlock.of("$S, $L",
@@ -263,7 +263,7 @@ class UpdateTestClientWriter {
 
     List<MethodSpec> updateMethodsForPolymorphicUnion(
             PolymorphicAggregateManifest polymorphic,
-            Map.Entry<ClassManifest, UpdateManifest> entry,
+            Map.Entry<AggregateManifest, UpdateManifest> entry,
             PrefabContext context
     ) {
         var leafName = leafName(entry.getKey().simpleName());
@@ -305,7 +305,7 @@ class UpdateTestClientWriter {
 
     List<MethodSpec> updateMethodsForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             UpdateManifest update,
             PrefabContext context
     ) {

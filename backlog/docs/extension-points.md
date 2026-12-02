@@ -52,28 +52,34 @@ To create a custom plugin:
 ```java
 package com.example.processor;
 
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabPlugin;
 import com.palantir.javapoet.TypeSpec;
+import java.util.List;
 
 public class MyCustomPlugin implements PrefabPlugin {
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         // Add custom methods to the generated controller
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         // Add custom methods to the generated service
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         // Generate entirely new source files
     }
 }
 ```
+
+Aggregate callbacks receive `AggregateManifest`, which extends `ClassManifest`. Use it for aggregate-specific metadata
+such as `idField()`, `tenantIdField()` and `isAsyncCommit()`. Use `ClassManifest` for general class and record
+inspection, including views, create forms and nested value objects. When a plugin resolves a known concrete aggregate
+itself, use `AggregateManifest.from(typeElement, processingEnvironment)`.
 
 **`META-INF/services/be.appify.prefab.processor.PrefabPlugin`:**
 ```
@@ -484,7 +490,7 @@ code.
 ### The operation model
 
 The processor derives the operations of each aggregate and view once and hands every frontend the same immutable,
-sealed model (`be.appify.prefab.processor.operation`): `AggregateOperations.of(ClassManifest)`,
+sealed model (`be.appify.prefab.processor.operation`): `AggregateOperations.of(AggregateManifest)`,
 `AggregateOperations.of(PolymorphicAggregateManifest)`, `ViewOperations.ofView(...)` and `ViewOperations.ofCommands(...)`.
 Each `Operation` states:
 

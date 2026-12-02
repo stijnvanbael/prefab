@@ -4,6 +4,7 @@ title: Stable extension contracts versus internals
 date: '2026-11-23'
 status: accepted
 related_tasks:
+  - TASK-051
   - TASK-324
   - TASK-180
   - TASK-227
@@ -67,10 +68,22 @@ release first.
 - The externally visible shape of generated code: REST paths and payloads, public service and repository method
   names and signatures, generated type names and packages, event topics and schemas.
 - The `PrefabPlugin` hooks, `order()` and `EXECUTION_ORDER`, the conflict rule below, `PrefabContext` event
-  discovery methods and the read accessors of `ClassManifest`, `TypeManifest`, `VariableManifest` and
-  `PolymorphicAggregateManifest`. These are **provisional** until TASK-367 marks the plugin API surface and adds
-  binary-compatibility checks; until then they may change in a minor release with release notes. The plugin API
-  exposes `com.palantir.javapoet` types, so the javapoet major version is part of this contract.
+  discovery methods and the read accessors of `ClassManifest`, `AggregateManifest`, `TypeManifest`,
+  `VariableManifest` and `PolymorphicAggregateManifest`. These are **provisional** until TASK-367 marks the plugin
+  API surface and adds binary-compatibility checks; until then they may change in a minor release with release
+  notes. The plugin API exposes `com.palantir.javapoet` types, so the javapoet major version is part of this
+  contract.
+
+### Manifest naming decision (TASK-051)
+
+Keep `ClassManifest` as the shared description of a Java class or record, rather than renaming it to
+`AggregateManifest`: the processor also uses it for views, create forms and nested value-object records.
+`AggregateManifest` extends it with aggregate-specific metadata and is used by aggregate-facing plugin callbacks.
+It represents both directly annotated aggregate roots and concrete subtypes of a sealed aggregate; a subtype's
+aggregate role cannot be inferred solely from its own `@Aggregate` annotation.
+
+This split was implemented in TASK-051 before TASK-367 stabilizes the plugin API. The extension-point guide documents
+the distinction; generated output remains unchanged.
 
 ### Internals
 

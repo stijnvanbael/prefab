@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Multicast;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
 import com.palantir.javapoet.ClassName;
@@ -41,14 +42,14 @@ public class StaticEventHandlerPlugin implements EventHandlerPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         Stream.concat(ownEventHandlers(manifest), mergedComponentHandlers(manifest))
                 .forEach(handler -> builder.addMethod(
                         staticEventHandlerWriter.staticDomainHandlerMethod(manifest, handler)));
     }
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest manifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
         return mergedComponentHandlers(manifest)
                 .map(handler -> handler.instanceMethod()
                         ? handler.componentType().asTypeName()
@@ -59,7 +60,7 @@ public class StaticEventHandlerPlugin implements EventHandlerPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         validateMergedHandlers();
     }
 

@@ -5,7 +5,8 @@ import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
 import javax.lang.model.type.TypeKind;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -40,13 +41,13 @@ public class CreatePlugin extends RestOperationPlugin {
     private final AsyncCreateServiceWriter asyncServiceWriter = new AsyncCreateServiceWriter();
     private final CreateRequestRecordWriter requestRecordWriter = new CreateRequestRecordWriter();
     private final CreateTestClientWriter testClientWriter = new CreateTestClientWriter();
-    private final Map<ClassManifest, Optional<ExecutableElement>> createConstructorsCache =
+    private final Map<AggregateManifest, Optional<ExecutableElement>> createConstructorsCache =
             Collections.synchronizedMap(new WeakHashMap<>());
-    private final Map<ClassManifest, List<ExecutableElement>> asyncCreateFactoriesCache =
+    private final Map<AggregateManifest, List<ExecutableElement>> asyncCreateFactoriesCache =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.stream()
                 .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
@@ -66,7 +67,7 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.forEach(factory ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
@@ -79,7 +80,7 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         var asyncFactories = asyncCreateFactoriesOf(manifest);
         asyncFactories.stream()
                 .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
@@ -101,7 +102,7 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (!manifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context(), "application", OutputTarget.MAIN);
             manifests.forEach(manifest -> {
@@ -123,7 +124,7 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         writeAdditionalFiles(manifests);
         if (!polymorphicManifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context(), "application", OutputTarget.MAIN);
@@ -229,7 +230,7 @@ public class CreatePlugin extends RestOperationPlugin {
         });
     }
 
-    private Map<String, List<Map.Entry<ClassManifest, ExecutableElement>>> groupSubtypesByPath(
+    private Map<String, List<Map.Entry<AggregateManifest, ExecutableElement>>> groupSubtypesByPath(
             PolymorphicAggregateManifest manifest
     ) {
         return manifest.subtypes().stream()
@@ -245,11 +246,11 @@ public class CreatePlugin extends RestOperationPlugin {
                         Collectors.toList()));
     }
 
-    private static boolean isUnionGroup(List<Map.Entry<ClassManifest, ExecutableElement>> entries) {
+    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
         return entries.size() >= 2 && entries.stream().anyMatch(e -> !e.getValue().getParameters().isEmpty());
     }
 
-    private List<ExecutableElement> asyncCreateFactoriesOf(ClassManifest manifest) {
+    private List<ExecutableElement> asyncCreateFactoriesOf(AggregateManifest manifest) {
         return asyncCreateFactoriesCache.computeIfAbsent(manifest, m -> {
             var factories = m.staticMethodsWith(Create.class).stream()
                     .filter(method -> m.isAsyncCommit()
@@ -289,7 +290,7 @@ public class CreatePlugin extends RestOperationPlugin {
                 }));
     }
 
-    private Optional<ExecutableElement> createConstructorOf(ClassManifest manifest) {
+    private Optional<ExecutableElement> createConstructorOf(AggregateManifest manifest) {
         return createConstructorsCache.computeIfAbsent(manifest, m -> {
             var createConstructors = m.constructorsWith(Create.class).stream()
                     .filter(ctor -> !isPairedWithUpdate(m, ctor))
@@ -306,7 +307,7 @@ public class CreatePlugin extends RestOperationPlugin {
         });
     }
 
-    private boolean isPairedWithUpdate(ClassManifest manifest, ExecutableElement ctor) {
+    private boolean isPairedWithUpdate(AggregateManifest manifest, ExecutableElement ctor) {
         var create = ctor.getAnnotation(Create.class);
         var matcher = LEADING_PATH_VAR.matcher(create.path());
         if (!matcher.matches()) {

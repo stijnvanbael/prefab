@@ -26,7 +26,7 @@ class PersistenceWriter {
         fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
     }
 
-    void writePersistenceLayer(ClassManifest manifest) {
+    void writePersistenceLayer(AggregateManifest manifest) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
         writeRepository(manifest);
     }
@@ -39,7 +39,7 @@ class PersistenceWriter {
         return ParameterizedTypeName.get(ClassName.get(Page.class), typeName);
     }
 
-    private void writeRepository(ClassManifest manifest) {
+    private void writeRepository(AggregateManifest manifest) {
         var repositoryName = "%sRepository".formatted(manifest.simpleName());
         var mixins = context.incrementalState().mixins().forAggregate(manifest.type());
         fileWriter.setOriginatingElements(Stream.concat(

@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.error;
 
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import com.palantir.javapoet.TypeSpec;
@@ -19,7 +20,7 @@ public class FailureInjectingTestPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeService(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         switch (mode) {
             case "expected" -> throw new PrefabProcessingException(manifest.type().asElement(), "@Aggregate",
                     "injected invalid input", "remove the injected failure", new IllegalStateException("root cause"));

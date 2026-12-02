@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
@@ -22,7 +22,7 @@ import javax.lang.model.element.Modifier;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 public class CreateServiceWriter {
-    MethodSpec createMethod(ClassManifest manifest, ExecutableElement constructor, PrefabContext context) {
+    MethodSpec createMethod(AggregateManifest manifest, ExecutableElement constructor, PrefabContext context) {
         var tenantField = manifest.tenantIdField();
         var method = MethodSpec.methodBuilder("create")
                 .addModifiers(Modifier.PUBLIC)
@@ -40,7 +40,7 @@ public class CreateServiceWriter {
 
     MethodSpec createMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -56,7 +56,7 @@ public class CreateServiceWriter {
         return saveAndReturnId(polymorphic, subtype, method);
     }
 
-    private MethodSpec saveAndReturnId(PolymorphicAggregateManifest polymorphic, ClassManifest subtype, MethodSpec.Builder method) {
+    private MethodSpec saveAndReturnId(PolymorphicAggregateManifest polymorphic, AggregateManifest subtype, MethodSpec.Builder method) {
         var idName = subtype.idField().map(VariableManifest::name).orElse("id");
         var idSuffix = subtype.idField().filter(f -> f.type().isSingleValueType())
                 .map(f -> ".%s()".formatted(f.type().singleValueAccessor())).orElse("");
@@ -65,7 +65,7 @@ public class CreateServiceWriter {
 
     MethodSpec createMethodForPolymorphicUnion(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -83,7 +83,7 @@ public class CreateServiceWriter {
     private void addConstructorArgsForUnion(
             MethodSpec.Builder method,
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             String leafName,
             ExecutableElement constructor,
             PrefabContext context
@@ -118,7 +118,7 @@ public class CreateServiceWriter {
 
     private void addConstructorArgs(
             MethodSpec.Builder method,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String requestRecordPrefix,
             String packageName,
             TypeName typeName,
@@ -161,7 +161,7 @@ public class CreateServiceWriter {
     }
 
     private CodeBlock resolveParam(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             VariableManifest param,
             Optional<String> parentFieldName,
             Set<String> pathVarNames,
@@ -181,7 +181,7 @@ public class CreateServiceWriter {
         return context.requestParameterMapper().mapRequestParameter(param);
     }
 
-    public static Optional<String> parentFieldName(ClassManifest manifest) {
+    public static Optional<String> parentFieldName(AggregateManifest manifest) {
         return manifest.parent()
                 .filter(parent -> !parent.type().parameters().isEmpty())
                 .map(VariableManifest::name);
@@ -194,7 +194,7 @@ public class CreateServiceWriter {
                 .build();
     }
 
-    private static void addAuditForCreate(MethodSpec.Builder method, ClassManifest manifest) {
+    private static void addAuditForCreate(MethodSpec.Builder method, AggregateManifest manifest) {
         if (AuditFields.hasAuditFields(manifest)) {
             AuditFields.addCreateTimestamp(method);
             method.addStatement("aggregate = new $T($L)", manifest.type().asTypeName(),
@@ -202,7 +202,7 @@ public class CreateServiceWriter {
         }
     }
 
-    private static CodeBlock reconstructionArgs(ClassManifest manifest, VariableManifest tenantField) {
+    private static CodeBlock reconstructionArgs(AggregateManifest manifest, VariableManifest tenantField) {
         return manifest.fields().stream()
                 .map(field -> field.name().equals(tenantField.name())
                         ? CodeBlock.of("tenantContextProvider.currentTenantId()")

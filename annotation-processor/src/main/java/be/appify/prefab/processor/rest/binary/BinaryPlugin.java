@@ -10,6 +10,7 @@ import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.core.spring.StorageService;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.VariableManifest;
@@ -85,7 +86,7 @@ public class BinaryPlugin implements PrefabPlugin {
     }
 
     @Override
-    public Set<TypeName> getServiceDependencies(ClassManifest classManifest) {
+    public Set<TypeName> getServiceDependencies(AggregateManifest classManifest) {
         if (classManifest.fields().stream().anyMatch(f -> f.type().is(Binary.class))) {
             return Set.of(ClassName.get(StorageService.class));
         }
@@ -93,7 +94,7 @@ public class BinaryPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeController(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
         var downloads = exposedDownloads(manifest);
         if (!downloads.isEmpty() && !hasGetById(manifest)) {
             // The generated download endpoint looks the aggregate up through service.getById
@@ -107,7 +108,7 @@ public class BinaryPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeTestClient(ClassManifest manifest, TypeSpec.Builder builder) {
+    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
         exposedDownloads(manifest).forEach(field ->
                 builder.addMethod(binaryTestClientWriter.downloadMethod(manifest, field)));
     }

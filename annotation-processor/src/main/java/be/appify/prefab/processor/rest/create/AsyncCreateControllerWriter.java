@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
@@ -36,7 +36,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
  */
 class AsyncCreateControllerWriter {
 
-    MethodSpec createMethod(ClassManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
+    MethodSpec createMethod(AggregateManifest manifest, ExecutableElement factoryMethod, PrefabContext context) {
         var create = factoryMethod.getAnnotation(Create.class);
         var pathVarNames = PathVariables.extractFrom(create.path());
         var params = factoryMethod.getParameters().stream()

@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Computed;
 import be.appify.prefab.core.annotations.DisplayField;
 import be.appify.prefab.core.annotations.ScreenField;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.CaseUtil;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -68,7 +69,7 @@ final class ScreenModel {
             return Optional.empty();
         }
         var element = (TypeElement) aggregate.source();
-        var manifest = ClassManifest.of(element, context.processingEnvironment());
+        var manifest = AggregateManifest.from(element, context.processingEnvironment());
         var list = first(exposed, Operation.GetList.class);
         var detail = first(exposed, Operation.GetById.class);
         var fields = list.or(() -> detail).map(operation -> operation.result().fields()).orElse(List.of());
@@ -261,7 +262,7 @@ final class ScreenModel {
         return candidates.size() == 1 ? Optional.of(candidates.getFirst()) : Optional.empty();
     }
 
-    private static Set<String> hiddenInLists(ClassManifest manifest) {
+    private static Set<String> hiddenInLists(AggregateManifest manifest) {
         var hidden = manifest.fields().stream()
                 .filter(field -> field.hasAnnotation(Version.class))
                 .map(VariableManifest::name)

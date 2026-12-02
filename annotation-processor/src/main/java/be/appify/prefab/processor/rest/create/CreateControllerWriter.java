@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
@@ -34,7 +34,7 @@ import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
 class CreateControllerWriter {
-    MethodSpec createMethod(ClassManifest manifest, ExecutableElement constructor, PrefabContext context) {
+    MethodSpec createMethod(AggregateManifest manifest, ExecutableElement constructor, PrefabContext context) {
         var create = constructor.getAnnotation(Create.class);
         var subtypeName = manifest.simpleName();
         return buildCreateMethod("create", manifest, subtypeName, manifest.packageName(), manifest.simpleName(),
@@ -43,7 +43,7 @@ class CreateControllerWriter {
 
     MethodSpec createDispatchMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<ClassManifest, ExecutableElement>> group
+            List<Map.Entry<AggregateManifest, ExecutableElement>> group
     ) {
         var create = group.getFirst().getValue().getAnnotation(Create.class);
         var unionName = "Create%sRequest".formatted(polymorphic.simpleName());
@@ -85,7 +85,7 @@ class CreateControllerWriter {
     private static CodeBlock buildDispatchCase(
             PolymorphicAggregateManifest polymorphic,
             String unionName,
-            Map.Entry<ClassManifest, ExecutableElement> entry,
+            Map.Entry<AggregateManifest, ExecutableElement> entry,
             Optional<String> parentName
     ) {
         var leafName = leafName(entry.getKey().simpleName());
@@ -99,7 +99,7 @@ class CreateControllerWriter {
 
     MethodSpec createMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ClassManifest subtype,
+            AggregateManifest subtype,
             ExecutableElement constructor,
             PrefabContext context
     ) {
@@ -114,7 +114,7 @@ class CreateControllerWriter {
 
     private MethodSpec buildCreateMethod(
             String methodName,
-            ClassManifest manifest,
+            AggregateManifest manifest,
             String operationLabel,
             String packageName,
             String requestRecordPrefix,

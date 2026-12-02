@@ -2,8 +2,8 @@ package be.appify.prefab.processor.thymeleaf;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.CaseUtil;
-import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -49,7 +49,7 @@ final class ScreenTargets {
                 || element.getAnnotation(Aggregate.class) == null || element.getAnnotation(GetById.class) == null) {
             return Optional.empty();
         }
-        var aggregate = AggregateOperations.of(ClassManifest.of(element, environment));
+        var aggregate = AggregateOperations.of(AggregateManifest.from(element, environment));
         var selection = context.frontends().selectionOf(frontend);
         return aggregate.operationsOf(Operation.GetById.class).stream()
                 .filter(operation -> selection.exposes(operation, aggregate.frontends()))
@@ -68,7 +68,7 @@ final class ScreenTargets {
                 || element.getAnnotation(Aggregate.class) == null || element.getAnnotation(GetById.class) == null) {
             return Optional.empty();
         }
-        var manifest = ClassManifest.of(element, environment);
+        var manifest = AggregateManifest.from(element, environment);
         if (manifest.parent().isPresent()) {
             return Optional.empty();
         }

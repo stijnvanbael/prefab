@@ -6,7 +6,7 @@ import be.appify.prefab.core.annotations.rest.SortOrder;
 import be.appify.prefab.core.service.SortRestrictions;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -37,7 +37,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class GetListServiceWriter {
-    MethodSpec getListMethod(ClassManifest manifest) {
+    MethodSpec getListMethod(AggregateManifest manifest) {
         var method = MethodSpec.methodBuilder("getList")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(Pageable.class, "pageable");
@@ -77,7 +77,7 @@ class GetListServiceWriter {
     }
 
     private void findWithExecutor(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             List<GetListUtil.FilterManifest> filters,
             Optional<VariableManifest> tenantField
@@ -154,7 +154,7 @@ class GetListServiceWriter {
     }
 
     private void findWithTenant(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             List<GetListUtil.FilterManifest> filters,
@@ -168,7 +168,7 @@ class GetListServiceWriter {
     }
 
     private void findWithTenantOnly(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             VariableManifest tenantField
@@ -186,7 +186,7 @@ class GetListServiceWriter {
     }
 
     private void findWithTenantAndFilters(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             List<GetListUtil.FilterManifest> filters,
@@ -213,7 +213,7 @@ class GetListServiceWriter {
     }
 
     private void findWithFilters(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             List<GetListUtil.FilterManifest> filters
@@ -237,7 +237,7 @@ class GetListServiceWriter {
         );
     }
 
-    private CodeBlock fields(ClassManifest manifest, List<GetListUtil.FilterManifest> filters) {
+    private CodeBlock fields(AggregateManifest manifest, List<GetListUtil.FilterManifest> filters) {
         return manifest.fields().stream()
                 .map(field -> filters.stream()
                         .anyMatch(property -> property.field().name().equals(field.name()))
@@ -247,7 +247,7 @@ class GetListServiceWriter {
     }
 
     private CodeBlock fieldsWithTenant(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
             VariableManifest tenantField
     ) {
@@ -271,7 +271,7 @@ class GetListServiceWriter {
                 : CodeBlock.of(field.name());
     }
 
-    MethodSpec getListByQueryMethod(ClassManifest manifest, GetList getList) {
+    MethodSpec getListByQueryMethod(AggregateManifest manifest, GetList getList) {
         var queryType = GetListQueryWriter.queryType(manifest);
         var method = MethodSpec.methodBuilder("getList")
                 .addModifiers(Modifier.PUBLIC)
@@ -328,19 +328,19 @@ class GetListServiceWriter {
                 : field.type().asBoxed().asTypeName();
     }
 
-    private CodeBlock parentField(ClassManifest manifest, VariableManifest field) {
+    private CodeBlock parentField(AggregateManifest manifest, VariableManifest field) {
         return manifest.parent().filter(parent -> parent.name().equals(field.name()))
                 .map(parent -> CodeBlock.of("$NId != null ? new $T($NId) : null",
                         uncapitalize(parent.name()), parent.type().asTypeName(), uncapitalize(parent.name())))
                 .orElse(defaultValueForType(field.type()));
     }
 
-    private static CodeBlock ignorePaths(ClassManifest manifest, List<GetListUtil.FilterManifest> filters) {
+    private static CodeBlock ignorePaths(AggregateManifest manifest, List<GetListUtil.FilterManifest> filters) {
         return ignorePathsExcluding(manifest, filters, null);
     }
 
     private static CodeBlock ignorePathsWithTenant(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
             VariableManifest tenantField
     ) {
@@ -348,7 +348,7 @@ class GetListServiceWriter {
     }
 
     private static CodeBlock ignorePathsExcluding(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
             String excludedFieldName
     ) {
@@ -375,7 +375,7 @@ class GetListServiceWriter {
                 ExampleMatcher.GenericPropertyMatchers.class);
     }
 
-    private static CodeBlock parentMatcher(ClassManifest manifest) {
+    private static CodeBlock parentMatcher(AggregateManifest manifest) {
         return manifest.parent().map(parent -> CodeBlock.of(".withMatcher($S, $T.caseSensitive().exact())",
                         parent.name(),
                         ExampleMatcher.GenericPropertyMatchers.class))
@@ -395,7 +395,7 @@ class GetListServiceWriter {
     }
 
     private static boolean isFiltered(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
             VariableManifest field
     ) {
@@ -404,7 +404,7 @@ class GetListServiceWriter {
     }
 
     private static void logWithFilters(
-            ClassManifest manifest,
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             List<GetListUtil.FilterManifest> filters
     ) {
@@ -453,4 +453,3 @@ class GetListServiceWriter {
         return method.build();
     }
 }
-

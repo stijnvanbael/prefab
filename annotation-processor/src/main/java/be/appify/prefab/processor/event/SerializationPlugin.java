@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.event;
 
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.TypeManifest;
@@ -31,7 +32,7 @@ public class SerializationPlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         validateEvolution();
         versioningValidator.validate();
         context.eventElementsFromCurrentCompilation()

@@ -49,7 +49,7 @@ class MongoIndexWriter {
         this.context = context;
     }
 
-    void write(List<ClassManifest> manifests) {
+    void write(List<? extends ClassManifest> manifests) {
         var fileWriter = new OutputTargetFileOutput(context, "infrastructure.mongodb", OutputTarget.MAIN);
         var rootPackage = findCommonRootPackage(manifests);
 
@@ -155,7 +155,7 @@ class MongoIndexWriter {
         return java.util.Optional.empty();
     }
 
-    private static String findCommonRootPackage(List<ClassManifest> manifests) {
+    private static String findCommonRootPackage(List<? extends ClassManifest> manifests) {
         return manifests.stream()
                 .map(ClassManifest::packageName)
                 .reduce((pkg1, pkg2) -> {

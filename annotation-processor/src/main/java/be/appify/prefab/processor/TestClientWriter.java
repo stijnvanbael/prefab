@@ -43,7 +43,7 @@ public class TestClientWriter {
         this.fileWriter = fileWriter;
     }
 
-    void writeTestSupport(ClassManifest manifest) {
+    void writeTestSupport(AggregateManifest manifest) {
         writeTestClient(manifest);
     }
 
@@ -223,7 +223,7 @@ public class TestClientWriter {
         return method.build();
     }
 
-    private void writeTestClient(ClassManifest manifest) {
+    private void writeTestClient(AggregateManifest manifest) {
         var className = "%sClient".formatted(manifest.simpleName());
         var type = buildClientType(manifest.packageName(), className);
         new PluginContributions(context)

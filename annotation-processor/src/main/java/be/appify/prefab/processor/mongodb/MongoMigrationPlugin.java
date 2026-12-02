@@ -2,6 +2,7 @@ package be.appify.prefab.processor.mongodb;
 
 import be.appify.prefab.core.annotations.DbMigration;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 
@@ -47,7 +48,7 @@ public class MongoMigrationPlugin implements PrefabPlugin {
 
     @Override
     @SuppressWarnings("deprecation")
-    public void writeAdditionalFiles(List<ClassManifest> manifests) {
+    public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (!MONGO_INCLUDED) {
             return;
         }

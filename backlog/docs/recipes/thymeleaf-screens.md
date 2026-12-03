@@ -4,10 +4,10 @@
 
 **Incubating:** may change in any minor release (see the changelog).
 
-Add `prefab-thymeleaf`: each public `@GetList` and `@GetById` of an aggregate or `@ViewOf` view becomes a server-rendered page. Do not write controllers or HTML.
+Add `prefab-thymeleaf`: public `@GetList` and `@GetById` operations on aggregates or `@ViewOf` views become pages. No controllers or HTML needed.
 
 **Steps**
-1. Add the `prefab-thymeleaf` dependency.
+1. Add `prefab-thymeleaf`.
 2. Give the aggregate `@GetList` (with `@Filter` fields and `sorted`) and `@GetById`; add `@Download` for a binary field.
 3. Recompile. Screens are `GET /ui/{plural}` (list) and `GET /ui/{plural}/{id}` (detail); a `@Parent` child lives under `/ui/{parents}/{parentId}/{plural}` and is listed on its parent's detail screen.
 **Rules**

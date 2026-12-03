@@ -146,6 +146,12 @@ The composite upgrade and operation-annotation recipe now converge instead of re
 syntax trees. Tests cover idempotence, composite migration, and these conservative cases; explicit diagnostics for
 all manual migrations are still needed.
 
+Service-key migration preparation now shares conservative literal endpoint resolution between upsert and
+polymorphic request-group migrations, including repeatable endpoints and method-level precedence. The shared
+service-key validator checks parent fields declared on the operation owner; polymorphic roots can instead declare
+their parent on an interface method. The validator now reports collisions with that inherited parent before
+generation; a no-REST compilation test exercises the previously duplicated service-parameter case.
+
 Upsert audit generation had incorrect template argument ordering and did not compile; this is corrected and covered
 by a no-REST compilation test. Upserts now populate the tenant on create and reject updates to another tenant without
 falling through to create. Both audited and unaudited generated services are exercised on create, same-tenant update,

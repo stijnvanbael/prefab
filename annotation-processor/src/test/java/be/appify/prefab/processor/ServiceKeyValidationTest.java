@@ -76,6 +76,29 @@ class ServiceKeyValidationTest {
         assertThat(result).hadErrorContaining("[@ServiceKey] 'projectId' conflicts with the generated parent identifier.");
     }
 
+    @Test
+    void rejectsCollisionWithTheParentDeclaredOnAPolymorphicRoot() {
+        var source = """
+                package test.keys;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import be.appify.prefab.core.service.Reference;
+                import org.springframework.data.annotation.Id;
+                @Aggregate record Project(@Id String id) {}
+                @Aggregate public sealed interface Item permits Item.Task {
+                    @Parent Reference<Project> project();
+                    record Task(@Id String id, Reference<Project> project) implements Item {
+                        @Create public Task(Reference<Project> project, @ServiceKey String projectId) {
+                            this(projectId, project);
+                        }
+                    }
+                }
+                """;
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("[@ServiceKey] 'projectId' conflicts with the generated parent identifier.");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"request", "aggregate"})
     void rejectsReservedUpsertLookupNamesWithoutAnyFrontend(String key) {

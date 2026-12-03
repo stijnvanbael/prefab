@@ -199,6 +199,88 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
     }
 
     @Test
+    void doesNotGuessWhenAnEndpointIsRepeatedForTheSameOperation() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                class Product {
+                    @Create
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{other}")
+                    Product(String id, String other) {}
+                    @Update
+                    Product rename() { return this; }
+                }
+                """));
+    }
+
+    @Test
+    void methodEndpointOverridesTypeEndpointForTheSameOperation() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                @RestEndpoint(operation = Create.class, method = "POST", path = "/elsewhere")
+                class Product {
+                    @Create
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    Product(String id) {}
+                    @Update
+                    Product rename() { return this; }
+                }
+                """, """
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                @RestEndpoint(operation = Create.class, method = "POST", path = "/elsewhere")
+                class Product {
+                    @Create
+                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    Product(String id) {}
+                    @Update
+                    Product rename() { return this; }
+                }
+                """));
+    }
+
+    @Test
+    void ignoresEndpointsForUnrelatedOperations() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                @RestEndpoint(operation = Deprecated.class, path = "/other")
+                class Product {
+                    @Create
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    Product(String id) {}
+                    @Update
+                    Product rename() { return this; }
+                }
+                """, """
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                @RestEndpoint(operation = Deprecated.class, path = "/other")
+                class Product {
+                    @Create
+                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    Product(String id) {}
+                    @Update
+                    Product rename() { return this; }
+                }
+                """));
+    }
+
+    @Test
     void doesNotGuessWhenAnotherUpdateRouteIsUnresolved() {
         rewriteRun(java("""
                 package example;

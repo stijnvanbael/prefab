@@ -2,7 +2,6 @@ package be.appify.prefab.rewrite;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.openrewrite.Cursor;
@@ -10,7 +9,6 @@ import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.JavaTemplate;
-import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.TypeUtils;
 
@@ -19,8 +17,6 @@ import org.openrewrite.java.tree.TypeUtils;
  */
 public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
     private static final String OPERATION = "be.appify.prefab.core.annotations.operation.";
-    private static final String ENDPOINT = "be.appify.prefab.core.annotations.rest.RestEndpoint";
-    private static final String ENDPOINTS = "be.appify.prefab.core.annotations.rest.RestEndpoints";
     private static final Pattern LEADING_KEY = Pattern.compile("^/\\{(\\w+)}(.*)$");
 
     @Override
@@ -54,7 +50,7 @@ public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
                             || hasAnnotation(constructor, OPERATION + "CreateOrUpdate")) {
                         continue;
                     }
-                    var createRoute = route(constructor, type, "Create", "POST");
+                    var createRoute = LegacyRestRoutes.resolve(constructor, type, "Create", getCursor());
                     if (createRoute.isEmpty()) {
                         continue;
                     }
@@ -63,7 +59,8 @@ public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
                         continue;
                     }
                     var updateRoutes = updates.stream()
-                            .map(update -> new UpdateRoute(update, route(update, type, "Update", "PUT")))
+                            .map(update -> new UpdateRoute(update,
+                                    LegacyRestRoutes.resolve(update, type, "Update", getCursor())))
                             .toList();
                     if (updateRoutes.stream().anyMatch(update -> update.route().isEmpty())) {
                         continue;
@@ -106,113 +103,9 @@ public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
                         .anyMatch(variable -> variable.getSimpleName().equals(name));
             }
 
-            private Optional<Route> route(J.MethodDeclaration method, J.ClassDeclaration owner,
-                    String operation, String defaultMethod) {
-                var methodEndpoints = endpoints(method.getLeadingAnnotations());
-                var ownerEndpoints = endpoints(owner.getLeadingAnnotations());
-                if (methodEndpoints.isEmpty() || ownerEndpoints.isEmpty()) {
-                    return Optional.empty();
-                }
-                var override = endpoint(methodEndpoints.orElseThrow(), operation)
-                        .or(() -> endpoint(ownerEndpoints.orElseThrow(), operation));
-                if (override.isEmpty()) {
-                    return Optional.of(new Route(defaultMethod, ""));
-                }
-                var annotation = override.orElseThrow();
-                var methodValue = attribute(annotation, "method");
-                var pathValue = attribute(annotation, "path");
-                if (hasAttribute(annotation, "method") && methodValue.isEmpty()
-                        || hasAttribute(annotation, "path") && pathValue.isEmpty()) {
-                    return Optional.empty();
-                }
-                return Optional.of(new Route(methodValue.filter(value -> !value.isBlank()).orElse(defaultMethod),
-                        pathValue.filter(value -> !value.isBlank()).orElse("")));
-            }
-
-            private Optional<List<J.Annotation>> endpoints(List<J.Annotation> annotations) {
-                var result = new ArrayList<J.Annotation>();
-                for (var annotation : annotations) {
-                    if (isAnnotation(annotation, ENDPOINT)) {
-                        result.add(annotation);
-                    } else if (isAnnotation(annotation, ENDPOINTS)) {
-                        if (annotation.getArguments() == null || annotation.getArguments().size() != 1) {
-                            return Optional.empty();
-                        }
-                        var argument = annotation.getArguments().getFirst();
-                        var value = argument instanceof J.Assignment assignment ? assignment.getAssignment() : argument;
-                        if (value instanceof J.NewArray array && array.getInitializer() != null) {
-                            for (var element : array.getInitializer()) {
-                                if (!(element instanceof J.Annotation endpoint) || !isAnnotation(endpoint, ENDPOINT)) {
-                                    return Optional.empty();
-                                }
-                                result.add(endpoint);
-                            }
-                        } else if (value instanceof J.Annotation endpoint && isAnnotation(endpoint, ENDPOINT)) {
-                            result.add(endpoint);
-                        } else {
-                            return Optional.empty();
-                        }
-                    }
-                }
-                return Optional.of(result);
-            }
-
-            private boolean isAnnotation(J.Annotation annotation, String name) {
-                return TypeUtils.isOfClassType(annotation.getType(), name)
-                        || annotation.getAnnotationType().printTrimmed(getCursor()).equals(name);
-            }
-
-            private Optional<J.Annotation> endpoint(List<J.Annotation> annotations, String operation) {
-                return annotations.stream()
-                        .filter(annotation -> annotation.getArguments() != null
-                                && annotation.getArguments().stream().anyMatch(argument ->
-                                        argument instanceof J.Assignment assignment
-                                                && assignment.getVariable() instanceof J.Identifier identifier
-                                                && identifier.getSimpleName().equals("operation")
-                                                && assignment.getAssignment().printTrimmed(getCursor())
-                                                        .matches("(?:.*\\.)?" + operation + "\\.class")))
-                        .findFirst();
-            }
-
-            private Optional<String> attribute(J.Annotation annotation, String name) {
-                if (annotation.getArguments() == null) {
-                    return Optional.empty();
-                }
-                return annotation.getArguments().stream()
-                        .filter(J.Assignment.class::isInstance)
-                        .map(J.Assignment.class::cast)
-                        .filter(assignment -> assignment.getVariable() instanceof J.Identifier identifier
-                                && identifier.getSimpleName().equals(name))
-                        .map(J.Assignment::getAssignment)
-                        .flatMap(expression -> constant(expression).stream())
-                        .findFirst();
-            }
-
-            private boolean hasAttribute(J.Annotation annotation, String name) {
-                return annotation.getArguments() != null && annotation.getArguments().stream()
-                        .anyMatch(argument -> argument instanceof J.Assignment assignment
-                                && assignment.getVariable() instanceof J.Identifier identifier
-                                && identifier.getSimpleName().equals(name));
-            }
-
-            private Optional<String> constant(Expression expression) {
-                if (expression instanceof J.Literal literal && literal.getValue() instanceof String value) {
-                    return Optional.of(value);
-                }
-                if (expression instanceof J.FieldAccess field
-                        && field.getTarget().getType() != null
-                        && TypeUtils.isOfClassType(field.getTarget().getType(),
-                                "be.appify.prefab.core.annotations.rest.HttpMethod")) {
-                    return Optional.of(field.getSimpleName());
-                }
-                return Optional.empty();
-            }
         };
     }
 
-    private record Route(String method, String path) {
-    }
-
-    private record UpdateRoute(J.MethodDeclaration method, Optional<Route> route) {
+    private record UpdateRoute(J.MethodDeclaration method, Optional<LegacyRestRoutes.Route> route) {
     }
 }

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.Parent;
@@ -56,16 +57,38 @@ public final class ServiceKeyValidator {
                 valid = false;
             }
             if (operation.getEnclosingElement() instanceof TypeElement owner
-                    && ElementFilter.fieldsIn(owner.getEnclosedElements()).stream()
-                    .filter(field -> field.getAnnotation(Parent.class) != null)
-                    .map(field -> field.getSimpleName().toString())
-                    .anyMatch(parent -> name.equals(parent) || name.equals(parent + "Id"))) {
+                    && conflictsWithParent(owner, name, processingEnvironment)) {
                 processingEnvironment.getMessager().printMessage(Diagnostic.Kind.ERROR,
                         "[@ServiceKey] '" + name + "' conflicts with the generated parent identifier.", parameter);
                 valid = false;
             }
         }
         return valid;
+    }
+
+    private static boolean conflictsWithParent(TypeElement owner, String name,
+            ProcessingEnvironment processingEnvironment) {
+        var fieldConflict = ElementFilter.fieldsIn(owner.getEnclosedElements()).stream()
+                .filter(field -> field.getAnnotation(Parent.class) != null)
+                .anyMatch(field -> matchesParent(name, field.getSimpleName().toString()));
+        return fieldConflict || inheritedParentConflict(owner, name, processingEnvironment);
+    }
+
+    private static boolean inheritedParentConflict(TypeElement owner, String name,
+            ProcessingEnvironment processingEnvironment) {
+        return processingEnvironment.getTypeUtils().directSupertypes(owner.asType()).stream()
+                .map(processingEnvironment.getTypeUtils()::asElement)
+                .filter(TypeElement.class::isInstance)
+                .map(TypeElement.class::cast)
+                .anyMatch(parent -> parent.getAnnotation(Aggregate.class) != null
+                        && ElementFilter.methodsIn(parent.getEnclosedElements()).stream()
+                        .filter(method -> method.getAnnotation(Parent.class) != null)
+                        .anyMatch(method -> matchesParent(name, method.getSimpleName().toString()))
+                        || inheritedParentConflict(parent, name, processingEnvironment));
+    }
+
+    private static boolean matchesParent(String name, String parent) {
+        return name.equals(parent) || name.equals(parent + "Id");
     }
 
     private static boolean isPaired(ExecutableElement operation) {

@@ -22,8 +22,6 @@ import org.openrewrite.java.tree.TypeUtils;
  */
 public class MigrateRequestGroups extends org.openrewrite.Recipe {
     private static final String OPERATION = "be.appify.prefab.core.annotations.operation.";
-    private static final String REST_ENDPOINT = "be.appify.prefab.core.annotations.rest.RestEndpoint";
-    private static final String REST_ENDPOINTS = "be.appify.prefab.core.annotations.rest.RestEndpoints";
     private static final String REQUEST_GROUP = "be.appify.prefab.core.annotations.operation.RequestGroup";
 
     @Override
@@ -146,137 +144,13 @@ public class MigrateRequestGroups extends org.openrewrite.Recipe {
             private Operation operation(J.MethodDeclaration method, J.ClassDeclaration subtype) {
                 var kind = hasOperation(method, "Create") ? "Create" : "Update";
                 var operationName = kind.equals("Update") ? method.getSimpleName() : "";
-                var route = route(method, subtype, kind);
+                var route = LegacyRestRoutes.resolve(method, subtype, kind, getCursor());
                 var group = method.getLeadingAnnotations().stream()
                         .filter(annotation -> isAnnotation(annotation, REQUEST_GROUP))
                         .map(this::stringValue)
                         .flatMap(Optional::stream)
                         .findFirst();
                 return new Operation(method, subtype, kind, operationName, route, group);
-            }
-
-            private Optional<Route> route(J.MethodDeclaration method, J.ClassDeclaration subtype, String kind) {
-                var defaultMethod = kind.equals("Create") ? "POST" : "PUT";
-                var methodEndpoint = endpoint(method.getLeadingAnnotations(), kind);
-                if (methodEndpoint.isPresent()) {
-                    return route(methodEndpoint.orElseThrow(), defaultMethod);
-                }
-                if (hasEndpointForKind(method.getLeadingAnnotations(), kind)) {
-                    return Optional.empty();
-                }
-                var typeEndpoint = endpoint(subtype.getLeadingAnnotations(), kind);
-                if (typeEndpoint.isPresent()) {
-                    return route(typeEndpoint.orElseThrow(), defaultMethod);
-                }
-                return hasEndpointForKind(subtype.getLeadingAnnotations(), kind)
-                        ? Optional.empty()
-                        : Optional.of(new Route(defaultMethod, ""));
-            }
-
-            private boolean hasEndpointForKind(List<J.Annotation> annotations, String kind) {
-                for (var annotation : annotations) {
-                    if (isAnnotation(annotation, REST_ENDPOINT)) {
-                        if (operationType(annotation).filter(kind::equals).isPresent()
-                                || operationType(annotation).isEmpty()) {
-                            return true;
-                        }
-                    } else if (isAnnotation(annotation, REST_ENDPOINTS)) {
-                        var endpoints = endpoints(annotation);
-                        if (endpoints.isEmpty() || endpoints.orElseThrow().stream()
-                                .anyMatch(endpoint -> operationType(endpoint)
-                                        .map(kind::equals)
-                                        .orElse(true))) {
-                            return true;
-                        }
-                    }
-                }
-                return false;
-            }
-
-            private Optional<Route> route(J.Annotation endpoint, String defaultMethod) {
-                var method = attribute(endpoint, "method");
-                var path = attribute(endpoint, "path");
-                if (method.isEmpty() && hasAttribute(endpoint, "method")
-                        || path.isEmpty() && hasAttribute(endpoint, "path")) {
-                    return Optional.empty();
-                }
-                return Optional.of(new Route(
-                        method.filter(value -> !value.isBlank()).orElse(defaultMethod),
-                        path.filter(value -> !value.isBlank()).orElse("")));
-            }
-
-            private Optional<J.Annotation> endpoint(List<J.Annotation> annotations, String kind) {
-                var matches = new ArrayList<J.Annotation>();
-                for (var annotation : annotations) {
-                    if (isAnnotation(annotation, REST_ENDPOINT)
-                            && operationType(annotation).filter(kind::equals).isPresent()) {
-                        matches.add(annotation);
-                    } else if (isAnnotation(annotation, REST_ENDPOINTS)) {
-                        var endpoints = endpoints(annotation);
-                        if (endpoints.isEmpty()) {
-                            return Optional.empty();
-                        }
-                        endpoints.orElseThrow().stream()
-                                .filter(candidate -> operationType(candidate).filter(kind::equals).isPresent())
-                                .forEach(matches::add);
-                    }
-                }
-                return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
-            }
-
-            private Optional<List<J.Annotation>> endpoints(J.Annotation container) {
-                if (container.getArguments() == null || container.getArguments().size() != 1) {
-                    return Optional.empty();
-                }
-                var argument = container.getArguments().getFirst();
-                var value = argument instanceof J.Assignment assignment ? assignment.getAssignment() : argument;
-                if (value instanceof J.NewArray array && array.getInitializer() != null
-                        && array.getInitializer().stream().allMatch(element ->
-                                element instanceof J.Annotation annotation && isAnnotation(annotation, REST_ENDPOINT))) {
-                    return Optional.of(array.getInitializer().stream()
-                            .map(J.Annotation.class::cast)
-                            .toList());
-                }
-                if (value instanceof J.Annotation annotation && isAnnotation(annotation, REST_ENDPOINT)) {
-                    return Optional.of(List.of(annotation));
-                }
-                return Optional.empty();
-            }
-
-            private Optional<String> operationType(J.Annotation annotation) {
-                return annotation.getArguments() == null ? Optional.empty() : annotation.getArguments().stream()
-                        .filter(J.Assignment.class::isInstance)
-                        .map(J.Assignment.class::cast)
-                        .filter(assignment -> assignment.getVariable() instanceof J.Identifier identifier
-                                && identifier.getSimpleName().equals("operation"))
-                        .map(J.Assignment::getAssignment)
-                        .map(expression -> expression.printTrimmed(getCursor()))
-                        .filter(value -> value.matches("(?:(?:.*\\.)?Create|(?:.*\\.)?Update)\\.class"))
-                        .map(value -> value.substring(0, value.length() - ".class".length()))
-                        .map(value -> value.substring(value.lastIndexOf('.') + 1))
-                        .filter(kind -> kind.equals("Create") || kind.equals("Update"))
-                        .findFirst();
-            }
-
-            private Optional<String> attribute(J.Annotation annotation, String name) {
-                if (annotation.getArguments() == null) {
-                    return Optional.empty();
-                }
-                return annotation.getArguments().stream()
-                        .filter(J.Assignment.class::isInstance)
-                        .map(J.Assignment.class::cast)
-                        .filter(assignment -> assignment.getVariable() instanceof J.Identifier identifier
-                                && identifier.getSimpleName().equals(name))
-                        .map(J.Assignment::getAssignment)
-                        .flatMap(expression -> stringValue(expression).stream())
-                        .findFirst();
-            }
-
-            private boolean hasAttribute(J.Annotation annotation, String name) {
-                return annotation.getArguments() != null && annotation.getArguments().stream()
-                        .anyMatch(argument -> argument instanceof J.Assignment assignment
-                                && assignment.getVariable() instanceof J.Identifier identifier
-                                && identifier.getSimpleName().equals(name));
             }
 
             private Optional<String> stringValue(J.Annotation annotation) {
@@ -322,15 +196,12 @@ public class MigrateRequestGroups extends org.openrewrite.Recipe {
         };
     }
 
-    private record Route(String method, String path) {
-    }
-
     private record Operation(
             J.MethodDeclaration method,
             J.ClassDeclaration subtype,
             String kind,
             String operationName,
-            Optional<Route> route,
+            Optional<LegacyRestRoutes.Route> route,
             Optional<String> groupName
     ) {
         private String unionKey() {

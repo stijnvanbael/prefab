@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 final class RuntimeArtifacts {
     /** Maven artifact ids of the published runtime artifacts, without the {@code prefab-} prefix. */
     static final List<String> ARTIFACTS = List.of(
-            "core", "test", "postgres", "mongodb", "security", "openapi", "async-api", "thymeleaf", "streams",
+            "core", "rest", "test", "postgres", "mongodb", "security", "openapi", "async-api", "thymeleaf", "streams",
             "streams-engine", "avro", "streams-kafka", "streams-pubsub", "streams-postgres", "streams-mongodb",
             "streams-sns-sqs");
 
@@ -35,6 +35,11 @@ final class RuntimeArtifacts {
             result = new ClassFileImporter()
                     .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                     .withImportOption(location -> location.asURI() != null && isRuntimeArtifact(location.asURI()))
+                    .withImportOption(location -> {
+                        var path = location.asURI().toString();
+                        return !path.contains("/be/appify/prefab/processor/")
+                                || path.contains("/be/appify/prefab/processor/thymeleaf/");
+                    })
                     .importPackages("be.appify.prefab");
             cached = result;
         }

@@ -13,7 +13,7 @@ class ApiBoundaryTest {
         var packages = RuntimeArtifacts.classes().stream().map(JavaClass::getPackageName).toList();
 
         assertThat(packages)
-                .contains("be.appify.prefab.core.annotations", "be.appify.prefab.test", "be.appify.prefab.streams",
+                .contains("be.appify.prefab.core.annotations", "be.appify.prefab.rest", "be.appify.prefab.test", "be.appify.prefab.streams",
                         "be.appify.prefab.thymeleaf", "be.appify.prefab.postgres.spring", "be.appify.prefab.avro.format",
                         "be.appify.prefab.mongodb.spring", "be.appify.prefab.openapi", "be.appify.prefab.asyncapi",
                         "be.appify.prefab.core.security", "be.appify.prefab.streams.kafka")

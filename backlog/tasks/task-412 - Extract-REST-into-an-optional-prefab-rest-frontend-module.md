@@ -302,4 +302,9 @@ declared key from its matching placeholder; when there is no matching placeholde
 request body. A route placeholder alone must not alter shared requests or signatures. Recorded in decision-022.
 Implementation must cover ordinary, asynchronous, grouped and ungrouped polymorphic, and upsert operations,
 including body/path adaptation, migration, diagnostics, documentation, and regression coverage.
+Upstream reconciliation: rebased the isolated integration branch onto main, retained decimal validation and migrated
+its processor and benchmark fixtures to the new operation annotation package. Added `prefab-rest` to the new BOM,
+removed the redundant version from the benchmark template, and included the REST runtime in API-tier checks while
+excluding its compile-time processor classes. Focused generation, REST, BOM, API-boundary and benchmark workspace
+tests pass after the rebase. Route-independent shared service keys and the remaining acceptance criteria are still open.
 <!-- SECTION:NOTES:END -->

@@ -7,6 +7,8 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
 import com.palantir.javapoet.TypeSpec;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -20,6 +22,11 @@ public final class RestGetList {
     /** Creates the REST list contributor. */
     public RestGetList(PrefabContext context) {
         this.context = context;
+    }
+
+    /** Adds the controller method from the frontend-neutral aggregate and operation descriptors. */
+    public void writeController(AggregateOperations aggregate, Operation.GetList operation, TypeSpec.Builder builder) {
+        builder.addMethod(controller.getListMethod(aggregate, operation));
     }
 
     /** Adds the controller method for a regular aggregate. */

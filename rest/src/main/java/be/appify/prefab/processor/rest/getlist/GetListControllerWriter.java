@@ -7,6 +7,9 @@ import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.SortSpec;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -34,6 +37,40 @@ import static javax.lang.model.element.Modifier.PUBLIC;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class GetListControllerWriter {
+
+    MethodSpec getListMethod(AggregateOperations aggregate, Operation.GetList operation) {
+        var getList = operation.source().getAnnotation(GetList.class);
+        var endpoint = RestEndpointSettings.resolve(operation.source(), GetList.class);
+        var responseType = ClassName.get(
+                "%s.infrastructure.http".formatted(aggregate.packageName()),
+                "%sResponse".formatted(aggregate.simpleName()));
+        var method = MethodSpec.methodBuilder("getList")
+                .addModifiers(PUBLIC)
+                .addAnnotation(requestMapping(endpoint.method(), endpoint.path()))
+                .returns(ParameterizedTypeName.get(
+                        ClassName.get(ResponseEntity.class),
+                        ParameterizedTypeName.get(ClassName.get(PagedModel.class), responseType)));
+        operationAnnotation("List " + aggregate.plural()).ifPresent(method::addAnnotation);
+        securedAnnotation(getList.security()).ifPresent(method::addAnnotation);
+        aggregate.parent().ifPresent(parent -> method.addParameter(parentParameter(parent.pathVariable())));
+        method.addParameter(pageableParameter(operation.defaultSort()));
+        operation.filters().forEach(filter ->
+                method.addParameter(ParameterSpec.builder(filter.type(), filter.name()).build()));
+
+        var arguments = new ArrayList<String>();
+        if (aggregate.isPolymorphic()) {
+            aggregate.parent().ifPresent(parent -> arguments.add(parent.pathVariable()));
+        }
+        arguments.add("pageable");
+        if (!aggregate.isPolymorphic()) {
+            aggregate.parent().ifPresent(parent -> arguments.add(parent.pathVariable()));
+        }
+        arguments.addAll(operation.filters().stream().map(filter -> filter.name()).toList());
+        var serviceArguments = String.join(", ", arguments);
+        return method.addStatement("return $T.ok(new $T(service.getList($L).map($T::from)))",
+                        ResponseEntity.class, PagedModel.class, serviceArguments, responseType)
+                .build();
+    }
 
     MethodSpec getListMethod(ClassManifest manifest, GetList getList) {
         var filters = filterPropertiesOf(manifest);
@@ -100,6 +137,30 @@ class GetListControllerWriter {
         return ParameterSpec.builder(String.class, ControllerUtil.parentPathVariable(parent))
                 .addAnnotation(PathVariable.class)
                 .build();
+    }
+
+    private static ParameterSpec parentParameter(String pathVariable) {
+        return ParameterSpec.builder(String.class, pathVariable)
+                .addAnnotation(PathVariable.class)
+                .build();
+    }
+
+    private static ParameterSpec pageableParameter(List<SortSpec> defaultSort) {
+        var parameter = ParameterSpec.builder(Pageable.class, "pageable");
+        if (!defaultSort.isEmpty()) {
+            var sortDefaults = defaultSort.stream()
+                    .map(order -> AnnotationSpec.builder(SortDefault.class)
+                            .addMember("sort", "$S", order.property())
+                            .addMember("direction", "$T.$L", Sort.Direction.class,
+                                    order.descending() ? "DESC" : "ASC")
+                            .build())
+                    .map(annotation -> CodeBlock.of("$L", annotation))
+                    .collect(CodeBlock.joining(", "));
+            parameter.addAnnotation(AnnotationSpec.builder(SortDefault.SortDefaults.class)
+                    .addMember("value", "{$L}", sortDefaults)
+                    .build());
+        }
+        return parameter.build();
     }
 
     private static TypeName filterParamType(GetListUtil.FilterManifest filter) {

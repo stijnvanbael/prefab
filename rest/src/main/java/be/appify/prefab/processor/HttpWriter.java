@@ -1,7 +1,6 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.AggregateShape;
 import be.appify.prefab.processor.operation.Operation;
@@ -39,7 +38,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import static be.appify.prefab.processor.CaseUtil.toKebabCase;
-import static be.appify.prefab.processor.rest.ControllerUtil.responseType;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -65,7 +63,7 @@ class HttpWriter {
 
     void writeHttpLayer(AggregateManifest manifest, AggregateOperations aggregate, List<Operation> exposed) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
-        writeController(manifest, aggregate.shape(), exposed);
+        writeController(manifest, aggregate, exposed);
         writeResponseRecord(aggregate.shape());
     }
 
@@ -75,18 +73,18 @@ class HttpWriter {
             List<Operation> exposed
     ) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
-        writePolymorphicController(manifest, aggregate.shape(), exposed);
+        writePolymorphicController(manifest, aggregate, exposed);
         writePolymorphicResponseType(aggregate.shape());
     }
 
-    private void writeController(AggregateManifest manifest, AggregateShape shape, List<Operation> exposed) {
+    private void writeController(AggregateManifest manifest, AggregateOperations aggregate, List<Operation> exposed) {
         var serviceType = ClassName.get("%s.application".formatted(manifest.packageName()),
                 "%sService".formatted(manifest.simpleName()));
         var type = TypeSpec.classBuilder("%sController".formatted(manifest.simpleName()))
                 .addModifiers(PUBLIC)
                 .addAnnotation(RestController.class)
                 .addAnnotation(AnnotationSpec.builder(RequestMapping.class)
-                        .addMember("path", "$S", ControllerUtil.pathOf(manifest))
+                        .addMember("path", "$S", ControllerUtil.pathOf(aggregate))
                         .build());
         ControllerUtil.tagAnnotation(manifest.simpleName()).ifPresent(type::addAnnotation);
         type.addField(serviceType, "service", PRIVATE, FINAL)
@@ -94,15 +92,22 @@ class HttpWriter {
                         .addParameter(serviceType, "service")
                         .addStatement("this.service = service")
                         .build())
-                .addMethod(toResponseMethod(shape));
+                .addMethod(toResponseMethod(aggregate.shape()));
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
                     if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        var annotation = manifest.annotationsOfType(GetById.class).stream().findFirst().orElseThrow();
-                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(manifest, annotation));
+                        var operation = exposed.stream()
+                                .filter(Operation.GetById.class::isInstance)
+                                .map(Operation.GetById.class::cast)
+                                .findFirst().orElseThrow();
+                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(aggregate, operation));
                     }
                     if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        new RestGetList(context).writeController(manifest, type);
+                        var operation = exposed.stream()
+                                .filter(Operation.GetList.class::isInstance)
+                                .map(Operation.GetList.class::cast)
+                                .findFirst().orElseThrow();
+                        new RestGetList(context).writeController(aggregate, operation, type);
                     }
                     if (plugin instanceof AutocompletePlugin) {
                         new RestAutocomplete().writeController(manifest, exposed, type);
@@ -136,17 +141,17 @@ class HttpWriter {
 
     private void writePolymorphicController(
             PolymorphicAggregateManifest manifest,
-            AggregateShape shape,
+            AggregateOperations aggregate,
             List<Operation> exposed
     ) {
         var serviceType = ClassName.get("%s.application".formatted(manifest.packageName()),
                 "%sService".formatted(manifest.simpleName()));
-        var polymorphicResponseType = responseType(shape);
+        var polymorphicResponseType = responseType(aggregate.shape());
         var type = TypeSpec.classBuilder("%sController".formatted(manifest.simpleName()))
                 .addModifiers(PUBLIC)
                 .addAnnotation(RestController.class)
                 .addAnnotation(AnnotationSpec.builder(RequestMapping.class)
-                        .addMember("path", "$S", ControllerUtil.pathOf(manifest))
+                        .addMember("path", "$S", ControllerUtil.pathOf(aggregate))
                         .build());
         ControllerUtil.tagAnnotation(manifest.simpleName()).ifPresent(type::addAnnotation);
         type.addField(serviceType, "service", PRIVATE, FINAL)
@@ -154,16 +159,23 @@ class HttpWriter {
                         .addParameter(serviceType, "service")
                         .addStatement("this.service = service")
                         .build())
-                .addMethod(polymorphicToResponseMethod(shape, polymorphicResponseType));
+                .addMethod(polymorphicToResponseMethod(aggregate.shape(), polymorphicResponseType));
 
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
                     if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        var annotation = manifest.annotationsOfType(GetById.class).stream().findFirst().orElseThrow();
-                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(manifest, annotation));
+                        var operation = exposed.stream()
+                                .filter(Operation.GetById.class::isInstance)
+                                .map(Operation.GetById.class::cast)
+                                .findFirst().orElseThrow();
+                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(aggregate, operation));
                     }
                     if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        new RestGetList(context).writeController(manifest, type);
+                        var operation = exposed.stream()
+                                .filter(Operation.GetList.class::isInstance)
+                                .map(Operation.GetList.class::cast)
+                                .findFirst().orElseThrow();
+                        new RestGetList(context).writeController(aggregate, operation, type);
                     }
                     if (plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeController(manifest, exposed, type);

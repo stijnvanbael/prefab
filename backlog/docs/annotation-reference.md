@@ -1614,6 +1614,47 @@ String summary;  // generates VARCHAR(500)
 
 ---
 
+### `@Decimal`
+
+**Package:** `be.appify.prefab.core.annotations`
+**Target:** `FIELD`, `PARAMETER` (a record component)
+**Retention:** `CLASS`
+
+Declares the precision (`precision`, all digits) and scale (`scale`, digits after the decimal point) of a
+`BigDecimal` or `BigInteger` field. One declaration drives the column type, the Avro logical type and request
+validation:
+
+| Where | Effect |
+|-------|--------|
+| Database | `DECIMAL (precision, scale)`; changing the values generates an `ALTER COLUMN ... TYPE` migration |
+| Avro event field | `decimal(precision, scale)` logical type |
+| Generated create/update request | `@Digits(integer = precision - scale, fraction = scale)`; a value with more digits is rejected with `400` instead of being rounded |
+
+Without `@Decimal`, a `BigDecimal` is `DECIMAL (19, 4)` (up to 15 digits before and 4 after the decimal point) and a
+`BigInteger` is `DECIMAL (38, 0)`. A `BigInteger` requires `scale = 0`; a scale larger than the precision is a compile
+error. An explicit `@Digits` on a parameter wins over the generated one.
+
+Place the annotation on the aggregate field *and* on the `@Create` constructor and `@Update` method parameters, like
+`@Size`, because the request validates the parameter.
+
+```java
+public record Invoice(
+        @Id Reference<Invoice> id,
+        @Version long version,
+        @Decimal(precision = 12, scale = 2) BigDecimal amount) {
+
+    @Create
+    public Invoice(@Decimal(precision = 12, scale = 2) BigDecimal amount) {
+        this(Reference.create(), 0L, amount);
+    }
+}
+```
+
+`Double` maps to `DOUBLE PRECISION` and `Float` to `REAL`: they are approximate and cannot carry `@Decimal`. Use
+`BigDecimal` for money. See [Numeric types](built-in-types.md#numeric-types).
+
+---
+
 ### `@DbColumn`
 
 **Package:** `be.appify.prefab.core.annotations`
@@ -1915,6 +1956,7 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | `@DbRename`           | Field                     | SOURCE    | Generate rename migration                                                                                                                                                                                                                                             |
 | `@Indexed`            | Field                     | SOURCE    | Create a database index                                                                                                                                                                                                                                               |
 | `@Text`               | Field                     | SOURCE    | Map `String` to `TEXT` column                                                                                                                                                                                                                                         |
+| `@Decimal`            | Field, Parameter          | CLASS     | Precision and scale of a `BigDecimal`/`BigInteger`: column type, Avro decimal and request validation                                                                                                                                                                   |
 | `@CreatedAt`          | Field                     | RUNTIME   | Audit: creation timestamp                                                                                                                                                                                                                                             |
 | `@CreatedBy`          | Field                     | RUNTIME   | Audit: creator user ID                                                                                                                                                                                                                                                |
 | `@LastModifiedAt`     | Field                     | RUNTIME   | Audit: last-modified timestamp                                                                                                                                                                                                                                        |

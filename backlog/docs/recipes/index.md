@@ -31,4 +31,5 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Upload or download binary data | [Binary fields](binary-fields.md) |
 | Track who created or changed an aggregate | [Audit fields](audit-fields.md) |
 | Keep a stored field out of responses | [Keep a field out of responses](omit-response-fields.md) |
+| Store exact amounts or very large numbers | [Exact amounts and big numbers](decimal-fields.md) |
 | Test generated endpoints and behavior | [Testing with generated helpers](testing-with-generated-helpers.md) |

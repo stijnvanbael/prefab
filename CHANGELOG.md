@@ -63,3 +63,4 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 - Fix audit timestamp handling and isolate SNS/SQS subscriptions between tests.
 - Share Testcontainers instances between contexts when container reuse is disabled.
+- Apply `@EventMigration` migrations in Kafka consumers: the `DynamicDeserializer` bean now receives the `EventMigrator` bean, so messages written with an older major version are migrated like on Pub/Sub and SNS/SQS (TASK-403).

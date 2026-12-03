@@ -1,7 +1,7 @@
 ---
 id: TASK-403
 title: Apply event migrations in Kafka consumers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23 18:00'
 updated_date: '2026-12-02 09:00'
@@ -28,20 +28,22 @@ The test module's `KafkaTestAutoConfiguration#testConsumerFactory` has the same 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `DynamicDeserializer` bean used by the Kafka consumer factory receives the `EventMigrator` bean
-- [ ] #2 A test proves that a message of an older major version is migrated when read through the configured consumer factory
-- [ ] #3 `KafkaTestAutoConfiguration#testConsumerFactory` applies the migrator as well
+- [x] #1 The `DynamicDeserializer` bean used by the Kafka consumer factory receives the `EventMigrator` bean
+- [x] #2 A test proves that a message of an older major version is migrated when read through the configured consumer factory
+- [x] #3 `KafkaTestAutoConfiguration#testConsumerFactory` applies the migrator as well
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Note from the pre-1.0 API boundary scan (decision-020): TASK-447 moves the Kafka runtime out of `prefab-core`. Fix this before or together with that move.
+
+Implementation: `KafkaConfiguration#dynamicDeserializer` now takes `ObjectProvider<EventMigrator>` and falls back to `EventMigrator.none()` when no bean exists. `KafkaTestAutoConfiguration#testConsumerFactory` already injected the migrator (AC #3 was satisfied on `main`). Tests in `KafkaConfigurationTest` read an older-major message through the configured consumer factory and cover the no-migrator fallback. Internal bug fix, no public API change, so no cheat sheet, recipe or benchmark update.
 <!-- SECTION:NOTES:END -->

@@ -106,6 +106,67 @@ class SharedRequestFrontendIsolationTest {
     }
 
     @Test
+    void polymorphicBinaryServiceHasStorageWithoutAFrontend() throws IOException {
+        var source = """
+                package test.isolation;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.domain.Binary;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public sealed interface Document permits Document.Photo, Document.Note {
+                    record Photo(@Id String id, Binary file) implements Document {
+                        @Create public Photo(Binary file) { this("id", file); }
+                    }
+                    record Note(@Id String id) implements Document {}
+                }
+                """;
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
+                JavaFileObjects.forSourceString("test.isolation.Document", source));
+        assertThat(compilation).succeeded();
+        assertThat(source(compilation, "DocumentService"))
+                .contains("StorageService storageService", "storageService.store(request.file())");
+        assertThat(compilation.generatedSourceFile("test.isolation.infrastructure.http.DocumentController"))
+                .isEmpty();
+    }
+
+    @Test
+    void binaryOperationParametersRequireStorageEvenWithoutBinaryFields() throws IOException {
+        var ordinary = """
+                package test.isolation;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import be.appify.prefab.core.domain.Binary;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public record Document(@Id String id) {
+                    @Create public Document(Binary file) { this("id"); }
+                    @Update public Document replace(Binary file) { return this; }
+                }
+                """;
+        var polymorphic = """
+                package test.isolation;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import be.appify.prefab.core.domain.Binary;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public sealed interface Shape permits Shape.Photo, Shape.Note {
+                    record Photo(@Id String id) implements Shape {
+                        @Create public Photo(Binary file) { this("id"); }
+                        @Update public Photo replace(Binary file) { return this; }
+                    }
+                    record Note(@Id String id) implements Shape {}
+                }
+                """;
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
+                JavaFileObjects.forSourceString("test.isolation.Document", ordinary),
+                JavaFileObjects.forSourceString("test.isolation.Shape", polymorphic));
+        assertThat(compilation).succeeded();
+        for (var name : List.of("DocumentService", "ShapeService")) {
+            assertThat(source(compilation, name))
+                    .contains("StorageService storageService", "storageService.store(request.file())");
+        }
+    }
+
+    @Test
     void routeChangesDoNotChangeSharedServiceKeysOrRequestFields() throws IOException {
         var source = """
                 package test.isolation;

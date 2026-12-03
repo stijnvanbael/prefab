@@ -8,6 +8,7 @@ import be.appify.prefab.processor.VariableManifest;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.TypeElement;
@@ -101,7 +102,15 @@ public final class RestOperationInput {
 
     /** Builds a shared request using the specified HTTP body variable. */
     public CodeBlock sharedRequest(ClassName type, String bodyVariable) {
+        return sharedRequest(type, bodyVariable, Map.of());
+    }
+
+    /** Builds a shared request using explicit expressions for selected multipart fields. */
+    public CodeBlock sharedRequest(ClassName type, String bodyVariable, Map<String, CodeBlock> overrides) {
         var values = sharedBody().stream().map(parameter -> {
+            if (overrides.containsKey(parameter.name())) {
+                return overrides.get(parameter.name());
+            }
             if (paths.contains(parameter.name())) {
                 return CodeBlock.of("$N", parameter.name());
             }

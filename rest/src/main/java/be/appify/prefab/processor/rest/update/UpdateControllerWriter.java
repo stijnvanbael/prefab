@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -102,20 +103,28 @@ class UpdateControllerWriter {
             boolean hasUnexposedSubtypes,
             String methodName,
             ClassName restRequestType,
-            PrefabContext context
+            PrefabContext context,
+            List<ParameterSpec> requestParts,
+            boolean multipart
     ) {
         var update = group.getFirst().getValue();
         var operationName = capitalize(update.operationName());
         var responseType = responseType(polymorphic);
         var pathVariables = List.copyOf(PathVariables.extractFrom(update.path()));
+        var occupied = new HashSet<>(pathVariables);
+        occupied.addAll(List.of("id", "request"));
+        polymorphic.parent().map(ControllerUtil::parentPathVariable).ifPresent(occupied::add);
+        requestParts.stream().map(ParameterSpec::name).forEach(occupied::add);
+        var variantName = uniqueName("r", occupied);
 
         var switchCases = group.stream()
                 .map(e -> buildUpdateDispatchCase(
-                        polymorphic, operationName, restRequestType, Set.copyOf(pathVariables), e, context))
-                .collect(CodeBlock.joining(";\n"));
+                        polymorphic, operationName, restRequestType, Set.copyOf(pathVariables), e, context,
+                        multipart, variantName))
+                .collect(CodeBlock.joining("\n"));
         if (hasUnexposedSubtypes) {
             switchCases = CodeBlock.builder().add(switchCases)
-                    .add(";\ndefault -> throw new $T($T.NOT_FOUND)", ResponseStatusException.class, HttpStatus.class)
+                    .add("\ndefault -> throw new $T($T.NOT_FOUND);", ResponseStatusException.class, HttpStatus.class)
                     .build();
         }
 
@@ -125,7 +134,8 @@ class UpdateControllerWriter {
 
         var method = MethodSpec.methodBuilder(methodName)
                 .addModifiers(PUBLIC)
-                .addAnnotation(requestMapping(update.method(), "/{id}" + update.path(), List.of()))
+                .addAnnotation(requestMapping(update.method(), "/{id}" + update.path(),
+                        multipart ? requestParts : List.of()))
                 .returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class), responseType))
                 .addParameter(idParameter.build());
         operationAnnotation(capitalize(update.operationName()) + " " + polymorphic.simpleName()).ifPresent(method::addAnnotation);
@@ -138,9 +148,22 @@ class UpdateControllerWriter {
         });
         method.addParameter(ParameterSpec.builder(restRequestType, "request")
                 .addAnnotation(Valid.class)
-                .addAnnotation(AnnotationSpec.builder(RequestBody.class).build())
+                .addAnnotation(multipart
+                        ? AnnotationSpec.builder(RequestPart.class).addMember("name", "$S", "body").build()
+                        : AnnotationSpec.builder(RequestBody.class).build())
                 .build());
-        method.addStatement("return toResponse(switch (request) {\n$L;\n})", switchCases);
+        if (multipart) {
+            requestParts.forEach(part -> method.addParameter(part.toBuilder()
+                    .addAnnotation(AnnotationSpec.builder(RequestPart.class)
+                            .addMember("name", "$S", part.name())
+                            .addMember("required", "false")
+                            .build())
+                    .build()));
+        }
+        if (!multipart && group.stream().allMatch(entry -> !PolymorphicUpdateParts.of(entry, context).isEmpty())) {
+            return method.addCode("switch (request) {\n$L\n}\n", switchCases).build();
+        }
+        method.addStatement("return toResponse(switch (request) {\n$L\n})", switchCases);
         return method.build();
     }
 
@@ -150,7 +173,9 @@ class UpdateControllerWriter {
             ClassName restRequestType,
             Set<String> pathVariables,
             Map.Entry<AggregateManifest, UpdateManifest> entry,
-            PrefabContext context
+            PrefabContext context,
+            boolean multipart,
+            String variantName
     ) {
         var leafName = leafName(entry.getKey().simpleName());
         var restRequestClass = restRequestType.nestedClass("%s%sRequest".formatted(leafName, operationName));
@@ -161,12 +186,30 @@ class UpdateControllerWriter {
         var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
         var input = new RestOperationInput(update.parameters(), entry.getKey().parent().map(VariableManifest::name),
                 keys, pathVariables, context);
-        var arguments = CodeBlock.builder().add("id");
-        update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name(), "r")));
-        if (!update.requestParameters().isEmpty()) {
-            arguments.add(", $L", input.sharedRequest(flatClass, "r"));
+        var parts = PolymorphicUpdateParts.of(entry, context);
+        if (!multipart && !parts.isEmpty()) {
+            return CodeBlock.of("case $T $N -> throw new $T($T.UNSUPPORTED_MEDIA_TYPE, $S);",
+                    restRequestClass, variantName, ResponseStatusException.class, HttpStatus.class,
+                    "This request requires multipart file parts.");
         }
-        return CodeBlock.of("case $T r -> service.$L($L)", restRequestClass, serviceMethod, arguments.build());
+        var arguments = CodeBlock.builder().add("id");
+        update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name(), variantName)));
+        if (!update.requestParameters().isEmpty()) {
+            var overrides = multipart ? parts.stream().collect(Collectors.toMap(ParameterSpec::name,
+                    part -> CodeBlock.of("$T.toUpload($N)",
+                            ClassName.get("be.appify.prefab.core.binary", "BinaryControllerUtil"), part.name())))
+                    : Map.<String, CodeBlock>of();
+            arguments.add(", $L", input.sharedRequest(flatClass, variantName, overrides));
+        }
+        var call = CodeBlock.of("service.$L($L)", serviceMethod, arguments.build());
+        if (multipart && !parts.isEmpty()) {
+            var checks = CodeBlock.builder();
+            parts.forEach(part -> checks.add("if ($N == null) throw new $T($T.BAD_REQUEST, $S);\n",
+                    part.name(), ResponseStatusException.class, HttpStatus.class,
+                    "Missing multipart part: " + part.name()));
+            return CodeBlock.of("case $T $N -> {\n$Lyield $L;\n}", restRequestClass, variantName, checks.build(), call);
+        }
+        return CodeBlock.of("case $T $N -> $L;", restRequestClass, variantName, call);
     }
 
     MethodSpec updateMethodForPolymorphic(
@@ -238,5 +281,12 @@ class UpdateControllerWriter {
     private static String uncapitalize(String s) {
         if (s == null || s.isEmpty()) return s;
         return Character.toLowerCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String uniqueName(String candidate, Set<String> occupied) {
+        while (occupied.contains(candidate)) {
+            candidate += "_";
+        }
+        return candidate;
     }
 }

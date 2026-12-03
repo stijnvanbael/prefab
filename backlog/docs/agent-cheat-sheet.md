@@ -124,7 +124,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` fo
 | Require login, role or authority | `security = @Security(role = "ADMIN")` on the operation annotation; exposed polymorphic variants sharing a REST endpoint must use the same security rule and cannot all have empty request bodies |
 | Audit who/when | `AuditInfo audit` field (or `@CreatedAt`, `@CreatedBy`, `@LastModifiedAt`, `@LastModifiedBy`) |
 | Multi-tenancy | `@TenantId` field |
-| Store a file | `Binary` field, `@Download` for the endpoint. Requests hold a `BinaryUpload` (`BinaryUpload.of(name, type, bytes)` when calling the service directly), not a `MultipartFile` |
+| Store a file | `Binary` field, `@Download` for the endpoint. Call services with `BinaryUpload.of(name, type, bytes)`, not `MultipartFile`. Grouped create/update uploads use a multipart `body` with subtype discriminator; same-named file parts need identical constraints |
 | Push live updates to clients | `@EventHandler @ByReference @Streaming` instance method; subscribe other consumers to the generated `{Aggregate}StreamPublisher` |
 | Store money or another exact number, or a whole number beyond `long` | `BigDecimal` with `@Decimal(precision = 12, scale = 2)` (default `DECIMAL (19, 4)`), or `BigInteger` (default `DECIMAL (38, 0)`); put `@Decimal` on the field and on the `@Create`/`@Update` parameter. A value with more digits is rejected with `400`, never rounded. Never `double`/`float` for money (`DOUBLE PRECISION`/`REAL`) |
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |

@@ -151,6 +151,15 @@ polymorphic request-group migrations, including repeatable endpoints and method-
 service-key validator checks parent fields declared on the operation owner; polymorphic roots can instead declare
 their parent on an interface method. The validator now reports collisions with that inherited parent before
 generation; a no-REST compilation test exercises the previously duplicated service-parameter case.
+Polymorphic create clients still need a real multipart round trip: ordinary and async clients explicitly send file
+parts, while the polymorphic paths currently appear to serialize their request as JSON.
+The first ungrouped multipart fixture exposed an earlier failure: a binary-bearing polymorphic subtype generates
+calls to `storageService` without injecting it into the polymorphic shared service. Both dependency generation and
+the transport round trip must be fixed before judging this path complete.
+Ungrouped multipart now compiles with the shared storage dependency and round-trips the uploaded bytes through
+the generated client. A real grouped-client round trip also reproduced silent loss of the binary part: the JSON
+union succeeds but its upload field is null. Grouped multipart must preserve non-binary JSON variants and reject
+missing required parts instead of dispatching a null upload.
 
 Upsert audit generation had incorrect template argument ordering and did not compile; this is corrected and covered
 by a no-REST compilation test. Upserts now populate the tenant on create and reject updates to another tenant without
@@ -340,4 +349,12 @@ shared union, from standalone and ungrouped creates whose route fields were sepa
 updates used route keys independently of grouping. Extract literal endpoint resolution for reuse, then migrate only
 bindings whose legacy behavior can be established; unresolved or external polymorphic cases need explicit manual
 review diagnostics rather than guessed annotations. Additional validation and migration cases still need coverage.
+
+Multipart progress: grouped and ungrouped polymorphic creates now carry uploaded files through the generated client
+and controller; grouped requests reject missing files and JSON-only uploads instead of silently losing file contents.
+Grouped polymorphic updates and ungrouped update clients now do the same, preserving route and service-key binding.
+Tests exercise file bytes, missing and oversized parts, JSON-only variants, rejected JSON uploads, incompatible
+constraints, all-upload groups and route names that collide with generated locals. The expanded create/update
+benchmark reference passes its isolated acceptance test and its unchanged starter fails. No-REST service generation
+now supplies storage for binary operation parameters even when no aggregate field has type Binary.
 <!-- SECTION:NOTES:END -->

@@ -14,6 +14,7 @@ import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -239,11 +240,13 @@ class UpdateTestClientWriter {
 
     MethodSpec baseUpdateMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            UpdateManifest update,
+            List<Map.Entry<AggregateManifest, UpdateManifest>> entries,
             String methodName,
             ClassName restRequestType,
-            List<String> pathVariables
+            List<String> pathVariables,
+            PrefabContext context
     ) {
+        var update = entries.getFirst().getValue();
         var rawPath = "/" + ControllerUtil.pathOf(polymorphic) + "/{id}" + update.path();
         var pathBuilder = CodeBlock.builder().add("$S", rawPath);
         polymorphic.parent().ifPresent(parent -> pathBuilder.add(", $L", parent.name()));
@@ -255,9 +258,33 @@ class UpdateTestClientWriter {
                 .addParameter(String.class, "id");
         polymorphic.parent().ifPresent(parent -> method.addParameter(String.class, parent.name()));
         pathVariables.forEach(name -> method.addParameter(String.class, name));
-        return method.addParameter(restRequestType, "request")
-                .addException(Exception.class)
-                .addStatement("""
+        method.addParameter(restRequestType, "request").addException(Exception.class);
+        var occupied = new HashSet<>(pathVariables);
+        occupied.addAll(List.of("id", "request"));
+        polymorphic.parent().ifPresent(parent -> occupied.add(parent.name()));
+        var uploadName = uniqueName("upload", occupied);
+        for (var entry : entries) {
+            var parts = PolymorphicUpdateParts.of(entry, context);
+            if (parts.isEmpty()) {
+                continue;
+            }
+            var variant = restRequestType.nestedClass(
+                    leafName(entry.getKey().simpleName()) + capitalize(update.operationName()) + "Request");
+            var files = CodeBlock.builder();
+            parts.forEach(part -> files.add(".file($T.mockMultipartFile($S, $N.$N()))",
+                    TEST_UTIL, part.name(), uploadName, part.name()));
+            method.beginControlFlow("if (request instanceof $T $N)", variant, uploadName)
+                    .addStatement("""
+                                    mockMvc.perform($T.multipart($T.valueOf($S), $L)$L$L
+                                        .part(new $T($S, null, jsonMapper.writeValueAsBytes(request), $T.APPLICATION_JSON)))
+                                        .andExpect($T.status().isOk())""",
+                            MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class, update.method().toUpperCase(Locale.ROOT),
+                            pathBuilder.build(), ControllerUtil.withMockUser(update.security()), files.build(),
+                            MOCK_PART, "body", MediaType.class, MOCK_MVC_RESULT_MATCHERS)
+                    .addStatement("return")
+                    .endControlFlow();
+        }
+        return method.addStatement("""
                                 mockMvc.perform($T.$N($L)$L
                                         .contentType($T.APPLICATION_JSON)
                                         .content(jsonMapper.writeValueAsString(request)))
@@ -375,6 +402,10 @@ class UpdateTestClientWriter {
         var routeParams = paths.stream()
                 .map(name -> ParameterSpec.builder(String.class, name).build())
                 .toList();
+        var requestParts = input.body().stream()
+                .flatMap(parameter -> context.requestParameterBuilder()
+                        .buildMethodParameter(parameter, Frontend.REST).stream())
+                .toList();
         var rawPath = "/" + ControllerUtil.pathOf(polymorphic) + "/{id}" + update.path();
         var path = CodeBlock.builder().add("$S", rawPath);
         polymorphic.parent().ifPresent(parent -> path.add(", $N", parent.name()));
@@ -387,7 +418,8 @@ class UpdateTestClientWriter {
         return List.of(
                 buildIndividualParamsDelegateMethod(
                         polymorphic, operationName, bodyType, individualParams, routeParams, operationName),
-                buildPolymorphicRequestOverload(polymorphic, operationName, bodyType, update, path.build(), routeParams));
+                buildPolymorphicRequestOverload(
+                        polymorphic, operationName, bodyType, update, path.build(), routeParams, requestParts));
     }
 
     private static MethodSpec buildPolymorphicNoBodyMethod(
@@ -449,7 +481,8 @@ class UpdateTestClientWriter {
             ClassName bodyType,
             UpdateManifest update,
             CodeBlock path,
-            List<ParameterSpec> routeParams
+            List<ParameterSpec> routeParams,
+            List<ParameterSpec> requestParts
     ) {
         var method = MethodSpec.methodBuilder(operationName)
                 .addModifiers(Modifier.PUBLIC)
@@ -457,10 +490,23 @@ class UpdateTestClientWriter {
                 .addParameter(String.class, "id");
         polymorphic.parent().ifPresent(parent -> method.addParameter(String.class, parent.name()));
         method.addParameters(routeParams);
-        return method
-                .addParameter(bodyType, "request")
-                .addException(Exception.class)
-                .addStatement("""
+        method.addParameter(bodyType, "request").addException(Exception.class);
+        if (!requestParts.isEmpty()) {
+            var files = requestParts.stream()
+                    .filter(part -> part.type().equals(ClassName.get(MultipartFile.class)))
+                    .map(part -> CodeBlock.of(".file($T.mockMultipartFile($S, request.$N()))",
+                            TEST_UTIL, part.name(), part.name()))
+                    .collect(CodeBlock.joining(""));
+            return method.addStatement("""
+                            mockMvc.perform($T.multipart($T.valueOf($S), $L)$L$L
+                                .part(new $T($S, null, jsonMapper.writeValueAsBytes(request), $T.APPLICATION_JSON)))
+                                .andExpect($T.status().isOk())""",
+                            MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class, update.method().toUpperCase(Locale.ROOT),
+                            path, ControllerUtil.withMockUser(update.security()), files, MOCK_PART, "body",
+                            MediaType.class, MOCK_MVC_RESULT_MATCHERS)
+                    .build();
+        }
+        return method.addStatement("""
                                 mockMvc.perform($T.$N($L)$L
                                         .contentType($T.APPLICATION_JSON)
                                         .content(jsonMapper.writeValueAsString(request)))
@@ -477,5 +523,12 @@ class UpdateTestClientWriter {
     private static String leafName(String simpleName) {
         var dotIndex = simpleName.lastIndexOf('.');
         return dotIndex >= 0 ? simpleName.substring(dotIndex + 1) : simpleName;
+    }
+
+    private static String uniqueName(String candidate, Set<String> occupied) {
+        while (occupied.contains(candidate)) {
+            candidate += "_";
+        }
+        return candidate;
     }
 }

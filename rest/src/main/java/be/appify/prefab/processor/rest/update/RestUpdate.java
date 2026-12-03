@@ -84,6 +84,10 @@ public final class RestUpdate {
                 return;
             }
             if (UpdatePlugin.isUnionGroup(entries)) {
+                var parts = PolymorphicUpdateParts.union(manifest, selected, context, true);
+                if (parts.isEmpty()) {
+                    return;
+                }
                 var name = methodName(route, routes);
                 var requestType = new PolymorphicRestRequestWriter(context).writeUpdate(
                         manifest, capitalize(name) + "Request",
@@ -92,7 +96,13 @@ public final class RestUpdate {
                         context, (TypeElement) manifest.type().asElement(),
                         selected.stream().map(entry -> entry.getValue().security()).toList())) {
                     builder.addMethod(controller.updateDispatchMethodForPolymorphic(
-                            manifest, selected, selected.size() != entries.size(), name, requestType, context));
+                            manifest, selected, selected.size() != entries.size(), name, requestType, context,
+                            parts.orElseThrow(), false));
+                    if (!parts.orElseThrow().isEmpty()) {
+                        builder.addMethod(controller.updateDispatchMethodForPolymorphic(
+                                manifest, selected, selected.size() != entries.size(), name + "Multipart",
+                                requestType, context, parts.orElseThrow(), true));
+                    }
                 }
             } else if (selected.size() > 1) {
                 context.logError(
@@ -122,12 +132,15 @@ public final class RestUpdate {
                 return;
             }
             if (UpdatePlugin.isUnionGroup(entries)) {
+                if (PolymorphicUpdateParts.union(manifest, selected, context, false).isEmpty()) {
+                    return;
+                }
                 var name = methodName(route, routes);
                 var requestTypeName = capitalize(name) + "Request";
                 var requestType = ClassName.get(manifest.packageName() + ".infrastructure.http", requestTypeName);
                 var pathVariables = List.copyOf(PathVariables.extractFrom(selected.getFirst().getValue().path()));
                 builder.addMethod(client.baseUpdateMethodForPolymorphic(
-                        manifest, selected.getFirst().getValue(), name, requestType, pathVariables));
+                        manifest, selected, name, requestType, pathVariables, context));
                 selected.forEach(entry -> client.updateMethodsForPolymorphicUnion(
                                 manifest, entry, context, name, requestTypeName, pathVariables)
                         .forEach(builder::addMethod));

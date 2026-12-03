@@ -46,6 +46,11 @@ curl -X POST http://localhost:8080/documents \
 
 A plain form field (`-F title=Contract`) is **not** read: the other parameters must be in the `body` JSON part.
 
+For a grouped polymorphic create or update, the `body` part includes the usual subtype discriminator. Variants with files
+require multipart; submitting one as JSON returns `415 Unsupported Media Type`. Variants without files can still
+use JSON. If multiple variants use the same file-part name, they must declare identical file constraints; otherwise
+generation fails rather than applying one variant's rules to another.
+
 `@ContentType` and `@FileSize` on the parameter are copied onto the generated controller parameter, so an upload that
 violates them is rejected with `400 Bad Request` before it is stored. A missing part, or a request that is not valid
 multipart, also results in `400 Bad Request` (error code `INVALID_MULTIPART_REQUEST` for the latter), not `500`.

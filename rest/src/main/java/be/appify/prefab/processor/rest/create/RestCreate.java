@@ -98,8 +98,10 @@ public final class RestCreate {
                 return;
             }
             if (CreatePlugin.isUnionGroup(entries)) {
-                var endpoint = RestEndpointSettings.resolve(selected.getFirst().getValue(), Create.class);
-                var pathVariables = PathVariables.extractFrom(endpoint.path());
+                var parts = PolymorphicCreateParts.union(manifest, selected, context, true);
+                if (parts.isEmpty()) {
+                    return;
+                }
                 var methodName = methodName(route, routes);
                 var requestTypeName = capitalize(methodName) + "Request";
                 var requestType = new PolymorphicRestRequestWriter(context)
@@ -109,7 +111,13 @@ public final class RestCreate {
                         (TypeElement) manifest.type().asElement(),
                         selected.stream().map(entry -> entry.getValue().getAnnotation(Create.class).security()).toList())) {
                     builder.addMethod(controller.createDispatchMethodForPolymorphic(
-                            manifest, selected, selected.size() != entries.size(), methodName, requestType, context));
+                            manifest, selected, selected.size() != entries.size(), methodName, requestType, context,
+                            parts.orElseThrow(), false));
+                    if (!parts.orElseThrow().isEmpty()) {
+                        builder.addMethod(controller.createDispatchMethodForPolymorphic(
+                                manifest, selected, selected.size() != entries.size(), methodName + "Multipart",
+                                requestType, context, parts.orElseThrow(), true));
+                    }
                 }
             } else if (selected.size() > 1) {
                 context.logError(
@@ -139,13 +147,17 @@ public final class RestCreate {
                 return;
             }
             if (CreatePlugin.isUnionGroup(entries)) {
+                var parts = PolymorphicCreateParts.union(manifest, selected, context, false);
+                if (parts.isEmpty()) {
+                    return;
+                }
                 var name = methodName(route, routes);
                 var endpoint = RestEndpointSettings.resolve(selected.getFirst().getValue(), Create.class);
                 var pathVariables = PathVariables.extractFrom(endpoint.path());
                 var requestTypeName = capitalize(name) + "Request";
                 var requestType = ClassName.get(manifest.packageName() + ".infrastructure.http", requestTypeName);
                 builder.addMethod(client.baseCreateMethodForPolymorphic(
-                        manifest, selected.getFirst().getValue(), name, requestType, pathVariables));
+                        manifest, selected, name, requestType, pathVariables, context));
                 selected.forEach(entry -> client.createMethodsForPolymorphicUnion(
                                 manifest, entry, context, name, requestTypeName, pathVariables)
                         .forEach(builder::addMethod));

@@ -17,6 +17,7 @@ import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -261,11 +262,13 @@ class CreateTestClientWriter {
 
     MethodSpec baseCreateMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
-            ExecutableElement constructor,
+            List<Map.Entry<AggregateManifest, ExecutableElement>> entries,
             String methodName,
             ClassName restRequestType,
-            Set<String> pathVariableNames
+            Set<String> pathVariableNames,
+            PrefabContext context
     ) {
+        var constructor = entries.getFirst().getValue();
         var create = Objects.requireNonNull(constructor.getAnnotation(Create.class));
         var endpoint = RestEndpointSettings.resolve(constructor, Create.class);
         var path = "/" + ControllerUtil.pathOf(polymorphic) + endpoint.path();
@@ -280,18 +283,47 @@ class CreateTestClientWriter {
         polymorphic.parent().ifPresent(parent -> pathExpressionBuilder.add(", $L", parent.name()));
         pathVariableNames.forEach(name -> pathExpressionBuilder.add(", $L", name));
         var pathExpression = pathExpressionBuilder.build();
+        var occupiedNames = new HashSet<>(pathVariableNames);
+        polymorphic.parent().ifPresent(parent -> occupiedNames.add(parent.name()));
+        occupiedNames.add("request");
+        var uploadName = uniqueName("upload", occupiedNames);
+        occupiedNames.add(uploadName);
+        var resultName = uniqueName("multipartResult", occupiedNames);
+        for (var entry : entries) {
+            var parts = PolymorphicCreateParts.of(entry, context);
+            if (parts.isEmpty()) {
+                continue;
+            }
+            var variant = restRequestType.nestedClass("Create" + leafName(entry.getKey().simpleName()) + "Request");
+            var files = CodeBlock.builder();
+            parts.forEach(part -> files.add(".file($T.mockMultipartFile($S, $N.$N()))",
+                    TEST_UTIL, part.name(), uploadName, part.name()));
+            method.beginControlFlow("if (request instanceof $T $N)", variant, uploadName)
+                    .addStatement("""
+                                    var $N = mockMvc.perform($T.multipart($T.valueOf($S), $L)$L$L
+                                        .part(new $T($S, null, jsonMapper.writeValueAsBytes(request), $T.APPLICATION_JSON)))
+                                        .andExpect($T.status().isCreated())""",
+                            resultName, MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class,
+                            endpoint.method().toUpperCase(java.util.Locale.ROOT), pathExpression,
+                            ControllerUtil.withMockUser(create.security()), files.build(), MOCK_PART, "body",
+                            MediaType.class, MOCK_MVC_RESULT_MATCHERS)
+                    .addStatement("return $T.idOf($N)", TEST_UTIL, resultName)
+                    .endControlFlow();
+        }
+        var jsonResultName = uniqueName("result", occupiedNames);
         return method.addStatement("""
-                                var result = mockMvc.perform($T.$N($L)$L
+                                var $N = mockMvc.perform($T.$N($L)$L
                                 .contentType($T.APPLICATION_JSON)
                                 .content(jsonMapper.writeValueAsString(request)))
                                 .andExpect($T.status().isCreated())""",
+                        jsonResultName,
                         MOCK_MVC_REQUEST_BUILDERS,
                         endpoint.method().toLowerCase(),
                         pathExpression,
                         ControllerUtil.withMockUser(create.security()),
                         MediaType.class,
                         MOCK_MVC_RESULT_MATCHERS)
-                .addStatement("return $T.idOf(result)", TEST_UTIL)
+                .addStatement("return $T.idOf($N)", TEST_UTIL, jsonResultName)
                 .build();
     }
 
@@ -363,8 +395,15 @@ class CreateTestClientWriter {
             return List.of(createNoBodyMethodForPolymorphic(polymorphic, leafName, create, endpoint, pathParams));
         }
         var bodyType = bodyType(subtype, constructor, context, pathVariables, "Create" + leafName);
+        var requestParts = constructor.getParameters().stream()
+                .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment()))
+                .filter(parameter -> parentName.map(name -> !name.equals(parameter.name())).orElse(true))
+                .filter(parameter -> !pathVariables.contains(parameter.name()))
+                .flatMap(parameter -> context.requestParameterBuilder()
+                        .buildMethodParameter(parameter, Frontend.REST).stream())
+                .toList();
         return List.of(createPolymorphicIndividualParamsMethod(
-                polymorphic, leafName, individualParams, pathParams, path, create, endpoint, bodyType));
+                polymorphic, leafName, individualParams, pathParams, path, create, endpoint, bodyType, requestParts));
     }
 
     private static MethodSpec createPolymorphicIndividualParamsMethod(
@@ -375,7 +414,8 @@ class CreateTestClientWriter {
             String path,
             Create create,
             RestEndpointSettings.Settings endpoint,
-            ClassName bodyType
+            ClassName bodyType,
+            List<ParameterSpec> requestParts
     ) {
         var parentParam = polymorphic.parent()
                 .map(parent -> ParameterSpec.builder(String.class, parent.name()).build());
@@ -385,12 +425,34 @@ class CreateTestClientWriter {
         var pathExpression = CodeBlock.builder().add("$S", path);
         parentParam.ifPresent(parent -> pathExpression.add(", $N", parent.name()));
         pathParams.forEach(parameter -> pathExpression.add(", $N", parameter.name()));
-        return MethodSpec.methodBuilder("create" + leafName)
+        var method = MethodSpec.methodBuilder("create" + leafName)
                 .addModifiers(Modifier.PUBLIC)
                 .returns(String.class)
                 .addParameters(allParams)
-                .addException(Exception.class)
-                .addStatement("""
+                .addException(Exception.class);
+        if (!requestParts.isEmpty()) {
+            var parameterNames = allParams.stream().map(ParameterSpec::name).collect(Collectors.toSet());
+            var bodyName = uniqueName("httpBody", parameterNames);
+            method.addStatement("var $N = new $T($L)", bodyName, bodyType, bodyParamNames);
+            var files = CodeBlock.builder();
+            for (var part : requestParts) {
+                if (part.type().equals(ClassName.get(MultipartFile.class))) {
+                    files.add(".file($T.mockMultipartFile($S, $N.$N()))", TEST_UTIL, part.name(), bodyName,
+                            part.name());
+                }
+            }
+            return method.addStatement("""
+                                    var result = mockMvc.perform($T.multipart($T.valueOf($S), $L)$L$L
+                                        .part(new $T($S, null, jsonMapper.writeValueAsBytes($N), $T.APPLICATION_JSON)))
+                                        .andExpect($T.status().isCreated())""",
+                            MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class,
+                            endpoint.method().toUpperCase(java.util.Locale.ROOT), pathExpression.build(),
+                            ControllerUtil.withMockUser(create.security()), files.build(), MOCK_PART, "body", bodyName,
+                            MediaType.class, MOCK_MVC_RESULT_MATCHERS)
+                    .addStatement("return $T.idOf(result)", TEST_UTIL)
+                    .build();
+        }
+        return method.addStatement("""
                                 var result = mockMvc.perform($T.$N($L)$L
                                 .contentType($T.APPLICATION_JSON)
                                 .content(jsonMapper.writeValueAsString(new $T($L))))
@@ -654,5 +716,12 @@ class CreateTestClientWriter {
     private static String leafName(String simpleName) {
         var dotIndex = simpleName.lastIndexOf('.');
         return dotIndex >= 0 ? simpleName.substring(dotIndex + 1) : simpleName;
+    }
+
+    private static String uniqueName(String name, Set<String> occupied) {
+        while (occupied.contains(name)) {
+            name += "Value";
+        }
+        return name;
     }
 }

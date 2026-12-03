@@ -100,10 +100,10 @@ public class TestClientWriter {
                     if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
                         new RestGetList(context).writeClient(manifest, type);
                     }
-                    if (plugin instanceof AutocompletePlugin) {
+                    if (aggregate == null && plugin instanceof AutocompletePlugin) {
                         new RestAutocomplete().writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof BinaryPlugin) {
+                    if (aggregate == null && plugin instanceof BinaryPlugin) {
                         exposed.stream().filter(Operation.Download.class::isInstance)
                                 .map(Operation.Download.class::cast)
                                 .forEach(operation -> new RestBinary(context).writeClient(manifest, operation, type));
@@ -117,13 +117,15 @@ public class TestClientWriter {
                     if (plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof DeletePlugin && hasDelete(exposed)) {
+                    if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
                         new RestDelete(context).writeClient(manifest, type);
                     }
                     plugin.writeTestClient(manifest, type);
                 });
         if (aggregate != null) {
             addModelReadMethods(aggregate, exposed, type);
+            addModelBinaryMethods(aggregate, exposed, type);
+            addModelAutocompleteMethods(aggregate, exposed, type);
         }
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
@@ -154,13 +156,14 @@ public class TestClientWriter {
                     if (plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof DeletePlugin && hasDelete(exposed)) {
+                    if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
                         new RestDelete(context).writeClient(manifest, type);
                     }
                     plugin.writePolymorphicTestClient(manifest, type);
                 });
         if (aggregate != null) {
             addModelReadMethods(aggregate, exposed, type);
+            addModelBinaryMethods(aggregate, exposed, type);
         }
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
@@ -191,6 +194,49 @@ public class TestClientWriter {
                     .map(Operation.GetList.class::cast)
                     .findFirst()
                     .ifPresent(operation -> new RestGetList(context).writeClient(aggregate, operation, type));
+        }
+
+        var deletePluginEnabled = context.isPluginEnabledFor(source, DeletePlugin.class)
+                && context.getOutputTargetFor(source, DeletePlugin.class) != OutputTarget.MAIN;
+        if (deletePluginEnabled) {
+            exposed.stream()
+                    .filter(Operation.Delete.class::isInstance)
+                    .map(Operation.Delete.class::cast)
+                    .findFirst()
+                    .ifPresent(operation -> {
+                        var delete = new RestDelete(context);
+                        if (aggregate.isPolymorphic()) {
+                            delete.writePolymorphicClient(aggregate, operation, type);
+                        } else {
+                            delete.writeClient(aggregate, operation, type);
+                        }
+                    });
+        }
+    }
+
+    private void addModelBinaryMethods(
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder type
+    ) {
+        var source = (TypeElement) aggregate.source();
+        var binaryPluginEnabled = context.isPluginEnabledFor(source, BinaryPlugin.class)
+                && context.getOutputTargetFor(source, BinaryPlugin.class) != OutputTarget.MAIN;
+        if (binaryPluginEnabled) {
+            new RestBinary(context).writeClient(aggregate, exposed, type);
+        }
+    }
+
+    private void addModelAutocompleteMethods(
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder type
+    ) {
+        var source = (TypeElement) aggregate.source();
+        var autocompletePluginEnabled = context.isPluginEnabledFor(source, AutocompletePlugin.class)
+                && context.getOutputTargetFor(source, AutocompletePlugin.class) != OutputTarget.MAIN;
+        if (autocompletePluginEnabled) {
+            new RestAutocomplete().writeClient(aggregate, exposed, type);
         }
     }
 

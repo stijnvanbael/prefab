@@ -261,6 +261,35 @@ class AggregateRestIntegrationTest {
     }
 
     @Test
+    void deleteControllerAndClientUseOperationModelAndRestEndpointOverride() {
+        var source = """
+                package test.deleteclient;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Delete;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+
+                @Aggregate
+                @Delete
+                @RestEndpoint(operation = Delete.class, method = "POST", path = "/{id}/retire")
+                public record Item(@Id String id) {}
+                """;
+        var compilation = javac().withProcessors(new PrefabProcessor())
+                .compile(JavaFileObjects.forSourceString("test.deleteclient.Item", source));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation).generatedSourceFile("test.deleteclient.infrastructure.http.ItemController")
+                .contentsAsUtf8String().contains("method = RequestMethod.POST");
+        var client = assertThat(compilation).generatedFile(
+                StandardLocation.CLASS_OUTPUT, "test/deleteclient/ItemClient.java")
+                .contentsAsUtf8String();
+        client.contains("post(\"/items/{id}/retire\", id)");
+        client.contains("whenDeletingItem");
+        client.contains("givenItemDeleted");
+    }
+
+    @Test
     void disablingLookupPluginAlsoSuppressesRestLookupContributions() {
         var source = SOURCE.replace(
                 "@Aggregate\n", """

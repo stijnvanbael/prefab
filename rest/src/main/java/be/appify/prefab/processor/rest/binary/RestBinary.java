@@ -8,9 +8,12 @@ import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.rest.ControllerUtil;
 import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.TypeSpec;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -62,6 +65,35 @@ public final class RestBinary {
         builder.addMethod(controller.downloadMethod(manifest, field(manifest, operation)));
     }
 
+    /** Adds selected download controller methods from the frontend-neutral operation model. */
+    public void writeController(
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        var downloads = exposed.stream()
+                .filter(Operation.Download.class::isInstance)
+                .map(Operation.Download.class::cast)
+                .toList();
+        if (downloads.isEmpty()) {
+            return;
+        }
+        if (exposed.stream().noneMatch(Operation.GetById.class::isInstance)) {
+            var message = aggregate.source().getAnnotation(GetById.class) == null
+                    ? "[@Download] field '%s' on %s requires the aggregate to be annotated with @GetById"
+                    .formatted(downloads.getFirst().field(), aggregate.simpleName())
+                    : "[@Download] field '%s' on %s requires an exposed @GetById operation"
+                    .formatted(downloads.getFirst().field(), aggregate.simpleName());
+            context.logError(
+                    message,
+                    aggregate.source());
+            return;
+        }
+        downloads.stream()
+                .map(operation -> controller.downloadMethod(aggregate, operation))
+                .forEach(builder::addMethod);
+    }
+
     /**
      * Adds the test-client method for one selected download.
      *
@@ -71,6 +103,15 @@ public final class RestBinary {
      */
     public void writeClient(AggregateManifest manifest, Operation.Download operation, TypeSpec.Builder builder) {
         builder.addMethod(client.downloadMethod(manifest, field(manifest, operation)));
+    }
+
+    /** Adds selected download test-client methods from the frontend-neutral operation model. */
+    public void writeClient(AggregateOperations aggregate, List<Operation> exposed, TypeSpec.Builder builder) {
+        exposed.stream()
+                .filter(Operation.Download.class::isInstance)
+                .map(Operation.Download.class::cast)
+                .map(operation -> client.downloadMethod(aggregate, operation))
+                .forEach(builder::addMethod);
     }
 
     private static VariableManifest field(AggregateManifest manifest, Operation.Download operation) {

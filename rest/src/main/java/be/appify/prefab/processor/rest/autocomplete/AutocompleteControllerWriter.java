@@ -3,6 +3,8 @@ package be.appify.prefab.processor.rest.autocomplete;
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import com.palantir.javapoet.AnnotationSpec;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
@@ -19,6 +21,22 @@ import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 
 class AutocompleteControllerWriter {
+
+    List<MethodSpec> autocompleteMethods(AggregateOperations aggregate, List<Operation> exposed) {
+        return exposed.stream()
+                .filter(Operation.Autocomplete.class::isInstance)
+                .map(Operation.Autocomplete.class::cast)
+                .map(operation -> {
+                    var annotation = operation.source().getAnnotation(Autocomplete.class);
+                    return autocompleteMethod(
+                            aggregate.simpleName(),
+                            operation.field(),
+                            RestAutocomplete.endpoint(operation.source(), operation.field()),
+                            operation.limit(),
+                            annotation.security());
+                })
+                .toList();
+    }
 
     List<MethodSpec> autocompleteMethods(ClassManifest manifest, Predicate<String> exposed) {
         return manifest.fields().stream()

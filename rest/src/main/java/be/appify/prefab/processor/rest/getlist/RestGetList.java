@@ -26,7 +26,9 @@ public final class RestGetList {
 
     /** Adds the controller method from the frontend-neutral aggregate and operation descriptors. */
     public void writeController(AggregateOperations aggregate, Operation.GetList operation, TypeSpec.Builder builder) {
-        builder.addMethod(controller.getListMethod(aggregate, operation));
+        if (aggregate.isPolymorphic() || defaultSortIsValid(aggregate, operation)) {
+            builder.addMethod(controller.getListMethod(aggregate, operation));
+        }
     }
 
     /** Adds the controller method for a regular aggregate. */
@@ -67,6 +69,18 @@ public final class RestGetList {
         unknown.forEach(field -> context.logError(
                 "[@GetList] sorted: unknown property '%s' on %s".formatted(field, manifest.simpleName()),
                 manifest.element()));
+        return unknown.isEmpty();
+    }
+
+    private boolean defaultSortIsValid(AggregateOperations aggregate, Operation.GetList operation) {
+        var fieldNames = aggregate.shape().fields().stream().map(field -> field.name()).collect(Collectors.toSet());
+        var unknown = operation.defaultSort().stream()
+                .map(sort -> sort.property())
+                .filter(field -> !fieldNames.contains(field))
+                .toList();
+        unknown.forEach(field -> context.logError(
+                "[@GetList] sorted: unknown property '%s' on %s".formatted(field, aggregate.simpleName()),
+                operation.source()));
         return unknown.isEmpty();
     }
 }

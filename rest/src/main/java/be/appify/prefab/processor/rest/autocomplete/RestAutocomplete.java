@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.autocomplete;
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.TypeSpec;
 import java.util.List;
@@ -34,10 +35,20 @@ public final class RestAutocomplete {
         new AutocompleteControllerWriter().autocompleteMethods(manifest, fields::contains).forEach(builder::addMethod);
     }
 
+    /** Adds controller methods directly from the frontend-neutral operation model. */
+    public void writeController(AggregateOperations aggregate, List<Operation> exposed, TypeSpec.Builder builder) {
+        new AutocompleteControllerWriter().autocompleteMethods(aggregate, exposed).forEach(builder::addMethod);
+    }
+
     /** Adds the test-client methods for the selected fields. */
     public void writeClient(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
         var fields = selectedFields(exposed);
         new AutocompleteTestClientWriter().autocompleteMethods(manifest, fields::contains).forEach(builder::addMethod);
+    }
+
+    /** Adds test-client methods directly from the frontend-neutral operation model. */
+    public void writeClient(AggregateOperations aggregate, List<Operation> exposed, TypeSpec.Builder builder) {
+        new AutocompleteTestClientWriter().autocompleteMethods(aggregate, exposed).forEach(builder::addMethod);
     }
 
     private static Set<String> selectedFields(List<Operation> exposed) {

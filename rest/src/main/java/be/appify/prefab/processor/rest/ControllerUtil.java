@@ -6,6 +6,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.ParentBindings;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.ParentRef;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -154,6 +155,25 @@ public class ControllerUtil {
             pathParameterAnnotation("The " + parentTypeName(p) + " ID").ifPresent(parameter::addAnnotation);
             method.addParameter(parameter.build());
             method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT, variable)
+                    .addStatement("return $T.notFound().build()", ResponseEntity.class)
+                    .endControlFlow();
+        });
+    }
+
+    /**
+     * Adds the parent path guard from the frontend-neutral parent reference.
+     *
+     * @param method endpoint method with an {@code id} parameter
+     * @param parent parent binding, if present
+     */
+    public static void guardParentFromOperations(MethodSpec.Builder method, Optional<ParentRef> parent) {
+        parent.ifPresent(binding -> {
+            var parameter = ParameterSpec.builder(String.class, binding.pathVariable())
+                    .addAnnotation(PathVariable.class);
+            pathParameterAnnotation("The " + binding.type().simpleName() + " ID")
+                    .ifPresent(parameter::addAnnotation);
+            method.addParameter(parameter.build());
+            method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT, binding.pathVariable())
                     .addStatement("return $T.notFound().build()", ResponseEntity.class)
                     .endControlFlow();
         });

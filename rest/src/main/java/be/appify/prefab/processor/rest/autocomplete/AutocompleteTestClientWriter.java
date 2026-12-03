@@ -2,6 +2,8 @@ package be.appify.prefab.processor.rest.autocomplete;
 
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.ClassName;
@@ -19,6 +21,18 @@ import static be.appify.prefab.processor.TestClasses.MOCK_MVC_REQUEST_BUILDERS;
 import static be.appify.prefab.processor.TestClasses.MOCK_MVC_RESULT_MATCHERS;
 
 class AutocompleteTestClientWriter {
+
+    List<MethodSpec> autocompleteMethods(AggregateOperations aggregate, List<Operation> exposed) {
+        return exposed.stream()
+                .filter(Operation.Autocomplete.class::isInstance)
+                .map(Operation.Autocomplete.class::cast)
+                .flatMap(operation -> autocompleteMethods(
+                        aggregate,
+                        operation.field(),
+                        RestAutocomplete.endpoint(operation.source(), operation.field()),
+                        operation.source().getAnnotation(Autocomplete.class).security()).stream())
+                .toList();
+    }
 
     List<MethodSpec> autocompleteMethods(ClassManifest manifest, Predicate<String> exposed) {
         return manifest.fields().stream()
@@ -40,6 +54,35 @@ class AutocompleteTestClientWriter {
             RestEndpointSettings.Settings endpoint,
             be.appify.prefab.core.annotations.operation.Security security
     ) {
+        return autocompleteMethods(
+                ControllerUtil.pathOf(manifest),
+                manifest.parent().map(parent -> parent.name()),
+                fieldName,
+                endpoint,
+                security);
+    }
+
+    private List<MethodSpec> autocompleteMethods(
+            AggregateOperations aggregate,
+            String fieldName,
+            RestEndpointSettings.Settings endpoint,
+            be.appify.prefab.core.annotations.operation.Security security
+    ) {
+        return autocompleteMethods(
+                ControllerUtil.pathOf(aggregate),
+                aggregate.parent().map(parent -> parent.field()),
+                fieldName,
+                endpoint,
+                security);
+    }
+
+    private List<MethodSpec> autocompleteMethods(
+            String basePath,
+            java.util.Optional<String> parentParameter,
+            String fieldName,
+            RestEndpointSettings.Settings endpoint,
+            be.appify.prefab.core.annotations.operation.Security security
+    ) {
         var methodName = "autocompleteBy" + toPascalCase(fieldName);
         var returnType = ParameterizedTypeName.get(ClassName.get(List.class), ClassName.get(String.class));
 
@@ -50,18 +93,18 @@ class AutocompleteTestClientWriter {
                 .addParameter(Pageable.class, "pageable")
                 .addException(Exception.class);
 
-        manifest.parent().ifPresent(parent -> pagedMethod.addParameter(String.class, parent.name()));
-        manifest.parent().ifPresentOrElse(
+        parentParameter.ifPresent(parent -> pagedMethod.addParameter(String.class, parent));
+        parentParameter.ifPresentOrElse(
                 parent -> pagedMethod.addStatement("var request = $T.$N($S, $N)$L",
                         MOCK_MVC_REQUEST_BUILDERS,
                         endpoint.method().toLowerCase(Locale.ROOT),
-                        "/" + ControllerUtil.pathOf(manifest) + endpoint.path(),
-                        parent.name(),
+                        "/" + basePath + endpoint.path(),
+                        parent,
                         ControllerUtil.withMockUser(security)),
                 () -> pagedMethod.addStatement("var request = $T.$N($S)$L",
                         MOCK_MVC_REQUEST_BUILDERS,
                         endpoint.method().toLowerCase(Locale.ROOT),
-                        "/" + ControllerUtil.pathOf(manifest) + endpoint.path(),
+                        "/" + basePath + endpoint.path(),
                         ControllerUtil.withMockUser(security)));
         pagedMethod.addCode("""
                 if (query != null) {
@@ -78,9 +121,9 @@ class AutocompleteTestClientWriter {
                 .returns(returnType)
                 .addParameter(String.class, "query")
                 .addException(Exception.class);
-        manifest.parent().ifPresent(parent -> unpagedMethod.addParameter(String.class, parent.name()));
-        var unpagedArguments = manifest.parent()
-                .map(parent -> "query, null, " + parent.name())
+        parentParameter.ifPresent(parent -> unpagedMethod.addParameter(String.class, parent));
+        var unpagedArguments = parentParameter
+                .map(parent -> "query, null, " + parent)
                 .orElse("query, null");
         unpagedMethod.addStatement("return $N($L)", methodName, unpagedArguments);
 

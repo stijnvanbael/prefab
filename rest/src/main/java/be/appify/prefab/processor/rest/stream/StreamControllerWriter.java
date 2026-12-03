@@ -3,6 +3,8 @@ package be.appify.prefab.processor.rest.stream;
 import be.appify.prefab.core.annotations.operation.Streaming;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.AnnotationSpec;
@@ -33,6 +35,134 @@ class StreamControllerWriter {
 
     private static final String SCHEDULE_HEARTBEAT = "scheduleHeartbeat";
     private boolean heartbeatWritten;
+
+    void addPullStreamEndpoint(
+            AggregateOperations aggregate,
+            TypeSpec.Builder builder,
+            Operation.Streaming stream,
+            Streaming annotation
+    ) {
+        var method = (ExecutableElement) stream.source();
+        var methodName = stream.method();
+        var endpoint = RestEndpointSettings.resolve(method, Streaming.class);
+        var methodBuilder = streamMethod(aggregate, methodName, endpoint, annotation.security());
+        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
+                NotFoundException.class);
+        methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
+        methodBuilder.addStatement(CodeBlock.of(
+                """
+                $T.ofVirtual().start(() -> {
+                    try (var items = aggregate.$L()) {
+                        items.forEach(item -> {
+                            try {
+                                emitter.send($T.event().name($S).data(item));
+                            } catch ($T e) {
+                                emitter.completeWithError(e);
+                            }
+                        });
+                        emitter.complete();
+                    } catch ($T e) {
+                        emitter.completeWithError(e);
+                    }
+                })""",
+                Thread.class, methodName, SseEmitter.class, stream.event(),
+                IOException.class, Exception.class));
+        addHeartbeat(methodBuilder, builder, annotation);
+        builder.addMethod(methodBuilder.addStatement("return emitter").build());
+    }
+
+    void addPullFluxEndpoint(
+            AggregateOperations aggregate,
+            TypeSpec.Builder builder,
+            Operation.Streaming stream,
+            Streaming annotation
+    ) {
+        var endpoint = RestEndpointSettings.resolve(stream.source(), Streaming.class);
+        var methodBuilder = streamMethod(aggregate, stream.method(), endpoint, annotation.security());
+        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
+                NotFoundException.class);
+        methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
+        methodBuilder.addStatement(CodeBlock.of(
+                """
+                aggregate.$L().subscribe(
+                    item -> {
+                        try {
+                            emitter.send($T.event().name($S).data(item));
+                        } catch ($T e) {
+                            emitter.completeWithError(e);
+                        }
+                    },
+                    emitter::completeWithError,
+                    emitter::complete)""",
+                stream.method(), SseEmitter.class, stream.event(), IOException.class));
+        addHeartbeat(methodBuilder, builder, annotation);
+        builder.addMethod(methodBuilder.addStatement("return emitter").build());
+    }
+
+    void addPushStreamEndpoint(
+            AggregateOperations aggregate,
+            TypeSpec.Builder builder,
+            Operation.Streaming stream,
+            Streaming annotation
+    ) {
+        var publisherClassName = stream.publisher().orElseThrow();
+        var endpoint = RestEndpointSettings.resolve(stream.source(), Streaming.class);
+        var publisherFieldName = uncapitalize(publisherClassName.simpleName());
+        builder.addField(FieldSpec.builder(publisherClassName, publisherFieldName, Modifier.PRIVATE)
+                .addAnnotation(Autowired.class)
+                .build());
+        var methodBuilder = streamMethod(aggregate, "stream", endpoint, annotation.security());
+        methodBuilder.addStatement("service.getById(id).orElseThrow(() -> new $T(id))", NotFoundException.class);
+        methodBuilder.addStatement(
+                "var emitter = $T.subscribe($L, id)",
+                ClassName.get("be.appify.prefab.core.stream", "SseStreams"), publisherFieldName);
+        addHeartbeat(methodBuilder, builder, annotation);
+        builder.addMethod(methodBuilder.addStatement("return emitter").build());
+    }
+
+    private MethodSpec.Builder streamMethod(
+            AggregateOperations aggregate,
+            String methodName,
+            RestEndpointSettings.Settings endpoint,
+            be.appify.prefab.core.annotations.operation.Security security
+    ) {
+        var idParam = ParameterSpec.builder(String.class, "id")
+                .addAnnotation(PathVariable.class);
+        pathParameterAnnotation("The " + aggregate.simpleName() + " ID").ifPresent(idParam::addAnnotation);
+        var methodBuilder = MethodSpec.methodBuilder(methodName)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(SseEmitter.class)
+                .addParameter(idParam.build())
+                .addAnnotation(buildMappingAnnotation(endpoint));
+        operationAnnotation("Stream " + methodName + " for " + aggregate.simpleName())
+                .ifPresent(methodBuilder::addAnnotation);
+        securedAnnotation(security).ifPresent(methodBuilder::addAnnotation);
+        guardParent(methodBuilder, aggregate);
+        return methodBuilder;
+    }
+
+    private static void guardParent(MethodSpec.Builder method, AggregateOperations aggregate) {
+        aggregate.parent().ifPresent(parent -> {
+            method.addParameter(ParameterSpec.builder(String.class, parent.pathVariable())
+                    .addAnnotation(PathVariable.class)
+                    .build());
+            method.beginControlFlow("if (!service.$N($N, id))", ControllerUtil.BELONGS_TO_PARENT,
+                            parent.pathVariable())
+                    .addStatement("throw new $T(id)", NotFoundException.class)
+                    .endControlFlow();
+        });
+    }
+
+    private void addHeartbeat(
+            MethodSpec.Builder methodBuilder,
+            TypeSpec.Builder builder,
+            Streaming annotation
+    ) {
+        if (annotation.heartbeatSeconds() > 0) {
+            methodBuilder.addStatement("$L(emitter, $L)", SCHEDULE_HEARTBEAT, annotation.heartbeatSeconds());
+            ensureHeartbeatMethod(builder);
+        }
+    }
 
     /**
      * Adds the SSE endpoint for a pull-model @{code @Streaming} method (returns {@code Stream<T>}).

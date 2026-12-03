@@ -419,4 +419,13 @@ artifacts. Inspected its executable JAR: it contains `prefab-core` and `prefab-p
 Spring Web MVC, servlet API, or embedded servlet container. The only Tomcat artifact is `tomcat-embed-el` from
 validation; this is not a servlet container. Container-backed runtime acceptance remains unrun locally under the
 repository's image policy. This verifies packaging and dependency isolation, not AC #1 or full runtime compatibility.
+
+Operation-driven REST generation now covers get-by-id, list, delete, binary download, autocomplete, and SSE
+controller/client methods where applicable. These paths preserve each built-in plugin's `@Generate` enablement and
+output-target rules while deriving selected operations, route defaults/overrides, and parent bindings from
+`AggregateOperations`; the legacy manifest route remains only for compatibility callers. Focused processor and REST
+integration tests pass, including selected/hidden binary downloads, binary route overrides, autocomplete routes,
+parent-scoped delete routes, stream generation, and plugin disabling. Create/update/upsert dispatch, remaining
+route-driven shared generation, full docs/benchmark contracts, showcase runtime compatibility, and the PostgreSQL
+container acceptance check remain open, so TASK-412 is still in progress.
 <!-- SECTION:NOTES:END -->

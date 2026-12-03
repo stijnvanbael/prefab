@@ -33,6 +33,7 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.util.List;
 import java.util.Optional;
+import javax.lang.model.element.TypeElement;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -93,29 +94,25 @@ class HttpWriter {
                         .addStatement("this.service = service")
                         .build())
                 .addMethod(toResponseMethod(aggregate.shape()));
+        addOperationControllerMethods(aggregate, exposed, type);
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), AutocompletePlugin.class)) {
+            new RestAutocomplete().writeController(aggregate, exposed, type);
+        }
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), StreamPlugin.class)) {
+            new RestStream().writeController(aggregate, exposed, type);
+        }
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), BinaryPlugin.class)) {
+            new RestBinary(context).writeController(aggregate, exposed, type);
+        }
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
-                    if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        var operation = exposed.stream()
-                                .filter(Operation.GetById.class::isInstance)
-                                .map(Operation.GetById.class::cast)
-                                .findFirst().orElseThrow();
-                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(aggregate, operation));
-                    }
-                    if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        var operation = exposed.stream()
-                                .filter(Operation.GetList.class::isInstance)
-                                .map(Operation.GetList.class::cast)
-                                .findFirst().orElseThrow();
-                        new RestGetList(context).writeController(aggregate, operation, type);
-                    }
-                    if (plugin instanceof AutocompletePlugin) {
+                    if (plugin instanceof AutocompletePlugin && aggregate == null) {
                         new RestAutocomplete().writeController(manifest, exposed, type);
                     }
-                    if (plugin instanceof StreamPlugin) {
+                    if (plugin instanceof StreamPlugin && aggregate == null) {
                         new RestStream().writeController(manifest, exposed, type);
                     }
-                    if (plugin instanceof BinaryPlugin) {
+                    if (plugin instanceof BinaryPlugin && aggregate == null) {
                         exposed.stream().filter(Operation.Download.class::isInstance)
                                 .map(Operation.Download.class::cast)
                                 .forEach(operation -> new RestBinary(context).writeController(manifest, operation, type));
@@ -128,11 +125,6 @@ class HttpWriter {
                     }
                     if (plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeController(manifest, exposed, type);
-                    }
-                    if (plugin instanceof DeletePlugin) {
-                        exposed.stream().filter(Operation.Delete.class::isInstance)
-                                .map(Operation.Delete.class::cast).findFirst()
-                                .ifPresent(operation -> new RestDelete(context).writeController(manifest, operation, type));
                     }
                     plugin.writeController(manifest, type);
                 });
@@ -161,32 +153,17 @@ class HttpWriter {
                         .build())
                 .addMethod(polymorphicToResponseMethod(aggregate.shape(), polymorphicResponseType));
 
+        addOperationControllerMethods(aggregate, exposed, type);
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), BinaryPlugin.class)) {
+            new RestBinary(context).writeController(aggregate, exposed, type);
+        }
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
-                    if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        var operation = exposed.stream()
-                                .filter(Operation.GetById.class::isInstance)
-                                .map(Operation.GetById.class::cast)
-                                .findFirst().orElseThrow();
-                        type.addMethod(new GetByIdControllerWriter().getByIdMethod(aggregate, operation));
-                    }
-                    if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        var operation = exposed.stream()
-                                .filter(Operation.GetList.class::isInstance)
-                                .map(Operation.GetList.class::cast)
-                                .findFirst().orElseThrow();
-                        new RestGetList(context).writeController(aggregate, operation, type);
-                    }
                     if (plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeController(manifest, exposed, type);
                     }
                     if (plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeController(manifest, exposed, type);
-                    }
-                    if (plugin instanceof DeletePlugin) {
-                        exposed.stream().filter(Operation.Delete.class::isInstance)
-                                .map(Operation.Delete.class::cast).findFirst()
-                                .ifPresent(operation -> new RestDelete(context).writeController(manifest, operation, type));
                     }
                     plugin.writePolymorphicController(manifest, type);
                 });
@@ -194,12 +171,49 @@ class HttpWriter {
         fileWriter.writeFile(manifest.packageName(), "%sController".formatted(manifest.simpleName()), type.build());
     }
 
-    private static boolean hasGetById(List<Operation> exposed) {
-        return exposed.stream().anyMatch(Operation.GetById.class::isInstance);
+    private void addOperationControllerMethods(
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder type
+    ) {
+        var source = (TypeElement) aggregate.source();
+        if (isControllerOperationEnabled(source, GetByIdPlugin.class)) {
+            exposed.stream()
+                    .filter(Operation.GetById.class::isInstance)
+                    .map(Operation.GetById.class::cast)
+                    .findFirst()
+                    .ifPresent(operation -> type.addMethod(
+                            new GetByIdControllerWriter().getByIdMethod(aggregate, operation)));
+        }
+        if (isControllerOperationEnabled(source, GetListPlugin.class)) {
+            exposed.stream()
+                    .filter(Operation.GetList.class::isInstance)
+                    .map(Operation.GetList.class::cast)
+                    .findFirst()
+                    .ifPresent(operation -> new RestGetList(context).writeController(aggregate, operation, type));
+        }
+        if (isControllerOperationEnabled(source, DeletePlugin.class)) {
+            exposed.stream()
+                    .filter(Operation.Delete.class::isInstance)
+                    .map(Operation.Delete.class::cast)
+                    .findFirst()
+                    .ifPresent(operation -> {
+                        var delete = new RestDelete(context);
+                        if (aggregate.isPolymorphic()) {
+                            delete.writePolymorphicController(aggregate, operation, type);
+                        } else {
+                            delete.writeController(aggregate, operation, type);
+                        }
+                    });
+        }
     }
 
-    private static boolean hasGetList(List<Operation> exposed) {
-        return exposed.stream().anyMatch(Operation.GetList.class::isInstance);
+    private boolean isControllerOperationEnabled(
+            TypeElement aggregate,
+            Class<?> plugin
+    ) {
+        return context.isPluginEnabledFor(aggregate, plugin)
+                && context.getOutputTargetFor(aggregate, plugin) != OutputTarget.TEST;
     }
 
     private MethodSpec polymorphicToResponseMethod(AggregateShape shape,

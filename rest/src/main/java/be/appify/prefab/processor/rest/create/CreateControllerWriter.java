@@ -6,9 +6,11 @@ import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.rest.RestOperationInput;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -23,7 +25,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,7 +51,8 @@ class CreateControllerWriter {
             List<Map.Entry<AggregateManifest, ExecutableElement>> group,
             boolean hasUnexposedSubtypes,
             String methodName,
-            ClassName restRequestType
+            ClassName restRequestType,
+            PrefabContext context
     ) {
         var create = group.getFirst().getValue().getAnnotation(Create.class);
         var endpoint = RestEndpointSettings.resolve(group.getFirst().getValue(), Create.class);
@@ -62,7 +64,8 @@ class CreateControllerWriter {
         var pathVariables = PathVariables.extractFrom(endpoint.path());
 
         var switchCases = group.stream()
-                .map(e -> buildDispatchCase(polymorphic, unionName, restRequestType, e, parentName, pathVariables))
+                .map(e -> buildDispatchCase(polymorphic, unionName, restRequestType, e, parentName, pathVariables,
+                        context))
                 .collect(CodeBlock.joining(";\n"));
         if (hasUnexposedSubtypes) {
             switchCases = CodeBlock.builder().add(switchCases)
@@ -106,7 +109,8 @@ class CreateControllerWriter {
             ClassName restRequestType,
             Map.Entry<AggregateManifest, ExecutableElement> entry,
             Optional<String> parentName,
-            Set<String> pathVariables
+            Set<String> pathVariables,
+            PrefabContext context
     ) {
         var leafName = leafName(entry.getKey().simpleName());
         var requestClass = ClassName.get(polymorphic.packageName() + ".application", unionName,
@@ -115,30 +119,25 @@ class CreateControllerWriter {
         var subtypeParent = CreateServiceWriter.parentFieldName(entry.getKey())
                 .filter(name -> entry.getValue().getParameters().stream()
                         .anyMatch(parameter -> parameter.getSimpleName().contentEquals(name)));
-        var values = entry.getValue().getParameters().stream()
-                .filter(parameter -> subtypeParent
-                        .map(name -> !parameter.getSimpleName().contentEquals(name)).orElse(true))
-                .map(parameter -> {
-                    var name = parameter.getSimpleName().toString();
-                    return pathVariables.contains(name) ? name : "r." + name + "()";
-                })
-                .collect(Collectors.joining(", "));
-        var hasRequest = !values.isEmpty();
-        var requestArgument = hasRequest
-                ? "new $T(" + values + ")"
-                : "";
+        var params = entry.getValue().getParameters().stream()
+                .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment())).toList();
+        var keys = ServiceKeys.names(entry.getValue());
+        var input = new RestOperationInput(params, subtypeParent, keys, pathVariables, context);
         var parentArgument = subtypeParent.flatMap(name -> parentName
                         .map(pn -> polymorphic.parent().map(ControllerUtil::parentPathVariable)
                                 .orElse(pn + "Id")))
                 .orElse("");
-        var arguments = Stream.of(parentArgument, hasRequest ? requestArgument : "")
-                .filter(argument -> !argument.isEmpty())
-                .collect(Collectors.joining(", "));
-        if (hasRequest) {
-            return CodeBlock.of("case $T r -> service.create$L(" + arguments + ")", restRequestClass, leafName,
-                    requestClass);
+        var arguments = new ArrayList<CodeBlock>();
+        if (!parentArgument.isEmpty()) {
+            arguments.add(CodeBlock.of("$L", parentArgument));
         }
-        return CodeBlock.of("case $T r -> service.create$L(" + arguments + ")", restRequestClass, leafName);
+        params.stream().map(VariableManifest::name).filter(keys::contains)
+                .map(name -> input.keyValue(name, "r")).forEach(arguments::add);
+        if (!input.sharedBody().isEmpty()) {
+            arguments.add(input.sharedRequest(requestClass, "r"));
+        }
+        return CodeBlock.of("case $T r -> service.create$L($L)", restRequestClass, leafName,
+                arguments.stream().collect(CodeBlock.joining(", ")));
     }
 
     MethodSpec createMethodForPolymorphic(
@@ -169,10 +168,15 @@ class CreateControllerWriter {
     ) {
         var endpoint = RestEndpointSettings.resolve(constructor, Create.class);
         var pathVarNames = PathVariables.extractFrom(endpoint.path());
-        var requestParts = constructor.getParameters().stream()
+        var parentName = CreateServiceWriter.parentFieldName(manifest);
+        var params = constructor.getParameters().stream()
+                .map(p -> VariableManifest.of(p, context.processingEnvironment()))
+                .toList();
+        var keyNames = ServiceKeys.names(constructor);
+        var input = new RestOperationInput(params, parentName, keyNames, pathVarNames, context);
+        var requestParts = input.body().stream()
                 .flatMap(parameter -> context.requestParameterBuilder()
-                        .buildMethodParameter(VariableManifest.of(parameter, context.processingEnvironment()), Frontend.REST)
-                        .stream()).toList();
+                        .buildMethodParameter(parameter, Frontend.REST).stream()).toList();
         var method = MethodSpec.methodBuilder(methodName)
                 .addModifiers(PUBLIC)
                 .addAnnotation(requestMapping(endpoint.method(), endpoint.path(), requestParts))
@@ -182,14 +186,6 @@ class CreateControllerWriter {
         if (constructor.getParameters().isEmpty()) {
             method.addStatement("var id = service.$N()", methodName);
         } else {
-            var parentName = CreateServiceWriter.parentFieldName(manifest);
-            var params = constructor.getParameters().stream()
-                    .map(p -> VariableManifest.of(p, context.processingEnvironment()))
-                    .toList();
-            var bodyParams = params.stream()
-                    .filter(p -> parentName.map(name -> !name.equals(p.name())).orElse(true))
-                    .filter(p -> !pathVarNames.contains(p.name()))
-                    .toList();
             parentName.ifPresent(name -> {
                 var parentParam = params.stream().filter(p -> name.equals(p.name())).findFirst().orElseThrow();
                 var aggregateTypeName = parentParam.type().parameters().isEmpty()
@@ -202,11 +198,14 @@ class CreateControllerWriter {
                 method.addParameter(pathVarSpec.build());
             });
             AsyncCreateControllerWriter.addParameters(pathVarNames, params, method);
-            if (!bodyParams.isEmpty()) {
-                method.addParameter(ParameterSpec.builder(
-                                ClassName.get("%s.application".formatted(packageName),
-                                        "Create%sRequest".formatted(requestRecordPrefix)),
-                                "request")
+            var sharedType = ClassName.get("%s.application".formatted(packageName),
+                    "Create%sRequest".formatted(requestRecordPrefix));
+            if (!input.body().isEmpty()) {
+                var bodyType = input.needsAdapter()
+                        ? input.writeAdapter(packageName, "Create%sHttpRequest".formatted(requestRecordPrefix),
+                                manifest.type().asElement())
+                        : sharedType;
+                method.addParameter(ParameterSpec.builder(bodyType, "request")
                         .addAnnotation(Valid.class)
                         .addAnnotation(requestParts.isEmpty()
                                 ? AnnotationSpec.builder(RequestBody.class).build()
@@ -216,7 +215,7 @@ class CreateControllerWriter {
                         .build());
                 requestParts.forEach(method::addParameter);
             }
-            var serviceArgs = buildServiceArgs(parentName, params, requestParts, pathVarNames);
+            var serviceArgs = buildServiceArgs(parentName, params, requestParts, keyNames, input, sharedType);
             method.addStatement("var id = service.$N($L)", methodName, serviceArgs);
         }
         return method
@@ -229,25 +228,27 @@ class CreateControllerWriter {
             Optional<String> parentName,
             List<VariableManifest> params,
             List<ParameterSpec> requestParts,
-            Set<String> pathVarNames
+            Set<String> keyNames,
+            RestOperationInput input,
+            ClassName sharedType
     ) {
         var parentArg = parentName.map(name -> params.stream()
                 .filter(p -> name.equals(p.name())).findFirst().orElseThrow())
                 .map(ControllerUtil::parentPathVariable)
                 .orElse("");
-        var pathVarArgs = params.stream()
+        var keyArgs = params.stream()
                 .map(VariableManifest::name)
-                .filter(pathVarNames::contains)
-                .collect(Collectors.joining(", "));
-        var hasBodyParams = params.stream()
-                .anyMatch(p -> parentName.map(name -> !name.equals(p.name())).orElse(true)
-                        && !pathVarNames.contains(p.name()));
+                .filter(keyNames::contains)
+                .map(input::keyValue)
+                .toList();
         var args = new ArrayList<CodeBlock>();
-        Stream.of(parentArg, pathVarArgs)
-                .filter(arg -> !arg.isEmpty())
-                .forEach(arg -> args.add(CodeBlock.of("$L", arg)));
-        if (hasBodyParams) {
-            args.add(CodeBlock.of("request$L", ControllerUtil.withCalls(requestParts, "")));
+        if (!parentArg.isEmpty()) {
+            args.add(CodeBlock.of("$L", parentArg));
+        }
+        args.addAll(keyArgs);
+        if (!input.sharedBody().isEmpty()) {
+            var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");
+            args.add(CodeBlock.of("$L$L", request, ControllerUtil.withCalls(requestParts, "")));
         }
         return args.stream().collect(CodeBlock.joining(", "));
     }

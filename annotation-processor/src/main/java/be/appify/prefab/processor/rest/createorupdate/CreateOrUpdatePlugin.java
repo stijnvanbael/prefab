@@ -11,7 +11,7 @@ import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
-import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.create.CreateRequestRecordWriter;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
@@ -51,16 +51,17 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
             var fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
             manifests.forEach(manifest ->
                     createOrUpdatePairsOf(manifest).forEach(pair -> {
-                        var endpoint = RestEndpointSettings.resolve(pair.createConstructor(), Create.class);
-                        var pathVarNames = new HashSet<>(PathVariables.extractFrom(endpoint.path()));
-                        pathVarNames.add(pair.lookupVariable());
+                        var parent = CreateServiceWriter.parentFieldName(manifest);
+                        var pathVarNames = CreateOrUpdateBinding.keys(pair.createConstructor(),
+                                pair.updateManifest().element(), parent);
                         var params = pair.createConstructor().getParameters().stream()
                                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                                 .toList();
                         var hasBodyParams = params.stream()
                                 .anyMatch(p -> !pathVarNames.contains(p.name()));
                         if (hasBodyParams) {
-                            requestRecordWriter.writeRequestRecord(fileWriter, manifest, pair.createConstructor(), context);
+                            requestRecordWriter.writeRequestRecord(fileWriter, manifest, pair.createConstructor(),
+                                    context, pathVarNames);
                         }
                     }));
         }
@@ -114,6 +115,11 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
             context.logError("[@CreateOrUpdate] lookupKey must name a create constructor parameter.", ctor);
             return Optional.empty();
         }
+        if (ServiceKeys.isReserved(binding.lookupKey())) {
+            context.logError("[@CreateOrUpdate] lookupKey '" + binding.lookupKey()
+                    + "' is reserved by generated code.", ctor);
+            return Optional.empty();
+        }
         var parentName = CreateServiceWriter.parentFieldName(manifest);
         if (parentName.isPresent() && ctor.getParameters().stream()
                 .noneMatch(parameter -> parameter.getSimpleName().contentEquals(parentName.orElseThrow()))) {
@@ -154,7 +160,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
         var allParams = method.getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
-        var pathVarNames = PathVariables.extractFrom(endpoint.path());
+        var pathVarNames = ServiceKeys.names(method);
         var parentField = manifest.parent();
         var parentFieldName = parentField.map(VariableManifest::name);
         var pathParameters = allParams.stream()

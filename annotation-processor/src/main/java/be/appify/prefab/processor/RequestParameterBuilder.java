@@ -3,6 +3,7 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Text;
+import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.processor.dbmigration.DataType;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.AnnotationSpec;
@@ -195,8 +196,9 @@ public class RequestParameterBuilder {
                 ? parameter.type().fields().getFirst().type().asBoxed()
                 : parameter.type();
         var builder = ParameterSpec.builder(effectiveType.asTypeName(), parameter.name());
-        var annotations = new ArrayList<>(
-                parameter.annotations().stream().map(AnnotationManifest::asSpec).toList());
+        var annotations = new ArrayList<>(parameter.annotations().stream()
+                .filter(annotation -> !annotation.type().is(ServiceKey.class))
+                .map(AnnotationManifest::asSpec).toList());
         var alreadyValidated = parameter.annotations().stream().anyMatch(a -> a.type().is(Valid.class));
         if (!effectiveType.isStandardType() && !effectiveType.isEnum() && !alreadyValidated) {
             annotations.add(AnnotationSpec.builder(Valid.class).build());

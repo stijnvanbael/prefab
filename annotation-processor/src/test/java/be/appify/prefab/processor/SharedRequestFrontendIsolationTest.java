@@ -105,6 +105,45 @@ class SharedRequestFrontendIsolationTest {
         assertThat(source(compilation, "CreateDocumentRequest")).doesNotContain("io.swagger", "@Schema");
     }
 
+    @Test
+    void routeChangesDoNotChangeSharedServiceKeysOrRequestFields() throws IOException {
+        var source = """
+                package test.isolation;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+                @Aggregate
+                public record Parcel(@Id String id, String zone, String label, long version) {
+                    @Create
+                    @RestEndpoint(operation = Create.class, path = "%s")
+                    public Parcel(@ServiceKey String tenant, String zone, String label) {
+                        this(tenant, zone, label, 0L);
+                    }
+                    @Update
+                    @RestEndpoint(operation = Update.class, path = "%s")
+                    public Parcel rename(@ServiceKey String tenant, String zone, String label) {
+                        return new Parcel(tenant, zone, label, version);
+                    }
+                }
+                """;
+        var first = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
+                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{tenant}", "/{zone}")));
+        var second = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
+                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{zone}", "/{tenant}")));
+
+        assertThat(first).succeeded();
+        assertThat(second).succeeded();
+        for (var name : List.of("CreateParcelRequest", "ParcelRenameRequest", "ParcelService")) {
+            assertThat(source(first, name)).isEqualTo(source(second, name));
+        }
+        assertThat(source(first, "CreateParcelRequest")).contains("String zone", "String label")
+                .doesNotContain("String tenant");
+        assertThat(source(first, "ParcelService"))
+                .contains("create(String tenant, @Valid CreateParcelRequest request)")
+                .contains("rename(String id, String tenant, @Valid ParcelRenameRequest request)");
+    }
+
     private static Compilation compile(PrefabProcessor processor) {
         return javac().withProcessors(processor).compile(
                 JavaFileObjects.forSourceString("test.isolation.Document", DOCUMENT),

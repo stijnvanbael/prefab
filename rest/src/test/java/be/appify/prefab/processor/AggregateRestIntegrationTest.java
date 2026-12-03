@@ -115,7 +115,7 @@ class AggregateRestIntegrationTest {
                     public Task {}
                     @Update
                     @RestEndpoint(operation = Update.class, path = "/{region}")
-                    public Task rename(String region, String title) {
+                    public Task rename(@be.appify.prefab.core.annotations.operation.ServiceKey String region, String title) {
                         return new Task(id, project, region, title);
                     }
                 }
@@ -188,7 +188,10 @@ class AggregateRestIntegrationTest {
                     public Item {}
                     @Update
                     @RestEndpoint(operation = Update.class, path = "/{first}/{second}")
-                    public Item rename(String second, String first) { return new Item(id, second, first); }
+                    public Item rename(@be.appify.prefab.core.annotations.operation.ServiceKey String second,
+                            @be.appify.prefab.core.annotations.operation.ServiceKey String first) {
+                        return new Item(id, second, first);
+                    }
                 }
                 """;
         var compilation = javac().withProcessors(new PrefabProcessor())
@@ -839,8 +842,8 @@ class AggregateRestIntegrationTest {
                 .contentsAsUtf8String().contains("sealed interface ShapeResizeRequest");
         var service = assertThat(compilation).generatedSourceFile("test.polymorphic.application.ShapeService")
                 .contentsAsUtf8String();
-        service.contains("circleResize(String id, String size)");
-        service.contains("rectangleResize(String id, String size)");
+        service.contains("circleResize(String id, @Valid CircleResizeRequest request)");
+        service.contains("rectangleResize(String id, @Valid RectangleResizeRequest request)");
     }
 
     @Test
@@ -868,7 +871,7 @@ class AggregateRestIntegrationTest {
         var controller = assertThat(compilation)
                 .generatedSourceFile("test.polymorphic.infrastructure.http.ShapeController").contentsAsUtf8String();
         controller.contains("service.createCircle(new CreateShapeRequest.CreateCircleRequest(size))");
-        controller.contains("service.rectangleResize(id, size)");
+        controller.contains("service.rectangleResize(id, new RectangleResizeRequest(size))");
 
         var createRequest = assertThat(compilation)
                 .generatedSourceFile("test.polymorphic.infrastructure.http.CreateRequest").contentsAsUtf8String();
@@ -897,11 +900,12 @@ class AggregateRestIntegrationTest {
                 .replace(
                         "@Update()\n        public Circle resize(double size)",
                         "@Update()\n        @RestEndpoint(operation = Update.class, path = \"/circle/{region}/{zone}\")\n"
-                                + "        public Circle resize(String zone, String region, double size)")
+                                + "        public Circle resize(@be.appify.prefab.core.annotations.operation.ServiceKey String zone, "
+                                + "@be.appify.prefab.core.annotations.operation.ServiceKey String region, double size)")
                 .replace(
                         "@Update()\n        public Rectangle resize(double size) { return new Rectangle(id, size); }",
                         "@Update()\n        @RestEndpoint(operation = Update.class, path = \"/rectangle/{zone}/{unused}\")\n"
-                                + "        public Rectangle resize(String zone) { return this; }");
+                                + "        public Rectangle resize(@be.appify.prefab.core.annotations.operation.ServiceKey String zone) { return this; }");
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(JavaFileObjects.forSourceString("test.polymorphic.Shape", source));
 
@@ -919,7 +923,7 @@ class AggregateRestIntegrationTest {
                 .contentsAsUtf8String();
         client.contains("\"/shapes/{id}/circle/{region}/{zone}\", id, region, zone");
         client.contains("\"/shapes/{id}/rectangle/{zone}/{unused}\", id, zone, unused");
-        client.contains("circleResize(id, zone, region, new CircleResizeRequest(size))");
+        client.contains("circleResize(id, region, zone, new CircleResizeRequest(size))");
         var loader = new GeneratedClasses(compilation, getClass().getClassLoader());
         var serviceType = loader.loadClass("test.polymorphic.application.ShapeService");
         var service = mock(serviceType, invocation -> Optional.empty());
@@ -1034,7 +1038,7 @@ class AggregateRestIntegrationTest {
 
         assertThat(compilation).failed();
         assertThat(compilation).hadErrorContaining(
-                "[@CreateOrUpdate] lookup and path keys must be String or a single-String value type.");
+                "REST @CreateOrUpdate route placeholder '{region}' must match a parameter typed String or a single-String value type, but found Integer.");
     }
 
     @Test
@@ -1106,11 +1110,12 @@ class AggregateRestIntegrationTest {
                 .replace(
                         "@Create()\n        public Circle(double size)",
                         "@Create()\n        @RestEndpoint(operation = Create.class, path = \"/circle/{region}/{zone}\")\n"
-                                + "        public Circle(String zone, String region, double size)")
+                                + "        public Circle(@be.appify.prefab.core.annotations.operation.ServiceKey String zone, "
+                                + "@be.appify.prefab.core.annotations.operation.ServiceKey String region, double size)")
                 .replace(
                         "@Create()\n        public Rectangle(double size) { this(\"rectangle\", size); }",
                         "@Create()\n        @RestEndpoint(operation = Create.class, path = \"/rectangle/{zone}/{unused}\")\n"
-                                + "        public Rectangle(String zone) { this(\"rectangle\", 0); }");
+                                + "        public Rectangle(@be.appify.prefab.core.annotations.operation.ServiceKey String zone) { this(\"rectangle\", 0); }");
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(JavaFileObjects.forSourceString("test.polymorphic.Shape", source));
 

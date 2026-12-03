@@ -372,8 +372,9 @@ Declare `@CreateOrUpdate` on a `@Create` constructor to pair it with an `@Update
 performs the upsert regardless of which frontend is installed. Matching HTTP routes alone do not pair operations.
 
 `update` names the update method and `lookupKey` names a constructor parameter used to find the aggregate.
-For REST, configure matching routes on both operations with `@RestEndpoint`: the create path must start with the
-lookup key path variable (e.g. `/{id}`), the remainder must equal the update path, and both must use the same method.
+For REST, configure matching routes on both operations with `@RestEndpoint` and use the same method. If the create
+path contains the lookup key (e.g. `/{id}`), it must be first and the remainder must equal the update path.
+Otherwise the paths must match and the lookup key is supplied in the request body.
 Both operations must resolve to the same `@Security` rule because the combined endpoint can execute either branch;
 otherwise REST generation reports a compile error. Both must also be exposed to REST for the endpoint to be generated.
 
@@ -1078,11 +1079,27 @@ On a polymorphic aggregate, annotate the participating `@Create` constructors or
 the same nonblank `@RequestGroup("name")` to generate a shared request union. An unannotated operation has its own
 request. HTTP routes do not decide group membership; a union may be exposed on separate routes, which each reject
 variants not exposed there. Exposed operations that share a route must share a group and an equivalent security rule.
-Bodyless variants need separate routes. String-valued polymorphic route keys are supplied from the URL rather than
-the JSON body; the generated client substitutes placeholders in route order. There can be at most one create union
+Bodyless variants need separate routes. REST supplies route placeholders from the URL, even when they are shared
+request fields rather than service keys; the generated client substitutes placeholders in route order. There can be at most one create union
 per root and one update union per update method name, because their generated type names are fixed.
 
 See the [promotion example](../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java).
+
+### `@ServiceKey`
+
+**Target:** `PARAMETER`
+**Package:** `be.appify.prefab.core.annotations.operation`
+**Retention:** `SOURCE`
+
+Annotate an `@Create` or `@Update` parameter to pass it separately to the shared application service rather than
+include it in the shared request. Standalone service keys are `String`; paired `@CreateOrUpdate` also supports
+single-String value types. Its lookup key is already declared by `lookupKey` and needs no annotation.
+Names `request` and `aggregate` (also for the upsert lookup), the implicit update `id`, and the generated parent
+identifier are reserved.
+
+REST takes a service key from a matching route placeholder, or from the JSON body when the placeholder is absent.
+A route placeholder alone does not make a parameter a service key: REST reconstructs the shared request with that
+value. The same service signature is generated with or without REST.
 
 ---
 

@@ -6,9 +6,11 @@ import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.rest.RestOperationInput;
 import be.appify.prefab.processor.rest.TestClientArguments;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -55,13 +57,16 @@ class CreateTestClientWriter {
                         Stream.concat(createMethodInfo.parentPathParam().stream(), createMethodInfo.pathVarParams().stream()),
                         individualBodyParams.stream())
                 .toList();
-        var bodyType = ClassName.get("%s.application".formatted(manifest.packageName()),
-                capitalize(methodName) + "Request");
+        var bodyType = bodyType(manifest, factoryMethod, context, pathVarNames, capitalize(methodName));
+        var requestParts = createMethodInfo.bodyParams().stream()
+                .flatMap(param -> context.requestParameterBuilder().buildMethodParameter(param, Frontend.REST).stream())
+                .toList();
         return List.of(
                 buildAsyncIndividualParamsMethod(methodName, allIndividualParams, bodyType, individualBodyParams,
                         createMethodInfo.parentPathParam(), pathVarNamesStr),
                 buildAsyncRequestOverload(manifest, create, endpoint, methodName, bodyType,
-                        createMethodInfo.parentPathParam(), createMethodInfo.pathVarParams(), pathVarNamesStr));
+                        createMethodInfo.parentPathParam(), createMethodInfo.pathVarParams(), pathVarNamesStr,
+                        requestParts));
     }
 
     private static CreateMethodInfo getCreateMethodInfo(
@@ -77,9 +82,8 @@ class CreateTestClientWriter {
         var parentParam = parentName.flatMap(name ->
                 allParams.stream().filter(p -> name.equals(p.name())).findFirst());
         var parentPathParam = parentParam.map(p -> ParameterSpec.builder(String.class, p.name() + "Id").build());
-        var pathVarParams = allParams.stream()
-                .filter(p -> pathVarNames.contains(p.name()))
-                .map(p -> ParameterSpec.builder(String.class, p.name()).build())
+        var pathVarParams = pathVarNames.stream()
+                .map(name -> ParameterSpec.builder(String.class, name).build())
                 .toList();
         var bodyParams = allParams.stream()
                 .filter(p -> parentName.map(name -> !name.equals(p.name())).orElse(true))
@@ -163,7 +167,8 @@ class CreateTestClientWriter {
             ClassName bodyType,
             Optional<ParameterSpec> parentPathParam,
             List<ParameterSpec> pathVarParams,
-            String pathVarNamesStr
+            String pathVarNamesStr,
+            List<ParameterSpec> requestParts
     ) {
         var createRequest = uncapitalize(manifest.simpleName());
         var method = MethodSpec.methodBuilder(methodName)
@@ -176,6 +181,26 @@ class CreateTestClientWriter {
         var pathVariables = Stream.of(parentPathParam.map(ParameterSpec::name).orElse(""), pathVarNamesStr)
                 .filter(s -> !s.isBlank())
                 .collect(Collectors.joining(", "));
+        if (!requestParts.isEmpty()) {
+            requestParts.stream().filter(part -> part.type().equals(ClassName.get(MultipartFile.class)))
+                    .forEach(part -> method.addStatement("var $NMock = $T.mockMultipartFile($S, $N.$N())",
+                            part.name(), TEST_UTIL, part.name(), createRequest, part.name()));
+            method.addStatement("var bodyPart = new $T($S, null, jsonMapper.writeValueAsBytes($N), $T.APPLICATION_JSON)",
+                    MOCK_PART, "body", createRequest, MediaType.class);
+            var parts = requestParts.stream()
+                    .filter(part -> part.type().equals(ClassName.get(MultipartFile.class)))
+                    .map(part -> CodeBlock.of(".file($NMock)", part.name()))
+                    .collect(CodeBlock.joining(""));
+            return method.addStatement("""
+                            mockMvc.perform($T.multipart($T.valueOf($S), $L)$L
+                                    $L.part(bodyPart))
+                                    .andExpect($T.status().isAccepted())""",
+                            MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class,
+                            endpoint.method().toUpperCase(java.util.Locale.ROOT),
+                            asyncPathVariables(manifest, endpoint, pathVariables),
+                            ControllerUtil.withMockUser(create.security()), parts, MOCK_MVC_RESULT_MATCHERS)
+                    .build();
+        }
         return method.addStatement("""
                         mockMvc.perform($T.$N($L)$L
                         .contentType($T.APPLICATION_JSON)
@@ -216,11 +241,22 @@ class CreateTestClientWriter {
                         individualBodyParams.stream())
                 .toList();
         var pathVarNamesStr = createMethodInfo.pathVarParams().stream().map(ParameterSpec::name).collect(Collectors.joining(", "));
+        if (createMethodInfo.bodyParams().isEmpty()) {
+            var method = MethodSpec.methodBuilder("create" + manifest.simpleName())
+                    .addModifiers(Modifier.PUBLIC).returns(String.class).addException(Exception.class);
+            createMethodInfo.parentPathParam().ifPresent(method::addParameter);
+            method.addParameters(createMethodInfo.pathVarParams());
+            var pathVariables = Stream.of(createMethodInfo.parentPathParam().map(ParameterSpec::name).orElse(""),
+                            pathVarNamesStr)
+                    .filter(s -> !s.isBlank()).collect(Collectors.joining(", "));
+            return List.of(withoutRequestBody(manifest, method, create, endpoint, pathVariables));
+        }
+        var bodyType = bodyType(manifest, constructor, context, pathVarNames, "Create" + manifest.simpleName());
         return List.of(
                 createIndividualParamsMethod(manifest, allIndividualParams, createMethodInfo.parentPathParam().isPresent(),
-                        pathVarNamesStr, createMethodInfo.bodyParams()),
+                        pathVarNamesStr, createMethodInfo.bodyParams(), bodyType),
                 createRequestOverload(manifest, constructor, context, endpoint, createMethodInfo.parentPathParam(),
-                        createMethodInfo.pathVarParams(), pathVarNamesStr));
+                        createMethodInfo.pathVarParams(), pathVarNamesStr, bodyType));
     }
 
     MethodSpec baseCreateMethodForPolymorphic(
@@ -326,8 +362,9 @@ class CreateTestClientWriter {
         if (individualParams.isEmpty()) {
             return List.of(createNoBodyMethodForPolymorphic(polymorphic, leafName, create, endpoint, pathParams));
         }
+        var bodyType = bodyType(subtype, constructor, context, pathVariables, "Create" + leafName);
         return List.of(createPolymorphicIndividualParamsMethod(
-                polymorphic, leafName, individualParams, pathParams, path, create, endpoint));
+                polymorphic, leafName, individualParams, pathParams, path, create, endpoint, bodyType));
     }
 
     private static MethodSpec createPolymorphicIndividualParamsMethod(
@@ -337,10 +374,9 @@ class CreateTestClientWriter {
             List<ParameterSpec> pathParams,
             String path,
             Create create,
-            RestEndpointSettings.Settings endpoint
+            RestEndpointSettings.Settings endpoint,
+            ClassName bodyType
     ) {
-        var bodyType = ClassName.get(polymorphic.packageName() + ".application",
-                "Create%sRequest".formatted(leafName));
         var parentParam = polymorphic.parent()
                 .map(parent -> ParameterSpec.builder(String.class, parent.name()).build());
         var bodyParamNames = TestClientArguments.of(individualParams);
@@ -390,10 +426,9 @@ class CreateTestClientWriter {
             List<ParameterSpec> allIndividualParams,
             boolean hasParentPathParam,
             String pathVarNamesStr,
-            List<VariableManifest> bodyParams
+            List<VariableManifest> bodyParams,
+            ClassName bodyType
     ) {
-        var bodyType = ClassName.get(manifest.packageName() + ".application",
-                "Create%sRequest".formatted(manifest.simpleName()));
         var bodyParamNames = bodyParams.stream()
                 .flatMap(p -> {
                     var spec = allIndividualParams.stream()
@@ -432,12 +467,11 @@ class CreateTestClientWriter {
             RestEndpointSettings.Settings endpoint,
             Optional<ParameterSpec> parentPathParam,
             List<ParameterSpec> pathVarParams,
-            String pathVarNamesStr
+            String pathVarNamesStr,
+            ClassName bodyType
     ) {
         var create = Objects.requireNonNull(constructor.getAnnotation(Create.class));
         var createRequest = uncapitalize(manifest.simpleName());
-        var bodyType = ClassName.get(manifest.packageName() + ".application",
-                "Create%sRequest".formatted(manifest.simpleName()));
         var parentName = CreateServiceWriter.parentFieldName(manifest);
         var requestParts = Stream.concat(constructor.getParameters().stream()
                         .map(p -> VariableManifest.of(p, context.processingEnvironment()))
@@ -465,6 +499,17 @@ class CreateTestClientWriter {
         } else {
             return withMultipart(manifest, method, create, endpoint, pathVariables, createRequest, requestParts);
         }
+    }
+
+    private static ClassName bodyType(AggregateManifest manifest, ExecutableElement operation, PrefabContext context,
+            Set<String> paths, String baseName) {
+        var params = operation.getParameters().stream()
+                .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment())).toList();
+        var input = new RestOperationInput(params, CreateServiceWriter.parentFieldName(manifest),
+                ServiceKeys.names(operation), paths, context);
+        return input.needsAdapter()
+                ? ClassName.get(manifest.packageName() + ".infrastructure.http", baseName + "HttpRequest")
+                : ClassName.get(manifest.packageName() + ".application", baseName + "Request");
     }
 
     private MethodSpec createNoBodyMethod(AggregateManifest manifest, ExecutableElement constructor) {

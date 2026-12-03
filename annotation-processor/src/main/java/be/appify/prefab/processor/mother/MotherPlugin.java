@@ -15,8 +15,8 @@ import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -79,11 +79,14 @@ public class MotherPlugin implements PrefabPlugin {
         var preferredElement = manifest.type().asElement();
 
         manifest.constructorsWith(Create.class).forEach(ctor -> {
-            var pathVarNames = PathVariables.extractFrom(
-                    RestEndpointSettings.resolve(ctor, Create.class).path());
             var parentName = manifest.parent()
                     .filter(parent -> !parent.type().parameters().isEmpty())
                     .map(VariableManifest::name);
+            var pathVarNames = manifest instanceof AggregateManifest aggregate
+                    ? CreateOrUpdateBinding.updateOf(aggregate, ctor)
+                            .map(update -> CreateOrUpdateBinding.keys(ctor, update, parentName))
+                            .orElseGet(() -> ServiceKeys.names(ctor))
+                    : ServiceKeys.names(ctor);
             var params = parametersOf(ctor).stream()
                     .filter(p -> parentName.map(n -> !n.equals(p.name())).orElse(true))
                     .filter(p -> !pathVarNames.contains(p.name()))
@@ -97,8 +100,7 @@ public class MotherPlugin implements PrefabPlugin {
         });
 
         manifest.methodsWith(Update.class).forEach(method -> {
-            var pathVarNames = PathVariables.extractFrom(
-                    RestEndpointSettings.resolve(method, Update.class).path());
+            var pathVarNames = ServiceKeys.names(method);
             var opName = capitalize(method.getSimpleName().toString());
             var name = "%s%sRequest".formatted(manifest.simpleName(), opName);
             var parentName = manifest.parent()

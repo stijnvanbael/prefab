@@ -44,12 +44,14 @@ public final class RestCreateOrUpdate {
             var update = pair.updateManifest().element().getAnnotation(Update.class);
             var createRoute = RestEndpointSettings.resolve(pair.createConstructor(), Create.class);
             var updateRoute = RestEndpointSettings.resolve(pair.updateManifest().element(), Update.class);
-            if (!PathVariables.extractFrom(createRoute.path()).contains(pair.lookupVariable())
-                    || !createRoute.path().equals("/{" + pair.lookupVariable() + "}" + updateRoute.path())
+            var lookupInPath = PathVariables.extractFrom(createRoute.path()).contains(pair.lookupVariable());
+            var expectedPath = lookupInPath ? "/{" + pair.lookupVariable() + "}" + updateRoute.path()
+                    : updateRoute.path();
+            if (!createRoute.path().equals(expectedPath)
                     || !createRoute.method().equals(updateRoute.method())) {
                 context.logError(
-                        "A REST create-or-update endpoint requires matching create and update routes, "
-                                + "starting with the declared lookupKey in the create path.", pair.createConstructor());
+                        "A REST create-or-update endpoint requires matching create and update routes; "
+                                + "a lookupKey in the route must lead the create path.", pair.createConstructor());
             } else if (!Access.of(create.security()).expression().equals(Access.of(update.security()).expression())) {
                 context.logError(
                         "Create and update operations sharing a REST endpoint must use the same security "

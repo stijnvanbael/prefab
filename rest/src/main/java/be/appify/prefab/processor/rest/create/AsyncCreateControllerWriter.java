@@ -5,11 +5,14 @@ import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.rest.RestOperationInput;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
@@ -23,6 +26,7 @@ import javax.lang.model.element.ExecutableElement;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
 
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
@@ -45,8 +49,10 @@ class AsyncCreateControllerWriter {
         var params = factoryMethod.getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
-        var bodyParams = AsyncCreateServiceWriter.nonParentNonPathParams(params, manifest, pathVarNames);
-        var requestParts = params.stream()
+        var parentName = CreateServiceWriter.parentFieldName(manifest);
+        var keyNames = ServiceKeys.names(factoryMethod);
+        var input = new RestOperationInput(params, parentName, keyNames, pathVarNames, context);
+        var requestParts = input.body().stream()
                 .flatMap(p -> context.requestParameterBuilder().buildMethodParameter(p, Frontend.REST).stream())
                 .toList();
         var operationName = factoryMethod.getSimpleName().toString();
@@ -56,7 +62,6 @@ class AsyncCreateControllerWriter {
                 .returns(ParameterizedTypeName.get(ResponseEntity.class, Void.class));
         operationAnnotation(capitalize(operationName) + " " + manifest.simpleName() + " (async)").ifPresent(method::addAnnotation);
         securedAnnotation(create.security()).ifPresent(method::addAnnotation);
-        var parentName = CreateServiceWriter.parentFieldName(manifest);
         parentName.ifPresent(name -> {
             var parentParam = manifest.parent().orElseThrow();
             var aggregateTypeName = parentParam.type().parameters().getFirst().simpleName();
@@ -67,30 +72,31 @@ class AsyncCreateControllerWriter {
             method.addParameter(pathVarSpec.build());
         });
         addParameters(pathVarNames, params, method);
-        var pathVarArgs = params.stream()
-                .map(VariableManifest::name)
-                .filter(pathVarNames::contains)
-                .collect(Collectors.joining(", "));
         var requestRecordName = capitalize(operationName) + "Request";
-        if (!bodyParams.isEmpty()) {
-            method.addParameter(ParameterSpec.builder(
-                            ClassName.get("%s.application".formatted(manifest.packageName()),
-                                    requestRecordName), "request")
+        var sharedType = ClassName.get(manifest.packageName() + ".application", requestRecordName);
+        if (!input.body().isEmpty()) {
+            var bodyType = input.needsAdapter()
+                    ? input.writeAdapter(manifest.packageName(), capitalize(operationName) + "HttpRequest",
+                            manifest.type().asElement())
+                    : sharedType;
+            method.addParameter(ParameterSpec.builder(bodyType, "request")
                     .addAnnotation(Valid.class)
-                    .addAnnotation(AnnotationSpec.builder(RequestBody.class).build())
+                    .addAnnotation(requestParts.isEmpty()
+                            ? AnnotationSpec.builder(RequestBody.class).build()
+                            : AnnotationSpec.builder(RequestPart.class).addMember("name", "$S", "body").build())
                     .build());
+            requestParts.forEach(method::addParameter);
         }
-        var serviceArgs = Stream.of(
-                        manifest.parent().filter(p -> parentName.isPresent()).map(ControllerUtil::parentPathVariable).orElse(""),
-                        pathVarArgs,
-                        bodyParams.isEmpty() ? "" : "request")
-                .filter(s -> !s.isBlank())
-                .collect(Collectors.joining(", "));
-        if (serviceArgs.isBlank()) {
-            method.addStatement("service.$N()", operationName);
-        } else {
-            method.addStatement("service.$N($L)", operationName, serviceArgs);
+        var arguments = new java.util.ArrayList<CodeBlock>();
+        manifest.parent().filter(p -> parentName.isPresent()).map(ControllerUtil::parentPathVariable)
+                .ifPresent(name -> arguments.add(CodeBlock.of("$N", name)));
+        params.stream().map(VariableManifest::name).filter(keyNames::contains)
+                .map(input::keyValue).forEach(arguments::add);
+        if (!input.sharedBody().isEmpty()) {
+            var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");
+            arguments.add(CodeBlock.of("$L$L", request, ControllerUtil.withCalls(requestParts, "")));
         }
+        method.addStatement("service.$N($L)", operationName, arguments.stream().collect(CodeBlock.joining(", ")));
         method.addStatement("return $T.accepted().build()", ResponseEntity.class);
         return method.build();
     }

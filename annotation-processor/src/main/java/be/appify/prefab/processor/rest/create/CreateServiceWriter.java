@@ -1,13 +1,11 @@
 package be.appify.prefab.processor.rest.create;
 
-import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -94,6 +92,7 @@ public class CreateServiceWriter {
             return;
         }
         var parentName = parentFieldName(subtype);
+        var keys = ServiceKeys.names(constructor);
         var params = constructor.getParameters().stream()
                 .map(param -> VariableManifest.of(param, context.processingEnvironment()))
                 .toList();
@@ -101,8 +100,11 @@ public class CreateServiceWriter {
             var parentParam = params.stream().filter(p -> name.equals(p.name())).findFirst().orElseThrow();
             method.addParameter(String.class, parentParam.name() + "Id");
         });
+        params.stream().filter(p -> keys.contains(p.name()))
+                .forEach(p -> method.addParameter(String.class, p.name()));
         var hasBodyParams = params.stream()
-                .anyMatch(p -> parentName.map(name -> !name.equals(p.name())).orElse(true));
+                .anyMatch(p -> parentName.map(name -> !name.equals(p.name())).orElse(true)
+                        && !keys.contains(p.name()));
         if (hasBodyParams) {
             var unionName = "Create%sRequest".formatted(polymorphic.simpleName());
             var nestedClass = ClassName.get(polymorphic.packageName() + ".application", unionName,
@@ -113,7 +115,7 @@ public class CreateServiceWriter {
         }
         method.addStatement("var aggregate = new $T($L)", subtype.type().asTypeName(),
                 params.stream()
-                        .map(param -> resolveParam(subtype, param, parentName, Set.of(), context))
+                        .map(param -> resolveParam(subtype, param, parentName, keys, context))
                         .collect(CodeBlock.joining(", ")));
     }
 
@@ -131,9 +133,7 @@ public class CreateServiceWriter {
             method.addStatement("var aggregate = new $T()", typeName);
             return;
         }
-        var create = constructor.getAnnotation(Create.class);
-        var path = create == null ? "" : RestEndpointSettings.resolve(constructor, Create.class).path();
-        var pathVarNames = PathVariables.extractFrom(path);
+        var pathVarNames = ServiceKeys.names(constructor);
         var parentName = parentFieldName(manifest);
         var params = constructor.getParameters().stream()
                 .map(param -> VariableManifest.of(param, context.processingEnvironment()))

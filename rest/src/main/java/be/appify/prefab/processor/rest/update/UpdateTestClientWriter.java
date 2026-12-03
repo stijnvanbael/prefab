@@ -7,6 +7,7 @@ import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.rest.RestOperationInput;
 import be.appify.prefab.processor.rest.TestClientArguments;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -16,6 +17,7 @@ import com.palantir.javapoet.ParameterSpec;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
@@ -40,30 +42,34 @@ class UpdateTestClientWriter {
         var parentPathVariables = manifest.parent().stream()
                 .map(parent -> "%sId".formatted(uncapitalize(parent.name())))
                 .collect(Collectors.joining(", "));
-        var pathVarParams = update.pathParameters().stream()
-                .map(p -> ParameterSpec.builder(String.class, p.name()).build())
+        var pathVariables = PathVariables.extractFrom(update.path());
+        var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), manifest.parent().map(VariableManifest::name),
+                keys, pathVariables, context);
+        var pathVarParams = pathVariables.stream()
+                .map(name -> ParameterSpec.builder(String.class, name).build())
                 .toList();
-        var annotationPathVarNames = update.pathParameters().stream()
-                .map(VariableManifest::name)
+        var annotationPathVarNames = pathVariables.stream()
                 .collect(Collectors.joining(", "));
         var bodyType = ClassName.get(
-                manifest.packageName() + ".application",
-                "%s%sRequest".formatted(
+                manifest.packageName() + (input.needsAdapter() ? ".infrastructure.http" : ".application"),
+                "%s%s%sRequest".formatted(
                         manifest.simpleName(),
-                        capitalize(update.operationName())));
-        var individualParams = update.requestParameters().stream()
+                        capitalize(update.operationName()),
+                        input.needsAdapter() ? "Http" : ""));
+        var individualParams = input.body().stream()
                 .flatMap(parameter -> context.requestParameterBuilder().buildTestClientParameter(parameter, Frontend.REST).stream())
                 .toList();
-        var requestParts = Stream.concat(update.requestParameters().stream()
+        var requestParts = Stream.concat(input.body().stream()
                         .flatMap(parameter -> context.requestParameterBuilder()
                                 .buildMethodParameter(parameter, Frontend.REST)
                                 .stream()),
-                !update.requestParameters().isEmpty()
+                !input.body().isEmpty()
                         ? Stream.of(ParameterSpec.builder(bodyType, "request").build())
                         : Stream.empty()
         ).toList();
 
-        if (update.requestParameters().isEmpty()) {
+        if (input.body().isEmpty()) {
             return List.of(buildNoBodyMethod(manifest, update, parentPathVariables, pathVarParams, annotationPathVarNames));
         }
         return List.of(
@@ -82,7 +88,7 @@ class UpdateTestClientWriter {
     ) {
         var method = buildRequestMethod(manifest, update, parentPathVariables, pathVarParams)
                 .addException(Exception.class);
-        return withRequestBody(manifest, update, method, parentPathVariables, annotationPathVarNames);
+        return withRequestBody(manifest, update, method, parentPathVariables, annotationPathVarNames, false);
     }
 
     private static MethodSpec.Builder buildRequestMethod(AggregateManifest manifest, UpdateManifest update, String parentPathVariables, List<ParameterSpec> pathVarParams) {
@@ -140,7 +146,7 @@ class UpdateTestClientWriter {
                 .addParameter(bodyType, "request")
                 .addException(Exception.class);
         if (requestParts.size() <= 1) {
-            return withRequestBody(manifest, update, method, parentPathVariables, annotationPathVarNames);
+            return withRequestBody(manifest, update, method, parentPathVariables, annotationPathVarNames, true);
         } else {
             return withMultipart(manifest, update, method, parentPathVariables, annotationPathVarNames, requestParts);
         }
@@ -151,7 +157,8 @@ class UpdateTestClientWriter {
             UpdateManifest update,
             MethodSpec.Builder method,
             String parentPathVariables,
-            String annotationPathVarNames
+            String annotationPathVarNames,
+            boolean hasBody
     ) {
         var statusMatcher = update.asyncCommit() ? "isAccepted()" : "isOk()";
         var annotationPathVarSuffix = annotationPathVarNames.isBlank() ? "" : ", " + annotationPathVarNames;
@@ -166,7 +173,7 @@ class UpdateTestClientWriter {
                         annotationPathVarSuffix,
                         ControllerUtil.withMockUser(update.security()),
                         MediaType.class,
-                        update.requestParameters().isEmpty() ? ")" : ".content(jsonMapper.writeValueAsString(request)))",
+                        hasBody ? ".content(jsonMapper.writeValueAsString(request)))" : ")",
                         MOCK_MVC_RESULT_MATCHERS,
                         statusMatcher)
                 .build();
@@ -284,6 +291,17 @@ class UpdateTestClientWriter {
         var routeParams = pathVariables.stream()
                 .map(name -> ParameterSpec.builder(String.class, name).build())
                 .toList();
+        var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), entry.getKey().parent().map(VariableManifest::name),
+                keys, Set.copyOf(pathVariables), context);
+        if (input.needsAdapter()) {
+            var bodyParams = input.body().stream()
+                    .flatMap(parameter -> context.requestParameterBuilder()
+                            .buildTestClientParameter(parameter, Frontend.REST).stream())
+                    .toList();
+            return List.of(buildIndividualParamsDelegateMethod(
+                    polymorphic, operationMethodName, nestedClass, bodyParams, routeParams, methodName));
+        }
         if (update.requestParameters().isEmpty()) {
             var method = MethodSpec.methodBuilder(operationMethodName)
                     .addModifiers(Modifier.PUBLIC)
@@ -343,16 +361,18 @@ class UpdateTestClientWriter {
     ) {
         var leafName = leafName(subtype.simpleName());
         var operationName = uncapitalize(leafName + capitalize(update.operationName()));
+        var paths = PathVariables.extractFrom(update.path());
+        var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), subtype.parent().map(VariableManifest::name),
+                keys, paths, context);
         var bodyType = ClassName.get(
-                polymorphic.packageName() + ".application",
-                "%s%sRequest".formatted(leafName, capitalize(update.operationName())));
-        var individualParams = update.requestParameters().stream()
+                polymorphic.packageName() + (input.needsAdapter() ? ".infrastructure.http" : ".application"),
+                "%s%s%sRequest".formatted(leafName, capitalize(update.operationName()),
+                        input.needsAdapter() ? "Http" : ""));
+        var individualParams = input.body().stream()
                 .flatMap(parameter -> context.requestParameterBuilder().buildTestClientParameter(parameter, Frontend.REST).stream())
                 .toList();
-        var routeParams = Stream.concat(
-                        update.pathParameters().stream().map(VariableManifest::name),
-                        PathVariables.extractFrom(update.path()).stream())
-                .distinct()
+        var routeParams = paths.stream()
                 .map(name -> ParameterSpec.builder(String.class, name).build())
                 .toList();
         var rawPath = "/" + ControllerUtil.pathOf(polymorphic) + "/{id}" + update.path();
@@ -361,7 +381,7 @@ class UpdateTestClientWriter {
         path.add(", id");
         PathVariables.extractFrom(update.path()).forEach(name -> path.add(", $N", name));
 
-        if (update.requestParameters().isEmpty()) {
+        if (input.body().isEmpty()) {
             return List.of(buildPolymorphicNoBodyMethod(polymorphic, operationName, update, path.build(), routeParams));
         }
         return List.of(

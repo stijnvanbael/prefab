@@ -1,21 +1,17 @@
 package be.appify.prefab.processor.rest.create;
 
-import be.appify.prefab.core.annotations.operation.Create;
-import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.TypeSpec;
 import java.util.List;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -34,13 +30,17 @@ public class CreateRequestRecordWriter {
             ExecutableElement constructor,
             PrefabContext context
     ) {
-        var create = constructor.getAnnotation(Create.class);
-        var path = create == null ? "" : RestEndpointSettings.resolve(constructor, Create.class).path();
-        var pathVarNames = new HashSet<>(PathVariables.extractFrom(path));
-        var binding = constructor.getAnnotation(CreateOrUpdate.class);
-        if (binding != null) {
-            pathVarNames.add(binding.lookupKey());
-        }
+        writeRequestRecord(fileWriter, manifest, constructor, context, ServiceKeys.names(constructor));
+    }
+
+    /** Writes a create request using the provided shared service key names. */
+    public void writeRequestRecord(
+            FileOutput fileWriter,
+            AggregateManifest manifest,
+            ExecutableElement constructor,
+            PrefabContext context,
+            Set<String> pathVarNames
+    ) {
         var name = "Create%sRequest".formatted(manifest.simpleName());
         var parentName = CreateServiceWriter.parentFieldName(manifest);
         buildRequestRecord(fileWriter, manifest, constructor, context, pathVarNames, name, parentName);
@@ -114,9 +114,11 @@ public class CreateRequestRecordWriter {
         var leafName = leafName(entry.getKey().simpleName());
         var nestedName = "Create%sRequest".formatted(leafName);
         var parentFieldName = CreateServiceWriter.parentFieldName(entry.getKey());
+        var keys = ServiceKeys.names(entry.getValue());
         var params = entry.getValue().getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .filter(p -> parentFieldName.map(pfn -> !pfn.equals(p.name())).orElse(true))
+                .filter(p -> !keys.contains(p.name()))
                 .toList();
         var recordParams = params.stream()
                 .flatMap(p -> context.requestParameterBuilder().buildBodyParameter(p)
@@ -150,7 +152,7 @@ public class CreateRequestRecordWriter {
         var leafName = leafName(subtype.simpleName());
         var name = "Create%sRequest".formatted(leafName);
         var parentFieldName = CreateServiceWriter.parentFieldName(subtype);
-        var pathVariables = PathVariables.extractFrom(RestEndpointSettings.resolve(constructor, Create.class).path());
+        var pathVariables = ServiceKeys.names(constructor);
         var bodyParams = constructor.getParameters().stream()
                 .map(param -> VariableManifest.of(param, context.processingEnvironment()))
                 .filter(p -> parentFieldName.map(pfn -> !pfn.equals(p.name())).orElse(true))
@@ -177,9 +179,7 @@ public class CreateRequestRecordWriter {
             ExecutableElement factoryMethod,
             PrefabContext context
     ) {
-        var create = factoryMethod.getAnnotation(Create.class);
-        var path = create == null ? "" : RestEndpointSettings.resolve(factoryMethod, Create.class).path();
-        var pathVarNames = PathVariables.extractFrom(path);
+        var pathVarNames = ServiceKeys.names(factoryMethod);
         var name = capitalize(factoryMethod.getSimpleName().toString()) + "Request";
         var parentName = manifest.parent()
                 .filter(p -> !p.type().parameters().isEmpty())

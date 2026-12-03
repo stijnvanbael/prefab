@@ -92,7 +92,7 @@ public final class RestUpdate {
                         context, (TypeElement) manifest.type().asElement(),
                         selected.stream().map(entry -> entry.getValue().security()).toList())) {
                     builder.addMethod(controller.updateDispatchMethodForPolymorphic(
-                            manifest, selected, selected.size() != entries.size(), name, requestType));
+                            manifest, selected, selected.size() != entries.size(), name, requestType, context));
                 }
             } else if (selected.size() > 1) {
                 context.logError(

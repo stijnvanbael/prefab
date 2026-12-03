@@ -26,6 +26,7 @@ import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.frontend.FrontendValidator;
 import be.appify.prefab.processor.frontend.Frontends;
 import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.ServiceKeyValidator;
 import com.google.auto.service.AutoService;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ import javax.tools.Diagnostic;
  */
 @SupportedAnnotationTypes({
         "be.appify.prefab.core.annotations.*",
-        "be.appify.prefab.core.annotations.operation.Update",
+        "be.appify.prefab.core.annotations.operation.*",
 })
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
         "prefab.events.compatibility", EventFormats.OPTION, ErrorReporter.STACKTRACE_OPTION,
@@ -163,7 +164,8 @@ public class PrefabProcessor extends AbstractProcessor {
         var validState = context.streamStateElementsFromCurrentCompilation()
                 .map(element -> StreamStateFormats.validate(element, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
-        if (!validEvents || !validHandlers || !validState) {
+        var validServiceKeys = ServiceKeyValidator.validate(environment, processingEnv);
+        if (!validEvents || !validHandlers || !validState || !validServiceKeys) {
             return;
         }
         plugins.forEach(plugin -> {

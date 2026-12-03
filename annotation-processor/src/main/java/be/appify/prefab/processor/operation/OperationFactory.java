@@ -25,15 +25,12 @@ import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.ParentBindings;
 import be.appify.prefab.processor.rest.ExposureResolver;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -153,19 +150,18 @@ final class OperationFactory {
 
     private Operation create(AggregateManifest owner, TypeElement ownerType, ExecutableElement constructor) {
         var create = constructor.getAnnotation(Create.class);
-        var endpoint = RestEndpointSettings.resolve(constructor, Create.class);
-        var pathVariables = new HashSet<>(PathVariables.extractFrom(endpoint.path()));
         var paired = pairedUpdate(owner, constructor);
+        var serviceKeys = paired.map(update -> CreateOrUpdateBinding.keys(constructor, update, parentFieldName(owner)))
+                .orElseGet(() -> ServiceKeys.names(constructor));
         var lookupKey = paired.map(ignored ->
                 constructor.getAnnotation(CreateOrUpdate.class).lookupKey());
-        lookupKey.ifPresent(pathVariables::add);
         var subtype = subtypeOf(owner);
         var leaf = leafName(owner.simpleName());
         var union = polymorphic != null && paired.isEmpty() && usesCreateUnion(constructor);
         var requestName = polymorphic == null
                 ? "Create%sRequest".formatted(owner.simpleName())
                 : "Create%sRequest".formatted(leaf);
-        var body = bodyParameters(owner, constructor, union ? Set.of() : pathVariables);
+        var body = bodyParameters(owner, constructor, serviceKeys);
         var parameters = new ArrayList<ServiceParameter>();
         parentParameter(owner).ifPresent(parameters::add);
         lookupKey.ifPresent(name -> parameters.add(key(name)));
@@ -173,7 +169,7 @@ final class OperationFactory {
             CreateOrUpdateBinding.additionalKeys(constructor, paired.orElseThrow(), parentFieldName(owner))
                     .forEach(name -> parameters.add(key(name)));
         } else {
-            keys(constructor, union ? Set.of() : pathVariables).forEach(name -> parameters.add(key(name)));
+            keys(constructor, serviceKeys).forEach(name -> parameters.add(key(name)));
         }
         var requestType = union
                 ? ClassName.get(applicationPackage, "Create%sRequest".formatted(simpleName), requestName)
@@ -207,13 +203,12 @@ final class OperationFactory {
 
     private Operation asyncCreate(AggregateManifest owner, TypeElement ownerType, ExecutableElement factory) {
         var create = factory.getAnnotation(Create.class);
-        var endpoint = RestEndpointSettings.resolve(factory, Create.class);
-        var pathVariables = PathVariables.extractFrom(endpoint.path());
+        var serviceKeys = ServiceKeys.names(factory);
         var name = factory.getSimpleName().toString();
         var parameters = new ArrayList<ServiceParameter>();
         parentParameter(owner).ifPresent(parameters::add);
-        keys(factory, pathVariables).forEach(key -> parameters.add(key(key)));
-        var input = input(capitalize(name) + "Request", bodyParameters(owner, factory, pathVariables));
+        keys(factory, serviceKeys).forEach(key -> parameters.add(key(key)));
+        var input = input(capitalize(name) + "Request", bodyParameters(owner, factory, serviceKeys));
         input.type().ifPresent(request -> parameters.add(request(request)));
         return new Operation.AsyncCreate(header(
                 name, "Create a %s asynchronously through %s".formatted(owner.simpleName(), name),
@@ -263,16 +258,15 @@ final class OperationFactory {
     private Operation update(AggregateManifest owner, TypeElement ownerType, ExecutableElement method) {
         var update = method.getAnnotationsByType(Update.class)[0];
         var command = method.getSimpleName().toString();
-        var endpoint = RestEndpointSettings.resolve(method, Update.class);
-        var pathVariables = PathVariables.extractFrom(endpoint.path());
+        var serviceKeys = ServiceKeys.names(method);
         var parameters = new ArrayList<ServiceParameter>();
         parameters.add(new ServiceParameter(ParameterRole.ID, "id", ClassName.get(String.class)));
-        keys(method, pathVariables).forEach(key -> parameters.add(key(key)));
+        keys(method, serviceKeys).forEach(key -> parameters.add(key(key)));
         var parentName = parentFieldName(owner);
         var body = method.getParameters().stream()
                 .map(parameter -> VariableManifest.of(parameter, environment))
                 .filter(parameter -> parentName.map(name -> !name.equals(parameter.name())).orElse(true))
-                .filter(parameter -> !pathVariables.contains(parameter.name()))
+                .filter(parameter -> !serviceKeys.contains(parameter.name()))
                 .toList();
         var requestName = "%s%sRequest".formatted(
                 polymorphic == null ? owner.simpleName() : leafName(owner.simpleName()), capitalize(command));

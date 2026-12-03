@@ -109,7 +109,7 @@ public final class RestCreate {
                         (TypeElement) manifest.type().asElement(),
                         selected.stream().map(entry -> entry.getValue().getAnnotation(Create.class).security()).toList())) {
                     builder.addMethod(controller.createDispatchMethodForPolymorphic(
-                            manifest, selected, selected.size() != entries.size(), methodName, requestType));
+                            manifest, selected, selected.size() != entries.size(), methodName, requestType, context));
                 }
             } else if (selected.size() > 1) {
                 context.logError(

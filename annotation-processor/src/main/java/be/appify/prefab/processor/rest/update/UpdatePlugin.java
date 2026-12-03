@@ -13,7 +13,7 @@ import be.appify.prefab.processor.RequestRecordWriter;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
 import be.appify.prefab.processor.operation.RequestGroups;
-import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
@@ -183,7 +183,7 @@ public class UpdatePlugin extends RestOperationPlugin {
                     var update = element.getAnnotationsByType(Update.class)[0];
                     var endpoint = RestEndpointSettings.resolve(element, Update.class);
                     var allParams = getParametersOf(element, context().processingEnvironment());
-                    var pathVarNames = PathVariables.extractFrom(endpoint.path());
+                    var pathVarNames = ServiceKeys.names(element);
                     var pathParameters = allParams.stream()
                             .filter(p -> pathVarNames.contains(p.name()))
                             .toList();

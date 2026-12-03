@@ -307,4 +307,31 @@ its processor and benchmark fixtures to the new operation annotation package. Ad
 removed the redundant version from the benchmark template, and included the REST runtime in API-tier checks while
 excluding its compile-time processor classes. Focused generation, REST, BOM, API-boundary and benchmark workspace
 tests pass after the rebase. Route-independent shared service keys and the remaining acceptance criteria are still open.
+
+Service-key implementation analysis: introduce a parameter-level, frontend-neutral declaration and derive shared
+service signatures and request fields from it (plus the existing explicit upsert lookup), not from `@RestEndpoint`.
+REST must build its own request representation whenever route binding differs from the shared request: it must inject
+route-bound ordinary request fields into the shared record and read unbound service keys from the HTTP body. Apply
+this to synchronous and asynchronous creates, updates, polymorphic unions and upserts, including generated clients,
+mothers, validation and migration. Preserve explicit diagnostics for unsupported key types and route collisions.
+
+Service-key progress: shared create, update and upsert bindings now derive keys from `@ServiceKey` and the explicit
+upsert lookup instead of REST routes; paired upserts also account for keys declared on either operation. REST uses
+adapter records when route-bound request fields or body-bound keys differ from the shared service inputs. Focused
+tests cover ordinary and grouped dispatch, an upsert with a body lookup and update-declared key, and async multipart
+and path-only client generation. Existing route-key fixtures have been updated where their original service
+signature requires an explicit key. This is still in progress: key validation, compatibility migration, transport
+edge cases, frontend contract dispatch, Swagger ownership, documentation and acceptance verification remain open.
+Initial frontend-independent validation now rejects standalone non-String keys, implicit update-id and parent-id
+collisions, generated local/request names, and use outside annotated operations. Key metadata is no longer copied
+onto generated transport records. Paired upserts also compile and dispatch an update-only single-String wrapper
+key and a wrapped body lookup. Lookup keys also reject generated local/request names. A real MockMvc round trip
+through the generated async multipart client verifies the route, request fields and uploaded bytes. Ungrouped
+bodyless polymorphic create/update routes reconstruct shared request fields from their placeholders.
+
+The service-key migration must distinguish legacy grouped polymorphic creates, whose route fields remained in the
+shared union, from standalone and ungrouped creates whose route fields were separate service parameters. Shared
+updates used route keys independently of grouping. Extract literal endpoint resolution for reuse, then migrate only
+bindings whose legacy behavior can be established; unresolved or external polymorphic cases need explicit manual
+review diagnostics rather than guessed annotations. Additional validation and migration cases still need coverage.
 <!-- SECTION:NOTES:END -->

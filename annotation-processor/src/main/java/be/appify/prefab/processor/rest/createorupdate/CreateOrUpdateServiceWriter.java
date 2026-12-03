@@ -1,6 +1,5 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
-import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.AggregateManifest;
@@ -8,8 +7,6 @@ import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
 import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
 import be.appify.prefab.processor.rest.update.UpdateManifest;
 import com.palantir.javapoet.ClassName;
@@ -33,8 +30,9 @@ class CreateOrUpdateServiceWriter {
             CreateOrUpdateManifest createOrUpdate,
             PrefabContext context
     ) {
-        var endpoint = RestEndpointSettings.resolve(createOrUpdate.createConstructor(), Create.class);
-        var pathVarNames = new HashSet<>(PathVariables.extractFrom(endpoint.path()));
+        var parentName = CreateServiceWriter.parentFieldName(manifest);
+        var pathVarNames = new HashSet<>(CreateOrUpdateBinding.keys(
+                createOrUpdate.createConstructor(), createOrUpdate.updateManifest().element(), parentName));
         var lookupVar = createOrUpdate.lookupVariable();
         pathVarNames.add(lookupVar);
         var update = createOrUpdate.updateManifest();
@@ -43,7 +41,6 @@ class CreateOrUpdateServiceWriter {
         var params = createOrUpdate.createConstructor().getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
-        var parentName = CreateServiceWriter.parentFieldName(manifest);
         var bodyParams = params.stream()
                 .filter(p -> !pathVarNames.contains(p.name()))
                 .filter(p -> parentName.map(name -> !name.equals(p.name())).orElse(true))

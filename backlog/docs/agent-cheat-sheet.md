@@ -100,7 +100,8 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` fo
 | I want to… | Use |
 |---|---|
 | Create / read one / list / update / delete over HTTP | `@Create`, `@GetById`, `@GetList`, `@Update`, `@Delete` |
-| Create polymorphic variants through one request | Add the same `@RequestGroup("create")` to their `@Create` constructors; use a shared group on same-named `@Update` methods for update unions. Routes alone do not group requests; string route keys come from the URL |
+| Create polymorphic variants through one request | Add the same `@RequestGroup("create")` to their `@Create` constructors; use a shared group on same-named `@Update` methods for update unions. Routes alone do not group requests |
+| Pass a separate operation key to a service | Add `@ServiceKey` to the `String` parameter. REST reads it from a matching route placeholder or otherwise from the body; a route alone does not create a service key |
 | Filter a list by a field | `@Filter` on the field (`operator = EQUAL`, `STARTS_WITH`, range operators, `FULL_TEXT`) |
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
 | Autocomplete / type-ahead | `@Autocomplete` |

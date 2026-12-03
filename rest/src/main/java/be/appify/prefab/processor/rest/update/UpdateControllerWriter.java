@@ -4,8 +4,10 @@ import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.rest.RestOperationInput;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -22,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static be.appify.prefab.processor.rest.ControllerUtil.guardParent;
@@ -36,7 +39,11 @@ import static org.apache.commons.text.WordUtils.capitalize;
 class UpdateControllerWriter {
     MethodSpec updateMethod(AggregateManifest manifest, UpdateManifest update, PrefabContext context) {
         var responseType = responseType(manifest);
-        var requestParts = update.requestParameters().stream()
+        var pathVariables = PathVariables.extractFrom(update.path());
+        var keyNames = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), manifest.parent().map(VariableManifest::name),
+                keyNames, pathVariables, context);
+        var requestParts = input.body().stream()
                 .flatMap(parameter -> context.requestParameterBuilder().buildMethodParameter(parameter, Frontend.REST).stream())
                 .toList();
         var idParameter = ParameterSpec.builder(String.class, "id")
@@ -49,26 +56,21 @@ class UpdateControllerWriter {
                 .addParameter(idParameter.build());
         operationAnnotation(capitalize(update.operationName()) + " " + manifest.simpleName()).ifPresent(method::addAnnotation);
         securedAnnotation(update.security()).ifPresent(method::addAnnotation);
-        update.pathParameters().forEach(pathParam -> {
-            var paramSpec = ParameterSpec.builder(String.class, pathParam.name())
+        pathVariables.forEach(name -> {
+            var paramSpec = ParameterSpec.builder(String.class, name)
                     .addAnnotation(PathVariable.class);
-            pathParameterAnnotation("The " + pathParam.name()).ifPresent(paramSpec::addAnnotation);
+            pathParameterAnnotation("The " + name).ifPresent(paramSpec::addAnnotation);
             method.addParameter(paramSpec.build());
         });
-        var idAndPathArgs = buildIdAndPathArgs(update);
-        if (update.requestParameters().isEmpty()) {
-            guardParent(method, manifest.parent());
-            if (update.asyncCommit()) {
-                method.addStatement("return service.$N($L).map(it -> $T.accepted().<$T>build()).orElse($T.notFound().build())",
-                        update.operationName(), idAndPathArgs, ResponseEntity.class, responseType, ResponseEntity.class);
-            } else {
-                method.addStatement("return toResponse(service.$N($L))", update.operationName(), idAndPathArgs);
-            }
-        } else {
-            method.addParameter(ParameterSpec.builder(
-                            ClassName.get("%s.application".formatted(manifest.packageName()),
-                                    "%s%sRequest".formatted(manifest.simpleName(), capitalize(update.operationName()))),
-                            "request")
+        var sharedType = ClassName.get("%s.application".formatted(manifest.packageName()),
+                "%s%sRequest".formatted(manifest.simpleName(), capitalize(update.operationName())));
+        if (!input.body().isEmpty()) {
+            var bodyType = input.needsAdapter()
+                    ? input.writeAdapter(manifest.packageName(),
+                            "%s%sHttpRequest".formatted(manifest.simpleName(), capitalize(update.operationName())),
+                            manifest.type().asElement())
+                    : sharedType;
+            method.addParameter(ParameterSpec.builder(bodyType, "request")
                     .addAnnotation(Valid.class)
                     .addAnnotation(requestParts.isEmpty()
                             ? AnnotationSpec.builder(RequestBody.class).build()
@@ -77,24 +79,21 @@ class UpdateControllerWriter {
                                     .build())
                     .build());
             requestParts.forEach(method::addParameter);
-            guardParent(method, manifest.parent());
-            var withArgs = ControllerUtil.withCalls(requestParts, "");
-            if (update.asyncCommit()) {
-                method.addStatement("return service.$N($L, request$L).map(it -> $T.accepted().<$T>build()).orElse($T.notFound().build())",
-                        update.operationName(), idAndPathArgs, withArgs, ResponseEntity.class, responseType, ResponseEntity.class);
-            } else {
-                method.addStatement("return toResponse(service.$N($L, request$L))", update.operationName(),
-                        idAndPathArgs, withArgs);
-            }
+        }
+        guardParent(method, manifest.parent());
+        var arguments = CodeBlock.builder().add("id");
+        update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name())));
+        if (!update.requestParameters().isEmpty()) {
+            var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");
+            arguments.add(", $L$L", request, ControllerUtil.withCalls(requestParts, ""));
+        }
+        if (update.asyncCommit()) {
+            method.addStatement("return service.$N($L).map(it -> $T.accepted().<$T>build()).orElse($T.notFound().build())",
+                    update.operationName(), arguments.build(), ResponseEntity.class, responseType, ResponseEntity.class);
+        } else {
+            method.addStatement("return toResponse(service.$N($L))", update.operationName(), arguments.build());
         }
         return method.build();
-    }
-
-    private static String buildIdAndPathArgs(UpdateManifest update) {
-        var pathArgs = update.pathParameters().stream()
-                .map(p -> ", " + p.name())
-                .collect(Collectors.joining());
-        return "id" + pathArgs;
     }
 
     MethodSpec updateDispatchMethodForPolymorphic(
@@ -102,17 +101,17 @@ class UpdateControllerWriter {
             List<Map.Entry<AggregateManifest, UpdateManifest>> group,
             boolean hasUnexposedSubtypes,
             String methodName,
-            ClassName restRequestType
+            ClassName restRequestType,
+            PrefabContext context
     ) {
         var update = group.getFirst().getValue();
         var operationName = capitalize(update.operationName());
-        var unionName = "%s%sRequest".formatted(polymorphic.simpleName(), operationName);
         var responseType = responseType(polymorphic);
         var pathVariables = List.copyOf(PathVariables.extractFrom(update.path()));
 
         var switchCases = group.stream()
                 .map(e -> buildUpdateDispatchCase(
-                        polymorphic, unionName, operationName, restRequestType, pathVariables, e))
+                        polymorphic, operationName, restRequestType, Set.copyOf(pathVariables), e, context))
                 .collect(CodeBlock.joining(";\n"));
         if (hasUnexposedSubtypes) {
             switchCases = CodeBlock.builder().add(switchCases)
@@ -147,30 +146,27 @@ class UpdateControllerWriter {
 
     private static CodeBlock buildUpdateDispatchCase(
             PolymorphicAggregateManifest polymorphic,
-            String unionName,
             String operationName,
             ClassName restRequestType,
-            List<String> pathVariables,
-            Map.Entry<AggregateManifest, UpdateManifest> entry
+            Set<String> pathVariables,
+            Map.Entry<AggregateManifest, UpdateManifest> entry,
+            PrefabContext context
     ) {
         var leafName = leafName(entry.getKey().simpleName());
         var restRequestClass = restRequestType.nestedClass("%s%sRequest".formatted(leafName, operationName));
         var flatClass = ClassName.get(polymorphic.packageName() + ".application",
                 "%s%sRequest".formatted(leafName, operationName));
         var serviceMethod = uncapitalize(leafName + operationName);
-        var pathArgs = entry.getValue().pathParameters().stream()
-                .map(parameter -> parameter.name())
-                .filter(pathVariables::contains)
-                .collect(Collectors.joining(", "));
-        var serviceArgs = pathArgs.isEmpty() ? "id" : "id, " + pathArgs;
-        if (entry.getValue().requestParameters().isEmpty()) {
-            return CodeBlock.of("case $T r -> service.$L(" + serviceArgs + ")", restRequestClass, serviceMethod);
+        var update = entry.getValue();
+        var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), entry.getKey().parent().map(VariableManifest::name),
+                keys, pathVariables, context);
+        var arguments = CodeBlock.builder().add("id");
+        update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name(), "r")));
+        if (!update.requestParameters().isEmpty()) {
+            arguments.add(", $L", input.sharedRequest(flatClass, "r"));
         }
-        var paramNames = entry.getValue().requestParameters().stream()
-                .map(p -> "r." + p.name() + "()")
-                .collect(Collectors.joining(", "));
-        return CodeBlock.of("case $T r -> service.$L(" + serviceArgs + ", new $T($L))",
-                restRequestClass, serviceMethod, flatClass, paramNames);
+        return CodeBlock.of("case $T r -> service.$L($L)", restRequestClass, serviceMethod, arguments.build());
     }
 
     MethodSpec updateMethodForPolymorphic(
@@ -181,7 +177,11 @@ class UpdateControllerWriter {
     ) {
         var leafName = leafName(subtype.simpleName());
         var responseType = responseType(polymorphic);
-        var requestParts = update.requestParameters().stream()
+        var pathVariables = PathVariables.extractFrom(update.path());
+        var keys = update.pathParameters().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var input = new RestOperationInput(update.parameters(), subtype.parent().map(VariableManifest::name),
+                keys, pathVariables, context);
+        var requestParts = input.body().stream()
                 .flatMap(parameter -> context.requestParameterBuilder().buildMethodParameter(parameter, Frontend.REST).stream())
                 .toList();
         var idParameter = ParameterSpec.builder(String.class, "id")
@@ -196,20 +196,21 @@ class UpdateControllerWriter {
         operationAnnotation(capitalize(update.operationName()) + " " + leafName).ifPresent(method::addAnnotation);
         securedAnnotation(update.security()).ifPresent(method::addAnnotation);
         guardParent(method, polymorphic.parent());
-        PathVariables.extractFrom(update.path()).forEach(name -> {
+        pathVariables.forEach(name -> {
             var paramSpec = ParameterSpec.builder(String.class, name)
                     .addAnnotation(PathVariable.class);
             pathParameterAnnotation("The " + name).ifPresent(paramSpec::addAnnotation);
             method.addParameter(paramSpec.build());
         });
-        var idAndPathArgs = buildIdAndPathArgs(update);
-        if (update.requestParameters().isEmpty()) {
-            method.addStatement("return toResponse(service.$N($L))", uncapitalize(operationName), idAndPathArgs);
-        } else {
-            method.addParameter(ParameterSpec.builder(
-                            ClassName.get("%s.application".formatted(polymorphic.packageName()),
-                                    "%s%sRequest".formatted(leafName, capitalize(update.operationName()))),
-                            "request")
+        var sharedType = ClassName.get("%s.application".formatted(polymorphic.packageName()),
+                "%s%sRequest".formatted(leafName, capitalize(update.operationName())));
+        if (!input.body().isEmpty()) {
+            var bodyType = input.needsAdapter()
+                    ? input.writeAdapter(polymorphic.packageName(),
+                            "%s%sHttpRequest".formatted(leafName, capitalize(update.operationName())),
+                            subtype.type().asElement())
+                    : sharedType;
+            method.addParameter(ParameterSpec.builder(bodyType, "request")
                     .addAnnotation(Valid.class)
                     .addAnnotation(requestParts.isEmpty()
                             ? AnnotationSpec.builder(RequestBody.class).build()
@@ -218,9 +219,14 @@ class UpdateControllerWriter {
                                     .build())
                     .build());
             requestParts.forEach(method::addParameter);
-            method.addStatement("return toResponse(service.$N($L, request$L))", uncapitalize(operationName),
-                    idAndPathArgs, ControllerUtil.withCalls(requestParts, ""));
         }
+        var arguments = CodeBlock.builder().add("id");
+        update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name())));
+        if (!update.requestParameters().isEmpty()) {
+            var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");
+            arguments.add(", $L$L", request, ControllerUtil.withCalls(requestParts, ""));
+        }
+        method.addStatement("return toResponse(service.$N($L))", uncapitalize(operationName), arguments.build());
         return method.build();
     }
 

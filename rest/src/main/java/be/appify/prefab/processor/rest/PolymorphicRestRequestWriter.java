@@ -69,7 +69,11 @@ public final class PolymorphicRestRequestWriter {
         var records = variants.stream()
                 .map(variant -> new Variant(
                         leafName(variant.getKey().simpleName()) + capitalize(operationName) + "Request",
-                        variant.getValue().requestParameters().stream()
+                        variant.getValue().parameters().stream()
+                                .filter(parameter -> variant.getKey().parent().map(VariableManifest::name)
+                                        .map(parent -> !parent.equals(parameter.name())).orElse(true))
+                                .filter(parameter -> !PathVariables.extractFrom(variant.getValue().path())
+                                        .contains(parameter.name()))
                                 .flatMap(parameter -> context.requestParameterBuilder().buildBodyParameter(parameter)
                                         .or(() -> context.requestParameterBuilder().buildMethodParameter(parameter, Frontend.REST))
                                         .stream())

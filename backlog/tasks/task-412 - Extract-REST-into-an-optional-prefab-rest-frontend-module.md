@@ -59,6 +59,17 @@ The upgrade now composes `MigrateServiceKeys` after operation, upsert, and reque
 keys for safely resolved standalone String parameters and marks unresolved routes, parent/polymorphic cases,
 potential upserts, and unsupported key types for review. Existing grouped-create union fields are left alone.
 The composed recipe and idempotence are tested; the guide and changelog explain the manual cases.
+An actual Maven upgrade from 0.13.2 confirms that review markers are written into source, but exposes an
+idempotence gap: a second invocation reparses those markers as comments and adds them again. Recognize existing
+persisted markers, preserve unrelated comments, and verify both source-level and separate Maven-invocation behavior.
+Persisted markers are now recognized and retained without duplication. The focused recipe tests pass, and an actual
+second Maven invocation leaves the migrated source byte-for-byte unchanged. Reviewers remove the marker after fixing
+the application-specific binding.
+External polymorphic operations with no route-bound parameters can still need a legacy union, but the service-key
+recipe previously skipped them before considering subtype ambiguity. Mark potentially polymorphic, ungrouped create
+and update operations for grouping review even when their routes have no parameter placeholders.
+The recipe now marks these cases for manual review, while already-grouped operations remain unchanged; focused
+tests cover both.
 Ungrouped polymorphic REST clients no longer silently drop non-file plugin-contributed multipart parameters:
 the same compile-time diagnostic already used for grouped variants now rejects them, with create/update coverage.
 
@@ -71,6 +82,12 @@ The customizer is REST-owned and supplies descriptions/examples for ordinary, ad
 properties; explicit Swagger metadata wins. Focused tests compare legacy schema values, compare generated source with
 and without Swagger, and query `/v3/api-docs` in a container-free Spring application. Generated shared fields no
 longer carry Swagger annotations, so direct reflection-based consumers need to read runtime Prefab annotations.
+
+Boundary analysis: shared `UpdatePlugin` and `CreateOrUpdatePlugin` still resolve and retain REST method/path in
+`UpdateManifest`, even though only REST consumers use those values. Move route resolution to the REST writers and
+leave the shared binding independent of `@RestEndpoint`. Preserve existing plugin-facing accessors and constructors
+where practical while eliminating the shared generator's route reads; this is one step toward replacing the legacy
+manifest bridge, not completion of frontend-contract acceptance.
 
 The extension contract, operation model, and removal of Spring MVC types from generated application services are complete in TASK-411, TASK-430, and TASK-428. The work now includes TASK-448, TASK-449, and prerequisite TASK-429 so the published `prefab-rest` module owns REST generation, runtime dependencies, transport metadata, and error mapping. The accepted annotation boundary is `core.annotations.operation` for reusable semantic annotations and `core.annotations.rest.RestEndpoint` for optional REST method/path overrides; without an override, REST retains the current operation-specific defaults.
 

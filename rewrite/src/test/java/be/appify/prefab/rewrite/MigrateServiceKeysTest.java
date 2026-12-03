@@ -120,6 +120,53 @@ class MigrateServiceKeysTest implements RewriteTest {
     }
 
     @Test
+    void preservesPersistedReviewMarkersOnAnotherInvocation() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                class Product {
+                    static final String PATH = "/{tenant}";
+                    // Existing explanation
+                    /*~~(Review legacy route-derived service keys manually: route is unresolved)~~>*/@Create
+                    @RestEndpoint(operation = Create.class, path = PATH)
+                    Product(String tenant) {}
+                    /*~~(Review legacy route-derived service keys manually: parent, polymorphic, or upsert binding)~~>*/@Update
+                    @RestEndpoint(operation = Update.class, path = "/{count}")
+                    void update(int count) {}
+                }
+                """));
+    }
+
+    @Test
+    void doesNotMistakeOrdinaryCommentsForReviewMarkers() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                class Product {
+                    static final String PATH = "/{tenant}";
+                    // Review legacy route-derived service keys manually: route is unresolved
+                    @Create
+                    @RestEndpoint(operation = Create.class, path = PATH)
+                    Product(String tenant) {}
+                }
+                """, """
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                class Product {
+                    static final String PATH = "/{tenant}";
+                    // Review legacy route-derived service keys manually: route is unresolved
+                    /*~~(Review legacy route-derived service keys manually: route is unresolved)~~>*/@Create
+                    @RestEndpoint(operation = Create.class, path = PATH)
+                    Product(String tenant) {}
+                }
+                """));
+    }
+
+    @Test
     void marksPotentialUpsertAndPolymorphicOperations() {
         rewriteRun(java("""
                 package example;
@@ -158,6 +205,39 @@ class MigrateServiceKeysTest implements RewriteTest {
                     /*~~(Review legacy route-derived service keys manually: parent, polymorphic, or upsert binding)~~>*/@Create
                     @RestEndpoint(operation = Create.class, path = "/{tenant}")
                     Circle(String tenant) {}
+                }
+                """));
+    }
+
+    @Test
+    void marksUngroupedPolymorphicOperationsWithoutRouteParameters() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
+                interface Shape {}
+                class Circle implements Shape {
+                    @Create
+                    Circle(String name) {}
+                    @Update
+                    void rename(String name) {}
+                    @Update @RequestGroup("move")
+                    void move(String position) {}
+                }
+                """, """
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
+                interface Shape {}
+                class Circle implements Shape {
+                    /*~~(Review legacy polymorphic request grouping manually)~~>*/@Create
+                    Circle(String name) {}
+                    /*~~(Review legacy polymorphic request grouping manually)~~>*/@Update
+                    void rename(String name) {}
+                    @Update @RequestGroup("move")
+                    void move(String position) {}
                 }
                 """));
     }

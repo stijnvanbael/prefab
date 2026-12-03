@@ -48,7 +48,7 @@ Combine with `@ContentType` and `@FileSize` for validation.
 
 **REST mapping:** Multipart form upload. The processor generates a `multipart/form-data` controller
 parameter; the request record and service hold a transport-neutral `BinaryUpload`
-(`be.appify.prefab.core.domain`), and the service persists it with `StorageService.store(BinaryUpload)`.
+(`be.appify.prefab.core.domain`), and the service stages it as a temporary-file-backed `Binary` with `StorageService.store(BinaryUpload)`.
 
 ---
 
@@ -126,14 +126,15 @@ public record AuditInfo(
 
 ---
 
-## `Page<T>`
+## `PrefabPage<T>`
 
 **Package:** `be.appify.prefab.core.spring`
 
-The return type of `@GetList` endpoints. Implements `org.springframework.data.domain.Page<T>`.
+The return type of the generated `@GetList` test client methods. Implements `org.springframework.data.domain.Page<T>`;
+the separate name keeps it from being confused with that interface (it was called `Page` in earlier releases).
 
 ```java
-public record Page<T>(
+public record PrefabPage<T>(
         List<T> content,
         PageInfo page
 ) { }

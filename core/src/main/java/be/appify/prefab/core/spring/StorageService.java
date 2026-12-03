@@ -7,10 +7,16 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Service for storing files temporarily. */
+/**
+ * Stages an upload received by a generated endpoint as a {@link Binary} backed by a temporary file.
+ *
+ * <p>This is generated-code support, not an extension point: it has no storage backend to configure. The file lives in
+ * the JVM's temporary directory and is deleted when the JVM exits.
+ */
 @Component
 @GeneratedCodeSupport
 public class StorageService {
@@ -23,7 +29,7 @@ public class StorageService {
      *
      * @param upload the upload to store
      * @return a Binary representing the stored file
-     * @throws RuntimeException if an I/O error occurs during file storage
+     * @throws UncheckedIOException if the upload cannot be written to the temporary file
      */
     public Binary store(BinaryUpload upload) {
         try {
@@ -34,7 +40,7 @@ public class StorageService {
             }
             return new Binary(upload.name(), upload.contentType(), tempFile);
         } catch (IOException e) {
-            throw new RuntimeException("Could not store file: " + upload.name(), e);
+            throw new UncheckedIOException("Could not store file: " + upload.name(), e);
         }
     }
 }

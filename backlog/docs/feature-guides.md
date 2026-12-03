@@ -683,8 +683,9 @@ Put `@ContentType` and `@FileSize` on the `@Create` constructor or `@Update` met
 file. An upload that violates them, a missing part, or a malformed multipart request is rejected with
 `400 Bad Request`, and nothing is stored. See [Generated Artefacts, 6.1](generated-artefacts.md#61-controller).
 
-`StorageService` (from `prefab-core`) handles actual file storage. Configure a backend (local, S3, GCS) via
-Spring Boot auto-configuration.
+The generated service stages the upload as a `Binary` backed by a temporary file (`StorageService`, generated-code
+support in `prefab-core`). There is no storage backend to configure: the file is deleted when the JVM exits, and a
+write failure is thrown as `UncheckedIOException`.
 
 The generated request record holds a transport-neutral `BinaryUpload` rather than a Spring `MultipartFile`, so the
 service layer does not depend on Spring MVC. Call the service from your own code with

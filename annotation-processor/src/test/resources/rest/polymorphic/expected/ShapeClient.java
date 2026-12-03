@@ -1,6 +1,6 @@
 package rest.polymorphic;
 
-import be.appify.prefab.core.spring.Page;
+import be.appify.prefab.core.spring.PrefabPage;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.test.TestUtil;
 import java.lang.Exception;
@@ -108,7 +108,7 @@ public class ShapeClient {
         deleteShape(id);
     }
 
-    public Page<ShapeResponse> findShapes(Pageable pageable) throws Exception {
+    public PrefabPage<ShapeResponse> findShapes(Pageable pageable) throws Exception {
         var request = MockMvcRequestBuilders.get("/shapes")
                 .with(applySecurityOverride(SecurityMockMvcRequestPostProcessors.user("test")));
         if (pageable != null && pageable.isPaged()) {
@@ -123,6 +123,6 @@ public class ShapeClient {
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
-        return jsonMapper.readValue(json, new TypeReference<Page<ShapeResponse>>() {});
+        return jsonMapper.readValue(json, new TypeReference<PrefabPage<ShapeResponse>>() {});
     }
 }

@@ -1,11 +1,11 @@
 package be.appify.prefab.processor;
 
-import be.appify.prefab.core.annotations.Computed;
-import be.appify.prefab.core.annotations.Doc;
-import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.AggregateShape;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.OperationField;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.autocomplete.AutocompletePlugin;
 import be.appify.prefab.processor.rest.autocomplete.RestAutocomplete;
@@ -34,8 +34,6 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -65,19 +63,23 @@ class HttpWriter {
         fileWriter = new OutputTargetFileOutput(context, "infrastructure.http", OutputTarget.MAIN);
     }
 
-    void writeHttpLayer(AggregateManifest manifest, List<Operation> exposed) {
+    void writeHttpLayer(AggregateManifest manifest, AggregateOperations aggregate, List<Operation> exposed) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
-        writeController(manifest, exposed);
-        writeResponseRecord(manifest);
+        writeController(manifest, aggregate.shape(), exposed);
+        writeResponseRecord(aggregate.shape());
     }
 
-    void writePolymorphicHttpLayer(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
+    void writePolymorphicHttpLayer(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed
+    ) {
         fileWriter.setOriginatingElements(manifest.type().asElement());
-        writePolymorphicController(manifest, exposed);
-        writePolymorphicResponseType(manifest);
+        writePolymorphicController(manifest, aggregate.shape(), exposed);
+        writePolymorphicResponseType(aggregate.shape());
     }
 
-    private void writeController(AggregateManifest manifest, List<Operation> exposed) {
+    private void writeController(AggregateManifest manifest, AggregateShape shape, List<Operation> exposed) {
         var serviceType = ClassName.get("%s.application".formatted(manifest.packageName()),
                 "%sService".formatted(manifest.simpleName()));
         var type = TypeSpec.classBuilder("%sController".formatted(manifest.simpleName()))
@@ -92,7 +94,7 @@ class HttpWriter {
                         .addParameter(serviceType, "service")
                         .addStatement("this.service = service")
                         .build())
-                .addMethod(toResponseMethod(manifest));
+                .addMethod(toResponseMethod(shape));
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
                     if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
@@ -132,10 +134,14 @@ class HttpWriter {
         fileWriter.writeFile(manifest.packageName(), "%sController".formatted(manifest.simpleName()), type.build());
     }
 
-    private void writePolymorphicController(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
+    private void writePolymorphicController(
+            PolymorphicAggregateManifest manifest,
+            AggregateShape shape,
+            List<Operation> exposed
+    ) {
         var serviceType = ClassName.get("%s.application".formatted(manifest.packageName()),
                 "%sService".formatted(manifest.simpleName()));
-        var polymorphicResponseType = ControllerUtil.responseType(manifest);
+        var polymorphicResponseType = responseType(shape);
         var type = TypeSpec.classBuilder("%sController".formatted(manifest.simpleName()))
                 .addModifiers(PUBLIC)
                 .addAnnotation(RestController.class)
@@ -148,7 +154,7 @@ class HttpWriter {
                         .addParameter(serviceType, "service")
                         .addStatement("this.service = service")
                         .build())
-                .addMethod(polymorphicToResponseMethod(manifest, polymorphicResponseType));
+                .addMethod(polymorphicToResponseMethod(shape, polymorphicResponseType));
 
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
@@ -184,13 +190,13 @@ class HttpWriter {
         return exposed.stream().anyMatch(Operation.GetList.class::isInstance);
     }
 
-    private MethodSpec polymorphicToResponseMethod(PolymorphicAggregateManifest manifest,
+    private MethodSpec polymorphicToResponseMethod(AggregateShape shape,
             ClassName polymorphicResponseType) {
         return MethodSpec.methodBuilder("toResponse")
                 .addModifiers(PRIVATE, STATIC)
                 .returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class), polymorphicResponseType))
                 .addParameter(ParameterizedTypeName.get(ClassName.get(Optional.class),
-                        manifest.type().asTypeName()), "aggregateRoot")
+                        shape.type()), "aggregateRoot")
                 .addStatement("""
                         return aggregateRoot
                             .map($T::from)
@@ -200,83 +206,80 @@ class HttpWriter {
                 .build();
     }
 
-    private MethodSpec toResponseMethod(ClassManifest manifest) {
+    private MethodSpec toResponseMethod(AggregateShape shape) {
         return MethodSpec.methodBuilder("toResponse")
                 .addModifiers(PRIVATE, STATIC)
                 .returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class),
-                        responseType(manifest)))
+                        responseType(shape)))
                 .addParameter(ParameterizedTypeName.get(ClassName.get(Optional.class),
-                                ClassName.get(manifest.packageName(), manifest.simpleName())),
+                                shape.type()),
                         "aggregateRoot")
                 .addStatement("""
                                 return aggregateRoot
                                     .map($T::from)
                                     .map(ResponseEntity::ok)
                                     .orElse(ResponseEntity.notFound().build())""".stripIndent(),
-                        responseType(manifest))
+                        responseType(shape))
                 .build();
     }
 
-    private void writeResponseRecord(ClassManifest manifest) {
-        var typeBuilder = TypeSpec.recordBuilder("%sResponse".formatted(manifest.simpleName()))
+    private void writeResponseRecord(AggregateShape shape) {
+        var typeBuilder = TypeSpec.recordBuilder("%sResponse".formatted(shape.type().simpleName()))
                 .addModifiers(PUBLIC);
-        if (ControllerUtil.OPENAPI_INCLUDED) {
-            var docAnnotation = manifest.annotationsOfType(Doc.class).stream().findFirst();
-            docAnnotation.ifPresent(d -> typeBuilder.addAnnotation(
+        if (ControllerUtil.OPENAPI_INCLUDED && shape.doc().isPresent()) {
+            typeBuilder.addAnnotation(
                     AnnotationSpec.builder(ClassName.get("io.swagger.v3.oas.annotations.media", "Schema"))
-                            .addMember("description", "$S", d.value())
-                            .build()));
+                            .addMember("description", "$S", shape.doc().orElseThrow())
+                            .build());
         }
-        var recordParams = Stream.concat(manifest.responseFields().stream()
-                                .map(field -> {
-                                    var paramBuilder = ParameterSpec.builder(
-                                            field.type().asTypeName(),
-                                            field.name());
-                                    if (ControllerUtil.OPENAPI_INCLUDED) {
-                                        var exampleAnnotation = field.getAnnotation(Example.class);
-                                        var docAnnotation = field.getAnnotation(Doc.class);
-                                        if (exampleAnnotation.isPresent() || docAnnotation.isPresent()) {
-                                            var schemaClass = ClassName.get("io.swagger.v3.oas.annotations.media", "Schema");
-                                            var schemaBuilder = AnnotationSpec.builder(schemaClass);
-                                            exampleAnnotation.ifPresent(e -> schemaBuilder.addMember("example", "$S", e.value().value()));
-                                            docAnnotation.ifPresent(d -> schemaBuilder.addMember("description", "$S", d.value().value()));
-                                            paramBuilder.addAnnotation(schemaBuilder.build());
-                                        }
-                                    }
-                                    return paramBuilder.build();
-                                }), computedParameters(manifest).stream()).toList();
+        var recordParams = shape.responseFields().stream().map(this::responseParameter).toList();
         typeBuilder.recordConstructor(MethodSpec.compactConstructorBuilder()
                         .addParameters(recordParams)
                         .build())
                 .addMethod(MethodSpec.methodBuilder("from")
                         .addModifiers(PUBLIC, STATIC)
-                        .returns(responseType(manifest))
-                        .addParameter(ParameterSpec.builder(
-                                ClassName.get(manifest.packageName(), manifest.simpleName()),
-                                "aggregateRoot"
-                        ).build())
+                        .returns(responseType(shape))
+                        .addParameter(shape.type(), "aggregateRoot")
                         .addStatement("return new $T($L)",
-                                responseType(manifest),
-                                responseAccessors(manifest, "aggregateRoot")
+                                responseType(shape),
+                                responseAccessors(shape, "aggregateRoot")
                         )
                         .build());
-        new BuilderWriter(context.builderSetterPrefix()).enrichWithBuilder(typeBuilder, responseType(manifest), recordParams);
-        fileWriter.writeFile(manifest.packageName(), "%sResponse".formatted(manifest.simpleName()), typeBuilder.build());
+        new BuilderWriter(context.builderSetterPrefix()).enrichWithBuilder(typeBuilder, responseType(shape), recordParams);
+        fileWriter.writeFile(
+                shape.type().packageName(), "%sResponse".formatted(shape.type().simpleName()), typeBuilder.build());
     }
 
-    private void writePolymorphicResponseType(PolymorphicAggregateManifest manifest) {
-        var responseName = "%sResponse".formatted(manifest.simpleName());
-        var responseClassName = ControllerUtil.responseType(manifest);
+    private ParameterSpec responseParameter(OperationField field) {
+        var parameter = ParameterSpec.builder(field.type(), field.name());
+        if (ControllerUtil.OPENAPI_INCLUDED && (field.example().isPresent() || field.doc().isPresent())) {
+            var schema = AnnotationSpec.builder(ClassName.get("io.swagger.v3.oas.annotations.media", "Schema"));
+            field.example().ifPresent(value -> schema.addMember("example", "$S", value));
+            field.doc().ifPresent(value -> schema.addMember("description", "$S", value));
+            parameter.addAnnotation(schema.build());
+        }
+        return parameter.build();
+    }
+
+    private static ClassName responseType(AggregateShape shape) {
+        return ClassName.get(
+                "%s.infrastructure.http".formatted(shape.type().packageName()),
+                "%sResponse".formatted(shape.type().simpleName()));
+    }
+
+    private void writePolymorphicResponseType(AggregateShape shape) {
+        var responseName = "%sResponse".formatted(shape.type().simpleName());
+        var responseClassName = responseType(shape);
         var outerInterface = TypeSpec.interfaceBuilder(responseName)
                 .addModifiers(PUBLIC)
                 .addModifiers(javax.lang.model.element.Modifier.SEALED)
                 .addAnnotation(buildJsonTypeInfo())
-                .addAnnotation(buildJsonSubTypes(manifest, responseName));
-        buildPermittedNames(manifest, responseName).forEach(outerInterface::addPermittedSubclass);
-        manifest.subtypes().forEach(subtype ->
-                outerInterface.addType(buildSubtypeResponseRecord(manifest, subtype, responseName, responseClassName)));
-        outerInterface.addMethod(buildPolymorphicFromMethod(manifest, responseClassName, responseName));
-        fileWriter.writeFile(manifest.packageName(), responseName, outerInterface.build());
+                .addAnnotation(buildJsonSubTypes(shape, responseName));
+        buildPermittedNames(shape, responseName).forEach(outerInterface::addPermittedSubclass);
+        shape.subtypes().forEach(subtype ->
+                outerInterface.addType(buildSubtypeResponseRecord(shape, subtype, responseName, responseClassName)));
+        outerInterface.addMethod(buildPolymorphicFromMethod(shape, responseClassName, responseName));
+        fileWriter.writeFile(shape.type().packageName(), responseName, outerInterface.build());
     }
 
     // The type is an existing property of every subtype response rather than added by the type serializer: Jackson
@@ -298,12 +301,12 @@ class HttpWriter {
                 .build();
     }
 
-    private AnnotationSpec buildJsonSubTypes(PolymorphicAggregateManifest manifest, String responseName) {
-        var subTypeAnnotations = manifest.subtypes().stream()
+    private AnnotationSpec buildJsonSubTypes(AggregateShape shape, String responseName) {
+        var subTypeAnnotations = shape.subtypes().stream()
                 .map(subtype -> {
-                    var subtypeName = lastSimpleName(subtype.simpleName());
+                    var subtypeName = lastSimpleName(subtype.type().simpleName());
                     var subtypeResponseClass = ClassName.get(
-                            "%s.infrastructure.http".formatted(manifest.packageName()),
+                            "%s.infrastructure.http".formatted(shape.type().packageName()),
                             responseName, "%sResponse".formatted(subtypeName));
                     return AnnotationSpec.builder(JSON_SUB_TYPE)
                             .addMember("value", "$T.class", subtypeResponseClass)
@@ -319,32 +322,32 @@ class HttpWriter {
                 .build();
     }
 
-    private List<ClassName> buildPermittedNames(PolymorphicAggregateManifest manifest, String responseName) {
-        return manifest.subtypes().stream()
+    private List<ClassName> buildPermittedNames(AggregateShape shape, String responseName) {
+        return shape.subtypes().stream()
                 .map(subtype -> ClassName.get(
-                        "%s.infrastructure.http".formatted(manifest.packageName()),
-                        responseName, "%sResponse".formatted(lastSimpleName(subtype.simpleName()))))
+                        "%s.infrastructure.http".formatted(shape.type().packageName()),
+                        responseName, "%sResponse".formatted(lastSimpleName(subtype.type().simpleName()))))
                 .toList();
     }
 
-    private TypeSpec buildSubtypeResponseRecord(PolymorphicAggregateManifest manifest, ClassManifest subtype,
+    private TypeSpec buildSubtypeResponseRecord(AggregateShape root, AggregateShape subtype,
             String responseName, ClassName responseClassName) {
-        var subtypeName = lastSimpleName(subtype.simpleName());
+        var subtypeName = lastSimpleName(subtype.type().simpleName());
         var subtypeResponseName = "%sResponse".formatted(subtypeName);
         var subtypeResponseClassName = ClassName.get(
-                "%s.infrastructure.http".formatted(manifest.packageName()),
+                "%s.infrastructure.http".formatted(root.type().packageName()),
                 responseName, subtypeResponseName);
         var fromMethod = MethodSpec.methodBuilder("from")
                 .addModifiers(PUBLIC, STATIC)
                 .returns(subtypeResponseClassName)
-                .addParameter(subtype.type().asTypeName(), "subtype")
+                .addParameter(subtype.type(), "subtype")
                 .addStatement("return new $T($L)",
                         subtypeResponseClassName,
                         responseAccessors(subtype, "subtype"))
                 .build();
-        var recordParams = Stream.concat(subtype.responseFields().stream()
-                        .map(field -> ParameterSpec.builder(field.type().asTypeName(), field.name()).build()),
-                computedParameters(subtype).stream()).toList();
+        var recordParams = subtype.responseFields().stream()
+                .map(field -> ParameterSpec.builder(field.type(), field.name()).build())
+                .toList();
         var builder = TypeSpec.recordBuilder(subtypeResponseName)
                 .addModifiers(PUBLIC, STATIC)
                 .addSuperinterface(responseClassName)
@@ -357,42 +360,30 @@ class HttpWriter {
         return builder.build();
     }
 
-    private MethodSpec buildPolymorphicFromMethod(PolymorphicAggregateManifest manifest,
+    private MethodSpec buildPolymorphicFromMethod(AggregateShape shape,
             ClassName responseClassName, String responseName) {
-        var switchCases = manifest.subtypes().stream()
+        var switchCases = shape.subtypes().stream()
                 .map(subtype -> {
-                    var subtypeName = lastSimpleName(subtype.simpleName());
+                    var subtypeName = lastSimpleName(subtype.type().simpleName());
                     var subtypeResponseClass = ClassName.get(
-                            "%s.infrastructure.http".formatted(manifest.packageName()),
+                            "%s.infrastructure.http".formatted(shape.type().packageName()),
                             responseName, "%sResponse".formatted(subtypeName));
-                    return CodeBlock.of("case $T t -> $T.from(t)", subtype.type().asTypeName(),
+                    return CodeBlock.of("case $T t -> $T.from(t)", subtype.type(),
                             subtypeResponseClass);
                 })
                 .collect(CodeBlock.joining(";\n"));
         return MethodSpec.methodBuilder("from")
                 .addModifiers(PUBLIC, STATIC)
                 .returns(responseClassName)
-                .addParameter(manifest.type().asTypeName(), "aggregate")
+                .addParameter(shape.type(), "aggregate")
                 .addStatement("return switch (aggregate) {\n$L;\n}", switchCases)
                 .build();
     }
 
-    private List<ParameterSpec> computedParameters(ClassManifest manifest) {
-        return manifest.methodsWith(Computed.class).stream()
-                .map(method -> ParameterSpec.builder(
-                        TypeManifest.of(method.getReturnType(), context.processingEnvironment()).asTypeName(),
-                        method.getSimpleName().toString())
-                        .build())
-                .toList();
-    }
-
-    private String responseAccessors(ClassManifest manifest, String variableName) {
-        return Stream.concat(
-                        manifest.responseFields().stream().map(VariableManifest::name),
-                        manifest.methodsWith(Computed.class).stream()
-                                .map(method -> method.getSimpleName().toString()))
-                .map(accessor -> "%s.%s()".formatted(variableName, accessor))
-                .collect(Collectors.joining(",\n"));
+    private String responseAccessors(AggregateShape shape, String variableName) {
+        return shape.responseFields().stream()
+                .map(field -> "%s.%s()".formatted(variableName, field.name()))
+                .collect(java.util.stream.Collectors.joining(",\n"));
     }
 
     static String polymorphicPathOf(PolymorphicAggregateManifest manifest) {

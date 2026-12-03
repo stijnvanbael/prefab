@@ -42,6 +42,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeKind;
+import org.springframework.data.annotation.Id;
 
 import static be.appify.prefab.processor.CaseUtil.toPascalCase;
 import static org.apache.commons.text.WordUtils.capitalize;
@@ -130,7 +131,48 @@ final class OperationFactory {
             operations.addAll(autocompletes());
         }
         return new AggregateOperations(aggregate, plural, AggregateOperations.declaredOn(type), parent, tenantField,
-                subtypes, operations, type);
+                subtypes, operations, aggregateShape(), type);
+    }
+
+    private AggregateShape aggregateShape() {
+        if (polymorphic == null) {
+            return shapeOf(manifest, resultFields());
+        }
+        var fields = polymorphic.commonFields().stream().map(OperationFactory::field).toList();
+        var responseFields = this.responseFields.stream().map(OperationFactory::field).toList();
+        return new AggregateShape(
+                aggregate,
+                fields,
+                responseFields,
+                polymorphic.commonFields().stream()
+                        .filter(field -> field.hasAnnotation(Id.class))
+                        .map(VariableManifest::name)
+                        .findFirst(),
+                false,
+                doc(type),
+                subtypeManifests.stream()
+                        .map(subtype -> shapeOf(subtype, subtype.responseFields().stream()
+                                .map(OperationFactory::field).toList()))
+                        .toList());
+    }
+
+    private AggregateShape shapeOf(
+            AggregateManifest aggregateManifest,
+            List<OperationField> responseFields
+    ) {
+        var fields = aggregateManifest.fields().stream().map(OperationFactory::field).toList();
+        return new AggregateShape(
+                ClassName.get(aggregateManifest.packageName(), aggregateManifest.simpleName()),
+                fields,
+                responseFields,
+                aggregateManifest.idField().map(VariableManifest::name),
+                aggregateManifest.isAsyncCommit(),
+                doc((TypeElement) aggregateManifest.element()),
+                List.of());
+    }
+
+    private Optional<String> doc(TypeElement element) {
+        return Optional.ofNullable(element.getAnnotation(Doc.class)).map(Doc::value);
     }
 
     // ---- creates ----

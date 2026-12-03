@@ -71,6 +71,7 @@ class OperationModelTest {
                 import be.appify.prefab.core.annotations.operation.GetById;
                 import be.appify.prefab.core.annotations.operation.GetList;
                 import be.appify.prefab.core.annotations.operation.Security;
+                import be.appify.prefab.core.annotations.operation.ServiceKey;
                 import be.appify.prefab.core.annotations.operation.SortOrder;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import jakarta.validation.constraints.NotNull;
@@ -103,7 +104,7 @@ class OperationModelTest {
                     @be.appify.prefab.core.annotations.rest.RestEndpoint(
                             operation = Update.class, path = "/{note}")
                     @Update(exposure = Exposure.INTERNAL)
-                    public Todo annotate(String note, String text) {
+                    public Todo annotate(@ServiceKey String note, String text) {
                         return this;
                     }
 
@@ -119,6 +120,14 @@ class OperationModelTest {
         assertThat(model.frontends()).containsExactly("rest");
         assertThat(model.parent()).isEmpty();
         assertThat(model.tenantField()).isEmpty();
+        assertThat(model.shape().type()).isEqualTo(ClassName.get("ops", "Todo"));
+        assertThat(model.shape().fields()).extracting("name")
+                .containsExactly("id", "version", "title", "secret", "tag");
+        assertThat(model.shape().responseFields()).extracting("name")
+                .containsExactly("id", "version", "title", "tag", "label");
+        assertThat(model.shape().responseFields().get(2).doc()).contains("What to do");
+        assertThat(model.shape().idField()).contains("id");
+        assertThat(model.shape().asyncCommit()).isFalse();
 
         var create = only(model, Operation.Create.class);
         assertThat(create.service().service()).isEqualTo("TodoService");
@@ -298,6 +307,9 @@ class OperationModelTest {
         assertThat(shape.isPolymorphic()).isTrue();
         assertThat(shape.subtypes()).containsExactly(
                 ClassName.get("rest.polymorphic", "Shape.Circle"), ClassName.get("rest.polymorphic", "Shape.Rectangle"));
+        assertThat(shape.shape().subtypes()).extracting(subtype -> subtype.type().canonicalName())
+                .containsExactly("rest.polymorphic.Shape.Circle", "rest.polymorphic.Shape.Rectangle");
+        assertThat(shape.shape().subtypes().getFirst().idField()).contains("id");
         assertThat(shape.operationsOf(Operation.Create.class))
                 .extracting(operation -> operation.service().method())
                 .containsExactly("createCircle", "createRectangle");

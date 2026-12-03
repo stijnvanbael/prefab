@@ -25,6 +25,7 @@ import javax.lang.model.element.Element;
  * @param subtypes    the subtypes of a polymorphic aggregate; empty for a plain aggregate
  * @param operations  the operations in a stable order: create, get by id, list, updates, delete, downloads, streams,
  *                    autocompletes
+ * @param shape       the frontend-neutral structural description of the aggregate
  * @param source      the aggregate type element
  */
 public record AggregateOperations(
@@ -35,6 +36,7 @@ public record AggregateOperations(
         Optional<String> tenantField,
         List<ClassName> subtypes,
         List<Operation> operations,
+        AggregateShape shape,
         Element source
 ) {
 

@@ -47,10 +47,10 @@ public class RestFrontendPlugin implements FrontendPlugin {
         var source = (TypeElement) aggregate.source();
         if (aggregate.isPolymorphic()) {
             var manifest = PolymorphicAggregateManifest.of(source, context.processingEnvironment());
-            new HttpWriter(context).writePolymorphicHttpLayer(manifest, exposed);
+            new HttpWriter(context).writePolymorphicHttpLayer(manifest, aggregate, exposed);
         } else {
             var manifest = AggregateManifest.from(source, context.processingEnvironment());
-            new HttpWriter(context).writeHttpLayer(manifest, exposed);
+            new HttpWriter(context).writeHttpLayer(manifest, aggregate, exposed);
         }
     }
 

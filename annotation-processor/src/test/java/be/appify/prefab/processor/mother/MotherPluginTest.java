@@ -195,6 +195,10 @@ class MotherPluginTest {
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "mother/basetypes/source", "CreateBaseTypesRequestMother.java")
                 .contentsAsUtf8String()
                 .contains("new BigDecimal(\"12.34\")");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "mother/basetypes/source", "CreateBaseTypesRequestMother.java")
+                .contentsAsUtf8String()
+                .contains("new BigInteger(\"12345678901234567890\")");
     }
 
     @Test

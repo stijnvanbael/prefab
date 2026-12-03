@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -97,12 +99,47 @@ public class SchemaSupport {
     public static Object toDecimalAvro(BigDecimal value, Schema schema) {
         var decimalSchema = decimalSchemaOf(schema);
         var decimalType = (LogicalTypes.Decimal) decimalSchema.getLogicalType();
+        var fitted = fitToDecimal(value, decimalType);
         var conversion = new Conversions.DecimalConversion();
         return switch (decimalSchema.getType()) {
-            case BYTES -> conversion.toBytes(value, decimalSchema, decimalType);
-            case FIXED -> conversion.toFixed(value, decimalSchema, decimalType);
+            case BYTES -> conversion.toBytes(fitted, decimalSchema, decimalType);
+            case FIXED -> conversion.toFixed(fitted, decimalSchema, decimalType);
             default -> throw new IllegalArgumentException("Decimal logical type must use bytes or fixed schema: " + decimalSchema);
         };
+    }
+
+    /**
+     * Converts a Java {@link BigInteger} to the raw Avro representation of a decimal logical type with scale 0.
+     */
+    public static Object toBigIntegerAvro(BigInteger value, Schema schema) {
+        return toDecimalAvro(new BigDecimal(value), schema);
+    }
+
+    /**
+     * Converts raw Avro decimal data back to a Java {@link BigInteger}.
+     */
+    public static BigInteger fromBigIntegerAvro(Object rawValue, Schema schema) {
+        var decimal = fromDecimalAvro(rawValue, schema);
+        return decimal == null ? null : decimal.toBigIntegerExact();
+    }
+
+    /**
+     * Avro refuses a value whose scale differs from the schema, and silently accepts digits beyond the declared
+     * precision. Rescale without rounding and reject what does not fit, so that no event loses data.
+     */
+    private static BigDecimal fitToDecimal(BigDecimal value, LogicalTypes.Decimal decimalType) {
+        BigDecimal rescaled;
+        try {
+            rescaled = value.setScale(decimalType.getScale(), RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Value %s does not fit decimal(%d, %d): it would be rounded."
+                    .formatted(value, decimalType.getPrecision(), decimalType.getScale()), e);
+        }
+        if (rescaled.precision() > decimalType.getPrecision()) {
+            throw new IllegalArgumentException("Value %s does not fit decimal(%d, %d): it has too many digits."
+                    .formatted(value, decimalType.getPrecision(), decimalType.getScale()));
+        }
+        return rescaled;
     }
 
     /**

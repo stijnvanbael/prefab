@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -230,6 +231,7 @@ public class AvroPlugin implements SerializationFormatPlugin {
                 || type.is(LocalDate.class)
                 || type.is(Duration.class)
                 || type.is(BigDecimal.class)
+                || type.is(BigInteger.class)
                 || type.is(UUID.class)
                 || (type.isSingleValueType() && type.fields().getFirst().type().isStandardType());
     }

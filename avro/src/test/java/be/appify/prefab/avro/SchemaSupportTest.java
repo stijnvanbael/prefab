@@ -1,5 +1,7 @@
 package be.appify.prefab.avro;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -972,4 +974,58 @@ class SchemaSupportTest {
             assertThat(SchemaSupport.withAliases(field, "b", "c")).isSameAs(field);
             assertThat(field.aliases()).containsExactlyInAnyOrder("b", "c");
         }
-    }}
+    }
+    @Nested
+    @DisplayName("decimal conversions")
+    class DecimalConversionTest {
+        private final Schema decimal12x2 = SchemaSupport.createLogicalSchema(Schema.Type.BYTES, LogicalTypes.decimal(12, 2));
+        private final Schema decimal20x0 = SchemaSupport.createLogicalSchema(Schema.Type.BYTES, LogicalTypes.decimal(20, 0));
+
+        @Test
+        @DisplayName("rescales a BigDecimal to the declared scale without changing its value")
+        void rescalesToDeclaredScale() {
+            var raw = SchemaSupport.toDecimalAvro(new BigDecimal("5"), decimal12x2);
+
+            assertThat(SchemaSupport.fromDecimalAvro(raw, decimal12x2)).isEqualByComparingTo("5.00");
+        }
+
+        @Test
+        @DisplayName("rejects a BigDecimal that would be rounded")
+        void rejectsValueThatWouldBeRounded() {
+            assertThatThrownBy(() -> SchemaSupport.toDecimalAvro(new BigDecimal("1.234"), decimal12x2))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("rounded");
+        }
+
+        @Test
+        @DisplayName("rejects a BigDecimal with more digits than the declared precision")
+        void rejectsValueBeyondPrecision() {
+            assertThatThrownBy(() -> SchemaSupport.toDecimalAvro(new BigDecimal("12345678901.00"), decimal12x2))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("too many digits");
+        }
+
+        @Test
+        @DisplayName("round-trips a BigInteger beyond the range of a long")
+        void roundTripsBigInteger() {
+            var value = new BigInteger("12345678901234567890");
+
+            var raw = SchemaSupport.toBigIntegerAvro(value, decimal20x0);
+
+            assertThat(SchemaSupport.fromBigIntegerAvro(raw, decimal20x0)).isEqualTo(value);
+        }
+
+        @Test
+        @DisplayName("rejects a BigInteger with more digits than the declared precision")
+        void rejectsBigIntegerBeyondPrecision() {
+            assertThatThrownBy(() -> SchemaSupport.toBigIntegerAvro(new BigInteger("123456789012345678901"), decimal20x0))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("reads null as null")
+        void readsNull() {
+            assertThat(SchemaSupport.fromBigIntegerAvro(null, decimal20x0)).isNull();
+        }
+    }
+}

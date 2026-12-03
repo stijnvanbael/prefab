@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
@@ -234,7 +235,7 @@ class EventToGenericRecordConverterWriter {
         } else {
             throw new PrefabProcessingException(type.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro.".formatted(type),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
         }
@@ -255,12 +256,14 @@ class EventToGenericRecordConverterWriter {
             return CodeBlock.of("$L.toString()", value);
         } else if (type.is(BigDecimal.class)) {
             return CodeBlock.of("$T.toDecimalAvro($L, $L)", SchemaSupport.class, value, schema);
+        } else if (type.is(BigInteger.class)) {
+            return CodeBlock.of("$T.toBigIntegerAvro($L, $L)", SchemaSupport.class, value, schema);
         } else if (type.isSingleValueType()) {
             return CodeBlock.of("$L.$N()", value, type.singleValueAccessor());
         } else {
             throw new PrefabProcessingException(type.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro as a logical type.".formatted(type),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
         }

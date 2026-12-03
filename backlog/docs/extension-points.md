@@ -122,6 +122,9 @@ Shared request records and service mappings consult these parameter hooks only o
 `buildTestClientParameter(parameter, frontendId)` to include shared plugins and their own transport hooks without
 consulting other frontends. For example, REST's binary method hook provides multipart parameters while the shared
 request continues to use `BinaryUpload`.
+For polymorphic REST creates and updates, extra multipart parameters must be `MultipartFile` parts. Generation
+rejects other contributed parameter types instead of silently omitting them from the generated client; same-named
+parts in grouped variants must also have identical constraints.
 
 Plugins only add to generated types. Adding a method with the same name and parameter types, a field or a nested
 type that Prefab or an earlier plugin already added to a generated controller, service, repository or test client

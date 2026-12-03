@@ -125,8 +125,10 @@ public final class RestCreate {
                                 + "an endpoint. Assign a distinct @RestEndpoint route to each exposed variant.",
                         manifest.type().asElement());
             } else {
-                selected.forEach(entry -> builder.addMethod(controller.createMethodForPolymorphic(
-                        manifest, entry.getKey(), entry.getValue(), context)));
+                if (PolymorphicCreateParts.union(manifest, selected, context, true).isPresent()) {
+                    selected.forEach(entry -> builder.addMethod(controller.createMethodForPolymorphic(
+                            manifest, entry.getKey(), entry.getValue(), context)));
+                }
             }
         });
     }
@@ -161,7 +163,8 @@ public final class RestCreate {
                 selected.forEach(entry -> client.createMethodsForPolymorphicUnion(
                                 manifest, entry, context, name, requestTypeName, pathVariables)
                         .forEach(builder::addMethod));
-            } else if (selected.size() == 1) {
+            } else if (selected.size() == 1
+                    && PolymorphicCreateParts.union(manifest, selected, context, false).isPresent()) {
                 selected.forEach(entry -> client.createMethodsForPolymorphic(
                         manifest, entry.getKey(), entry.getValue(), context).forEach(builder::addMethod));
             }

@@ -110,8 +110,10 @@ public final class RestUpdate {
                                 + "an endpoint. Assign a distinct @RestEndpoint route to each exposed variant.",
                         manifest.type().asElement());
             } else {
-                selected.forEach(entry -> builder.addMethod(controller.updateMethodForPolymorphic(
-                        manifest, entry.getKey(), entry.getValue(), context)));
+                if (PolymorphicUpdateParts.union(manifest, selected, context, true).isPresent()) {
+                    selected.forEach(entry -> builder.addMethod(controller.updateMethodForPolymorphic(
+                            manifest, entry.getKey(), entry.getValue(), context)));
+                }
             }
         });
     }
@@ -144,7 +146,8 @@ public final class RestUpdate {
                 selected.forEach(entry -> client.updateMethodsForPolymorphicUnion(
                                 manifest, entry, context, name, requestTypeName, pathVariables)
                         .forEach(builder::addMethod));
-            } else if (selected.size() == 1) {
+            } else if (selected.size() == 1
+                    && PolymorphicUpdateParts.union(manifest, selected, context, false).isPresent()) {
                 selected.forEach(entry -> client.updateMethodsForPolymorphic(
                         manifest, entry.getKey(), entry.getValue(), context).forEach(builder::addMethod));
             }

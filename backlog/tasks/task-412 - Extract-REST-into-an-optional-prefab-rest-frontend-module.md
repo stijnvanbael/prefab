@@ -59,6 +59,8 @@ The upgrade now composes `MigrateServiceKeys` after operation, upsert, and reque
 keys for safely resolved standalone String parameters and marks unresolved routes, parent/polymorphic cases,
 potential upserts, and unsupported key types for review. Existing grouped-create union fields are left alone.
 The composed recipe and idempotence are tested; the guide and changelog explain the manual cases.
+Ungrouped polymorphic REST clients no longer silently drop non-file plugin-contributed multipart parameters:
+the same compile-time diagnostic already used for grouped variants now rejects them, with create/update coverage.
 
 The extension contract, operation model, and removal of Spring MVC types from generated application services are complete in TASK-411, TASK-430, and TASK-428. The work now includes TASK-448, TASK-449, and prerequisite TASK-429 so the published `prefab-rest` module owns REST generation, runtime dependencies, transport metadata, and error mapping. The accepted annotation boundary is `core.annotations.operation` for reusable semantic annotations and `core.annotations.rest.RestEndpoint` for optional REST method/path overrides; without an override, REST retains the current operation-specific defaults.
 

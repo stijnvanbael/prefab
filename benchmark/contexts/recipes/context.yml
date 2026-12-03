@@ -33,6 +33,8 @@ copy:
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductImageIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductAuditIntegrationTest.java
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductAuditIntegrationTest.java
+  - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductValidationIntegrationTest.java
+    to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductValidationIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerIntegrationTest.java
     to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerIntegrationTest.java
   - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerInternalNoteIntegrationTest.java

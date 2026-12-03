@@ -1,6 +1,7 @@
 package be.appify.prefab.example.showcase.catalog;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.Decimal;
 import be.appify.prefab.core.annotations.Text;
 import be.appify.prefab.core.annotations.rest.Autocomplete;
 import be.appify.prefab.core.annotations.rest.Create;
@@ -62,7 +63,7 @@ public record Product(
         @NotBlank @Size(max = 100)
         @Filter(operator = EQUAL) @Autocomplete String brand,
         @NotNull @Filter(operator = EQUAL) Reference<Category> category,
-        @NotNull @Positive
+        @NotNull @Positive @Decimal(precision = 12, scale = 2)
         @Filter(operator = GREATER_THAN_OR_EQUAL)
         @Filter(operator = LESS_THAN_OR_EQUAL) BigDecimal price,
         @Nullable @Download Binary image,
@@ -89,7 +90,7 @@ public record Product(
             @Nullable @Size(max = MAX_DESCRIPTION_LENGTH) String description,
             @NotBlank @Size(max = 100) String brand,
             @NotNull Reference<Category> category,
-            @NotNull @Positive BigDecimal price
+            @NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price
     ) {
         this(Reference.create(), 0L, name, description, brand, category, price, null, new AuditInfo());
     }
@@ -116,7 +117,7 @@ public record Product(
      * @return the updated product
      */
     @Update(path = "/price", security = @Security(role = "ADMIN"))
-    public Product reprice(@NotNull @Positive BigDecimal price) {
+    public Product reprice(@NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price) {
         return new Product(id, version, name, description, brand, category, price, image, audit);
     }
 

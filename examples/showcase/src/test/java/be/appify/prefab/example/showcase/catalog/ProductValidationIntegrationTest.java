@@ -54,6 +54,24 @@ class ProductValidationIntegrationTest {
     }
 
     @Test
+    void createProduct_givenMorePriceDecimalsThanTheColumnHolds_isRejectedInsteadOfRounded() {
+        assertBadRequest(() -> products.createProduct("Grinder", null, "Brewtech", coffee, new BigDecimal("9.995")));
+    }
+
+    @Test
+    void createProduct_givenMorePriceDigitsThanTheColumnHolds_isRejected() {
+        assertBadRequest(() -> products.createProduct("Grinder", null, "Brewtech", coffee,
+                new BigDecimal("12345678901.00")));
+    }
+
+    @Test
+    void createProduct_givenPriceWithinThePrecision_isStoredExactly() throws Exception {
+        var productId = products.createProduct("Grinder", null, "Brewtech", coffee, new BigDecimal("99999999.99"));
+
+        assertThat(products.getProductById(productId).price()).isEqualByComparingTo("99999999.99");
+    }
+
+    @Test
     void createProduct_withoutCategory_isRejected() {
         assertBadRequest(() -> products.createProduct("Grinder", null, "Brewtech", null, BigDecimal.TEN));
     }

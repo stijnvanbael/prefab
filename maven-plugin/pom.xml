@@ -91,6 +91,7 @@
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductRepositoryMixinIntegrationTest.java</include>
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductImageIntegrationTest.java</include>
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductAuditIntegrationTest.java</include>
+                        <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductValidationIntegrationTest.java</include>
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerIntegrationTest.java</include>
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/CustomerInternalNoteIntegrationTest.java</include>
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/ordering/OrderIntegrationTest.java</include>

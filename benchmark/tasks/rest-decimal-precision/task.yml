@@ -1,0 +1,3 @@
+title: Exact amounts with limited precision
+category: rest-crud
+modules: [postgres]

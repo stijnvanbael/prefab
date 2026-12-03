@@ -23,6 +23,7 @@ Sources in [`catalog`](showcase/src/main/java/be/appify/prefab/example/showcase/
 | Default authenticated reads and `@Security` role/authority checks on catalog writes | `Product`, `Category` | `ShowcaseSecurityAndDocumentationIntegrationTest` |
 | Customer-owned order history; direct order reads are admin-only | `CustomerOrderHistoryAccessController`, `Order`, `OrderOverview` | `CustomerOrderHistoryIntegrationTest` |
 | Jakarta Validation, `@ContentType`, `@FileSize` | `Product`, `Category`, `Promotion` | `ProductValidationIntegrationTest` |
+| `@Decimal` precision and scale of a `BigDecimal` | `Product.price` | `ProductValidationIntegrationTest` |
 | `@GetList` with `@Filter` (equality, range, full text), paging, `@SortOrder` | `Product`, `Category` | `ProductListIntegrationTest`, `CategoryIntegrationTest` |
 | `@Text` (unbounded column) | `Product.description` | `ProductIntegrationTest` |
 | `@Autocomplete` | `Product.brand`, `Category.name` | `AutocompleteIntegrationTest` |

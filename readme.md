@@ -35,27 +35,38 @@ features.
 
 ## Quick start
 
-Use Java 21 or newer, Spring Boot 4.x, and Maven. Add `prefab-core`, one persistence module, and the annotation
-processor; add messaging or other modules only when needed. Use the same current released Prefab version for each
-artifact (replace `RELEASE_VERSION` below).
+Use Java 21 or newer, Spring Boot 4.x, and Maven. Import the Prefab BOM so every Prefab artifact stays on one version
+(replace `RELEASE_VERSION` below), then add `prefab-core`, one persistence module, and the annotation processor; add
+messaging or other modules only when needed. The artifacts need no version of their own.
 
 ```xml
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-core</artifactId>
-    <version>RELEASE_VERSION</version>
-</dependency>
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-postgres</artifactId>
-    <version>RELEASE_VERSION</version>
-</dependency>
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-annotation-processor</artifactId>
-    <version>RELEASE_VERSION</version>
-    <scope>provided</scope>
-</dependency>
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-bom</artifactId>
+            <version>RELEASE_VERSION</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+<dependencies>
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-postgres</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-annotation-processor</artifactId>
+        <scope>provided</scope>
+    </dependency>
+</dependencies>
 ```
 
 For MongoDB, use `prefab-mongodb` instead of `prefab-postgres`. Add `@EnablePrefab` to the Spring Boot application and

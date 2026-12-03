@@ -1,5 +1,6 @@
 # Artifact ID, packaging, and optional additional classifier.
 prefab-parent pom
+prefab-bom pom
 prefab-annotation-processor jar
 prefab-async-api jar
 prefab-avro jar

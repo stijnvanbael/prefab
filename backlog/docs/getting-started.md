@@ -63,8 +63,9 @@ Spring Data JDBC repository, request/response records, and a Flyway migration sc
 
 ### Dependency scopes
 
-Add `prefab-core` and the modules the application needs (`prefab-postgres`, `prefab-kafka`, ...) as ordinary
-dependencies. Add `prefab-annotation-processor` (and `prefab-avro-processor` for Avro) with `<scope>provided</scope>`:
+Import `prefab-bom` in `dependencyManagement` (see the [snippet](modules.md#maven-dependency-snippet)) so that every
+Prefab artifact has the same version, then add `prefab-core` and the modules the application needs (`prefab-postgres`,
+`prefab-kafka`, ...) as ordinary dependencies without a version. Add `prefab-annotation-processor` (and `prefab-avro-processor` for Avro) with `<scope>provided</scope>`:
 they only run at compile time, so they and their code generation libraries stay out of the runtime classpath. Messaging
 modules do not bring the processor along, and `compile-testing` is test-scoped in every Prefab module. See
 [Modules](modules.md#build-time-dependencies-stay-off-the-runtime-classpath).

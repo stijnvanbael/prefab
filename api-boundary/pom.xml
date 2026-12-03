@@ -19,6 +19,14 @@
     </properties>
 
     <dependencies>
+        <!-- BomTest reads the BOM's pom; the dependency tells the CI plan to run it when the BOM changes. -->
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-bom</artifactId>
+            <version>${project.version}</version>
+            <type>pom</type>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-core</artifactId>

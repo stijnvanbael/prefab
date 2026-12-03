@@ -22,6 +22,59 @@ class UpgradePrefabDependenciesTest implements RewriteTest {
     }
 
     @Test
+    void upgradesTheBomImportAndLeavesVersionlessDependenciesAlone() {
+        rewriteRun(pom("""
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>be.appify.prefab</groupId>
+                                <artifactId>prefab-bom</artifactId>
+                                <version>0.13.2</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>be.appify.prefab</groupId>
+                            <artifactId>prefab-core</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """, """
+                <project>
+                    <modelVersion>4.0.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1.0.0</version>
+                    <dependencyManagement>
+                        <dependencies>
+                            <dependency>
+                                <groupId>be.appify.prefab</groupId>
+                                <artifactId>prefab-bom</artifactId>
+                                <version>0.14.0</version>
+                                <type>pom</type>
+                                <scope>import</scope>
+                            </dependency>
+                        </dependencies>
+                    </dependencyManagement>
+                    <dependencies>
+                        <dependency>
+                            <groupId>be.appify.prefab</groupId>
+                            <artifactId>prefab-core</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """));
+    }
+
+    @Test
     void upgradesLiteralVersionsOfEveryPrefabReference() {
         rewriteRun(pom("""
                 <project>

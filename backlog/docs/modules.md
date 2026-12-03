@@ -8,6 +8,7 @@
 
 | Module                 | Artifact ID                   | Required?          | Description                                    |
 |------------------------|-------------------------------|--------------------|------------------------------------------------|
+| `bom`                  | `prefab-bom`                  | Recommended        | Bill of materials: imports the version of every Prefab artifact, see [Maven Dependency Snippet](#maven-dependency-snippet) |
 | `core`                 | `prefab-core`                 | **Always**         | Framework types, annotations, interfaces       |
 | `streams`              | `prefab-streams`              | Streams DSL        | Backend-neutral stream DSL and test API        |
 | `streams-engine`       | `prefab-streams-engine`       | Streams without Kafka | In-process streams engine and in-memory test harness; also runs the topologies of `@IntegrationTest` in memory |
@@ -89,43 +90,66 @@ design as described in [ADR-019](../decisions/decision-019%20-%20Provider-native
 
 ## Maven Dependency Snippet
 
-Replace `LATEST_VERSION` with the current release version:
+Import the BOM once and declare the artifacts without a version. Replace `LATEST_VERSION` with the current release
+version; it is the only place a Prefab version appears. All Prefab artifacts of an application must share one version,
+because generated code may call generated-code support types that change in any minor release.
 
 ```xml
-<!-- Always required -->
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-core</artifactId>
-    <version>LATEST_VERSION</version>
-</dependency>
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-annotation-processor</artifactId>
-    <version>LATEST_VERSION</version>
-    <scope>provided</scope>
-</dependency>
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-bom</artifactId>
+            <version>LATEST_VERSION</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
 
-<!-- Add for Avro serialization at compile time and runtime; pair with prefab-avro-processor on the processor path -->
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-avro</artifactId>
-    <version>LATEST_VERSION</version>
-</dependency>
+<dependencies>
+    <!-- Always required -->
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-annotation-processor</artifactId>
+        <scope>provided</scope>
+    </dependency>
 
-<!-- PostgreSQL persistence -->
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-postgres</artifactId>
-    <version>LATEST_VERSION</version>
-</dependency>
+    <!-- Add for Avro serialization at compile time and runtime; pair with prefab-avro-processor on the processor path -->
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-avro</artifactId>
+    </dependency>
 
-<!-- Kafka events -->
-<dependency>
-    <groupId>be.appify.prefab</groupId>
-    <artifactId>prefab-kafka</artifactId>
-    <version>LATEST_VERSION</version>
-</dependency>
+    <!-- PostgreSQL persistence -->
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-postgres</artifactId>
+    </dependency>
+
+    <!-- Kafka events -->
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-kafka</artifactId>
+    </dependency>
+
+    <!-- Integration tests -->
+    <dependency>
+        <groupId>be.appify.prefab</groupId>
+        <artifactId>prefab-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
 ```
+
+The BOM manages every Prefab dependency artifact. It does not manage the `prefab-maven-plugin` (declare the plugin with
+the same version) or `prefab-rewrite` (a recipe artifact, never a dependency). Without a BOM, give each artifact the
+same `${prefab.version}` property instead. A parent that already manages Spring Boot (such as
+`spring-boot-starter-parent`) works unchanged; the BOM manages only `be.appify.prefab` artifacts.
 
 ### Build-time dependencies stay off the runtime classpath
 

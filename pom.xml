@@ -16,6 +16,7 @@
     <version>0.13.3-SNAPSHOT</version>
     <packaging>pom</packaging>
     <modules>
+        <module>bom</module>
         <module>core</module>
         <module>streams</module>
         <module>streams-engine</module>

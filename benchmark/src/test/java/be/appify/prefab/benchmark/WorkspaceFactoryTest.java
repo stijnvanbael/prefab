@@ -25,7 +25,9 @@ class WorkspaceFactoryTest {
         var pom = Files.readString(workspace.resolve("pom.xml"));
         assertThat(pom).doesNotContain("@@")
                 .contains("<prefab.version>9.9.9</prefab.version>")
+                .contains("<artifactId>prefab-bom</artifactId>")
                 .contains("<artifactId>prefab-postgres</artifactId>");
+        assertThat(pom.split("\\$\\{prefab\\.version}", -1)).as("only the BOM import carries the version").hasSize(2);
         assertThat(workspace.resolve("src/main/java/com/example/catalog/Book.java")).exists();
         assertThat(workspace.resolve("src/main/java/com/example/Application.java")).exists();
         assertThat(workspace.resolve("docs/prefab/annotation-reference.md")).exists();

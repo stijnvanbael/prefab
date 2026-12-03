@@ -37,8 +37,7 @@ enum PrefabModule {
         return """
                         <dependency>
                             <groupId>be.appify.prefab</groupId>
-                            <artifactId>%s</artifactId>
-                            <version>${prefab.version}</version>%s
+                            <artifactId>%s</artifactId>%s
                         </dependency>
                 """.formatted(artifactId, scopeXml);
     }

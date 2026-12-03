@@ -26,7 +26,7 @@ mistakes, and it is the first thing a new user sees. The benchmark already maint
 A Maven archetype (or an equivalent generator) published with each release gives a ready project in one command,
 with the backend choices as parameters.
 
-Related: TASK-024 (starter pom, which would make the generated pom smaller), TASK-350 (agent guidance, which the
+Related: TASK-024 (the BOM, which the generated pom imports) and TASK-457 (starters, which would make it smaller), TASK-350 (agent guidance, which the
 scaffold should include), TASK-382 (local run, which the scaffold should configure).
 <!-- SECTION:DESCRIPTION:END -->
 

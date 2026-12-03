@@ -21,23 +21,32 @@
         <prefab.version>@@PREFAB_VERSION@@</prefab.version>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-bom</artifactId>
+                <version>${prefab.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-core</artifactId>
-            <version>${prefab.version}</version>
         </dependency>
 @@MODULE_DEPENDENCIES@@
         <dependency>
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-annotation-processor</artifactId>
-            <version>${prefab.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-test</artifactId>
-            <version>${prefab.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

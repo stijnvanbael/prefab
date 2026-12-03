@@ -39,8 +39,8 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
   `prefab-rest` as an application dependency and keep it on the annotation-processor path; applications that omit it
   generate application services without REST controllers. `prefab-core` no longer supplies the Spring MVC, actuator or
   REST error-handling starter dependencies transitively; applications that use those APIs directly must declare them.
-  Aggregate sources and the generated REST contract are unchanged. Not automated: adding the frontend is an application
-  dependency choice; no source changes are required.
+  See the operation and service-key migrations below for source changes. Not automated: adding the frontend is an
+  application dependency choice.
 - Frontend-neutral operation annotations move from `be.appify.prefab.core.annotations.rest` to
   `be.appify.prefab.core.annotations.operation`. REST `method` and `path` attributes move to repeatable
   `@RestEndpoint(operation = ..., method = ..., path = ...)` annotations in `core.annotations.rest`.
@@ -57,6 +57,12 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
   routes. Compatible nested subtype routes are migrated where the relationship is unambiguous. Recipe:
   `be.appify.prefab.rewrite.MigrateCreateOrUpdate` and `be.appify.prefab.rewrite.MigrateRequestGroups`; unresolved,
   ambiguous, or external subtype declarations require manual migration.
+- Route-derived shared service arguments now require explicit `@ServiceKey` parameters (upsert lookup keys use
+  `@CreateOrUpdate`). The migration marks cases that require application-specific review.
+  Recipe: `be.appify.prefab.rewrite.MigrateServiceKeys`
+- Grouped polymorphic REST requests carrying binary uploads must use multipart; JSON for a file-bearing variant now
+  returns 415 instead of silently discarding the upload. Not automated: clients must send a file and cannot be migrated
+  safely from source metadata alone.
 - Remove the unused `prefab-terraform` artifact and compile-time GCP generator. This owner-approved removal needs no migration or deprecation; no replacement provider is included. Not automated: there is no replacement to migrate to; remove the dependency.
 - Avro runtime support is now optional and lives in `prefab-avro`; applications using `AvroFormat` must add
   `prefab-avro` as a compile and runtime dependency and keep `prefab-avro-processor` on the annotation-processor path.

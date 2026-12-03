@@ -21,7 +21,8 @@ class UpgradePrefabRecipeTest {
                         MigrateSseRegistry.class.getName(),
                         MigrateOperationAnnotations.class.getName(),
                         MigrateCreateOrUpdate.class.getName(),
-                        MigrateRequestGroups.class.getName());
+                        MigrateRequestGroups.class.getName(),
+                        MigrateServiceKeys.class.getName());
     }
 
     @Test

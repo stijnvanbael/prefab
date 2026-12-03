@@ -83,9 +83,11 @@ public class KafkaConfiguration {
     DynamicDeserializer dynamicDeserializer(
             KafkaProperties kafkaProperties,
             SerializationFormats formats,
-            EventRegistry eventRegistry
+            EventRegistry eventRegistry,
+            ObjectProvider<EventMigrator> eventMigrator
     ) {
-        return new DynamicDeserializer(kafkaProperties, formats, eventRegistry, EventMigrator.none());
+        return new DynamicDeserializer(kafkaProperties, formats, eventRegistry,
+                eventMigrator.getIfAvailable(EventMigrator::none));
     }
 
     @Bean

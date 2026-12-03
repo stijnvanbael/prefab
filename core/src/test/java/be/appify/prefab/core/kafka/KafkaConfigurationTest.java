@@ -4,7 +4,12 @@ import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.versioning.EventMigrator;
+import be.appify.prefab.core.versioning.EventVersions;
+import be.appify.prefab.core.versioning.Migration;
+import org.apache.kafka.common.header.internals.RecordHeaders;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +150,64 @@ class KafkaConfigurationTest {
         assertEquals(expected, new String(sent.get().headers().lastHeader(MessageLineageHeaders.MESSAGE_ID).value(),
                 StandardCharsets.UTF_8));
         assertEquals(null, record.headers().lastHeader(MessageLineageHeaders.MESSAGE_ID));
+    }
+
+    @Test
+    void dynamicDeserializerBeanMigratesMessagesOfAnOlderMajorThroughTheConsumerFactory() {
+        var kafkaProperties = new KafkaProperties();
+        var eventRegistry = new EventRegistry();
+        eventRegistry.register("users", UserCreated.class, JsonFormat.class);
+        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("eventMigrator", new EventMigrator(List.of(new Migrate())));
+        var deserializer = configuration.dynamicDeserializer(
+                kafkaProperties, formats, eventRegistry, beans.getBeanProvider(EventMigrator.class));
+        var consumerFactory = configuration.kafkaConsumerFactory(
+                kafkaProperties,
+                kafkaConnectionDetails(),
+                emptyProvider(DefaultKafkaConsumerFactoryCustomizer.class),
+                emptyKafkaTransactionManagerProvider(),
+                deserializer,
+                "test-app");
+        var headers = new RecordHeaders();
+        headers.add(EventVersions.EVENT_VERSION_HEADER, "1.0.0".getBytes(StandardCharsets.UTF_8));
+
+        var result = consumerFactory.getValueDeserializer()
+                .deserialize("users", headers, "{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"
+                        .getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(new UserCreated("Ada Lovelace"), result);
+    }
+
+    @Test
+    void dynamicDeserializerBeanFallsBackToNoMigrationsWithoutAMigratorBean() {
+        var kafkaProperties = new KafkaProperties();
+        var eventRegistry = new EventRegistry();
+        eventRegistry.register("users", UserCreated.class, JsonFormat.class);
+        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
+
+        var deserializer = configuration.dynamicDeserializer(
+                kafkaProperties, formats, eventRegistry, emptyProvider(EventMigrator.class));
+
+        var headers = new RecordHeaders();
+        headers.add(EventVersions.EVENT_VERSION_HEADER, "2.0.0".getBytes(StandardCharsets.UTF_8));
+        assertEquals(new UserCreated("Ada"), deserializer.deserialize("users", headers,
+                "{\"fullName\":\"Ada\"}".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Event(topic = "users", version = "2.0.0")
+    record UserCreated(String fullName) {
+    }
+
+    record UserCreatedV1(String firstName, String lastName) {
+    }
+
+    @EventMigration(from = "1", to = "2")
+    static class Migrate implements Migration<UserCreatedV1, UserCreated> {
+        @Override
+        public UserCreated migrate(UserCreatedV1 old) {
+            return new UserCreated(old.firstName() + " " + old.lastName());
+        }
     }
 
     private DynamicDeserializer dynamicDeserializer(KafkaProperties kafkaProperties) {

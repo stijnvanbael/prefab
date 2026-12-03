@@ -16,6 +16,7 @@ import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.create.CreateRequestRecordWriter;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
 import be.appify.prefab.processor.rest.update.UpdateManifest;
+import be.appify.prefab.processor.rest.update.UpdateBinding;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
 import java.util.HashSet;
@@ -29,7 +30,7 @@ import javax.lang.model.element.ExecutableElement;
 public class CreateOrUpdatePlugin implements PrefabPlugin {
     private final CreateOrUpdateServiceWriter serviceWriter = new CreateOrUpdateServiceWriter();
     private final CreateRequestRecordWriter requestRecordWriter = new CreateRequestRecordWriter();
-    private final java.util.Map<AggregateManifest, List<CreateOrUpdateManifest>> pairsCache =
+    private final java.util.Map<AggregateManifest, List<CreateOrUpdatePair>> pairsCache =
             new java.util.concurrent.ConcurrentHashMap<>();
     private PrefabContext context;
 
@@ -40,7 +41,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
 
     @Override
     public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
-        createOrUpdatePairsOf(manifest).forEach(pair ->
+        pairsOf(manifest).forEach(pair ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context,
                         serviceWriter.createOrUpdateMethod(manifest, pair, context), manifest.simpleName())));
     }
@@ -50,10 +51,10 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
         if (!manifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
             manifests.forEach(manifest ->
-                    createOrUpdatePairsOf(manifest).forEach(pair -> {
+                    pairsOf(manifest).forEach(pair -> {
                         var parent = CreateServiceWriter.parentFieldName(manifest);
                         var pathVarNames = CreateOrUpdateBinding.keys(pair.createConstructor(),
-                                pair.updateManifest().element(), parent);
+                                pair.update().element(), parent);
                         var params = pair.createConstructor().getParameters().stream()
                                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                                 .toList();
@@ -74,10 +75,22 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
      * @return its create-or-update bindings
      */
     public List<CreateOrUpdateManifest> createOrUpdatePairsOf(AggregateManifest manifest) {
+        return pairsOf(manifest).stream().map(pair -> {
+            var update = pair.update();
+            var endpoint = RestEndpointSettings.resolve(update.element(), Update.class);
+            return new CreateOrUpdateManifest(pair.createConstructor(), new UpdateManifest(
+                    update.operationName(), update.parameters(), update.requestParameters(), update.pathParameters(),
+                    update.aggregateParameters(), update.parentEntityParameters(), update.stateful(),
+                    update.asyncCommit(), endpoint.method(), endpoint.path(), update.security(), update.element()),
+                    pair.lookupVariable());
+        }).toList();
+    }
+
+    private List<CreateOrUpdatePair> pairsOf(AggregateManifest manifest) {
         return pairsCache.computeIfAbsent(manifest, m -> buildPairs(m, context));
     }
 
-    private List<CreateOrUpdateManifest> buildPairs(AggregateManifest manifest, PrefabContext context) {
+    private List<CreateOrUpdatePair> buildPairs(AggregateManifest manifest, PrefabContext context) {
         manifest.constructorsWith(CreateOrUpdate.class).stream()
                 .filter(ctor -> ctor.getAnnotation(Create.class) == null)
                 .forEach(ctor -> context.logError("[@CreateOrUpdate] the constructor must also declare @Create.", ctor));
@@ -94,7 +107,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 .toList();
     }
 
-    private Optional<CreateOrUpdateManifest> findPairedUpdate(
+    private Optional<CreateOrUpdatePair> findPairedUpdate(
             AggregateManifest manifest, ExecutableElement ctor, PrefabContext context) {
         var binding = ctor.getAnnotation(CreateOrUpdate.class);
         if (binding == null) {
@@ -149,14 +162,13 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                     invalidKey.orElseThrow().element());
             return Optional.empty();
         }
-        return Optional.of(new CreateOrUpdateManifest(
-                ctor, buildUpdateManifest(update.orElseThrow(), manifest, context), binding.lookupKey()));
+        return Optional.of(new CreateOrUpdatePair(
+                ctor, buildUpdateBinding(update.orElseThrow(), manifest, context), binding.lookupKey()));
     }
 
-    private UpdateManifest buildUpdateManifest(ExecutableElement method, AggregateManifest manifest,
+    private UpdateBinding buildUpdateBinding(ExecutableElement method, AggregateManifest manifest,
             PrefabContext context) {
         var update = method.getAnnotationsByType(Update.class)[0];
-        var endpoint = RestEndpointSettings.resolve(method, Update.class);
         var allParams = method.getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
@@ -170,7 +182,7 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 .filter(p -> parentFieldName.map(pfn -> !pfn.equals(p.name())).orElse(true))
                 .filter(p -> !pathVarNames.contains(p.name()))
                 .toList();
-        return new UpdateManifest(
+        return new UpdateBinding(
                 method.getSimpleName().toString(),
                 allParams,
                 requestParameters,
@@ -179,8 +191,6 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 List.of(),
                 method.getReturnType().toString().equals("void"),
                 false,
-                endpoint.method(),
-                endpoint.path(),
                 update.security(),
                 method);
     }

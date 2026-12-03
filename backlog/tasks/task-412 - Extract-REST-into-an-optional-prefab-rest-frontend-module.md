@@ -94,6 +94,12 @@ and introduce a separate neutral binding for shared generation rather than chang
 Ordinary and polymorphic update service and request writers now consume a separate neutral binding. Existing
 `UpdateManifest` accessors, constructor, and value semantics are retained through a legacy adapter used by REST;
 paired create-or-update generation and the REST manifest bridge still need the same separation.
+Apply the same approach to paired create-or-update bindings: cache neutral pairs for shared writers and construct
+the existing public record only when a legacy consumer requests it. Keep REST method/path resolution confined to
+that adapter until REST consumes the operation contract directly.
+Shared upsert generation now uses the neutral pair, and an isolated no-REST compiler test verifies that ordinary,
+polymorphic, and upsert generation never invoke the REST endpoint resolver. The legacy REST adapter still resolves
+routes on demand and existing route-override and client tests continue to pass.
 
 The extension contract, operation model, and removal of Spring MVC types from generated application services are complete in TASK-411, TASK-430, and TASK-428. The work now includes TASK-448, TASK-449, and prerequisite TASK-429 so the published `prefab-rest` module owns REST generation, runtime dependencies, transport metadata, and error mapping. The accepted annotation boundary is `core.annotations.operation` for reusable semantic annotations and `core.annotations.rest.RestEndpoint` for optional REST method/path overrides; without an override, REST retains the current operation-specific defaults.
 

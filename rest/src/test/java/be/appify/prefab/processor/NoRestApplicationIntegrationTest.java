@@ -31,13 +31,23 @@ import static org.mockito.Mockito.mockStatic;
 
 class NoRestApplicationIntegrationTest {
     @Test
-    void sharedOrdinaryAndPolymorphicUpdatesDoNotResolveRestEndpoints() {
+    void sharedUpdatesAndUpsertsDoNotResolveRestEndpoints() {
         var ordinary = """
                 package test.norest;
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import org.springframework.data.annotation.Id;
                 @Aggregate public record Product(@Id String id, String name) {
+                    @Update public Product rename(String name) { return new Product(id, name); }
+                }
+                """;
+        var upsert = """
+                package test.norest;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public record Product(@Id String id, String name) {
+                    @Create @CreateOrUpdate(update = "rename", lookupKey = "id") public Product {}
                     @Update public Product rename(String name) { return new Product(id, name); }
                 }
                 """;
@@ -58,6 +68,7 @@ class NoRestApplicationIntegrationTest {
         try (var endpoints = mockStatic(RestEndpointSettings.class)) {
             assertThat(compileWithoutRest(ordinary)).succeeded();
             assertThat(compileWithoutRest(polymorphic)).succeeded();
+            assertThat(compileWithoutRest(upsert)).succeeded();
             endpoints.verifyNoInteractions();
         }
     }

@@ -8,7 +8,7 @@ import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
 import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
-import be.appify.prefab.processor.rest.update.UpdateManifest;
+import be.appify.prefab.processor.rest.update.UpdateBinding;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -27,15 +27,15 @@ class CreateOrUpdateServiceWriter {
 
     MethodSpec createOrUpdateMethod(
             AggregateManifest manifest,
-            CreateOrUpdateManifest createOrUpdate,
+            CreateOrUpdatePair createOrUpdate,
             PrefabContext context
     ) {
         var parentName = CreateServiceWriter.parentFieldName(manifest);
         var pathVarNames = new HashSet<>(CreateOrUpdateBinding.keys(
-                createOrUpdate.createConstructor(), createOrUpdate.updateManifest().element(), parentName));
+                createOrUpdate.createConstructor(), createOrUpdate.update().element(), parentName));
         var lookupVar = createOrUpdate.lookupVariable();
         pathVarNames.add(lookupVar);
-        var update = createOrUpdate.updateManifest();
+        var update = createOrUpdate.update();
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
 
         var params = createOrUpdate.createConstructor().getParameters().stream()
@@ -88,7 +88,7 @@ class CreateOrUpdateServiceWriter {
             AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
-            UpdateManifest update,
+            UpdateBinding update,
             CodeBlock createArgs,
             CodeBlock updateDomainCall,
             String idName,
@@ -146,7 +146,7 @@ class CreateOrUpdateServiceWriter {
             AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
-            UpdateManifest update,
+            UpdateBinding update,
             CodeBlock createArgs,
             CodeBlock updateDomainCall,
             String idName,
@@ -258,7 +258,7 @@ class CreateOrUpdateServiceWriter {
     }
 
     private CodeBlock buildUpdateDomainCall(
-            UpdateManifest update,
+            UpdateBinding update,
             java.util.List<VariableManifest> bodyParams,
             Set<String> pathVarNames,
             String lookupVar

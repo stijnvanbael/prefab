@@ -22,7 +22,7 @@ class UpdateRequestRecordWriter {
     void writeUpdateRequestRecord(
             FileOutput fileWriter,
             AggregateManifest manifest,
-            UpdateManifest update,
+            UpdateBinding update,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
     ) {
@@ -36,7 +36,7 @@ class UpdateRequestRecordWriter {
     void writeUnionUpdateRequestInterface(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<AggregateManifest, UpdateManifest>> group,
+            List<Map.Entry<AggregateManifest, UpdateBinding>> group,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
     ) {
@@ -73,7 +73,7 @@ class UpdateRequestRecordWriter {
 
     private TypeSpec buildNestedRecord(
             ClassName unionClass,
-            Map.Entry<AggregateManifest, UpdateManifest> entry,
+            Map.Entry<AggregateManifest, UpdateBinding> entry,
             String operationName,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix

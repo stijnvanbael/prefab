@@ -7,6 +7,7 @@ import be.appify.prefab.core.spring.EnablePrefab;
 import be.appify.prefab.core.spring.StorageService;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.google.testing.compile.JavaFileObjects;
 import java.util.ArrayList;
 import java.util.Optional;
@@ -26,8 +27,41 @@ import static com.google.testing.compile.Compiler.javac;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 
 class NoRestApplicationIntegrationTest {
+    @Test
+    void sharedOrdinaryAndPolymorphicUpdatesDoNotResolveRestEndpoints() {
+        var ordinary = """
+                package test.norest;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public record Product(@Id String id, String name) {
+                    @Update public Product rename(String name) { return new Product(id, name); }
+                }
+                """;
+        var polymorphic = """
+                package test.norest;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.*;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public sealed interface Product permits Product.Book, Product.Game {
+                    record Book(@Id String id, String name) implements Product {
+                        @Update @RequestGroup("rename") public Book rename(String name) { return new Book(id, name); }
+                    }
+                    record Game(@Id String id, String name) implements Product {
+                        @Update @RequestGroup("rename") public Game rename(String name) { return new Game(id, name); }
+                    }
+                }
+                """;
+        try (var endpoints = mockStatic(RestEndpointSettings.class)) {
+            assertThat(compileWithoutRest(ordinary)).succeeded();
+            assertThat(compileWithoutRest(polymorphic)).succeeded();
+            endpoints.verifyNoInteractions();
+        }
+    }
+
     @Test
     void upsertServiceBindingDoesNotDependOnRestMethodOrPathSuffix() throws Exception {
         var source = """

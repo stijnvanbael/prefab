@@ -18,7 +18,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class UpdateServiceWriter {
-    MethodSpec updateMethod(AggregateManifest manifest, UpdateManifest update, PrefabContext context) {
+    MethodSpec updateMethod(AggregateManifest manifest, UpdateBinding update, PrefabContext context) {
         var method = MethodSpec.methodBuilder(update.operationName())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(ClassName.get(Optional.class), manifest.type().asTypeName()))
@@ -70,7 +70,7 @@ class UpdateServiceWriter {
                 domainCallBlock);
     }
 
-    private CodeBlock buildAggregateFunction(UpdateManifest update, CodeBlock domainCallBlock) {
+    private CodeBlock buildAggregateFunction(UpdateBinding update, CodeBlock domainCallBlock) {
         var requestParamNames = update.requestParameters().stream()
                 .map(VariableManifest::name)
                 .collect(java.util.stream.Collectors.toSet());
@@ -93,7 +93,7 @@ class UpdateServiceWriter {
         return body.build();
     }
 
-    private CodeBlock buildParentEntityLookups(UpdateManifest update) {
+    private CodeBlock buildParentEntityLookups(UpdateBinding update) {
         var body = CodeBlock.builder();
         update.parentEntityParameters().forEach(param -> {
             var repositoryName = uncapitalize(topLevelName(param.type().simpleName())) + "Repository";
@@ -107,7 +107,7 @@ class UpdateServiceWriter {
                 param.name(), param.type().asTypeName(), repositoryName, param.name());
     }
 
-    private CodeBlock buildDomainCallBlock(UpdateManifest update, PrefabContext context) {
+    private CodeBlock buildDomainCallBlock(UpdateBinding update, PrefabContext context) {
         var requestParamNames = update.requestParameters().stream()
                 .map(VariableManifest::name)
                 .collect(java.util.stream.Collectors.toSet());
@@ -229,7 +229,7 @@ class UpdateServiceWriter {
     MethodSpec updateMethodForPolymorphic(
             PolymorphicAggregateManifest polymorphic,
             AggregateManifest subtype,
-            UpdateManifest update,
+            UpdateBinding update,
             PrefabContext context
     ) {
         var leafName = leafName(subtype.simpleName());

@@ -88,6 +88,12 @@ Boundary analysis: shared `UpdatePlugin` and `CreateOrUpdatePlugin` still resolv
 leave the shared binding independent of `@RestEndpoint`. Preserve existing plugin-facing accessors and constructors
 where practical while eliminating the shared generator's route reads; this is one step toward replacing the legacy
 manifest bridge, not completion of frontend-contract acceptance.
+The existing manifest is a public record: replacing it with a class, even one retaining its constructor and
+accessors, would also change record reflection and value semantics. Preserve it as a legacy compatibility adapter
+and introduce a separate neutral binding for shared generation rather than changing the record in place.
+Ordinary and polymorphic update service and request writers now consume a separate neutral binding. Existing
+`UpdateManifest` accessors, constructor, and value semantics are retained through a legacy adapter used by REST;
+paired create-or-update generation and the REST manifest bridge still need the same separation.
 
 The extension contract, operation model, and removal of Spring MVC types from generated application services are complete in TASK-411, TASK-430, and TASK-428. The work now includes TASK-448, TASK-449, and prerequisite TASK-429 so the published `prefab-rest` module owns REST generation, runtime dependencies, transport metadata, and error mapping. The accepted annotation boundary is `core.annotations.operation` for reusable semantic annotations and `core.annotations.rest.RestEndpoint` for optional REST method/path overrides; without an override, REST retains the current operation-specific defaults.
 

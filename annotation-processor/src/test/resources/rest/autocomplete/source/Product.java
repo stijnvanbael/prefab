@@ -1,9 +1,9 @@
 package rest.autocomplete;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
@@ -12,6 +12,8 @@ public record Product(
         @Id String id,
         @Version long version,
         @Autocomplete(scanMode = ScanMode.CONTAINS, matchStrategy = MatchStrategy.IGNORE_CASE) String name,
-        @Autocomplete(path = "/brands/search", limit = 7) String brand
+        @Autocomplete(limit = 7)
+        @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                operation = Autocomplete.class, path = "/brands/search") String brand
 ) {
 }

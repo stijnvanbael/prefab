@@ -2,7 +2,7 @@ package rest.aggregate.renamed;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;

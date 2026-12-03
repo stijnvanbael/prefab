@@ -16,7 +16,6 @@ import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.OperationField;
 import be.appify.prefab.processor.operation.ParameterRole;
 import be.appify.prefab.processor.operation.ViewOperations;
-import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.thymeleaf.FieldType;
 import be.appify.prefab.thymeleaf.Screens;
 import com.palantir.javapoet.ClassName;
@@ -92,7 +91,7 @@ final class ScreenModel {
         return Optional.of(new Screen(
                 aggregate.aggregate(),
                 service,
-                "/ui/" + ControllerUtil.pathOf(aggregate),
+                "/ui/" + aggregatePath(aggregate),
                 Screens.humanize(aggregate.simpleName()),
                 Screens.humanize(aggregate.plural()),
                 displayedFields,
@@ -112,6 +111,13 @@ final class ScreenModel {
                 Optional.empty(),
                 Screens.humanize(aggregate.simpleName()),
                 element)).filter(Screen::hasScreens);
+    }
+
+    private static String aggregatePath(AggregateOperations aggregate) {
+        var parent = aggregate.parent()
+                .map(ref -> "%s/{%s}/".formatted(CaseUtil.toKebabCase(ref.plural()), ref.pathVariable()))
+                .orElse("");
+        return parent + CaseUtil.toKebabCase(aggregate.plural());
     }
 
     /**

@@ -148,10 +148,13 @@ field that needs the default. See [Database Migration Lifecycle](database-migrat
 
 ## Error: `[X] was not found` (HTTP 404)
 
-**Cause:** `NotFoundException` is thrown when `findById(id)` returns empty.
+**Cause:** A required lookup or generated delete found no aggregate for the supplied ID. Optional lookups use
+`Optional.empty()`; operations that require the aggregate, including generated delete services, throw
+`NotFoundException`.
 
 **Fix:** Verify the `id` path parameter is correct. Check that the aggregate was created and the migration
-ran. For multi-tenant setups, verify the `@TenantId` field matches the current tenant.
+ran. For multi-tenant setups, verify the `@TenantId` field matches the current tenant. If a delete must be
+idempotent, handle the not-found result at the application boundary rather than relying on a silent generated delete.
 
 ---
 

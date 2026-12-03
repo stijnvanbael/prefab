@@ -56,7 +56,8 @@ public record Product(
         return new Product(id, version, name, price, description);
     }
 
-    @Update(path = "/description")
+    @RestEndpoint(operation = Update.class, path = "/description")
+    @Update
     public Product updateDescription(String description) {
         return new Product(id, version, name, price, description);
     }
@@ -823,7 +824,8 @@ public record Session(
         @Version long version,
         String title) {
 
-    @Streaming(path = "/stream", event = "token", heartbeatSeconds = 15)
+    @RestEndpoint(operation = Streaming.class, path = "/stream")
+    @Streaming(event = "token", heartbeatSeconds = 15)
     public java.util.stream.Stream<String> streamTokens() {
         return TokenRegistry.streamFor(id);  // blocking source
     }
@@ -863,7 +865,8 @@ public record Session(
 
     @EventHandler
     @ByReference(property = "sessionId")
-    @Streaming(path = "/stream", event = "token", terminal = "done")
+    @RestEndpoint(operation = Streaming.class, path = "/stream")
+    @Streaming(event = "token", terminal = "done")
     public Session onTokenEmitted(TokenEmitted event) {
         return this;
     }

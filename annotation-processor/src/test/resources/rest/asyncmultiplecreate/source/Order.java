@@ -4,7 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.domain.PublishesEvents;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -28,7 +28,8 @@ public record Order(
         PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
     }
 
-    @Create(path = "/quick")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/quick")
+    @Create
     public static void quickOrder(@NotNull String customerId, @NotNull String vipCode) {
         PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId + ":" + vipCode));
     }

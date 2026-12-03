@@ -1,10 +1,7 @@
 package be.appify.prefab.core.problem;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
-/** Exception to signal a bad request by the user (HTTP 400) */
-@ResponseStatus(HttpStatus.BAD_REQUEST)
+/** Exception to signal invalid input or an invalid requested operation. */
 public class BadRequestException extends RuntimeException {
     /**
      * Create a new BadRequestException with a detail message

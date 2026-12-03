@@ -2,10 +2,10 @@ package com.example.helpdesk;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.TenantId;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Parent;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Parent;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotBlank;

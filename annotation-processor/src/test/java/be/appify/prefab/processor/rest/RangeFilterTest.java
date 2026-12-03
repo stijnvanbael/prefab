@@ -6,6 +6,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
+import static be.appify.prefab.processor.test.ProcessorTestUtil.generatedSourceContaining;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,14 +81,10 @@ class RangeFilterTest {
 
     @Test
     void testClientExposesRangeParameters() throws Exception {
-        var processor = new RestWriterTest.CapturingTestClientProcessor();
-        var compilation = javac().withProcessors(processor)
+        var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(sourceOf("rest/rangefilter/source/Product.java"));
         assertThat(compilation).succeeded();
-        var client = processor.capturedSources.stream()
-                .filter(source -> source.contains("class ProductClient"))
-                .findFirst()
-                .orElseThrow();
+        var client = generatedSourceContaining(compilation, "class ProductClient");
 
         assertContains(client, "BigDecimal priceGreaterThanOrEqual");
         assertContains(client, "request.queryParam(\"priceGreaterThanOrEqual\", String.valueOf(priceGreaterThanOrEqual))");

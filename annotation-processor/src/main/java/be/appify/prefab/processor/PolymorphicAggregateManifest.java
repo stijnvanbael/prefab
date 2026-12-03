@@ -2,7 +2,7 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DbMigration;
-import be.appify.prefab.core.annotations.rest.Parent;
+import be.appify.prefab.core.annotations.operation.Parent;
 import com.palantir.javapoet.TypeName;
 import java.lang.annotation.Annotation;
 import java.util.List;

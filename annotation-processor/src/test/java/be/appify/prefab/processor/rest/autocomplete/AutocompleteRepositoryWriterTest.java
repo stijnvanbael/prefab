@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import be.appify.prefab.core.util.InitialsExpression;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -255,10 +255,10 @@ class AutocompleteRepositoryWriterTest {
     }
 
     private static void assertMetadata(String source, ScanMode scanMode, MatchStrategy strategy) {
-        assertTrue(source.contains("@be.appify.prefab.core.annotations.rest.AutocompleteQuery("));
+        assertTrue(source.contains("@be.appify.prefab.core.annotations.operation.AutocompleteQuery("));
         assertTrue(source.contains("property = \"brand\""));
-        assertTrue(source.contains("scanMode = be.appify.prefab.core.annotations.rest.ScanMode." + scanMode.name()));
+        assertTrue(source.contains("scanMode = be.appify.prefab.core.annotations.operation.ScanMode." + scanMode.name()));
         assertTrue(source.contains(
-                "matchStrategy = be.appify.prefab.core.annotations.rest.MatchStrategy." + strategy.name()));
+                "matchStrategy = be.appify.prefab.core.annotations.operation.MatchStrategy." + strategy.name()));
     }
 }

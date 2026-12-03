@@ -4,10 +4,11 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.audit.CreatedBy;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotBlank;
@@ -34,7 +35,8 @@ public record ExpenseClaim(
         this(Reference.create(), 0L, null, description, amount, ClaimStatus.SUBMITTED);
     }
 
-    @Update(path = "/approval", method = "POST", security = @Security(role = "MANAGER"))
+    @Update(security = @Security(role = "MANAGER"))
+    @RestEndpoint(operation = Update.class, path = "/approval", method = "POST")
     public ExpenseClaim approve() {
         if (status != ClaimStatus.SUBMITTED) {
             return this;
@@ -43,7 +45,8 @@ public record ExpenseClaim(
         return withStatus(ClaimStatus.APPROVED);
     }
 
-    @Update(path = "/rejection", method = "POST", security = @Security(role = "MANAGER"))
+    @Update(security = @Security(role = "MANAGER"))
+    @RestEndpoint(operation = Update.class, path = "/rejection", method = "POST")
     public ExpenseClaim reject() {
         return status == ClaimStatus.SUBMITTED ? withStatus(ClaimStatus.REJECTED) : this;
     }

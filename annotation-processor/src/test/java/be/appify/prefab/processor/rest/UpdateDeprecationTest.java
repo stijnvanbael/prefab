@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.rest;
 
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
@@ -22,10 +22,12 @@ class UpdateDeprecationTest {
     @Test
     void mutableUpdateWarnsOnceOnTheMethodAndKeepsGeneratedBehavior() {
         var source = sourceOf("rest/computed/source/Order.java");
+        var methodLine = contentsOf("rest/computed/source/Order.java").lines()
+                .takeWhile(line -> !line.contains("public void addLine(")).count() + 1;
         var compilation = javac().withProcessors(new PrefabProcessor()).compile(source);
 
         assertThat(compilation).succeeded();
-        assertThat(compilation).hadWarningContaining(WARNING).inFile(source).onLine(36);
+        assertThat(compilation).hadWarningContaining(WARNING).inFile(source).onLine(methodLine);
         assertThat(updateWarnings(compilation)).hasSize(1);
         assertThat(compilation).hadWarningContaining("next major version");
         assertThat(compilation).hadWarningContaining("Return an aggregate instance instead");
@@ -107,7 +109,7 @@ class UpdateDeprecationTest {
     void updateAnnotationAloneTriggersProcessor() {
         var source = JavaFileObjects.forSourceString("test.Example", """
                 package test;
-                import be.appify.prefab.core.annotations.rest.Update;
+                import be.appify.prefab.core.annotations.operation.Update;
                 class Example {
                     @Update void change() {}
                 }

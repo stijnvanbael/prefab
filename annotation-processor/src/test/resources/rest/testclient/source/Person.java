@@ -2,8 +2,8 @@ package rest.testclient;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Update;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;

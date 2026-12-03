@@ -2,10 +2,6 @@ package be.appify.prefab.processor.handwritten;
 
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
-import be.appify.prefab.processor.frontend.FrontendSelection;
-import be.appify.prefab.processor.operation.AggregateOperations;
-import be.appify.prefab.processor.rest.RestEndpoints;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,26 +18,23 @@ import static be.appify.prefab.processor.CaseUtil.toSnakeCase;
  *         the aggregate's package
  * @param ownTypeNames
  *         qualified names of the aggregate's own types (the root and, for polymorphic aggregates, its subtypes)
- * @param endpoints
- *         the endpoints Prefab exposes for it
  */
 record ManagedAggregate(
         String simpleName,
         String packageName,
-        Set<String> ownTypeNames,
-        List<RestEndpoints.Endpoint> endpoints
+        Set<String> ownTypeNames
 ) {
 
-    static ManagedAggregate of(AggregateManifest manifest, FrontendSelection rest) {
+    static ManagedAggregate of(AggregateManifest manifest) {
         return new ManagedAggregate(manifest.simpleName(), manifest.packageName(),
-                Set.of(manifest.qualifiedName()), RestEndpoints.of(AggregateOperations.of(manifest), rest));
+                Set.of(manifest.qualifiedName()));
     }
 
     static ManagedAggregate of(PolymorphicAggregateManifest manifest) {
         var names = Stream.concat(
                 Stream.of(manifest.packageName() + "." + manifest.simpleName()),
                 manifest.subtypes().stream().map(AggregateManifest::qualifiedName)).collect(Collectors.toSet());
-        return new ManagedAggregate(manifest.simpleName(), manifest.packageName(), names, List.of());
+        return new ManagedAggregate(manifest.simpleName(), manifest.packageName(), names);
     }
 
     /** Whether the given name, as written in an entity annotation, designates this aggregate's table or collection. */

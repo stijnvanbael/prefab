@@ -1,8 +1,8 @@
 package be.appify.prefab.processor.mongodb;
 
 import be.appify.prefab.core.annotations.Indexed;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.Filters;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.Filters;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;

@@ -2,7 +2,7 @@ package stream.pull;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.operation.GetById;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -25,10 +25,11 @@ public record Session(
         this(UUID.randomUUID().toString(), 0L, title);
     }
 
-    @be.appify.prefab.core.annotations.rest.Streaming(path = "/stream", event = "token")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = be.appify.prefab.core.annotations.operation.Streaming.class, path = "/stream")
+    @be.appify.prefab.core.annotations.operation.Streaming(event = "token")
     public java.util.stream.Stream<String> streamTokens() {
         return java.util.stream.Stream.of("hello", "world");
     }
 }
-
 

@@ -2,11 +2,12 @@ package com.example.shop.customer;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DbDefaultValue;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Email;
@@ -64,7 +65,8 @@ public record Customer(
      *
      * @return the deactivated customer
      */
-    @Update(path = "/deactivation", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/deactivation", method = "POST")
     public Customer deactivate() {
         if (!active) {
             return this;
@@ -79,7 +81,8 @@ public record Customer(
      * @param loyaltyTier the new tier
      * @return the updated customer
      */
-    @Update(path = "/loyalty-tier", security = @Security(role = "ADMIN"))
+    @Update(security = @Security(role = "ADMIN"))
+    @RestEndpoint(operation = Update.class, path = "/loyalty-tier")
     public Customer changeLoyaltyTier(@NotNull LoyaltyTier loyaltyTier) {
         return new Customer(id, version, firstName, lastName, email, active, loyaltyTier);
     }

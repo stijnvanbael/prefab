@@ -6,7 +6,7 @@ Add `prefab-test` in test scope and annotate an integration test with `@Integrat
 
 For deterministic wall-clock punctuation tests, use `TopologyTestHarness` and advance the session with `advanceWallClock(Duration)`; this does not advance event time. The in-memory application backend also runs scheduled callbacks, publishing their output via the outbox.
 
-Prefab also generates conformance tests for public endpoint security and event serialization round-trips. They run in memory with the normal test suite, even when the module selects containers, and check wiring rather than business rules. Opt out per type with `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)`.
+Prefab also generates conformance tests for event serialization round-trips and, when `prefab-rest` is on the annotation processor path, public REST endpoint security. They run in memory with the normal test suite, even when the module selects containers, and check wiring rather than business rules. Opt out per type with `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)`.
 
 **Rules**
 - Use the generated client for endpoint behavior and plain JUnit tests for isolated domain logic.

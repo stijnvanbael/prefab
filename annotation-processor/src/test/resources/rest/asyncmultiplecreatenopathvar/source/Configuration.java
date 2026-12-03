@@ -3,7 +3,7 @@ package rest.asyncmultiplecreatenopathvar;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
@@ -20,11 +20,15 @@ public record Configuration(
         String status,
         String remark
 ) {
-    @Create(path = "/configurations/{configurationId}/disable")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Create.class, path = "/configurations/{configurationId}/disable")
+    @Create
     public static void disable(String configurationId, String remark) {
     }
 
-    @Create(path = "/configurations/{configurationId}/enable")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Create.class, path = "/configurations/{configurationId}/enable")
+    @Create
     public static void enable(String configurationId, String remark) {
     }
 }

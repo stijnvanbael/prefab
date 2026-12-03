@@ -4,10 +4,11 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.audit.CreatedBy;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotBlank;
@@ -47,7 +48,8 @@ public record Auction(
         return new Auction(id, version, seller, item, startingPrice, status, bidCount + 1, bid.amount(), bid.bid());
     }
 
-    @Update(path = "/closing", method = "POST", security = @Security(role = "SELLER"))
+    @Update(security = @Security(role = "SELLER"))
+    @RestEndpoint(operation = Update.class, path = "/closing", method = "POST")
     public Auction close() {
         if (status == AuctionStatus.CLOSED) {
             return this;

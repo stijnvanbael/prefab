@@ -3,11 +3,12 @@ package com.example.school;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Multicast;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotNull;
@@ -32,7 +33,8 @@ public record Enrollment(
         EVENTS.publish(new EnrollmentEvent.Enrolled(id, course, student));
     }
 
-    @Update(path = "/withdrawal", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/withdrawal", method = "POST")
     public Enrollment withdraw() {
         if (status != EnrollmentStatus.ENROLLED) {
             return this;

@@ -6,19 +6,26 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.util.HashMap;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Establishes lineage for incoming HTTP requests handled by Prefab endpoints. */
+import java.io.IOException;
+import java.util.HashMap;
+
+/**
+ * Establishes lineage for incoming HTTP requests handled by Prefab endpoints.
+ */
 @Component
+@ConditionalOnClass(OncePerRequestFilter.class)
 @ConditionalOnProperty(prefix = "prefab.lineage", name = "enabled", havingValue = "true")
 public final class MessageLineageFilter extends OncePerRequestFilter {
     private final MessageLineage lineage;
 
-    /** Creates the request filter. */
+    /**
+     * Creates the request filter.
+     */
     public MessageLineageFilter(MessageLineage lineage) {
         this.lineage = lineage;
     }
@@ -35,7 +42,8 @@ public final class MessageLineageFilter extends OncePerRequestFilter {
         var context = lineage.contextFromHeaders(headers);
         response.setHeader(MessageLineageHeaders.MESSAGE_ID, context.messageId());
         if (!context.correlationIds().isEmpty()) {
-            response.setHeader(MessageLineageHeaders.CORRELATION_IDS,
+            response.setHeader(
+                    MessageLineageHeaders.CORRELATION_IDS,
                     MessageLineageHeaders.encode(context.correlationIds()));
         }
         try {

@@ -1,7 +1,7 @@
 package be.appify.prefab.test.inmemory.persistence;
 
-import be.appify.prefab.core.annotations.rest.Filter.Operator;
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Operator;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;

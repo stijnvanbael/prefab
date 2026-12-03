@@ -7,34 +7,36 @@ import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Exposure;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.SortOrder;
-import be.appify.prefab.core.annotations.rest.Streaming;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.annotations.operation.Streaming;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.ParentBindings;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
@@ -54,7 +56,6 @@ import static org.apache.commons.text.WordUtils.uncapitalize;
  * names are the contract of the application layer.
  */
 final class OperationFactory {
-    private static final Pattern LEADING_PATH_VARIABLE = Pattern.compile("^/\\{(\\w+)}(.*)$");
     private static final String VALIDATION_PACKAGE = "jakarta.validation.constraints";
     private static final String PREFAB_VALIDATION_PACKAGE = "be.appify.prefab.core.annotations.validation";
 
@@ -138,7 +139,7 @@ final class OperationFactory {
     // ---- creates ----
 
     private List<Operation> creates(AggregateManifest owner) {
-        var ownerType = (TypeElement) owner.element();
+        var ownerType = polymorphic == null ? (TypeElement) owner.element() : type;
         var asyncFactories = owner.staticMethodsWith(Create.class).stream()
                 .filter(factory -> owner.isAsyncCommit() || factory.getAnnotationsByType(AsyncCommit.class).length > 0)
                 .toList();
@@ -152,21 +153,32 @@ final class OperationFactory {
 
     private Operation create(AggregateManifest owner, TypeElement ownerType, ExecutableElement constructor) {
         var create = constructor.getAnnotation(Create.class);
-        var pathVariables = PathVariables.extractFrom(create.path());
-        var paired = pairedUpdate(owner, create);
+        var endpoint = RestEndpointSettings.resolve(constructor, Create.class);
+        var pathVariables = new HashSet<>(PathVariables.extractFrom(endpoint.path()));
+        var paired = pairedUpdate(owner, constructor);
+        var lookupKey = paired.map(ignored ->
+                constructor.getAnnotation(CreateOrUpdate.class).lookupKey());
+        lookupKey.ifPresent(pathVariables::add);
         var subtype = subtypeOf(owner);
         var leaf = leafName(owner.simpleName());
+        var union = polymorphic != null && paired.isEmpty() && usesCreateUnion(constructor);
         var requestName = polymorphic == null
                 ? "Create%sRequest".formatted(owner.simpleName())
                 : "Create%sRequest".formatted(leaf);
-        var body = bodyParameters(owner, constructor, pathVariables);
+        var body = bodyParameters(owner, constructor, union ? Set.of() : pathVariables);
         var parameters = new ArrayList<ServiceParameter>();
         parentParameter(owner).ifPresent(parameters::add);
-        paired.ifPresent(update -> parameters.add(key(lookupKey(create))));
-        keys(constructor, pathVariables).stream()
-                .filter(name -> paired.isEmpty() || !name.equals(lookupKey(create)))
-                .forEach(name -> parameters.add(key(name)));
-        var input = input(requestName, body);
+        lookupKey.ifPresent(name -> parameters.add(key(name)));
+        if (paired.isPresent()) {
+            CreateOrUpdateBinding.additionalKeys(constructor, paired.orElseThrow(), parentFieldName(owner))
+                    .forEach(name -> parameters.add(key(name)));
+        } else {
+            keys(constructor, union ? Set.of() : pathVariables).forEach(name -> parameters.add(key(name)));
+        }
+        var requestType = union
+                ? ClassName.get(applicationPackage, "Create%sRequest".formatted(simpleName), requestName)
+                : ClassName.get(applicationPackage, requestName);
+        var input = input(requestType, body);
         input.type().ifPresent(request -> parameters.add(request(request)));
         var method = polymorphic == null ? "create" : "create" + leaf;
         var header = header(
@@ -176,12 +188,27 @@ final class OperationFactory {
                 input,
                 Result.of(ResultKind.ID),
                 create.security(), ownerType, create.exposure(), create.frontends(), constructor);
-        return new Operation.Create(header, subtype, paired.map(update -> lookupKey(create)));
+        return new Operation.Create(header, subtype, lookupKey);
+    }
+
+    private boolean usesCreateUnion(ExecutableElement constructor) {
+        var groupName = RequestGroups.declared(constructor);
+        if (groupName.isEmpty()) {
+            return false;
+        }
+        var group = subtypeManifests.stream()
+                .flatMap(subtype -> subtype.constructorsWith(Create.class).stream()
+                        .filter(candidate -> pairedUpdate(subtype, candidate).isEmpty())
+                        .limit(1))
+                .filter(candidate -> RequestGroups.declared(candidate).equals(groupName))
+                .toList();
+        return group.size() >= 2 && group.stream().anyMatch(candidate -> !candidate.getParameters().isEmpty());
     }
 
     private Operation asyncCreate(AggregateManifest owner, TypeElement ownerType, ExecutableElement factory) {
         var create = factory.getAnnotation(Create.class);
-        var pathVariables = PathVariables.extractFrom(create.path());
+        var endpoint = RestEndpointSettings.resolve(factory, Create.class);
+        var pathVariables = PathVariables.extractFrom(endpoint.path());
         var name = factory.getSimpleName().toString();
         var parameters = new ArrayList<ServiceParameter>();
         parentParameter(owner).ifPresent(parameters::add);
@@ -194,23 +221,8 @@ final class OperationFactory {
                 create.security(), ownerType, create.exposure(), create.frontends(), factory));
     }
 
-    private Optional<ExecutableElement> pairedUpdate(AggregateManifest owner, Create create) {
-        var matcher = LEADING_PATH_VARIABLE.matcher(create.path());
-        if (!matcher.matches()) {
-            return Optional.empty();
-        }
-        var suffix = matcher.group(2);
-        return owner.methodsWith(Update.class).stream()
-                .filter(method -> {
-                    var update = method.getAnnotationsByType(Update.class)[0];
-                    return update.method().equals(create.method()) && update.path().equals(suffix);
-                })
-                .findFirst();
-    }
-
-    private static String lookupKey(Create create) {
-        var matcher = LEADING_PATH_VARIABLE.matcher(create.path());
-        return matcher.matches() ? matcher.group(1) : "id";
+    private Optional<ExecutableElement> pairedUpdate(AggregateManifest owner, ExecutableElement createElement) {
+        return CreateOrUpdateBinding.updateOf(owner, createElement);
     }
 
     private List<VariableManifest> bodyParameters(
@@ -236,7 +248,7 @@ final class OperationFactory {
     // ---- updates ----
 
     private List<Operation> updates(AggregateManifest owner) {
-        var ownerType = (TypeElement) owner.element();
+        var ownerType = polymorphic == null ? (TypeElement) owner.element() : type;
         return owner.methodsWith(Update.class).stream()
                 .filter(method -> !isPairedWithCreate(owner, method))
                 .map(method -> update(owner, ownerType, method))
@@ -244,17 +256,15 @@ final class OperationFactory {
     }
 
     private boolean isPairedWithCreate(AggregateManifest owner, ExecutableElement method) {
-        var update = method.getAnnotationsByType(Update.class)[0];
         return owner.constructorsWith(Create.class).stream()
-                .map(constructor -> constructor.getAnnotation(Create.class))
-                .anyMatch(create -> pairedUpdate(owner, create).filter(method::equals).isPresent()
-                        && create.method().equals(update.method()));
+                .anyMatch(constructor -> pairedUpdate(owner, constructor).filter(method::equals).isPresent());
     }
 
     private Operation update(AggregateManifest owner, TypeElement ownerType, ExecutableElement method) {
         var update = method.getAnnotationsByType(Update.class)[0];
         var command = method.getSimpleName().toString();
-        var pathVariables = PathVariables.extractFrom(update.path());
+        var endpoint = RestEndpointSettings.resolve(method, Update.class);
+        var pathVariables = PathVariables.extractFrom(endpoint.path());
         var parameters = new ArrayList<ServiceParameter>();
         parameters.add(new ServiceParameter(ParameterRole.ID, "id", ClassName.get(String.class)));
         keys(method, pathVariables).forEach(key -> parameters.add(key(key)));
@@ -268,8 +278,9 @@ final class OperationFactory {
                 polymorphic == null ? owner.simpleName() : leafName(owner.simpleName()), capitalize(command));
         var input = input(requestName, body);
         input.type().ifPresent(request -> parameters.add(request(request)));
+        var serviceMethod = polymorphic == null ? command : uncapitalize(leafName(owner.simpleName()) + capitalize(command));
         var header = header(command, "Apply %s to a %s".formatted(command, leafName(owner.simpleName())),
-                binding(command, parameters), input, aggregateResult(true),
+                binding(serviceMethod, parameters), input, aggregateResult(true),
                 update.security(), ownerType, update.exposure(), update.frontends(), method);
         var async = owner.isAsyncCommit() || method.getAnnotationsByType(AsyncCommit.class).length > 0;
         return async
@@ -483,10 +494,14 @@ final class OperationFactory {
     }
 
     private Input input(String requestName, List<VariableManifest> fields) {
+        return input(ClassName.get(applicationPackage, requestName), fields);
+    }
+
+    private Input input(ClassName requestType, List<VariableManifest> fields) {
         if (fields.isEmpty()) {
             return Input.none();
         }
-        return new Input(Optional.of(ClassName.get(applicationPackage, requestName)),
+        return new Input(Optional.of(requestType),
                 fields.stream().map(OperationFactory::field).toList());
     }
 
@@ -538,7 +553,7 @@ final class OperationFactory {
         }
         var parentType = parent.type().parameters().getFirst();
         return Optional.of(new ParentRef(parent.name(), uncapitalize(parent.name()) + "Id",
-                ControllerUtil.parentPathVariable(parent),
+                ParentBindings.idParameter(parent),
                 ClassName.get(parentType.packageName(), parentType.simpleName()), parentType.plural()));
     }
 

@@ -2,13 +2,14 @@ package com.example.library;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Omit;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.SortOrder;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -42,7 +43,8 @@ public record Book(
         return new Book(id, version, title, author, pages, withdrawn, internalNote);
     }
 
-    @Update(path = "/withdraw", security = @Security(role = "LIBRARIAN"))
+    @Update(security = @Security(role = "LIBRARIAN"))
+    @RestEndpoint(operation = Update.class, path = "/withdraw")
     public Book withdraw() {
         return new Book(id, version, title, author, pages, true, internalNote);
     }

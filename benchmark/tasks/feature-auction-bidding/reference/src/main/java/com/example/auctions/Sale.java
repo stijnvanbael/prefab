@@ -2,8 +2,8 @@ package com.example.auctions;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetList;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.service.Reference;
 import java.math.BigDecimal;
 import org.springframework.data.annotation.Id;

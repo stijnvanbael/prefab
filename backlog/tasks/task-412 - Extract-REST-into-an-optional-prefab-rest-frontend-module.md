@@ -1,7 +1,7 @@
 ---
 id: TASK-412
 title: Extract REST into an optional prefab-rest frontend module
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29 12:00'
 updated_date: '2026-12-02 09:00'
@@ -47,4 +47,259 @@ mapping of TASK-429, the hand-written controller check and the "REST endpoints" 
 Note from TASK-042: keep `OmittedFields` validation and `SortRestrictions` in the shared layer; only the response record writer (`HttpWriter`) moves to `prefab-rest`. See decision-018.
 Note from the pre-1.0 API boundary scan (decision-020): TASK-448 moves the REST *runtime* (`BinaryControllerUtil`, `SseStreams`, multipart handling) and core's web-stack dependencies out of `prefab-core`; TASK-449 moves the frontend-neutral operation annotations out of `core.annotations.rest`. Agree the module and package layout with both.
 1.0 scope (owner decision 2026-12-02): REST moves out of `prefab-core` in 1.0, together with TASK-448 and TASK-449.
+
+### Analysis
+
+The extension contract, operation model, and removal of Spring MVC types from generated application services are complete in TASK-411, TASK-430, and TASK-428. The work now includes TASK-448, TASK-449, and prerequisite TASK-429 so the published `prefab-rest` module owns REST generation, runtime dependencies, transport metadata, and error mapping. The accepted annotation boundary is `core.annotations.operation` for reusable semantic annotations and `core.annotations.rest.RestEndpoint` for optional REST method/path overrides; without an override, REST retains the current operation-specific defaults.
+
+Implementation progress: the operation annotations and REST overrides are wired through the processor and migration recipe; remaining route-attribute usages in processor fixtures and feature-guide examples now use `@RestEndpoint`; REST runtime classes, error mapping, and their dependencies are in `prefab-rest`; delete-on-absent raises `NotFoundException`; and REST auto-configuration is registered and conditional on Prefab core. Read-view, create-form and view-command controllers and their frontend dispatch now live in `prefab-rest`; shared services are still generated without REST, and HTTP-specific view-command validation runs only for exposed REST operations. Read-view HTTP client methods now also live in `prefab-rest`, with integration coverage for overridden controller and client routes. Async create HTTP mapping collisions are likewise validated only when the REST controller is generated and only among its exposed factories. A generated service and core configuration start with the REST configuration package, web and servlet classes hidden and a mocked repository. Thymeleaf and `prefab-test` adapt multipart uploads without depending on REST; the showcase and its in-memory, MongoDB, Pub/Sub and SNS/SQS variants compile. Aggregate tests in `prefab-rest` exercise the real discovered frontend, selection policies, route overrides and generated security. The extraction is not complete: aggregate REST writers and shared HTTP test-client infrastructure still reside in `annotation-processor`. Create-or-update pairing and polymorphic create grouping also currently use HTTP routes while generating shared services and request records; extracting only the top-level writers would not satisfy the frontend-neutral contract. Processor tests load a test REST frontend and need migration without introducing a processor-to-REST dependency cycle. A fully packaged no-REST application and showcase runtime compatibility remain to be verified.
+
+Polymorphic create and update operations now inherit exposure and frontend selection from their aggregate root. REST dispatch and generated clients omit unexposed subtype operations; when a shared sealed request union also contains hidden variants, the REST switch rejects those variants with 404 rather than dispatching them to the shared service. Because a union endpoint has one method-level authorization rule, REST generation rejects exposed variants with conflicting rules instead of applying the first variant's rule to all of them. Integration coverage exercises explicit REST selection, operation-level selection, an internal root with public overrides, rejected hidden variants, and conflicting security rules. This does not resolve the remaining route-driven shared union grouping. The polymorphic behavior still needs a benchmark task and full documentation-contract verification.
+
+An exposed zero-argument create in a mixed-body union now dispatches without a nonexistent service argument.
+When all variants have no body, REST generation rejects a shared endpoint for multiple exposed variants: no
+discriminator exists. A single exposed variant is still generated; this validation applies only to REST.
+Exposed polymorphic updates with different operation names on the same method and path are also rejected instead
+of emitting ambiguous Spring MVC mappings; hidden operations do not participate in this validation.
+
+Added `rest-polymorphic-selection`, a container-free benchmark task for an explicitly selected polymorphic REST root,
+exposed admin operations, hidden variants, and retained shared-service methods. Its hidden test invokes both
+generated controller methods, checks their authorization metadata, rejects hidden variants without service
+interactions, and verifies exposed create and update dispatch. The reference passes and the unchanged starter fails
+in independently assembled Maven workspaces. The benchmark template now declares the REST dependency.
+
+The packaged no-REST fixture uses the supported `prefab-postgres` module and PostgreSQL; H2 is not a supported
+Prefab persistence backend and is not used. CI starts PostgreSQL for this packaged application check. The fixture
+checks for missing generated controller and response classes as well as missing REST/web/servlet runtime classes.
+The release artifact manifest includes `prefab-rest`; CI planning and documentation contract tests pass. Container
+acceptance tests remain skipped under the local image policy.
+
+The frontend operation model now binds polymorphic updates to their generated subtype-prefixed service names, and
+represents polymorphic create request types as nested union variants when the generated service expects those types.
+This fixes current contract accuracy but does not remove the remaining route-dependent shared generation.
+
+Binary extraction analysis: keep upload request records and storage mapping in the shared binary plugin. Move download
+controller and client generation and multipart controller-parameter mapping to REST. The REST dispatcher must pass
+its selected download operations and register the multipart hook; the shared request-record writer currently uses
+that transport hook to decide which neutral `with` methods to generate, so a frontend-independent input model remains
+necessary to remove that coupling.
+
+Binary extraction progress: moved the download writers into REST and added `RestBinary` for selected download
+operations and constrained multipart parameters. `BinaryPlugin` retains upload request and storage generation.
+Dispatch wiring and the processor's test REST bridge are still pending; until the REST frontend supplies the multipart
+parameter hook, create/update multipart generation also lacks the neutral request `with` methods. The shared
+`ControllerUtil` multipart adaptation and `TestClientArguments` cannot move yet: the unextracted create/update writers
+still depend on them. `@JsonIgnore` on upload record components also remains in shared generation to preserve the
+existing JSON contract.
+
+Aggregate controller/response and test-client scaffolding now lives in `prefab-rest`, together with get-by-id,
+list, delete, autocomplete and SSE writers. Built-in contributions currently still dispatch through the legacy
+plugin contribution mechanism to preserve per-plugin `@Generate` settings; this is an interim bridge, not
+acceptance criterion 1. Processor tests compile the real REST frontend as test-only sibling sources, avoiding a
+production dependency cycle; this bridge needs a maintainability review. Handwritten controller checks and REST
+security conformance generation have also been separated from shared persistence checks and event conformance.
+Method-level delete and push-stream REST overrides now use the annotated method consistently. The first combined
+test run passed the processor tests and found a malformed new delete-route fixture, which has been corrected; the
+subsequent autocomplete, binary, SSE, and frontend-hook changes passed focused processor and REST integration tests.
+The create-or-update controller and client have since moved too; their contribution temporarily consumes the shared
+route-pairing descriptor and has not yet been verified. Replacing that descriptor and the remaining route-driven
+service and request generation is still required for the frontend-neutral contract.
+`RestEndpoints` also moved to the REST module after its only shared consumers were removed. Binary upload request
+records now retain their `with` helpers even without a frontend, rather than relying solely on the REST multipart
+parameter hook. Create and update controller/client writers have also moved, and focused processor and REST tests
+passed for the integrated extraction, including the no-REST binary helper assertion and a paired endpoint.
+Their REST contributors still query shared plugin-specific manifests and route grouping; the shared processor still
+uses route method/path for create-or-update pairing and polymorphic request/service grouping. These architectural
+couplings remain outstanding even though the writer classes have moved.
+
+`RequestRecordWriter` and `ParentBindings` now own shared request and parent-binding generation, while
+`ControllerUtil`, `TestClientArguments` and `TestClasses` have moved to REST. The standalone PostgreSQL application
+exercises `@Doc` and `@Example` on a generated request without Swagger on its runtime classpath. Shared
+`RequestParameterBuilder` still conditionally emits Swagger `@Schema` based on the processor classpath, and
+still asks the frontend's method-parameter hook about nonbinary request fields. Both violate the intended
+frontend-independent request contract and require a compatibility-preserving replacement.
+The packaged PostgreSQL application compiles with those documented inputs and has no Swagger, Spring Web, or servlet
+classes on its runtime classpath. Its create/read runtime check runs in CI against PostgreSQL.
+Stream, download and autocomplete REST overrides now use the same method and route in controllers, generated clients
+(where applicable) and endpoint discovery; multiple exposed streams share one generated heartbeat helper.
+An exposed paired create/update endpoint also rejects mismatched security rules instead of applying only the create
+rule to an update; an integration test covers the diagnostic. This deliberately tightens previously unsafe input.
+
+Contract decision still needed: two otherwise identical aggregate declarations can differ only in their
+`@RestEndpoint` values, yet today that difference selects ordinary create/update methods versus an upsert
+service and determines polymorphic request union types. Consequently the existing public service contract
+cannot remain identical for both declarations while the shared processor ignores route method/path. Retaining
+implicit route pairing conflicts with decision-016; replacing it with explicit frontend-neutral declarations
+requires an application migration. The same decision is needed for route-grouped polymorphic request types.
+Owner decision: use explicit frontend-neutral composition declarations and provide a migration recipe rather than
+retain shared route coupling; see decision-022. Implementation and migration coverage remain outstanding.
+Initial upsert implementation now resolves `@CreateOrUpdate(update, lookupKey)` in the shared processor rather than
+matching HTTP methods and paths. Missing or ambiguous update bindings report errors. REST reports unpaired route
+collisions, mismatched paired routes, or mismatched paired security. Container-free tests verify the shared service
+is unchanged when REST methods and path suffixes change, and works without REST routes or a REST frontend.
+This is not complete: migration, remaining validation, polymorphic grouping, operation-model dispatch, and
+documentation/benchmark contracts still need work.
+
+The upsert migration now recognizes generated fully qualified annotations, class-level repeatable endpoint
+containers, and `HttpMethod` constants. It skips unresolved or ambiguous update routes and overloaded update names.
+The composite upgrade and operation-annotation recipe now converge instead of repeatedly rebuilding unchanged
+syntax trees. Tests cover idempotence, composite migration, and these conservative cases; explicit diagnostics for
+all manual migrations are still needed.
+
+Upsert audit generation had incorrect template argument ordering and did not compile; this is corrected and covered
+by a no-REST compilation test. Upserts now populate the tenant on create and reject updates to another tenant without
+falling through to create. Both audited and unaudited generated services are exercised on create, same-tenant update,
+and cross-tenant rejection. Parent-scoped upserts still need coordinated service, controller, and client changes:
+the current generated service does not declare or construct its parent binding. Additional lookup-key type,
+asynchronous, extra-path-key, transaction and event cases remain open.
+
+Fetched `origin/main`: two commits are still ahead of this branch, including the API-boundary checks in TASK-454.
+The extensive mixed staged/unstaged worktree, including an unrelated staged IDE file, has not been rebased; preserve
+the user's staged changes when reconciling it. The new REST packages and operation annotations must also be assessed
+against the upstream API-tier rules after integration.
+
+Parent-scoped upsert analysis: the service, frontend model, controller and test client must use the same parent,
+lookup and extra-key ordering, while client URI arguments must follow placeholder order. The service must reject an
+existing child owned by another parent rather than falling through to insert. Implemented and exercised both
+parent branches, bodyless reordered path placeholders, string-wrapped keys, and invalid async/key declarations.
+Cross-check more combinations, especially multipart, differing no-REST placeholders, and plugin disablement.
+
+Polymorphic request-group analysis: use explicit frontend-neutral group declarations on individual create/update
+operations. The shared processor must generate unions from those declarations only; REST independently partitions
+exposed operations by route and verifies that a route has a compatible shared request binding and security rule.
+Existing generated union names constrain multiple groups sharing one create or update name; validate rather than
+emit duplicate files. A group split across routes needs distinct frontend Java methods while retaining one shared
+union, including hidden-variant rejection, so route grouping cannot simply reuse the shared grouping.
+
+Progress: `@RequestGroup` now drives shared create and update unions independently of routes. REST groups exposed
+operations separately by route, rejects incompatible bindings, and supports split routes with a 404 for variants
+belonging to a different route. Blank names and duplicate fixed generated union names are diagnostics. Updated the
+showcase and polymorphic benchmark fixtures. Added route-invariance, hidden-variant, split-route and collision tests.
+The targeted processor/REST tests pass. Extra path placeholders on polymorphic REST updates and create unions are
+currently diagnosed as unsupported; this needs a complete binding implementation before the task is done.
+`MigrateRequestGroups` is now registered in `UpgradePrefab`; it migrates matching literal routes for nested subtypes
+and conservatively skips unresolved, ambiguous, or external declarations. Focused migration and composite-upgrade
+tests pass. Upgrade guidance and the changelog describe the automatic and manual cases. Manifest-free dispatch and
+frontend-neutral request documentation remain outstanding.
+
+The full IntelliJ build exposed Thymeleaf imports of the moved REST `ControllerUtil`. Its route derivation, parent
+guard and optional security detection no longer depend on REST; a focused Maven compile of both modules succeeded.
+The next IDE build progressed past those errors but failed in showcase-inmemory test sources because its shared
+showcase test fixtures were not visible to the IDE build. Verify the affected showcase modules through Maven.
+
+The REST-only polymorphic route-key test now passes: route variables stay out of REST request DTO components and
+are mapped into the shared operation request. `RecipeDocumentationTest`, `WorkspaceFactoryTest` and
+`AgentGuidanceBundleTest` also pass; the linked `Promotion.java` example is present in both the Maven guidance
+bundle and the benchmark recipe context. Continue with complete polymorphic placeholder binding and operation-model
+dispatch; these remain acceptance gaps.
+
+The focused REST suite found one stale controller assertion in `PolymorphicRestWriterTest`: it expected the shared
+application request union as the HTTP body type, while REST now correctly accepts its own transport DTO. Updated the
+expectation to the generated REST request type; rerun the focused suite before proceeding.
+
+The next focused run exposed stale polymorphic integration tests that reflectively invoke controllers with shared
+application request unions instead of the generated REST request DTOs. It also exposed a contract gap: hidden
+variants are omitted from the REST sealed request union, so the generated 404 default cannot actually receive them.
+Keep all declared group variants in each route-specific transport union, while dispatching only variants exposed on
+that route; verify the hidden variants reach the 404 branch and never invoke the service.
+
+Each route-specific REST union now includes every declared request-group variant, using per-operation route keys to
+omit path-bound fields from its body shape. The controller still emits cases only for variants exposed on that route,
+so hidden or other-route variants reach the 404 default. Updated reflective integration tests to use REST DTOs and
+assert the intended shared-service mapping; `AggregateRestIntegrationTest` and `PolymorphicRestWriterTest` pass.
+
+Ungrouped polymorphic updates still discard extra path parameters in their controller and generated test clients,
+even though the shared service requires them. Cover both path-only and path-plus-body updates on distinct routes,
+then propagate the parameters to the service and bind client URI variables in placeholder order.
+
+The REST-only request unions also need real Jackson round-trip verification, not only direct reflective invocation:
+otherwise a hidden discriminator might fail during deserialization before the controller's 404 branch. The
+`rest-polymorphic-selection` benchmark still invokes the old application union as a controller parameter; update its
+acceptance fixture to use the generated transport unions and re-run it against the reference and starter.
+
+Ungrouped polymorphic update controllers and clients now bind service path keys in source-parameter order and URL
+variables in route order, including path-only operations and unused route placeholders. Focused integration coverage
+recompiles the generated client and exercises controller dispatch. Hidden create and update REST union variants now
+also survive Jackson serialization and deserialization before reaching the 404 branch.
+
+The updated `rest-polymorphic-selection` acceptance test passes with the reference and fails with the starter because
+REST was not selected. A full IntelliJ build failed on stale generated showcase variant copies lacking request-group
+annotations and missing generated Kafka service types; use Maven to regenerate and check those variants rather than
+editing `target` sources. A fresh focused REST regression run is in progress.
+
+Ungrouped polymorphic creates still generate shared service path parameters from REST routes, while their shared
+request record includes those same parameters and their test client ignores route placeholders. TASK-449 explicitly
+permits shared inspection of placeholders to preserve existing service-key bindings; align the record and test client
+with that established contract, and verify path-only, mixed-body, reordered and extra-placeholder cases. The broader
+frontend-neutral operation contract and no-REST invariance remain separate outstanding acceptance gaps.
+
+The fresh focused REST/processor regression suite passed. Maven regenerated and compiled the canonical showcase and
+all four variants, including their test sources, without running container tests. A subsequent IntelliJ build still
+failed because showcase-inmemory test sources could not see shared `Shop` fixtures, although Maven compiled them.
+
+Ungrouped polymorphic create records now exclude service path keys and are omitted when there is no body. Generated
+clients include all route placeholders in URL order and omit JSON for path-only creates. Focused integration tests
+compile the generated client, exercise service dispatch in source-parameter order, and compile the same bindings
+without REST. Multipart creates, non-String path keys, parent/placeholder collisions and the other shared contract
+gaps still require separate coverage and resolution. The reference documentation, cheat sheet and frontend-selection
+recipe now describe supported polymorphic string route keys; the recipe, workspace and agent-guidance contract tests
+pass. Add or extend a benchmark task specifically covering polymorphic route keys before completing this work.
+REST create and update route validation now rejects placeholders that have no matching operation parameter, use
+unsupported non-String parameters, or conflict with the implicit update `id` or parent path binding. String-backed
+single-value wrappers remain supported, consistent with the shared upsert contract. The diagnostics integration
+tests pass after correcting misplaced helper methods and an unsupported compile-testing assertion. Paired
+create-or-update routes and broader route-binding edge cases remain unverified; this does not close the
+frontend-neutral contract or end-to-end acceptance gaps.
+
+The route-binding tests preserve polymorphic route-only placeholders: generated polymorphic client methods may
+accept these for URL substitution even when the shared operation does not consume them. Validation remains strict
+for ordinary create/update and paired upsert routes, including unsupported non-String parameters; existing shared
+upsert validation rejects invalid keys before REST generation.
+
+The `rest-polymorphic-selection` benchmark now also exercises a `{region}` route key: REST create DTOs omit it,
+the controller maps it into the shared create request, and the update service receives it separately. A clean
+reference run passes and the unchanged starter fails on the expected missing REST selection.
+
+Verification after these changes: the focused REST/processor regression suite passed, and Maven compiled the
+showcase plus in-memory, MongoDB, Pub/Sub, and SNS/SQS variants including test sources. The benchmark reference
+passed and starter failed as expected. PostgreSQL/Testcontainers runtime acceptance remains skipped locally by
+the container-image policy; legacy manifest-based frontend dispatch, shared Swagger/frontend-hook coupling, and
+other acceptance gaps are still open.
+The targeted route diagnostic test also passes for an operation route that collides with its implicit parent key.
+An upsert integration test also verifies that supported single-String value wrappers remain valid route bindings.
+
+Next boundary work: shared request record construction currently consults frontend `requestMethodParameter` hooks
+when choosing its shape and generating `with` methods, so adding a frontend can alter application types. Separate
+shared plugin hooks from frontend-only method-parameter hooks, retain the transport hook for REST controllers and
+clients, and compare generated shared records with and without a synthetic frontend. Preserve the existing binary
+`with` helper without requiring REST.
+
+Implemented: shared body, method and service-mapping hooks now exclude frontend plugins while retaining ordinary
+plugin contributions. REST method and test-client parameter resolution selects REST rather than other frontends.
+Tests compare regular and grouped-polymorphic application output with and without frontends, exercise deliberately
+conflicting hooks and ordinary plugin hooks, and retain binary multipart generation. The classpath-dependent Swagger
+annotations and legacy REST operation dispatch remain separate open boundary issues; this does not complete AC #1.
+
+Next, prevent a processor-path-only Swagger dependency from leaking uncompilable annotations into a no-REST
+application: detect annotation availability on the application compilation classpath, and test with Swagger
+available to the processor but absent from the compilation. This is a containment fix, not the final removal of
+OpenAPI metadata from shared request generation.
+
+The containment fix now checks `Schema` through the active compilation environment instead of the processor's
+class loader. A no-REST compile test supplies `@Doc` and `@Example` with Swagger available to the processor but
+removed from the application classpath; generated requests no longer reference missing Swagger types. Existing
+OpenAPI request annotation tests still pass when the application classpath includes Swagger.
+
+Further boundary finding: shared create/update requests, service signatures, operation metadata, mothers, and upsert
+bindings still classify parameters from `@RestEndpoint` path placeholders (`CreateRequestRecordWriter`,
+`CreateServiceWriter`, `UpdatePlugin`, `OperationFactory`, `MotherPlugin`, and `CreateOrUpdateBinding`). Moving only
+the REST dispatch does not make the application contract frontend-neutral. Resolving this requires a decision on
+whether shared operation keys are declared explicitly in the domain or all non-parent operation inputs live in the
+shared request; either choice affects generated service APIs and needs a migration strategy.
+
+Owner decision: declare non-parent shared service keys explicitly on domain parameters. A REST route binds a
+declared key from its matching placeholder; when there is no matching placeholder, REST accepts the key in the
+request body. A route placeholder alone must not alter shared requests or signatures. Recorded in decision-022.
+Implementation must cover ordinary, asynchronous, grouped and ungrouped polymorphic, and upsert operations,
+including body/path adaptation, migration, diagnostics, documentation, and regression coverage.
 <!-- SECTION:NOTES:END -->

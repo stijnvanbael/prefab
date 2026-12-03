@@ -1,0 +1,60 @@
+package be.appify.prefab.processor.rest.getlist;
+
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.VariableManifest;
+import com.palantir.javapoet.TypeSpec;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** REST contributions for a selected aggregate list operation. */
+public final class RestGetList {
+    private final PrefabContext context;
+    private final GetListControllerWriter controller = new GetListControllerWriter();
+    private final GetListTestClientWriter client = new GetListTestClientWriter();
+
+    /** Creates the REST list contributor. */
+    public RestGetList(PrefabContext context) {
+        this.context = context;
+    }
+
+    /** Adds the controller method for a regular aggregate. */
+    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
+        var getList = manifest.annotationsOfType(GetList.class).stream().findFirst().orElseThrow();
+        if (defaultSortIsValid(manifest, getList)) {
+            builder.addMethod(controller.getListMethod(manifest, getList));
+        }
+    }
+
+    /** Adds the controller method for a polymorphic aggregate. */
+    public void writeController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
+        var getList = manifest.annotationsOfType(GetList.class).stream().findFirst().orElseThrow();
+        builder.addMethod(controller.getListMethod(manifest, getList));
+    }
+
+    /** Adds the test-client method for a regular aggregate. */
+    public void writeClient(AggregateManifest manifest, TypeSpec.Builder builder) {
+        builder.addMethod(client.getListMethod(manifest));
+    }
+
+    /** Adds the test-client method for a polymorphic aggregate. */
+    public void writeClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
+        builder.addMethod(client.getListMethodForPolymorphic(manifest));
+    }
+
+    private boolean defaultSortIsValid(ClassManifest manifest, GetList getList) {
+        var fieldNames = manifest.fields().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var unknown = Stream.of(getList.sorted())
+                .map(SortOrder::property)
+                .filter(field -> !fieldNames.contains(field))
+                .toList();
+        unknown.forEach(field -> context.logError(
+                "[@GetList] sorted: unknown property '%s' on %s".formatted(field, manifest.simpleName()),
+                manifest.element()));
+        return unknown.isEmpty();
+    }
+}

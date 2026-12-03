@@ -1,6 +1,6 @@
 package be.appify.prefab.postgres.spring.data.jdbc;
 
-import be.appify.prefab.core.annotations.rest.Filter.Operator;
+import be.appify.prefab.core.annotations.operation.Filter.Operator;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import java.math.BigDecimal;
 import java.time.LocalDate;

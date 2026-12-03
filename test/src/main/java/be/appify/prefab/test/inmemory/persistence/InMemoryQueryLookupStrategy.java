@@ -1,6 +1,6 @@
 package be.appify.prefab.test.inmemory.persistence;
 
-import be.appify.prefab.core.annotations.rest.AutocompleteQuery;
+import be.appify.prefab.core.annotations.operation.AutocompleteQuery;
 import java.lang.reflect.Method;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

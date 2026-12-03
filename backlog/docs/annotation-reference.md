@@ -7,7 +7,7 @@
 ## Table of Contents
 
 - [4.1 Aggregate Annotations](#41-aggregate-annotations)
-- [4.2 REST Annotations](#42-rest-annotations)
+- [4.2 Operation Annotations](#42-operation-annotations)
 - [4.3 Event Annotations](#43-event-annotations)
 - [4.4 Event Handler Annotations](#44-event-handler-annotations)
 - [4.5 Database Annotations](#45-database-annotations)
@@ -32,7 +32,7 @@ Marks a class as an aggregate root — the primary domain entity managed by Pref
 
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `exposure` | `Exposure` | `Exposure.PUBLIC` | Default HTTP exposure for aggregate operations; operation annotations may override it. |
+| `exposure` | `Exposure` | `Exposure.PUBLIC` | Default exposure for aggregate operations; operation annotations may override it. |
 | `plural` | `String` | `""` | Custom plural for generated paths and names. |
 | `conformanceTest` | `boolean` | `true` | Generate an endpoint security conformance test; set to `false` to opt out for this aggregate. |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this aggregate's operations, such as `Frontend.REST` or `Frontend.MCP`. An operation's own `frontends` replaces this selection. See [Frontend selection](#frontend-selection). |
@@ -264,21 +264,40 @@ public record Order(
 
 ---
 
-## 4.2 REST Annotations
+## 4.2 Operation Annotations
 
-All REST annotations are in package `be.appify.prefab.core.annotations.rest` with `@Retention(SOURCE)`.
+Frontend-neutral operation annotations are in `be.appify.prefab.core.annotations.operation` and use
+`@Retention(SOURCE)`. Add `prefab-rest` to generate their HTTP adapters. REST-specific route overrides use the
+repeatable `be.appify.prefab.core.annotations.rest.RestEndpoint` annotation; without an override, the REST frontend
+uses the default method and path for each operation kind.
+
+```java
+@RestEndpoint(operation = Update.class, method = "POST", path = "/approve")
+public Order approve() { ... }
+```
+
+### `@RestEndpoint`
+
+Use this REST-only, repeatable annotation on an aggregate, constructor, method or field to override the route for the
+named operation. The `operation` value is the corresponding annotation class (for example `Update.class`); both
+`method` and `path` are optional, and an omitted value keeps that operation's REST default. This is how to customize a
+route without making the shared operation annotation depend on HTTP.
+For method-level delete and streaming operations, put the override on the annotated method; an aggregate-level
+override is used when the method has none. For delete, the configured path is the complete operation path relative
+to the aggregate base, so include `/{id}` explicitly when the endpoint needs the aggregate ID. Download paths are
+also complete relative paths and must include `/{id}`. Streaming paths are suffixes after `/{id}`; their HTTP
+method defaults to `GET`. Autocomplete paths are relative to the aggregate base.
 
 ### `@Create`
 
 **Target:** `TYPE` (view create form), `CONSTRUCTOR`, `METHOD`
 
-Exposes a constructor (synchronous) or static factory method (`@AsyncCommit`) as an HTTP create endpoint.
+Declares a create operation on a constructor (synchronous) or static factory method (`@AsyncCommit`). With
+`prefab-rest`, it generates an HTTP create endpoint.
 
 | Attribute  | Type        | Default                             | Description                                        |
 |------------|-------------|-------------------------------------|----------------------------------------------------|
-| `exposure` | `Exposure`  | `Exposure.INHERIT`                  | Aggregate-operation HTTP exposure override.        |
-| `method`   | `String`    | `"POST"`                            | HTTP method. Use constants from `HttpMethod`.      |
-| `path`     | `String`    | `""`                                | Path suffix appended to the aggregate's base path. |
+| `exposure` | `Exposure`  | `Exposure.INHERIT`                  | Aggregate-operation exposure override.             |
 | `security` | `@Security` | `@Security` (enabled, no authority) | Security settings.                                 |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
@@ -307,13 +326,11 @@ move the annotation to the constructor (for `@AsyncCommit` aggregates, a public 
 
 **Target:** `METHOD`
 
-Exposes an instance method as an HTTP update endpoint.
+Declares an instance update operation. With `prefab-rest`, it generates an HTTP update endpoint.
 
 | Attribute  | Type        | Default     | Description                                                                     |
 |------------|-------------|-------------|---------------------------------------------------------------------------------|
-| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation HTTP exposure override.                                 |
-| `method`   | `String`    | `"PUT"`     | HTTP method.                                                                    |
-| `path`     | `String`    | `""`        | Path suffix appended after `/{id}`. E.g. `"/lines"` → `PUT /orders/{id}/lines`. |
+| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation exposure override.                                      |
 | `security` | `@Security` | `@Security` | Security settings.                                                              |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
@@ -337,7 +354,8 @@ their replacement, then migrate to an aggregate-returning method. Java cannot de
 ```java
 /** @deprecated Return a new Order from an immutable update method instead. */
 @Deprecated(forRemoval = true)
-@Update(path = "/lines", method = "POST")
+@Update
+@RestEndpoint(operation = Update.class, path = "/lines", method = "POST")
 public void addLine(Line line) {
     lines.add(line);
 }
@@ -350,11 +368,14 @@ not save the return value. Void async updates also receive the deprecation warni
 
 ### Create-or-Update (Upsert) Pattern
 
-When a `@Create` constructor and an `@Update` method share the same HTTP method and effective URL path,
-the framework generates a **single combined endpoint** instead of separate create and update endpoints.
+Declare `@CreateOrUpdate` on a `@Create` constructor to pair it with an `@Update` method. The shared service
+performs the upsert regardless of which frontend is installed. Matching HTTP routes alone do not pair operations.
 
-**Pairing rule:** The `@Create.path` must start with a path variable segment (e.g. `/{id}`) and the
-remainder must equal `@Update.path`. Both must use the same HTTP method.
+`update` names the update method and `lookupKey` names a constructor parameter used to find the aggregate.
+For REST, configure matching routes on both operations with `@RestEndpoint`: the create path must start with the
+lookup key path variable (e.g. `/{id}`), the remainder must equal the update path, and both must use the same method.
+Both operations must resolve to the same `@Security` rule because the combined endpoint can execute either branch;
+otherwise REST generation reports a compile error. Both must also be exposed to REST for the endpoint to be generated.
 
 The generated service:
 
@@ -372,12 +393,15 @@ public record Product(
         String name,
         String price
 ) {
-    @Create(method = HttpMethod.PUT, path = "/{id}")
+    @Create
+    @CreateOrUpdate(update = "update", lookupKey = "id")
+    @RestEndpoint(operation = Create.class, method = HttpMethod.PUT, path = "/{id}")
     public Product(String id, String name, String price) {
         this(id, 0L, name, price);
     }
 
-    @Update(method = HttpMethod.PUT)
+    @Update
+    @RestEndpoint(operation = Update.class, method = HttpMethod.PUT)
     public Product update(String name, String price) {
         return new Product(id, version, name, price);
     }
@@ -398,9 +422,7 @@ Exposes a delete endpoint. On a type, performs a plain delete. On a method, the 
 
 | Attribute  | Type        | Default     | Description                 |
 |------------|-------------|-------------|-----------------------------|
-| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation HTTP exposure override. |
-| `method`   | `String`    | `"DELETE"`  | HTTP method.                |
-| `path`     | `String`    | `"/{id}"`   | Full path for the endpoint. |
+| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation exposure override. |
 | `security` | `@Security` | `@Security` | Security settings.          |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
@@ -422,9 +444,7 @@ Exposes a get-by-ID endpoint.
 
 | Attribute  | Type        | Default     | Description        |
 |------------|-------------|-------------|--------------------|
-| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation HTTP exposure override. |
-| `method`   | `String`    | `"GET"`     | HTTP method.       |
-| `path`     | `String`    | `"/{id}"`   | Full path.         |
+| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation exposure override. |
 | `security` | `@Security` | `@Security` | Security settings. |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
@@ -448,9 +468,7 @@ Exposes a paginated list endpoint. Combine with `@Filter` on fields to enable fi
 
 | Attribute     | Type          | Default     | Description                                                                                          |
 |---------------|---------------|-------------|------------------------------------------------------------------------------------------------------|
-| `exposure`    | `Exposure`    | `Exposure.INHERIT` | Aggregate-operation HTTP exposure override.                                                        |
-| `method`      | `String`      | `"GET"`     | HTTP method.                                                                                         |
-| `path`        | `String`      | `""`        | Path suffix (defaults to base path of aggregate).                                                    |
+| `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation exposure override. |
 | `security`    | `@Security`   | `@Security` | Security settings.                                                                                   |
 | `sorted` | `SortOrder[]` | `{}`        | Sort applied when the request has no `sort` parameter. An explicit `sort` parameter replaces it entirely. Unknown properties are a compile error. |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
@@ -536,7 +554,7 @@ A frontend exposes an operation when:
 Override a frontend's default policy with the compiler option `-Aprefab.frontend.<id>.default=all|explicit`, for
 example `-Aprefab.frontend.rest.default=explicit` to expose over REST only the operations that select
 `Frontend.REST`. An application with only the REST frontend (every application today) is unchanged: with no
-`frontends` attribute REST exposes every public operation. Adding a frontend module mirrors the REST API for
+`frontends` attribute, when `prefab-rest` is present, REST exposes every public operation. Adding another frontend module mirrors the REST API for
 `ALL_PUBLIC` frontends and exposes nothing for `EXPLICIT` ones until operations select them.
 
 ```java
@@ -706,7 +724,7 @@ String name;
 ### `@Autocomplete`
 
 **Target:** `FIELD`
-**Package:** `be.appify.prefab.core.annotations.rest`
+**Package:** `be.appify.prefab.core.annotations.operation`
 **Retention:** `SOURCE`
 
 Exposes a dedicated `GET` endpoint that returns distinct matching values for the annotated field,
@@ -716,7 +734,6 @@ suitable for powering autocomplete widgets.
 
 | Attribute       | Type            | Default                     | Description                                               |
 |-----------------|-----------------|-----------------------------|-----------------------------------------------------------|
-| `path`          | `String`        | `""`                        | Path override; defaults to `/{kebab-field}/autocomplete`. |
 | `scanMode`      | `ScanMode`      | `ScanMode.PREFIX`           | Where the term must appear in the value (see below).      |
 | `matchStrategy` | `MatchStrategy` | `MatchStrategy.IGNORE_CASE` | How the term is compared to field values (see below).     |
 | `limit`         | `int`           | `20`                        | Default page size when the endpoint is called without an explicit `limit` query parameter. |
@@ -753,7 +770,8 @@ String name;
 String sku;
 
 // Custom path, fuzzy (PostgreSQL only)
-@Autocomplete(path = "/brands/search", matchStrategy = MatchStrategy.FUZZY)
+@Autocomplete(matchStrategy = MatchStrategy.FUZZY)
+@RestEndpoint(operation = Autocomplete.class, path = "/brands/search")
 String brand;
 ```
 
@@ -764,7 +782,7 @@ Generated controllers also accept `page` and `limit` request parameters. `page` 
 
 `@Autocomplete` has source retention, so it is not visible at runtime. The processor therefore repeats its settings on
 every generated `autocompleteBy<Field>` repository method with the runtime-retained
-`be.appify.prefab.core.annotations.rest.AutocompleteQuery(property, scanMode, matchStrategy)`, whichever persistence
+`be.appify.prefab.core.annotations.operation.AutocompleteQuery(property, scanMode, matchStrategy)`, whichever persistence
 variant is generated (JDBC, MongoDB or neither). Backends that cannot run the generated native query read it instead:
 the in-memory test backend uses it to return the distinct, sorted values of `property` that match the query term
 according to the scan mode and match strategy. The annotation is generated; do not add it by hand.
@@ -808,7 +826,7 @@ Without it, compilation fails with `[@Download] field '...' on ... requires the 
 ### `@Streaming`
 
 **Target:** `METHOD`
-**Package:** `be.appify.prefab.core.annotations.rest`
+**Package:** `be.appify.prefab.core.annotations.operation`
 **Retention:** `SOURCE`
 
 Generates a Server-Sent Events (SSE) streaming endpoint for an aggregate method. Two usage models
@@ -825,7 +843,6 @@ are supported:
 
 | Attribute          | Type        | Default     | Description                                                                                                                                                    |
 |--------------------|-------------|-------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `path`             | `String`    | `"/stream"` | Path suffix appended after `/{id}`. E.g. `"/stream"` → `GET /sessions/{id}/stream`.                                                                            |
 | `event`            | `String`    | `"message"` | SSE event name sent in the `event:` field of each SSE frame.                                                                                                   |
 | `heartbeatSeconds` | `int`       | `15`        | Interval between keepalive `event: ping` frames. `0` disables heartbeat.                                                                                       |
 | `terminal`         | `String`    | `""`        | Push model only: name of a `boolean` field on the event record. When `true`, the SSE stream is closed after the final frame. Empty string disables auto-close. |
@@ -1012,6 +1029,13 @@ Used as the value of the `security` attribute on `@Create`, `@Update`, `@Delete`
 | `authority` | `String`  | `""`    | Required Spring Security authority such as `ROLE_ADMIN`; mutually exclusive with `role`. |
 | `role`      | `String`  | `""`    | Required Spring Security role such as `ADMIN`; generated as `hasRole(...)` and mutually exclusive with `authority`. |
 
+For a polymorphic aggregate, exposed create or update variants sharing one REST endpoint must have equivalent
+security rules. Compilation fails if their rules differ; align the rules or give the variants separate REST routes.
+If multiple exposed variants have no request body, they also need separate routes: the shared endpoint has no
+discriminator with which to select a variant. Exposed polymorphic updates with different operation names also need
+separate routes.
+Unexposed variants do not participate in this check.
+
 ```java
 
 @Create(security = @Security(authority = "ROLE_ADMIN"))
@@ -1041,6 +1065,24 @@ anonymous access also requires a matching `permitAll()` rule in the filter chain
 Additional path-scoped `SecurityFilterChain` beans can coexist with Prefab's default
 chain. To replace Prefab's chain entirely, name the replacement bean
 `prefabSecurityFilterChain`.
+
+---
+
+### `@RequestGroup`
+
+**Target:** `CONSTRUCTOR`, `METHOD`
+**Package:** `be.appify.prefab.core.annotations.operation`
+**Retention:** `SOURCE`
+
+On a polymorphic aggregate, annotate the participating `@Create` constructors or same-named `@Update` methods with
+the same nonblank `@RequestGroup("name")` to generate a shared request union. An unannotated operation has its own
+request. HTTP routes do not decide group membership; a union may be exposed on separate routes, which each reject
+variants not exposed there. Exposed operations that share a route must share a group and an equivalent security rule.
+Bodyless variants need separate routes. String-valued polymorphic route keys are supplied from the URL rather than
+the JSON body; the generated client substitutes placeholders in route order. There can be at most one create union
+per root and one update union per update method name, because their generated type names are fixed.
+
+See the [promotion example](../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java).
 
 ---
 
@@ -1863,7 +1905,8 @@ Restricts the maximum file size for a `Binary` upload.
 
 ```java
 
-@Update(path = "/document")
+@Update
+@RestEndpoint(operation = Update.class, path = "/document")
 public Profile replaceDocument(@FileSize(max = 5 * 1024 * 1024) Binary document) { ... }  // 5 MB
 ```
 
@@ -1925,21 +1968,21 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | `@AsyncCommit`        | Type, Constructor, Method | SOURCE    | Async-commit (listen-to-self) pattern. At **type level**: all `@Create` and `@Update` methods become async (202, no `repository.save()`). At **method level**: only that method is async. `@Create` methods must be `void` and call `PublishesEvents.publishEvent()`. |
 | `@CustomType`         | Type                      | RUNTIME   | Opt out of automatic field mapping                                                                                                                                                                                                                                    |
 | `@Generate`           | Type                      | SOURCE    | Per-aggregate plugin override (`enabled` and output `target`)                                                                                                                                                                                                         |
-| `@Create`             | Type, Constructor, Method | SOURCE    | HTTP create endpoint or a `@ViewOf` create form                                                                                                                                                                                                                       |
-| `@Update`             | Method                    | SOURCE    | HTTP update endpoint                                                                                                                                                                                                                                                  |
-| `@Delete`             | Type, Method              | SOURCE    | HTTP delete endpoint                                                                                                                                                                                                                                                  |
-| `@GetById`            | Type                      | SOURCE    | HTTP get-by-ID endpoint                                                                                                                                                                                                                                               |
-| `@GetList`            | Type                      | SOURCE    | HTTP paginated list endpoint                                                                                                                                                                                                                                          |
+| `@Create`             | Type, Constructor, Method | SOURCE    | Create operation or a `@ViewOf` create form                                                                                                                                                                                                                           |
+| `@Update`             | Method                    | SOURCE    | Update operation                                                                                                                                                                                                                                                     |
+| `@Delete`             | Type, Method              | SOURCE    | Delete operation                                                                                                                                                                                                                                                     |
+| `@GetById`            | Type                      | SOURCE    | Get-by-ID operation                                                                                                                                                                                                                                                   |
+| `@GetList`            | Type                      | SOURCE    | Paginated list operation                                                                                                                                                                                                                                              |
 | `@ViewOf`             | Type                      | SOURCE    | Binds a frontend view record to its aggregate service                                                                                                                                                                                                                |
 | `@Filter`             | Field                     | SOURCE    | Enable filtering on `@GetList`                                                                                                                                                                                                                                        |
-| `@Download`           | Field                     | SOURCE    | HTTP binary download endpoint                                                                                                                                                                                                                                         |
+| `@Download`           | Field                     | SOURCE    | Binary download operation                                                                                                                                                                                                                                             |
 | `@Streaming`          | Method                    | SOURCE    | SSE streaming endpoint                                                                                                                                                                                                                                                |
 | `@Computed`           | Method                    | RUNTIME   | Synthetic read-only field in REST responses                                                                                                                                                                                                                           |
 | `@DisplayField`       | Type                      | RUNTIME   | Names the aggregate's readable text component for reference pickers                                                                                                                                                                                                   |
 | `@Omit`               | Field, Record component   | RUNTIME   | Keeps a field out of every generated response (still stored)                                                                                                                                                                                                          |
 | `@Parent`             | Field, Method             | SOURCE    | Parent aggregate reference for nested paths                                                                                                                                                                                                                           |
 | `@ScreenField`        | Field, Record component   | RUNTIME   | Orders or hides generated screen fields without changing the response contract                                                                                                                                                                                        |
-| `@Security`           | (attribute only)          | SOURCE    | Security settings for REST endpoints                                                                                                                                                                                                                                  |
+| `@Security`           | (attribute only)          | SOURCE    | Security settings for operations                                                                                                                                                                                                                                      |
 | `@Event`              | Type                      | CLASS     | Domain event for a messaging topic                                                                                                                                                                                                                                    |
 | `@Avsc`               | Type                      | CLASS     | AVSC-first event generation                                                                                                                                                                                                                                           |
 | `@AvscInterface`      | Type                      | CLASS     | Map an AVSC namespace/name pair to a Java interface for generated records/enums                                                                                                                                                                                       |

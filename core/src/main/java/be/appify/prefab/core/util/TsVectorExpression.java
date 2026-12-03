@@ -1,6 +1,6 @@
 package be.appify.prefab.core.util;
 
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import java.util.Map;
 import java.util.stream.Collectors;
 

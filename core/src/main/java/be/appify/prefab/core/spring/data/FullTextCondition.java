@@ -1,6 +1,6 @@
 package be.appify.prefab.core.spring.data;
 
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import be.appify.prefab.core.util.TypeaheadQuery;
 import java.util.List;
 import java.util.Map;

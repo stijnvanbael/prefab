@@ -4,7 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.operation.GetById;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -34,10 +34,10 @@ public record ChatSession(
 
     @EventHandler
     @ByReference(property = "sessionId")
-    @be.appify.prefab.core.annotations.rest.Streaming(path = "/stream", event = "token", terminal = "done")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = be.appify.prefab.core.annotations.operation.Streaming.class, method = "POST", path = "/tokens")
+    @be.appify.prefab.core.annotations.operation.Streaming(event = "token", terminal = "done")
     public ChatSession onTokenEmitted(TokenEmitted event) {
         return new ChatSession(id, version, title);
     }
 }
-
-

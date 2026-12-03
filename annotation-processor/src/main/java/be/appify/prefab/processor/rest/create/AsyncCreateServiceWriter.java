@@ -1,10 +1,11 @@
 package be.appify.prefab.processor.rest.create;
 
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -44,7 +45,8 @@ class AsyncCreateServiceWriter {
             PrefabContext context
     ) {
         var create = factoryMethod.getAnnotation(Create.class);
-        var pathVarNames = PathVariables.extractFrom(create != null ? create.path() : "");
+        var path = create == null ? "" : RestEndpointSettings.resolve(factoryMethod, Create.class).path();
+        var pathVarNames = PathVariables.extractFrom(path);
         var params = factoryMethod.getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();

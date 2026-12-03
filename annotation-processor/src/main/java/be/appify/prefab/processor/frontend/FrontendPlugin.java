@@ -6,6 +6,7 @@ import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.ViewOperations;
 import java.util.List;
 import java.util.Optional;
+import javax.lang.model.element.TypeElement;
 
 /**
  * A frontend: a module that generates adapters (HTTP controllers, MCP tools, GraphQL fields, screens) on top of the
@@ -68,6 +69,28 @@ public interface FrontendPlugin extends PrefabPlugin {
      * @param exposed   the operations this frontend exposes; never empty
      */
     default void writeTestSupport(AggregateOperations aggregate, List<Operation> exposed) {
+    }
+
+    /**
+     * Checks original handwritten types against this frontend's generated adapters. Called by the handwritten-code
+     * plugin with aggregates already filtered by that plugin's {@code @Generate} settings and operations selected for
+     * this frontend. Regular and polymorphic aggregates can be included.
+     *
+     * @param types handwritten types from the initial processing round
+     * @param aggregates aggregates with operations exposed by this frontend
+     */
+    default void checkHandWrittenTypes(List<TypeElement> types, List<ExposedOperations> aggregates) {
+    }
+
+    /**
+     * Generates frontend-specific conformance tests. Called by the conformance plugin with aggregates already
+     * filtered by {@code @Aggregate(conformanceTest = ...)} and that plugin's {@code @Generate} settings, with
+     * operations selected for this frontend, and within its output-target scope. Regular and polymorphic aggregates
+     * can be included.
+     *
+     * @param aggregates aggregates with operations exposed by this frontend
+     */
+    default void writeConformanceTests(List<ExposedOperations> aggregates) {
     }
 
     /**

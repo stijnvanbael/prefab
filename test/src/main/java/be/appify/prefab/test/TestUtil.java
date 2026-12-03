@@ -1,9 +1,9 @@
 package be.appify.prefab.test;
 
 import be.appify.prefab.core.api.GeneratedCodeSupport;
-import be.appify.prefab.core.binary.BinaryControllerUtil;
 import be.appify.prefab.core.domain.BinaryUpload;
 import java.io.IOException;
+import java.io.InputStream;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.multipart.MultipartFile;
@@ -59,7 +59,29 @@ public class TestUtil {
      * @return the upload
      */
     public static BinaryUpload upload(MultipartFile file) {
-        return BinaryControllerUtil.toUpload(file);
+        return new TestUpload(file);
+    }
+
+    private record TestUpload(MultipartFile file) implements BinaryUpload {
+        @Override
+        public String name() {
+            return file.getOriginalFilename();
+        }
+
+        @Override
+        public String contentType() {
+            return file.getContentType();
+        }
+
+        @Override
+        public long size() {
+            return file.getSize();
+        }
+
+        @Override
+        public InputStream content() throws IOException {
+            return file.getInputStream();
+        }
     }
 
     /**

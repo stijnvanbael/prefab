@@ -16,11 +16,11 @@ class OmitFieldTest {
 
             import be.appify.prefab.core.annotations.Aggregate;
             import be.appify.prefab.core.annotations.Omit;
-            import be.appify.prefab.core.annotations.rest.Create;
-            import be.appify.prefab.core.annotations.rest.Filter;
-            import be.appify.prefab.core.annotations.rest.GetById;
-            import be.appify.prefab.core.annotations.rest.GetList;
-            import be.appify.prefab.core.annotations.rest.Update;
+            import be.appify.prefab.core.annotations.operation.Create;
+            import be.appify.prefab.core.annotations.operation.Filter;
+            import be.appify.prefab.core.annotations.operation.GetById;
+            import be.appify.prefab.core.annotations.operation.GetList;
+            import be.appify.prefab.core.annotations.operation.Update;
             import be.appify.prefab.core.service.Reference;
             import org.springframework.data.annotation.Id;
             import org.springframework.data.annotation.Version;
@@ -40,7 +40,9 @@ class OmitFieldTest {
                     this(Reference.create(), 0L, email, "hash:" + password, apiKey);
                 }
 
-                @Update(path = "/email", method = "PUT")
+                @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                        operation = Update.class, path = "/email", method = "PUT")
+                @Update
                 public User changeEmail(String email) {
                     return new User(id, version, email, passwordHash, apiKey);
                 }
@@ -104,7 +106,7 @@ class OmitFieldTest {
                 package test.omit;
 
                 import be.appify.prefab.core.annotations.Aggregate;
-                import be.appify.prefab.core.annotations.rest.GetList;
+                import be.appify.prefab.core.annotations.operation.GetList;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
 
@@ -126,9 +128,9 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Create;
-                import be.appify.prefab.core.annotations.rest.GetById;
-                import be.appify.prefab.core.annotations.rest.GetList;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.GetById;
+                import be.appify.prefab.core.annotations.operation.GetList;
                 import be.appify.prefab.core.service.Reference;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
@@ -210,8 +212,8 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Filter;
-                import be.appify.prefab.core.annotations.rest.GetList;
+                import be.appify.prefab.core.annotations.operation.Filter;
+                import be.appify.prefab.core.annotations.operation.GetList;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
 
@@ -230,7 +232,7 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Autocomplete;
+                import be.appify.prefab.core.annotations.operation.Autocomplete;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
 
@@ -248,8 +250,8 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.GetList;
-                import be.appify.prefab.core.annotations.rest.SortOrder;
+                import be.appify.prefab.core.annotations.operation.GetList;
+                import be.appify.prefab.core.annotations.operation.SortOrder;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
 
@@ -268,7 +270,7 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Create;
+                import be.appify.prefab.core.annotations.operation.Create;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
                 import java.util.UUID;
@@ -293,13 +295,15 @@ class OmitFieldTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Update;
+                import be.appify.prefab.core.annotations.operation.Update;
                 import org.springframework.data.annotation.Id;
                 import org.springframework.data.annotation.Version;
 
                 @Aggregate
                 public record Thing(@Id String id, @Version long version, @Omit String secret) {
-                    @Update(path = "/secret", method = "PUT")
+                    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                            operation = Update.class, path = "/secret", method = "PUT")
+                    @Update
                     public Thing changeSecret(String secret) {
                         return new Thing(id, version, secret);
                     }
@@ -317,7 +321,7 @@ class OmitFieldTest {
 
                         import be.appify.prefab.core.annotations.Aggregate;
                         import be.appify.prefab.core.annotations.Omit;
-                        import be.appify.prefab.core.annotations.rest.GetList;
+                        import be.appify.prefab.core.annotations.operation.GetList;
                         import org.springframework.data.annotation.Id;
                         import org.springframework.data.annotation.Version;
 
@@ -328,8 +332,8 @@ class OmitFieldTest {
                 source("test.omit.ThingView", """
                         package test.omit;
 
-                        import be.appify.prefab.core.annotations.rest.GetList;
-                        import be.appify.prefab.core.annotations.rest.ViewOf;
+                        import be.appify.prefab.core.annotations.operation.GetList;
+                        import be.appify.prefab.core.annotations.operation.ViewOf;
 
                         @ViewOf(Thing.class)
                         @GetList

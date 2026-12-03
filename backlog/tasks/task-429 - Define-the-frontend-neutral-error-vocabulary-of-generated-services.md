@@ -1,7 +1,7 @@
 ---
 id: TASK-429
 title: Define the frontend-neutral error vocabulary of generated services
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29 20:30'
 updated_date: '2026-12-02 09:00'
@@ -24,6 +24,12 @@ Document the service error vocabulary (`Optional.empty()` = not found, `NotFound
 `BadRequestException`, `ConstraintViolationException`, `AccessDeniedException`), make delete report absence
 consistently, and provide the REST mapping as REST's own concern so other frontends map the same vocabulary.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner-approved as a prerequisite to TASK-448. Keep service error semantics frontend-neutral and move REST status/problem mapping out of `prefab-core` with the REST runtime. Preserve existing HTTP responses; document and test delete-on-absent behavior as part of this prerequisite. Delete-on-absent now raises `NotFoundException`; the REST frontend maps the shared not-found, conflict, bad-request, and constraint-violation exceptions to the existing HTTP status vocabulary. The exception vocabulary is reflected in the reference docs, cheat sheet, and troubleshooting guide. Focused REST handler and generated-delete tests pass; end-to-end showcase response compatibility remains to be verified.
+<!-- SECTION:NOTES:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

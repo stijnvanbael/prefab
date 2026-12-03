@@ -1,22 +1,22 @@
 package be.appify.prefab.thymeleaf.fixture;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.FULL_TEXT;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.GREATER_THAN_OR_EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.LESS_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.FULL_TEXT;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.GREATER_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.LESS_THAN_OR_EQUAL;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Omit;
 import be.appify.prefab.core.annotations.Doc;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.SortOrder;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.domain.Binary;
@@ -59,17 +59,20 @@ public record Product(
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }
 
-    @Update(path = "/price", security = @Security(role = "PRICE_EDITOR"))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/price")
+    @Update(security = @Security(role = "PRICE_EDITOR"))
     public Product reprice(@NotNull @Positive BigDecimal price) {
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }
 
-    @Update(path = "/clear-note", security = @Security(enabled = false))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/clear-note")
+    @Update(security = @Security(enabled = false))
     public Product clearNote() {
         return new Product(id, version, name, brand, category, price, image, null);
     }
 
-    @Update(path = "/image", security = @Security(enabled = false))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/image")
+    @Update(security = @Security(enabled = false))
     public Product changeImage(@NotNull @ContentType({"image/png", "image/jpeg"}) @FileSize(max = 1024) Binary image) {
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }

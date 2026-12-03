@@ -1,11 +1,10 @@
 package be.appify.prefab.processor.handwritten;
 
 import be.appify.prefab.processor.AggregateManifest;
-import be.appify.prefab.core.annotations.Frontend;
-import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,16 +46,21 @@ public class HandWrittenCodePlugin implements PrefabPlugin {
             List<AggregateManifest> manifests,
             List<PolymorphicAggregateManifest> polymorphicManifests
     ) {
-        var rest = context.frontends().selection(Frontend.REST);
         var aggregates = Stream.concat(
-                manifests.stream().map(manifest -> ManagedAggregate.of(manifest, rest)),
+                manifests.stream().map(ManagedAggregate::of),
                 polymorphicManifests.stream().map(ManagedAggregate::of)).toList();
         if (aggregates.isEmpty()) {
             return;
         }
         var findings = HandWrittenFindings.of(context, HandWrittenFindings.Severity.ERROR);
         var types = handWrittenTypes();
-        new HandWrittenControllerCheck(findings).check(types, aggregates);
+        var frontends = context.frontends();
+        if (!frontends.plugins().isEmpty()) {
+            var operations = Stream.concat(manifests.stream().map(AggregateOperations::of),
+                    polymorphicManifests.stream().map(AggregateOperations::of)).toList();
+            frontends.plugins().forEach(frontend ->
+                    frontend.checkHandWrittenTypes(types, frontends.exposedBy(frontend, operations)));
+        }
         new HandWrittenPersistenceCheck(findings, context.processingEnvironment()).check(types, aggregates);
     }
 

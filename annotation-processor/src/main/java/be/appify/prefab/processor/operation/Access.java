@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.operation;
 
-import be.appify.prefab.core.annotations.rest.Security;
+import be.appify.prefab.core.annotations.operation.Security;
 
 /**
  * Frontend-neutral access rule of an operation, derived from {@link Security}. Every frontend enforces the same rule.

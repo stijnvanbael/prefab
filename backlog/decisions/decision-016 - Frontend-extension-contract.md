@@ -54,10 +54,13 @@ immutable, sealed model (`AggregateOperations.of(manifest)` in the prototype). E
 | Documentation | aggregate `@Doc`, a default description per kind, an operation description once TASK-431 allows one |
 | Context | parent aggregate, tenant field, polymorphic subtypes, filters with their match strategy, default sort |
 
-REST-only attributes of the operation annotations (`method`, `path`) stay where they are and are read only by the REST
-frontend; they are a stable contract (decision-009) and moving them would break every application. Other frontends
-put protocol-specific options on annotations in their own module (for example an MCP tool name), never in
-`prefab-core`.
+HTTP method and path are REST-specific and are not part of the shared operation annotations. A repeatable
+`@RestEndpoint(operation = GetList.class, ...)` annotation in `be.appify.prefab.core.annotations.rest` supplies REST
+overrides and identifies the operation it configures, including when several type-level operations are declared.
+When no matching override is present, `prefab-rest` uses the existing method and path defaults for that operation
+kind. The shared processor may inspect only its path placeholders when deriving the existing service-key bindings;
+only the REST frontend uses method/path values to generate transport routes. Other frontends put protocol-specific
+options on annotations in their own module (for example an MCP tool name), never in `prefab-core`.
 
 The model, the frontend hook and `Frontend` ids are added to the provisional plugin API of decision-009 and are
 checked by TASK-367 like the rest of it.
@@ -182,6 +185,15 @@ variables, binary parts, views, streaming and polymorphic aggregates.
 - The plugin API grows (model, frontend hook, ids); it stays provisional until TASK-367.
 - Each frontend owns its representation types, so a field added to an aggregate appears in every frontend without
   shared DTOs, and frontend-specific annotations stay out of the shared records.
+
+## Amendment: reusable operation annotations
+
+For the 1.0 boundary (TASK-449), frontend-neutral operation annotations move to
+`be.appify.prefab.core.annotations.operation`. REST-specific `HttpMethod` and the optional `@RestEndpoint(method, path)`
+remain in `be.appify.prefab.core.annotations.rest`. The REST annotation is an opt-in override; leaving it off preserves
+the existing REST method/path defaults. The shared processor may read only path placeholders to preserve service-key
+bindings, while route generation remains REST-owned. This intentionally replaces the earlier placement of `method` and
+`path` on shared annotations, keeping transport details out of declarations reused by other frontends.
 
 ## Amendment (2026-12-01): Authorization remains frontend-owned
 

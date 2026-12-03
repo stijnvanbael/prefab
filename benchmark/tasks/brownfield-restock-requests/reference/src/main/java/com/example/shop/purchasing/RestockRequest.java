@@ -2,11 +2,12 @@ package com.example.shop.purchasing;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import com.example.shop.catalog.Product;
@@ -14,7 +15,7 @@ import com.example.shop.inventory.StockRunningLow;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * Asks purchasing to buy more of a product whose stock runs low. Requests are created automatically, never through
@@ -57,7 +58,8 @@ public record RestockRequest(
      *
      * @return the fulfilled request
      */
-    @Update(path = "/fulfilment", method = "POST", security = @Security(role = "ADMIN"))
+    @Update(security = @Security(role = "ADMIN"))
+    @RestEndpoint(operation = Update.class, path = "/fulfilment", method = "POST")
     public RestockRequest fulfil() {
         if (status == RestockStatus.FULFILLED) {
             return this;

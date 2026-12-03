@@ -2,10 +2,11 @@ package be.appify.prefab.example.showcase.shipping;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.example.showcase.ordering.Order;
@@ -16,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * The shipment of an order. It is created when the order is placed and publishes {@link ShipmentDispatched}, an event
@@ -58,7 +59,8 @@ public record Shipment(
      * @param trackingNumber the tracking number of the carrier
      * @return the dispatched shipment
      */
-    @Update(path = "/dispatch", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, method = "POST", path = "/dispatch")
     public Shipment dispatch(@NotBlank @Size(max = 100) String carrier, @NotBlank @Size(max = 100) String trackingNumber) {
         DISPATCHED.publish(new ShipmentDispatched(id.id(), order.id(), carrier, trackingNumber));
         return new Shipment(id, version, order, carrier, trackingNumber);

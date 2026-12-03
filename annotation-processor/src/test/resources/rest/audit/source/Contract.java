@@ -6,8 +6,8 @@ import be.appify.prefab.core.annotations.audit.CreatedAt;
 import be.appify.prefab.core.annotations.audit.CreatedBy;
 import be.appify.prefab.core.annotations.audit.LastModifiedAt;
 import be.appify.prefab.core.annotations.audit.LastModifiedBy;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.service.Reference;
 import java.time.Instant;
 

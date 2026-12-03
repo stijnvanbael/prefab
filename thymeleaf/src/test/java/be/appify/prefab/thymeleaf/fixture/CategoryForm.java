@@ -1,8 +1,8 @@
 package be.appify.prefab.thymeleaf.fixture;
 
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import be.appify.prefab.thymeleaf.fixture.application.CreateCategoryRequest;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

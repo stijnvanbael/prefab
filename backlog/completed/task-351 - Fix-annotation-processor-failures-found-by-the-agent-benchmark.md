@@ -25,7 +25,7 @@ While building the TASK-343 benchmark, three ordinary models made the annotation
 4. **A wrong import crashes the processor instead of producing a compile error.** With
    `import be.appify.prefab.core.annotations.Security;` (the class lives in `...annotations.rest`),
    `@GetById(security = @Security(enabled = false))` makes the processor fail with
-   `IncompleteAnnotationException: be.appify.prefab.core.annotations.rest.Security missing element authority`, which
+   `IncompleteAnnotationException: be.appify.prefab.core.annotations.operation.Security missing element authority`, which
    hides javac's "cannot find symbol". Haiku concluded that `@Security` is broken and overrode the generated controller
    (benchmark task `security-public-endpoints`, Haiku with full docs, 2026-11-22). Annotation values with error types
    must be skipped so javac reports the real error.

@@ -12,7 +12,7 @@ processor writes the rest at compile time. Do not use plain Spring Boot habits h
 - Operations as annotated constructors and methods on the record: `@Create`, `@Update`, `@Delete`.
 - `@Event` records, `@EventHandler` methods, `@RepositoryMixin` interfaces, tests.
 
-**Prefab generates** (in `target/generated-sources`, never edit): `{Aggregate}Controller`, `Service`,
+**Prefab generates** (in `target/generated-sources`, never edit): with `prefab-rest`, `{Aggregate}Controller`, `Service`,
 `Repository`, `Create…Request`/`Update…Request`/`{Aggregate}Response` records, event producers and consumers,
 Flyway migrations (`V…__*.sql`), and `{Aggregate}Client` test helpers (`target/prefab-test-sources`).
 
@@ -37,12 +37,12 @@ Read compiler output when a build fails: Prefab diagnostics say what to fix.
 package com.example.catalog;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -80,7 +80,8 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 | Package | Types |
 |---|---|
 | `core.annotations` | `@Aggregate`, `@Event`, `@EventHandler`, `@ByReference`, `@Multicast`, `@RepositoryMixin`, `@Computed`, `@Omit`, `@TenantId`, `Exposure` |
-| `core.annotations.rest` | `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Filter`, `@Parent`, `@Security`, `@Autocomplete`, `@SortOrder`, `@Download` |
+| `core.annotations.operation` | `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Filter`, `@Parent`, `@Security`, `@Autocomplete`, `@SortOrder`, `@Download`, `@Streaming`, `@ViewOf` |
+| `core.annotations.rest` | `@RestEndpoint` and `HttpMethod` for REST-specific route overrides |
 | `core.service` | `Reference` |
 | `core.domain` | `EventPublisher`, `Binary` |
 | `core.audit` | `AuditInfo` |
@@ -90,7 +91,7 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 
 Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Import `prefab-bom` (`<type>pom</type>`,
 `<scope>import</scope>`) in `dependencyManagement` and declare the Prefab artifacts without a `<version>`. Add only the
-modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`,
+modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` for HTTP endpoints, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`,
 `prefab-security`, `prefab-test`). Declare `prefab-annotation-processor` and `prefab-avro-processor` with
 `<scope>provided</scope>` and `prefab-test` with `<scope>test</scope>`; messaging modules do not bring the processor.
 
@@ -99,12 +100,13 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 | I want to… | Use |
 |---|---|
 | Create / read one / list / update / delete over HTTP | `@Create`, `@GetById`, `@GetList`, `@Update`, `@Delete` |
+| Create polymorphic variants through one request | Add the same `@RequestGroup("create")` to their `@Create` constructors; use a shared group on same-named `@Update` methods for update unions. Routes alone do not group requests; string route keys come from the URL |
 | Filter a list by a field | `@Filter` on the field (`operator = EQUAL`, `STARTS_WITH`, range operators, `FULL_TEXT`) |
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
 | Autocomplete / type-ahead | `@Autocomplete` |
 | A read-only derived value in responses | `@Computed` on a public no-arg method |
 | Keep a stored field (password hash, internal score) out of every response | `@Omit` on the field; clients can't filter, sort or send it either (`@Omit(writeOnly = true)` lets clients send it) |
-| A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update(path = "/pay", method = "POST")` on a method that returns the new state |
+| A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update` on a method that returns the new state and `@RestEndpoint(operation = Update.class, path = "/pay", method = "POST")` |
 | Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child |
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
@@ -118,7 +120,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 | React to an event: update many aggregates | `@EventHandler @Multicast(queryMethod = "findByX", parameters = "x")` + `@RepositoryMixin` with `findByX`; set `failWhenEmpty = false` when no matches is normal (default fails/retries) |
 | Run a periodic stream-processor callback | `StreamProcessorContext.schedule(interval, task)`; on Pub/Sub/SNS-SQS it runs once across live replicas, over shared state (not once per key partition) |
 | A custom query | `@RepositoryMixin(Agg.class)` interface with a Spring Data derived method or `@Query` |
-| Require login, role or authority | `security = @Security(role = "ADMIN")` on the operation annotation |
+| Require login, role or authority | `security = @Security(role = "ADMIN")` on the operation annotation; exposed polymorphic variants sharing a REST endpoint must use the same security rule and cannot all have empty request bodies |
 | Audit who/when | `AuditInfo audit` field (or `@CreatedAt`, `@CreatedBy`, `@LastModifiedAt`, `@LastModifiedBy`) |
 | Multi-tenancy | `@TenantId` field |
 | Store a file | `Binary` field, `@Download` for the endpoint. Requests hold a `BinaryUpload` (`BinaryUpload.of(name, type, bytes)` when calling the service directly), not a `MultipartFile` |
@@ -127,8 +129,9 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |
 | Rename a column, set a default | `@DbRename`, `@DbDefaultValue` |
 | Hide an aggregate's HTTP endpoints | `@Aggregate(exposure = Exposure.INTERNAL)` |
-| Expose some operations through only some frontends | `frontends = Frontend.REST` (or `Frontend.MCP`, …) on `@Aggregate` or on one operation annotation; an operation's own list replaces the aggregate's. Nothing selected: REST exposes every public operation, MCP only what selects it. `Exposure.INTERNAL` always wins. An unknown id is a compile error naming the module to add |
 | Browse and customize aggregate screens | Add `prefab-thymeleaf` (incubating: it may change in any minor release); screens are `/ui/{plural}` and `/ui/{plural}/{id}`. With `prefab-security`, `@Security` governs handlers and hides unavailable links/actions/navigation; tenant scope stays in generated services. Use `@ScreenField(order = n, hidden = true)` for presentation-only order/visibility and `@DisplayField("field")` when the aggregate has no unique `name`, `title` or `label` field. Localize with `prefab.<fully.qualified.Type>.<field>.label` / `.help`, `prefab.<fully.qualified.Type>.title`, `prefab.enum.<fully.qualified.Enum>.<CONSTANT>.label`, and `prefab.boolean.true` / `.false`; date/number display uses the request locale. With Spring Boot, include base `messages.properties` for message-source auto-configuration. Check coverage with `ScreenMessages.missingTranslations(manifest, messageSource, locale)`. Replace a page at `templates/prefab/screens/{type}/{kind}.html`, a named slot at `templates/prefab/fragments/screens/{type}/{kind}/{slot}.html`, or a display widget at `templates/prefab/widgets/fields/{type}/{field}.html` / `widgets/types/{fully.qualified.JavaType}.html`. Form inputs use the equivalent `prefab/inputs/` paths. Resolution is application > selected theme > Prefab defaults; field-specific wins within each layer. Startup reports stale paths. To eject a default page, run `java -cp <path-to-prefab-thymeleaf.jar> be.appify.prefab.thymeleaf.TemplateEjector <fully.qualified.Type> detail src/main/resources` |
+| Get consistent service errors | Missing IDs use `Optional.empty()` for lookups or `NotFoundException` for failing operations (including delete); optimistic-lock conflicts use `ConflictException`, invalid requests use `BadRequestException` or `ConstraintViolationException`, and security failures use `AccessDeniedException`. `prefab-rest` maps these to HTTP errors. |
+| Expose some operations through only some frontends | Add `prefab-rest` for HTTP endpoints. `frontends = Frontend.REST` (or `Frontend.MCP`, …) on `@Aggregate` or on one operation annotation; an operation's own list replaces the aggregate's. With its module present and nothing selected, REST exposes every public operation; MCP exposes only what selects it. `Exposure.INTERNAL` always wins. An unknown id is a compile error naming the module to add |
 | Create, edit and delete aggregates in a browser (forms) | With `prefab-thymeleaf`, `@Create` becomes `/ui/{plural}/new`, `@Update` with parameters `/ui/{plural}/{id}/{command}` (prefilled), `@Update` without parameters a button on the detail screen, `@Delete` a confirmation page. Constraints on the parameters (`@NotBlank`, `@Size`, `@Min`, …) become input attributes and per-field errors; success redirects with a message. `prefab-security` uses session login and CSRF tokens for browser forms; the JWT API remains stateless. Do not write controllers, HTML or `@Valid` handling |
 | Add an own page or menu links to the browser screens | With `prefab-thymeleaf`, a `@Controller` renders a template that starts with `th:replace="~{prefab/fragments/layout :: page(~{::title}, ~{::main})}"` (content in `<main id="main">`, template under `templates/prefab/`), and a bean implementing `NavigationContributor` returns `NavigationEntry.of(key, label, path)` for the menu. Generated aggregates and views with a list are in the menu and on the landing page `/ui` already; breadcrumbs follow the URL. Arrange with `prefab.thymeleaf.navigation.groups` and `prefab.thymeleaf.navigation.items.<plural>.{group,order,label,hidden}`. Never copy the header or the menu markup |
 | Change colors, fonts or the look of the browser screens | With `prefab-thymeleaf`, redefine `--prefab-*` CSS tokens (`--prefab-color-accent`, `--prefab-font-size`, `--prefab-gap`, …) in a stylesheet under `src/main/resources/static/` and list it in `prefab.thymeleaf.stylesheets`; add dark values inside `@media (prefers-color-scheme: dark)`. For a reusable theme jar use `META-INF/prefab/themes/<id>/{theme.properties,static/**,templates/prefab/**}` and `prefab.thymeleaf.theme=<id>`. Never edit templates, copy `components.css` or add inline `<style>`/`style=`; keep contrast at 4.5:1 (3:1 for borders and focus) |
@@ -136,7 +139,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 | Run the app locally without Docker | Add `prefab-test` in test scope; run `mvn test-compile spring-boot:test-run`, then use the logged base URL/docs URLs to check behaviour |
 | Test one aggregate's logic and events | Plain JUnit; `@ExtendWith(PublishedEventsExtension.class)` + `CapturingDomainEventPublisher` parameter |
 | Test through HTTP | `@IntegrationTest` (prefab-test) and `@Autowired {Aggregate}Client`. Runs in memory, no Docker; Prefab Streams topologies run in memory too. Add `containers = true` only for a test that needs real database or broker behaviour |
-| Check generated wiring | Prefab generates in-memory security and event-serialization conformance tests; use `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)` to opt out per type |
+| Check generated wiring | Prefab generates in-memory event-serialization conformance tests and, with `prefab-rest`, endpoint-security conformance tests; use `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)` to opt out per type |
 
 ## Do not
 
@@ -172,7 +175,8 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 
 Try these in order and stop at the first that works:
 
-1. **Annotation attributes** on the existing annotation (`path`, `method`, `exposure`, `frontends`, `security`, `sorted`).
+1. **Annotation attributes** on the existing annotation (`exposure`, `frontends`, `security`, `sorted`); use
+   `@RestEndpoint` for REST-specific method and path overrides.
 2. **`@RepositoryMixin`**: custom queries, SQL, joins, aggregations.
 3. **Domain logic in the record's methods** and **events** for side effects. Put business rules there, not
    in a controller.

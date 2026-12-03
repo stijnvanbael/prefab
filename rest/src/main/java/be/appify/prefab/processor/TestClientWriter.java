@@ -114,7 +114,7 @@ public class TestClientWriter {
                     if (aggregate == null && plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof UpdatePlugin update) {
+                    if (aggregate == null && plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeClient(manifest, exposed, type);
                     }
                     if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
@@ -130,6 +130,13 @@ public class TestClientWriter {
                 context.guard().runOrAbort("REST create test client", source,
                         () -> context.withPluginOutputTarget(source, CreatePlugin.class,
                                 () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
+            }
+            var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
+                    && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
+            if (updateClientEnabled) {
+                context.guard().runOrAbort("REST update test client", source,
+                        () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                                () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
             }
             addModelReadMethods(aggregate, exposed, type);
             addModelBinaryMethods(aggregate, exposed, type);

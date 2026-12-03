@@ -1,13 +1,18 @@
 package be.appify.prefab.processor.rest.update;
 
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.OperationField;
+import be.appify.prefab.processor.operation.ParameterRole;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.PolymorphicRestRequestWriter;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.RestPathBindings;
 import be.appify.prefab.processor.rest.UnionSecurity;
 import com.palantir.javapoet.ClassName;
@@ -18,8 +23,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 
 import static org.apache.commons.lang3.StringUtils.uncapitalize;
@@ -29,7 +37,7 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
  */
 public final class RestUpdate {
     private final PrefabContext context;
-    private final UpdatePlugin plugin;
+    private final Optional<UpdatePlugin> plugin;
     private final UpdateControllerWriter controller = new UpdateControllerWriter();
     private final UpdateTestClientWriter client = new UpdateTestClientWriter();
 
@@ -38,7 +46,15 @@ public final class RestUpdate {
      */
     public RestUpdate(PrefabContext context, UpdatePlugin plugin) {
         this.context = context;
-        this.plugin = plugin;
+        this.plugin = Optional.of(plugin);
+    }
+
+    /**
+     * Creates the contributor for regular operations selected from the frontend-neutral operation model.
+     */
+    public RestUpdate(PrefabContext context) {
+        this.context = context;
+        this.plugin = Optional.empty();
     }
 
     /**
@@ -53,12 +69,40 @@ public final class RestUpdate {
         });
     }
 
+    /** Adds regular update controller methods selected from the frontend-neutral operation model. */
+    public void writeController(
+            AggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        selectedUpdates(manifest, aggregate, exposed).forEach(update -> {
+            if (hasValidPathBindings(manifest, update, true)) {
+                builder.addMethod(controller.updateMethod(manifest, update, context));
+            }
+        });
+    }
+
     /**
      * Adds test-client methods for selected regular updates.
      */
     public void writeClient(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
         selectedUpdates(manifest, exposed).forEach(update ->
         {
+            if (hasValidPathBindings(manifest, update, false)) {
+                client.updateMethods(manifest, update, context).forEach(builder::addMethod);
+            }
+        });
+    }
+
+    /** Adds regular update test-client methods selected from the frontend-neutral operation model. */
+    public void writeClient(
+            AggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        selectedUpdates(manifest, aggregate, exposed).forEach(update -> {
             if (hasValidPathBindings(manifest, update, false)) {
                 client.updateMethods(manifest, update, context).forEach(builder::addMethod);
             }
@@ -155,9 +199,56 @@ public final class RestUpdate {
     }
 
     private List<UpdateManifest> selectedUpdates(AggregateManifest manifest, List<Operation> exposed) {
-        return plugin.updateMethodsOf(manifest).stream()
+        return legacyPlugin().updateMethodsOf(manifest).stream()
                 .filter(update -> isSelected(update, Optional.empty(), exposed))
                 .toList();
+    }
+
+    private List<UpdateManifest> selectedUpdates(
+            AggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed
+    ) {
+        return aggregate.operations().stream()
+                .filter(exposed::contains)
+                .filter(operation -> operation instanceof Operation.Update || operation instanceof Operation.AsyncUpdate)
+                .map(operation -> updateManifest(manifest, operation))
+                .toList();
+    }
+
+    private UpdateManifest updateManifest(AggregateManifest manifest, Operation operation) {
+        var element = (ExecutableElement) operation.source();
+        var parameters = element.getParameters().stream()
+                .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment()))
+                .toList();
+        var serviceKeys = operation.service().parametersWith(ParameterRole.KEY).stream()
+                .map(parameter -> parameter.name())
+                .collect(Collectors.toSet());
+        var inputFields = operation.input().fields().stream()
+                .map(OperationField::name)
+                .collect(Collectors.toSet());
+        var requestParameters = parameters.stream()
+                .filter(parameter -> inputFields.contains(parameter.name()))
+                .toList();
+        var pathParameters = parameters.stream()
+                .filter(parameter -> serviceKeys.contains(parameter.name()))
+                .toList();
+        var endpoint = RestEndpointSettings.resolve(element, Update.class);
+        var annotation = Objects.requireNonNull(element.getAnnotation(Update.class),
+                "The operation model must originate from an @Update method");
+        return new UpdateManifest(
+                operation.service().method(),
+                parameters,
+                requestParameters,
+                pathParameters,
+                List.of(),
+                List.of(),
+                element.getReturnType().toString().equals("void"),
+                operation instanceof Operation.AsyncUpdate,
+                endpoint.method(),
+                endpoint.path(),
+                annotation.security(),
+                element);
     }
 
     private static List<Map.Entry<AggregateManifest, UpdateManifest>> selectedUpdates(
@@ -180,7 +271,7 @@ public final class RestUpdate {
 
     private Map<String, List<RouteEntry>> routes(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
         var routes = new LinkedHashMap<String, List<RouteEntry>>();
-        plugin.groupSubtypesByRequest(manifest).forEach((name, entries) ->
+        legacyPlugin().groupSubtypesByRequest(manifest).forEach((name, entries) ->
                 selectedUpdates(entries, exposed).forEach(entry ->
                         routes.computeIfAbsent(updateRoute(entry.getValue()), ignored -> new ArrayList<>())
                                 .add(new RouteEntry(name, entries, entry))));
@@ -256,5 +347,10 @@ public final class RestUpdate {
 
     private static String capitalize(String value) {
         return value.isEmpty() ? value : Character.toUpperCase(value.charAt(0)) + value.substring(1);
+    }
+
+    private UpdatePlugin legacyPlugin() {
+        return plugin.orElseThrow(() -> new IllegalStateException(
+                "The legacy REST plugin is required for manifest-based update generation."));
     }
 }

@@ -120,9 +120,6 @@ class HttpWriter {
                     if (plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
                         new RestCreateOrUpdate(context, createOrUpdate).writeController(manifest, exposed, type);
                     }
-                    if (plugin instanceof UpdatePlugin update) {
-                        new RestUpdate(context, update).writeController(manifest, exposed, type);
-                    }
                     plugin.writeController(manifest, type);
                 });
         if (isControllerOperationEnabled((TypeElement) aggregate.source(), CreatePlugin.class)) {
@@ -130,6 +127,12 @@ class HttpWriter {
             context.guard().runOrAbort("REST create", source,
                     () -> context.withPluginOutputTarget(source, CreatePlugin.class,
                             () -> new RestCreate(context).writeController(manifest, aggregate, exposed, type)));
+        }
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), UpdatePlugin.class)) {
+            var source = (TypeElement) aggregate.source();
+            context.guard().runOrAbort("REST update", source,
+                    () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                            () -> new RestUpdate(context).writeController(manifest, aggregate, exposed, type)));
         }
         fileWriter.writeFile(manifest.packageName(), "%sController".formatted(manifest.simpleName()), type.build());
     }

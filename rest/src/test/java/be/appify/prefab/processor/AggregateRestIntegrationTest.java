@@ -229,6 +229,38 @@ class AggregateRestIntegrationTest {
     }
 
     @Test
+    void readClientUsesOperationModelAndRestEndpointOverrides() {
+        var source = """
+                package test.readclient;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Filter;
+                import be.appify.prefab.core.annotations.operation.GetById;
+                import be.appify.prefab.core.annotations.operation.GetList;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+
+                @Aggregate
+                @GetById
+                @GetList
+                @RestEndpoint(operation = GetById.class, path = "/lookup/{id}")
+                @RestEndpoint(operation = GetList.class, path = "/search")
+                public record Item(@Id String id, @Filter String name) {}
+                """;
+        var compilation = javac().withProcessors(new PrefabProcessor())
+                .compile(JavaFileObjects.forSourceString("test.readclient.Item", source));
+
+        assertThat(compilation).succeeded();
+        var client = assertThat(compilation).generatedFile(
+                StandardLocation.CLASS_OUTPUT, "test/readclient/ItemClient.java")
+                .contentsAsUtf8String();
+        client.contains("get(\"/items/lookup/{id}\", id)");
+        client.contains("findItems");
+        client.contains("get(\"/items/search\")");
+        client.contains("request.queryParam(\"name\", name)");
+    }
+
+    @Test
     void disablingLookupPluginAlsoSuppressesRestLookupContributions() {
         var source = SOURCE.replace(
                 "@Aggregate\n", """

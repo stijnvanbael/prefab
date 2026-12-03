@@ -278,6 +278,11 @@ Ungrouped polymorphic updates still discard extra path parameters in their contr
 even though the shared service requires them. Cover both path-only and path-plus-body updates on distinct routes,
 then propagate the parameters to the service and bind client URI variables in placeholder order.
 
+Read-only aggregate test-client generation now receives `AggregateOperations` from the REST frontend and derives
+get-by-id/list methods, response types, filter parameters, parent keys and route overrides from that contract.
+Focused integration coverage verifies both lookup routes, a list filter and existing `@Generate` suppression.
+Remaining CRUD client and controller paths still use the legacy manifest/plugin bridge.
+
 The REST-only request unions also need real Jackson round-trip verification, not only direct reflective invocation:
 otherwise a hidden discriminator might fail during deserialization before the controller's 404 branch. The
 `rest-polymorphic-selection` benchmark still invokes the old application union as a controller parameter; update its

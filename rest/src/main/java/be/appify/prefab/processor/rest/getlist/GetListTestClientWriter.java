@@ -6,6 +6,9 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.FilterSpec;
+import be.appify.prefab.processor.operation.Operation;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
@@ -21,6 +24,38 @@ import static be.appify.prefab.processor.TestClasses.MOCK_MVC_RESULT_MATCHERS;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.filterPropertiesOf;
 
 class GetListTestClientWriter {
+    MethodSpec getListMethod(AggregateOperations aggregate, Operation.GetList operation) {
+        var getList = operation.source().getAnnotation(GetList.class);
+        var endpoint = RestEndpointSettings.resolve(operation.source(), GetList.class);
+        var responseType = ClassName.get("%s.infrastructure.http".formatted(aggregate.packageName()),
+                "%sResponse".formatted(aggregate.simpleName()));
+        var pageType = ParameterizedTypeName.get(ClassName.get(Page.class), responseType);
+        var method = MethodSpec.methodBuilder("find" + aggregate.plural())
+                .addModifiers(Modifier.PUBLIC)
+                .returns(pageType)
+                .addParameter(Pageable.class, "pageable");
+        operation.filters().forEach(filter ->
+                method.addParameter(filter.type(), filter.name()));
+        aggregate.parent().ifPresent(parent -> method.addParameter(String.class, parent.field()));
+        method.addException(Exception.class);
+        aggregate.parent().ifPresentOrElse(
+                parent -> method.addStatement("var request = $T.$N($S, $L)$L",
+                        MOCK_MVC_REQUEST_BUILDERS,
+                        endpoint.method().toLowerCase(),
+                        "/" + ControllerUtil.pathOf(aggregate) + endpoint.path(),
+                        parent.field(),
+                        ControllerUtil.withMockUser(getList.security())),
+                () -> method.addStatement("var request = $T.$N($S)$L",
+                        MOCK_MVC_REQUEST_BUILDERS,
+                        endpoint.method().toLowerCase(),
+                        "/" + ControllerUtil.pathOf(aggregate) + endpoint.path(),
+                        ControllerUtil.withMockUser(getList.security())));
+        addPaging(method);
+        addSorting(method);
+        operation.filters().forEach(filter -> addFilterParam(filter, method));
+        return performRequest(method, pageType);
+    }
+
     MethodSpec getListMethod(ClassManifest manifest) {
         var search = manifest.annotationsOfType(GetList.class).stream().findFirst().orElseThrow();
         var endpoint = RestEndpointSettings.resolve(manifest.element(), GetList.class);
@@ -138,8 +173,16 @@ class GetListTestClientWriter {
     }
 
     private static void addFilterParam(GetListUtil.FilterManifest filter, MethodSpec.Builder method) {
-        var name = filter.parameterName();
-        if (filter.field().type().is(String.class)) {
+        var type = filter.field().type().asBoxed().asTypeName();
+        addFilterParam(filter.parameterName(), type, method);
+    }
+
+    private static void addFilterParam(FilterSpec filter, MethodSpec.Builder method) {
+        addFilterParam(filter.name(), filter.type(), method);
+    }
+
+    private static void addFilterParam(String name, TypeName type, MethodSpec.Builder method) {
+        if (type.equals(ClassName.get(String.class))) {
             method.addCode("""
                     if ($N != null) {
                         request.queryParam($S, $N);

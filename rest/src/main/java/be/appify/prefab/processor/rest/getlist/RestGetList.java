@@ -48,6 +48,11 @@ public final class RestGetList {
         builder.addMethod(client.getListMethod(manifest));
     }
 
+    /** Adds the test-client method from the frontend-neutral aggregate and operation descriptors. */
+    public void writeClient(AggregateOperations aggregate, Operation.GetList operation, TypeSpec.Builder builder) {
+        builder.addMethod(client.getListMethod(aggregate, operation));
+    }
+
     /** Adds the test-client method for a polymorphic aggregate. */
     public void writeClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         builder.addMethod(client.getListMethodForPolymorphic(manifest));

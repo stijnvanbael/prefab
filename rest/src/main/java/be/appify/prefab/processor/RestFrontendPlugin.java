@@ -62,13 +62,10 @@ public class RestFrontendPlugin implements FrontendPlugin {
 
     @Override
     public void writeTestSupport(AggregateOperations aggregate, List<Operation> exposed) {
-        var source = (TypeElement) aggregate.source();
         if (aggregate.isPolymorphic()) {
-            new TestClientWriter(context).writePolymorphicTestSupport(
-                    PolymorphicAggregateManifest.of(source, context.processingEnvironment()), exposed);
+            new TestClientWriter(context).writePolymorphicTestSupport(aggregate, exposed);
         } else {
-            new TestClientWriter(context).writeTestSupport(
-                    AggregateManifest.from(source, context.processingEnvironment()), exposed);
+            new TestClientWriter(context).writeTestSupport(aggregate, exposed);
         }
     }
 

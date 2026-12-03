@@ -17,6 +17,7 @@ import be.appify.prefab.processor.rest.getbyid.GetByIdPlugin;
 import be.appify.prefab.processor.rest.getbyid.GetByIdTestClientWriter;
 import be.appify.prefab.processor.rest.getlist.GetListPlugin;
 import be.appify.prefab.processor.rest.getlist.RestGetList;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.rest.update.RestUpdate;
 import be.appify.prefab.processor.rest.update.UpdatePlugin;
 import com.palantir.javapoet.ArrayTypeName;
@@ -31,6 +32,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
 import java.util.List;
 
 import static be.appify.prefab.processor.TestClasses.ANNOTATION_AWARE_ORDER_COMPARATOR;
@@ -60,20 +62,42 @@ public class TestClientWriter {
         writeTestClient(manifest, exposed);
     }
 
+    /** Generates test support from the frontend-neutral aggregate and operation descriptors. */
+    public void writeTestSupport(AggregateOperations aggregate, List<Operation> exposed) {
+        var source = (TypeElement) aggregate.source();
+        var manifest = AggregateManifest.from(source, context.processingEnvironment());
+        writeTestClient(manifest, exposed, aggregate);
+    }
+
     /** Generates test support for a polymorphic aggregate. */
     public void writePolymorphicTestSupport(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
         writePolymorphicTestClient(manifest, exposed);
     }
 
+    /** Generates polymorphic test support from the frontend-neutral aggregate and operation descriptors. */
+    public void writePolymorphicTestSupport(AggregateOperations aggregate, List<Operation> exposed) {
+        var source = (TypeElement) aggregate.source();
+        var manifest = PolymorphicAggregateManifest.of(source, context.processingEnvironment());
+        writePolymorphicTestClient(manifest, exposed, aggregate);
+    }
+
     private void writeTestClient(AggregateManifest manifest, List<Operation> exposed) {
+        writeTestClient(manifest, exposed, null);
+    }
+
+    private void writeTestClient(
+            AggregateManifest manifest,
+            List<Operation> exposed,
+            AggregateOperations aggregate
+    ) {
         var className = "%sClient".formatted(manifest.simpleName());
         var type = buildClientType(manifest.packageName(), className);
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.MAIN, plugin -> {
-                    if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
+                    if (aggregate == null && plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
                         type.addMethod(new GetByIdTestClientWriter().getByIdMethod(manifest));
                     }
-                    if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
+                    if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
                         new RestGetList(context).writeClient(manifest, type);
                     }
                     if (plugin instanceof AutocompletePlugin) {
@@ -98,19 +122,30 @@ public class TestClientWriter {
                     }
                     plugin.writeTestClient(manifest, type);
                 });
+        if (aggregate != null) {
+            addModelReadMethods(aggregate, exposed, type);
+        }
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
     }
 
     private void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
+        writePolymorphicTestClient(manifest, exposed, null);
+    }
+
+    private void writePolymorphicTestClient(
+            PolymorphicAggregateManifest manifest,
+            List<Operation> exposed,
+            AggregateOperations aggregate
+    ) {
         var className = "%sClient".formatted(manifest.simpleName());
         var type = buildClientType(manifest.packageName(), className);
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.MAIN, plugin -> {
-                    if (plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
+                    if (aggregate == null && plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
                         type.addMethod(new GetByIdTestClientWriter().getByIdMethodForPolymorphic(manifest));
                     }
-                    if (plugin instanceof GetListPlugin && hasGetList(exposed)) {
+                    if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
                         new RestGetList(context).writeClient(manifest, type);
                     }
                     if (plugin instanceof CreatePlugin create) {
@@ -124,8 +159,39 @@ public class TestClientWriter {
                     }
                     plugin.writePolymorphicTestClient(manifest, type);
                 });
+        if (aggregate != null) {
+            addModelReadMethods(aggregate, exposed, type);
+        }
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
+    }
+
+    private void addModelReadMethods(
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder type
+    ) {
+        var source = (TypeElement) aggregate.source();
+        var getByIdPluginEnabled = context.isPluginEnabledFor(source, GetByIdPlugin.class)
+                && context.getOutputTargetFor(source, GetByIdPlugin.class) != OutputTarget.MAIN;
+        if (getByIdPluginEnabled) {
+            exposed.stream()
+                    .filter(Operation.GetById.class::isInstance)
+                    .map(Operation.GetById.class::cast)
+                    .findFirst()
+                    .ifPresent(operation ->
+                            type.addMethod(new GetByIdTestClientWriter().getByIdMethod(aggregate, operation)));
+        }
+
+        var getListPluginEnabled = context.isPluginEnabledFor(source, GetListPlugin.class)
+                && context.getOutputTargetFor(source, GetListPlugin.class) != OutputTarget.MAIN;
+        if (getListPluginEnabled) {
+            exposed.stream()
+                    .filter(Operation.GetList.class::isInstance)
+                    .map(Operation.GetList.class::cast)
+                    .findFirst()
+                    .ifPresent(operation -> new RestGetList(context).writeClient(aggregate, operation, type));
+        }
     }
 
     private static boolean hasGetById(List<Operation> exposed) {

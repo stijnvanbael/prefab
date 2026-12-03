@@ -156,6 +156,24 @@ class RestWriterTest {
     }
 
     @Test
+    void decimalFieldsRejectValuesThatDoNotFitTheColumn() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/decimal/source/Invoice.java"));
+
+        assertThat(compilation).succeeded();
+        var request = assertThat(compilation)
+                .generatedSourceFile("rest.decimal.application.CreateInvoiceRequest")
+                .contentsAsUtf8String();
+        request.contains("@Digits(integer = 10, fraction = 2) BigDecimal amount");
+        request.contains("@Digits(integer = 15, fraction = 4) BigDecimal defaultAmount");
+        request.contains("fraction = 1) BigDecimal explicitlyLimited");
+        request.contains("@Digits(integer = 20, fraction = 0) BigInteger counter");
+        request.contains("@Digits(integer = 38, fraction = 0) BigInteger defaultCounter");
+        request.doesNotContain("@Digits(integer = 15, fraction = 4) Double ratio");
+    }
+
+    @Test
     void transientFieldsRemainInCreateRequestRecords() {
         assertThat(transientFieldProductCompilation).succeeded();
         assertThat(transientFieldProductCompilation)

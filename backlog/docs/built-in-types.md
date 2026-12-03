@@ -52,6 +52,36 @@ parameter; the request record and service hold a transport-neutral `BinaryUpload
 
 ---
 
+## Numeric types
+
+**Package:** `java.math`, `java.lang`
+
+| Java type | Column (PostgreSQL) | Avro | Use for |
+|-----------|---------------------|------|---------|
+| `BigDecimal` | `DECIMAL (19, 4)`, or `DECIMAL (precision, scale)` with `@Decimal` | `decimal(19, 4)`, or the `@Decimal` values | Money and every exact amount |
+| `BigInteger` | `DECIMAL (38, 0)`, or `DECIMAL (precision, 0)` with `@Decimal` | `decimal(38, 0)`, or the `@Decimal` precision with scale 0 | Whole numbers beyond `long` |
+| `Double` / `double` | `DOUBLE PRECISION` | `double` | Measurements where approximation is acceptable |
+| `Float` / `float` | `REAL` | `float` | Same, with less precision |
+
+`BigDecimal` and `BigInteger` work as aggregate and event fields, in JSON, in `@Filter` (equality and range operators),
+in test mothers (`@Example("12345678901234567890")`) and assertions. The `@Decimal` annotation sets the limits:
+
+```java
+@Decimal(precision = 12, scale = 2) BigDecimal amount   // DECIMAL (12, 2), at most 10 digits before the point
+```
+
+A generated create or update request rejects a value that has more digits than declared with `400 Bad Request`
+(`@Digits`), so the database never rounds an amount silently. Without `@Decimal` the default `DECIMAL (19, 4)`
+applies the same check. Avro serialization of an event rejects a value that would be rounded, and rescales one that
+only differs in trailing zeros.
+
+**Upgrading `Double` and `Float` columns:** before this mapping both were generated as `DECIMAL (19, 4)`, which
+rounded their values to four decimals. The next compilation generates an `ALTER COLUMN ... TYPE DOUBLE PRECISION` (or
+`REAL`) migration for them. Review it, and keep `BigDecimal` for money: change the field type, which generates the
+same kind of migration back to `DECIMAL`.
+
+---
+
 ## `OutputTarget`
 
 **Package:** `be.appify.prefab.core.annotations`

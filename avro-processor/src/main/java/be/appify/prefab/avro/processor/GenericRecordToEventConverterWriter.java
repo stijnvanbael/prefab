@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -389,7 +390,7 @@ class GenericRecordToEventConverterWriter {
         } else {
             throw new PrefabProcessingException(type.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro.".formatted(type),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
         }
@@ -413,6 +414,11 @@ class GenericRecordToEventConverterWriter {
                 return CodeBlock.of("($T) $L", BigDecimal.class, value);
             }
             return CodeBlock.of("$T.fromDecimalAvro($L, $L)", SchemaSupport.class, value, schema);
+        } else if (type.is(BigInteger.class)) {
+            if (schema == null) {
+                return CodeBlock.of("($T) $L", BigInteger.class, value);
+            }
+            return CodeBlock.of("$T.fromBigIntegerAvro($L, $L)", SchemaSupport.class, value, schema);
         } else if (type.isSingleValueType()) {
             var component = type.fields().getFirst();
             var fromRecord = field(
@@ -433,7 +439,7 @@ class GenericRecordToEventConverterWriter {
         } else {
             throw new PrefabProcessingException(type.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro as a logical type.".formatted(type),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
         }
@@ -486,7 +492,7 @@ class GenericRecordToEventConverterWriter {
                 ClassName.get(GenericData.Array.class), WildcardTypeName.subtypeOf(Object.class));
         throw new PrefabProcessingException(componentType.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro in a union branch.".formatted(componentType),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
     }

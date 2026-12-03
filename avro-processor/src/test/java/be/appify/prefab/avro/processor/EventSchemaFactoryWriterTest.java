@@ -248,6 +248,25 @@ class EventSchemaFactoryWriterTest {
     }
 
     @Test
+    void decimalAnnotationDeclaresThePrecisionAndScaleOfBigDecimalAndBigIntegerFields() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("event/avro/bignumbers/source/InvoiceIssued.java"));
+        assertThat(compilation).succeeded();
+
+        var schemaFactory = generatedSourceOf(compilation, "event.avro.bignumbers.infrastructure.avro.InvoiceIssuedSchemaFactory");
+        assertThat(schemaFactory).contains("LogicalTypes.decimal(12, 2)");
+        assertThat(schemaFactory).contains("LogicalTypes.decimal(38, 0)");
+        assertThat(schemaFactory).contains("LogicalTypes.decimal(20, 0)");
+        var toRecord = generatedSourceOf(compilation,
+                "event.avro.bignumbers.infrastructure.avro.InvoiceIssuedToGenericRecordConverter");
+        assertThat(toRecord).contains("SchemaSupport.toBigIntegerAvro(");
+        var fromRecord = generatedSourceOf(compilation,
+                "event.avro.bignumbers.infrastructure.avro.GenericRecordToInvoiceIssuedConverter");
+        assertThat(fromRecord).contains("SchemaSupport.fromBigIntegerAvro(");
+    }
+
+    @Test
     void codeFirstEventKeepsItsNamespaceWhenCompilationContainsOneAvscFile() {
         var codeFirstEvent = JavaFileObjects.forSourceString("codefirst.CodeFirstEvent", """
                 package codefirst;

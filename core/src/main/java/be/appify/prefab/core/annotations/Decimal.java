@@ -6,14 +6,25 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Carries the Avro decimal logical-type metadata (precision and scale) for a {@code BigDecimal} field.
+ * Declares the precision and scale of a {@code BigDecimal} or {@code BigInteger} field.
+ *
+ * <p>One declaration drives every place that stores or transports the number:
+ * <ul>
+ *   <li>the database column becomes {@code DECIMAL (precision, scale)}; changing the values generates a migration;</li>
+ *   <li>the Avro logical type of an event field becomes {@code decimal(precision, scale)};</li>
+ *   <li>a generated create or update request rejects, with {@code 400 Bad Request}, a value that has more digits than
+ *   the declaration allows, instead of rounding it silently.</li>
+ * </ul>
+ *
+ * <p>Without this annotation a {@code BigDecimal} has precision 19 and scale 4, and a {@code BigInteger} has
+ * precision 38 and scale 0. On a {@code BigInteger} the scale must be 0.
  *
  * <p>When Prefab generates a Java record from an Avro schema ({@code .avsc} file), it annotates every
  * {@code BigDecimal} field with this annotation so that downstream generators (e.g., schema factories)
  * can recover the original precision and scale without re-reading the AVSC file.
  *
- * <p>You can also place this annotation on hand-written {@code BigDecimal} parameters to explicitly
- * declare the Avro decimal precision and scale used during serialisation.
+ * <p>Place the annotation on the aggregate field and on the parameters of the {@code @Create} constructor and of
+ * the {@code @Update} methods that set it.
  *
  * @see be.appify.prefab.core.annotations.AvroSchema
  */
@@ -22,14 +33,14 @@ import java.lang.annotation.Target;
 public @interface Decimal {
 
     /**
-     * The number of significant decimal digits.
+     * The maximum number of significant digits, before and after the decimal point together.
      *
      * @return precision
      */
     int precision();
 
     /**
-     * The number of digits to the right of the decimal point.
+     * The maximum number of digits to the right of the decimal point; between 0 and the precision.
      *
      * @return scale
      */

@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.core.annotations.rest.Update;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,6 +40,7 @@ public record BaseTypes(
         @Example("a") char primitiveChar,
         @Example("b") Character boxedChar,
         @Example("12.34") BigDecimal amount,
+        @Example("12345678901234567890") BigInteger counter,
         @Example("1691234567890") Instant createdAtFromMillis,
         @Example("2026-08-05T08:05:00+02:00") Instant createdAtFromIso,
         @Example("2026-08-05") LocalDate businessDate,
@@ -70,6 +72,7 @@ public record BaseTypes(
             @Example("a") char primitiveChar,
             @Example("b") Character boxedChar,
             @Example("12.34") BigDecimal amount,
+            @Example("12345678901234567890") BigInteger counter,
             @Example("1691234567890") Instant createdAtFromMillis,
             @Example("2026-08-05T08:05:00+02:00") Instant createdAtFromIso,
             @Example("2026-08-05") LocalDate businessDate,
@@ -94,6 +97,7 @@ public record BaseTypes(
                 primitiveChar,
                 boxedChar,
                 amount,
+                counter,
                 createdAtFromMillis,
                 createdAtFromIso,
                 businessDate,
@@ -121,6 +125,7 @@ public record BaseTypes(
             @Example("a") char primitiveChar,
             @Example("b") Character boxedChar,
             @Example("12.34") BigDecimal amount,
+            @Example("12345678901234567890") BigInteger counter,
             @Example("1691234567890") Instant createdAtFromMillis,
             @Example("2026-08-05T08:05:00+02:00") Instant createdAtFromIso,
             @Example("2026-08-05") LocalDate businessDate,
@@ -145,6 +150,7 @@ public record BaseTypes(
                 primitiveChar,
                 boxedChar,
                 amount,
+                counter,
                 createdAtFromMillis,
                 createdAtFromIso,
                 businessDate,

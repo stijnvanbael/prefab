@@ -3,18 +3,23 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Text;
+import be.appify.prefab.processor.dbmigration.DataType;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterSpec;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Size;
 
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static be.appify.prefab.processor.rest.ControllerUtil.OPENAPI_INCLUDED;
 
@@ -91,6 +96,31 @@ public class RequestParameterBuilder {
                 .anyMatch(e -> e.getAnnotation(Text.class) != null);
     }
 
+    /**
+     * Rejects {@code BigDecimal} and {@code BigInteger} values that do not fit the column declared for the field, so
+     * that the database never has to round or overflow them. The limits come from {@code @Decimal} or, without it,
+     * from the default column precision.
+     */
+    private static Optional<AnnotationSpec> digitsConstraint(VariableManifest parameter, TypeManifest effectiveType) {
+        if (!effectiveType.is(BigDecimal.class) && !effectiveType.is(BigInteger.class)) {
+            return Optional.empty();
+        }
+        var declared = parameter.type().isSingleValueType()
+                ? Stream.concat(parameter.annotations().stream(),
+                        parameter.type().fields().getFirst().annotations().stream()).toList()
+                : parameter.annotations();
+        if (declared.stream().anyMatch(annotation -> annotation.type().is(Digits.class))) {
+            return Optional.empty();
+        }
+        if (!(DataType.typeOf(effectiveType, declared) instanceof DataType.Decimal decimal)) {
+            return Optional.empty();
+        }
+        return Optional.of(AnnotationSpec.builder(Digits.class)
+                .addMember("integer", "$L", decimal.precision() - decimal.scale())
+                .addMember("fraction", "$L", decimal.scale())
+                .build());
+    }
+
     private static Optional<ParameterSpec> defaultParameters(VariableManifest parameter) {
         var effectiveType = parameter.type().isSingleValueType()
                 ? parameter.type().fields().getFirst().type().asBoxed()
@@ -105,6 +135,7 @@ public class RequestParameterBuilder {
                 .noneMatch(a -> a.type().is(Size.class)) && !initialisesTextField(parameter)) {
             annotations.add(AnnotationSpec.builder(Size.class).addMember("max", "255").build());
         }
+        digitsConstraint(parameter, effectiveType).ifPresent(annotations::add);
         if (OPENAPI_INCLUDED) {
             var exampleAnnotation = parameter.getAnnotation(Example.class);
             var docAnnotation = parameter.getAnnotation(Doc.class);

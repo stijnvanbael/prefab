@@ -5,6 +5,7 @@ import be.appify.prefab.core.util.InitialsExpression;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.common.truth.Truth;
 import com.google.testing.compile.Compilation;
+import com.google.testing.compile.JavaFileObjects;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -145,6 +146,116 @@ class DbMigrationWriterTest {
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "db/migration/V1__generated.sql")
                 .contentsAsUtf8String()
                 .contains("\"price\" DECIMAL (19, 4)");
+    }
+
+    @Test
+    void numericFieldsMapToColumnsMatchingTheirDeclaredPrecision() throws IOException {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("dbmigration/decimal/source/Invoice.java"));
+
+        assertThat(compilation).succeeded();
+        var sql = generatedMigrationContent(compilation, "db/migration/V1__generated.sql");
+        Truth.assertThat(sql).contains("\"amount\" DECIMAL (12, 2)");
+        Truth.assertThat(sql).contains("\"default_amount\" DECIMAL (19, 4)");
+        Truth.assertThat(sql).contains("\"ratio\" DOUBLE PRECISION");
+        Truth.assertThat(sql).contains("\"weight\" REAL");
+        Truth.assertThat(sql).contains("\"counter\" DECIMAL (38, 0)");
+        Truth.assertThat(sql).contains("\"big_counter\" DECIMAL (20, 0)");
+    }
+
+    @Test
+    void changingThePrecisionOfADecimalFieldGeneratesAMigration() throws IOException {
+        var baseline = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("dbmigration/decimal/source/Invoice.java"));
+        assertThat(baseline).succeeded();
+        var baselineSql = generatedMigrationContent(baseline, "db/migration/V1__generated.sql");
+
+        var recompilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions(classpathOptionsWith(classpathWithMigration("V1__generated.sql", baselineSql)))
+                .compile(sourceOf("dbmigration/decimal/changed/Invoice.java"));
+
+        assertThat(recompilation).succeeded();
+        var delta = generatedMigrationContent(recompilation, "db/migration/V2__generated.sql");
+        Truth.assertThat(delta).contains("ALTER COLUMN amount TYPE DECIMAL (14, 3) USING CAST(amount AS DECIMAL (14, 3))");
+    }
+
+    @Test
+    void doubleColumnPreviouslyGeneratedAsDecimalIsConvertedToFloatingPoint() throws IOException {
+        var legacySql = """
+                CREATE TABLE "invoice" (
+                  "id" VARCHAR (255) NOT NULL,
+                  "version" BIGINT NOT NULL,
+                  "amount" DECIMAL (12, 2) NOT NULL,
+                  "default_amount" DECIMAL (19, 4) NOT NULL,
+                  "ratio" DECIMAL (19, 4) NOT NULL,
+                  "weight" DECIMAL (19, 4) NOT NULL,
+                  "counter" DECIMAL (38, 0) NOT NULL,
+                  "big_counter" DECIMAL (20, 0) NOT NULL,
+                  PRIMARY KEY("id")
+                );
+                """;
+
+        var recompilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions(classpathOptionsWith(classpathWithMigration("V1__generated.sql", legacySql)))
+                .compile(sourceOf("dbmigration/decimal/source/Invoice.java"));
+
+        assertThat(recompilation).succeeded();
+        var delta = generatedMigrationContent(recompilation, "db/migration/V2__generated.sql");
+        Truth.assertThat(delta).contains("ALTER COLUMN ratio TYPE DOUBLE PRECISION USING CAST(ratio AS DOUBLE PRECISION)");
+        Truth.assertThat(delta).contains("ALTER COLUMN weight TYPE REAL USING CAST(weight AS REAL)");
+        Truth.assertThat(delta).doesNotContain("default_amount");
+    }
+
+    @Test
+    void decimalScaleLargerThanPrecisionIsRejected() {
+        var invoice = JavaFileObjects.forSourceString("invalid.Invoice", """
+                package invalid;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.DbMigration;
+                import be.appify.prefab.core.annotations.Decimal;
+                import java.math.BigDecimal;
+                import org.springframework.data.annotation.Id;
+                import org.springframework.data.annotation.Version;
+
+                @Aggregate
+                @DbMigration
+                public record Invoice(@Id String id, @Version long version,
+                        @Decimal(precision = 2, scale = 5) BigDecimal amount) {}
+                """);
+
+        var compilation = javac().withProcessors(new PrefabProcessor()).compile(invoice);
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("scale = 5 is not a valid decimal type");
+    }
+
+    @Test
+    void bigIntegerWithAScaleIsRejected() {
+        var counter = JavaFileObjects.forSourceString("invalid.Counter", """
+                package invalid;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.DbMigration;
+                import be.appify.prefab.core.annotations.Decimal;
+                import java.math.BigInteger;
+                import org.springframework.data.annotation.Id;
+                import org.springframework.data.annotation.Version;
+
+                @Aggregate
+                @DbMigration
+                public record Counter(@Id String id, @Version long version,
+                        @Decimal(precision = 20, scale = 2) BigInteger value) {}
+                """);
+
+        var compilation = javac().withProcessors(new PrefabProcessor()).compile(counter);
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("on a BigInteger field must have scale 0");
     }
 
     @Test

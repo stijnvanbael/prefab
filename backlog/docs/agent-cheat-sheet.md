@@ -123,6 +123,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-postgres
 | Multi-tenancy | `@TenantId` field |
 | Store a file | `Binary` field, `@Download` for the endpoint. Requests hold a `BinaryUpload` (`BinaryUpload.of(name, type, bytes)` when calling the service directly), not a `MultipartFile` |
 | Push live updates to clients | `@EventHandler @ByReference @Streaming` instance method; subscribe other consumers to the generated `{Aggregate}StreamPublisher` |
+| Store money or another exact number, or a whole number beyond `long` | `BigDecimal` with `@Decimal(precision = 12, scale = 2)` (default `DECIMAL (19, 4)`), or `BigInteger` (default `DECIMAL (38, 0)`); put `@Decimal` on the field and on the `@Create`/`@Update` parameter. A value with more digits is rejected with `400`, never rounded. Never `double`/`float` for money (`DOUBLE PRECISION`/`REAL`) |
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |
 | Rename a column, set a default | `@DbRename`, `@DbDefaultValue` |
 | Hide an aggregate's HTTP endpoints | `@Aggregate(exposure = Exposure.INTERNAL)` |

@@ -20,6 +20,7 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -545,6 +546,7 @@ class MotherWriter {
         var temporalDefault = temporalDefaultValue(type);
         if (temporalDefault != null) return temporalDefault;
         if (type.is(BigDecimal.class)) return CodeBlock.of("$T.ONE", BigDecimal.class);
+        if (type.is(BigInteger.class)) return CodeBlock.of("$T.ONE", BigInteger.class);
         if (type.is(UUID.class)) return CodeBlock.of("$T.randomUUID()", UUID.class);
         if (type.is(BinaryUpload.class)) {
             return CodeBlock.of("$T.of($S, $S, new byte[0])", BinaryUpload.class, fieldName, "application/octet-stream");
@@ -698,6 +700,8 @@ class MotherWriter {
         if (temporalLiteral != null) return temporalLiteral;
         var decimalLiteral = bigDecimalExampleLiteral(value, type, param, reportErrors);
         if (decimalLiteral != null) return decimalLiteral;
+        var bigIntegerLiteral = bigIntegerExampleLiteral(value, type, param, reportErrors);
+        if (bigIntegerLiteral != null) return bigIntegerLiteral;
         if (type.is(UUID.class)) {
             try {
                 UUID.fromString(value);
@@ -812,6 +816,22 @@ class MotherWriter {
             if (reportErrors && param != null) {
                 reportExampleParseError(value, "BigDecimal", param);
                 return CodeBlock.of("$T.ONE", BigDecimal.class);
+            }
+            return null;
+        }
+    }
+
+    private CodeBlock bigIntegerExampleLiteral(String value, TypeManifest type, VariableManifest param, boolean reportErrors) {
+        if (!type.is(BigInteger.class)) {
+            return null;
+        }
+        try {
+            new BigInteger(value);
+            return CodeBlock.of("new $T($S)", BigInteger.class, value);
+        } catch (NumberFormatException e) {
+            if (reportErrors && param != null) {
+                reportExampleParseError(value, "BigInteger", param);
+                return CodeBlock.of("$T.ONE", BigInteger.class);
             }
             return null;
         }

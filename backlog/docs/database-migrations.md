@@ -170,6 +170,19 @@ ALTER TABLE "product"
 ALTER COLUMN price TYPE DECIMAL (19, 4) USING CAST(price AS DECIMAL (19, 4));
 ```
 
+Changing `@Decimal(precision = 12, scale = 2)` to `@Decimal(precision = 14, scale = 3)` generates the same kind of
+type conversion with the new precision and scale. A `Double` or `Float` column generated before Prefab mapped them to
+`DOUBLE PRECISION` and `REAL` is converted by the next generated migration the same way:
+
+```sql
+ALTER TABLE "product"
+ALTER COLUMN weight TYPE DOUBLE PRECISION USING CAST(weight AS DOUBLE PRECISION);
+```
+
+The cast keeps the stored values, but a `DECIMAL (19, 4)` that was rounded to four decimals stays rounded. Narrowing a
+`DECIMAL` makes the database fail the migration when an existing value does not fit; fix or move those rows in a
+manual migration first. See [Numeric types](built-in-types.md#numeric-types).
+
 Example staged backfill: first add `normalizedName` as nullable and deploy its generated migration, then add
 `src/main/resources/db/migration/V3__backfill_normalized_name.sql`:
 

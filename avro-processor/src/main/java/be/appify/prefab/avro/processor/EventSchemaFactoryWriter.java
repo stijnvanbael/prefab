@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -48,6 +49,7 @@ class EventSchemaFactoryWriter {
     private static final String AVRO_PACKAGE_SUFFIX = "infrastructure.avro";
     private static final int DEFAULT_DECIMAL_PRECISION = 19;
     private static final int DEFAULT_DECIMAL_SCALE = 4;
+    private static final int DEFAULT_BIG_INTEGER_PRECISION = 38;
 
     private final PrefabContext context;
 
@@ -491,6 +493,7 @@ class EventSchemaFactoryWriter {
                 || type.is(LocalDate.class)
                 || type.is(Duration.class)
                 || type.is(BigDecimal.class)
+                || type.is(BigInteger.class)
                 || type.is(UUID.class);
     }
 
@@ -520,6 +523,10 @@ class EventSchemaFactoryWriter {
         } else if (type.is(UUID.class)) {
             return CodeBlock.of("$T.createLogicalSchema($T.STRING, $T.uuid())",
                     SchemaSupport.class, Schema.Type.class, LogicalTypes.class);
+        } else if (type.is(BigInteger.class)) {
+            var precision = decimalAnnotation != null ? decimalAnnotation.precision() : DEFAULT_BIG_INTEGER_PRECISION;
+            return CodeBlock.of("$T.createLogicalSchema($T.BYTES, $T.decimal($L, 0))",
+                    SchemaSupport.class, Schema.Type.class, LogicalTypes.class, precision);
         } else if (type.is(BigDecimal.class)) {
             int precision;
             int scale;
@@ -540,7 +547,7 @@ class EventSchemaFactoryWriter {
         }
         throw new PrefabProcessingException(type.asElement(), "Avro",
                     "event field type '%s' cannot be mapped to Avro.".formatted(type),
-                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal,"
+                    "use a supported type (primitives, String, UUID, Instant, LocalDate, Duration, BigDecimal, BigInteger,"
                             + " enums, records, List or single-value wrapper types) or provide an @Avsc schema",
                     null);
     }

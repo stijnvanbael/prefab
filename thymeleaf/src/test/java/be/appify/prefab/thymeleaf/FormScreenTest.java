@@ -62,7 +62,8 @@ class FormScreenTest {
         assertThat(content(result))
                 .contains("<h1>New product</h1>", "action=\"/ui/products/new\"", "method=\"post\"")
                 .contains("name=\"name\"", "name=\"brand\"", "name=\"category\"", "name=\"price\"")
-                .contains("type=\"number\"", "step=\"any\"")
+                // the request limits a price to 4 decimals, so the input steps by the same amount
+                .contains("type=\"number\"", "step=\"0.0001\"")
                 .contains("maxlength=\"255\"")
                 .doesNotContain("internalNote", "multipart/form-data");
     }

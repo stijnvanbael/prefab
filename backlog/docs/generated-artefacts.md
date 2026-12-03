@@ -192,6 +192,9 @@ PostgreSQL column type mapping:
 | `int` / `Integer`         | `INT`              |                   |
 | `long` / `Long`           | `BIGINT`           |                   |
 | `double` / `Double`       | `DOUBLE PRECISION` |                   |
+| `float` / `Float`         | `REAL`             |                   |
+| `BigDecimal`              | `DECIMAL(19, 4)`   | `@Decimal(precision, scale)` overrides it; the request also gets `@Digits` |
+| `BigInteger`              | `DECIMAL(38, 0)`   | `@Decimal(precision, 0)` overrides it |
 | `boolean` / `Boolean`     | `BOOLEAN`          |                   |
 | `Instant`                 | `TIMESTAMP`        |                   |
 | `LocalDate`               | `DATE`             |                   |

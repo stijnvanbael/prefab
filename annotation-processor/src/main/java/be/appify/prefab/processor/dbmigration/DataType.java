@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,6 +17,13 @@ import java.util.List;
 import java.util.stream.Stream;
 
 public interface DataType {
+    /** Precision of a {@code BigDecimal} column without {@code @Decimal}. */
+    int DEFAULT_PRECISION = 19;
+    /** Scale of a {@code BigDecimal} column without {@code @Decimal}. */
+    int DEFAULT_SCALE = 4;
+    /** Precision of a {@code BigInteger} column without {@code @Decimal}. */
+    int DEFAULT_BIG_INTEGER_PRECISION = 38;
+
     String toSql();
 
     default boolean requiresQuoting() {
@@ -31,11 +39,7 @@ public interface DataType {
         } else if (sql.startsWith("DECIMAL (") && sql.endsWith(")")) {
             return Decimal.parse(sql);
         } else {
-            try {
-                return Primitive.valueOf(sql);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Unsupported data type: " + sql, e);
-            }
+            return Primitive.fromSql(sql);
         }
     }
 
@@ -45,6 +49,38 @@ public interface DataType {
 
     static boolean hasSizeConstraint(List<? extends AnnotationManifest<?>> annotations) {
         return annotations.stream().anyMatch(annotation -> annotation.type().is(Size.class));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static DataType decimalOf(
+            List<? extends AnnotationManifest<?>> annotations, int defaultPrecision, int defaultScale
+    ) {
+        return annotations.stream()
+                .filter(annotation -> annotation.type().is(be.appify.prefab.core.annotations.Decimal.class))
+                .map(annotation -> ((AnnotationManifest<be.appify.prefab.core.annotations.Decimal>) annotation).value())
+                .findFirst()
+                .map(DataType::decimalOf)
+                .orElseGet(() -> new Decimal(defaultPrecision, defaultScale));
+    }
+
+    private static DataType bigIntegerColumn(DataType decimal) {
+        if (decimal instanceof Decimal(var precision, var scale) && scale != 0) {
+            throw new PrefabProcessingException(null, "@Decimal",
+                    "precision = %d, scale = %d on a BigInteger field must have scale 0."
+                            .formatted(precision, scale),
+                    "use scale = 0, or change the field type to BigDecimal");
+        }
+        return decimal;
+    }
+
+    private static DataType decimalOf(be.appify.prefab.core.annotations.Decimal declared) {
+        if (declared.precision() < 1 || declared.scale() < 0 || declared.scale() > declared.precision()) {
+            throw new PrefabProcessingException(null, "@Decimal",
+                    "precision = %d, scale = %d is not a valid decimal type."
+                            .formatted(declared.precision(), declared.scale()),
+                    "use a precision of at least 1 and a scale between 0 and the precision");
+        }
+        return new Decimal(declared.precision(), declared.scale());
     }
 
     @SuppressWarnings("unchecked")
@@ -68,8 +104,14 @@ public interface DataType {
             return Primitive.BIGINT;
         } else if (type.is(Boolean.class)) {
             return Primitive.BOOLEAN;
-        } else if (type.is(BigDecimal.class) || type.is(Double.class) || type.is(Float.class)) {
-            return new Decimal(19, 4);
+        } else if (type.is(BigDecimal.class)) {
+            return decimalOf(annotations, DEFAULT_PRECISION, DEFAULT_SCALE);
+        } else if (type.is(BigInteger.class)) {
+            return bigIntegerColumn(decimalOf(annotations, DEFAULT_BIG_INTEGER_PRECISION, 0));
+        } else if (type.is(Double.class)) {
+            return Primitive.DOUBLE_PRECISION;
+        } else if (type.is(Float.class)) {
+            return Primitive.REAL;
         } else if (type.is(Instant.class) || type.is(OffsetDateTime.class)) {
             return Primitive.TIMESTAMP;
         } else if (type.is(LocalDate.class)) {
@@ -97,11 +139,35 @@ public interface DataType {
         DATE,
         BYTEA,
         TEXT,
-        JSONB;
+        JSONB,
+        DOUBLE_PRECISION("DOUBLE PRECISION"),
+        REAL("REAL");
+
+        private final String sql;
+
+        Primitive() {
+            this.sql = name();
+        }
+
+        Primitive(String sql) {
+            this.sql = sql;
+        }
+
+        static Primitive fromSql(String sql) {
+            return Stream.of(values())
+                    .filter(primitive -> primitive.sql.equalsIgnoreCase(sql))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Unsupported data type: " + sql));
+        }
 
         @Override
         public String toSql() {
-            return name();
+            return sql;
+        }
+
+        @Override
+        public String toString() {
+            return sql;
         }
 
         @Override

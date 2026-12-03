@@ -111,7 +111,7 @@ public class TestClientWriter {
                     if (plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
                         new RestCreateOrUpdate(context, createOrUpdate).writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof CreatePlugin create) {
+                    if (aggregate == null && plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeClient(manifest, exposed, type);
                     }
                     if (plugin instanceof UpdatePlugin update) {
@@ -123,6 +123,14 @@ public class TestClientWriter {
                     plugin.writeTestClient(manifest, type);
                 });
         if (aggregate != null) {
+            var source = (TypeElement) aggregate.source();
+            var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
+                    && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
+            if (createClientEnabled) {
+                context.guard().runOrAbort("REST create test client", source,
+                        () -> context.withPluginOutputTarget(source, CreatePlugin.class,
+                                () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
+            }
             addModelReadMethods(aggregate, exposed, type);
             addModelBinaryMethods(aggregate, exposed, type);
             addModelAutocompleteMethods(aggregate, exposed, type);

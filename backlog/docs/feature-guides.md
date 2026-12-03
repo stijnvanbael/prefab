@@ -2287,8 +2287,8 @@ class PrincipalAuditContextProvider implements AuditContextProvider {
 
 Add `prefab-openapi` for the generated OpenAPI document at `/v3/api-docs` and Swagger UI at
 `/swagger-ui/index.html`. Add `prefab-async-api` for the compile-time event contract at
-`/async-api/asyncapi.json` and its browser viewer at `/async-api`. OpenAPI annotations are also emitted during
-compilation when the module is on the classpath.
+`/async-api/asyncapi.json` and its browser viewer at `/async-api`. REST-generated controllers and responses carry
+OpenAPI annotations; shared request fields retain `@Doc` and `@Example`, which the REST frontend supplies to SpringDoc.
 
 The showcase defaults to the `local` profile, where it disables JWT resource-server authentication and enables HTTP
 Basic for local use. Spring Boot generates a development password at startup; no OAuth credentials or static

@@ -33,25 +33,25 @@ class MotherPluginTest {
                     sourceOf("mother/nullablerecord/source/Order.java"));
 
     @Test
-    void requestRecordContainsSchemaExampleAnnotationFromExampleOnConstructorParam() {
+    void requestRecordRetainsExampleOnConstructorParam() {
         assertThat(personCompilation).succeeded();
         assertThat(personCompilation)
                 .generatedSourceFile("mother.person.application.CreatePersonRequest")
                 .contentsAsUtf8String()
-                .contains("example = \"Alice\"");
+                .contains("@Example(\"Alice\")");
         assertThat(personCompilation)
                 .generatedSourceFile("mother.person.application.CreatePersonRequest")
                 .contentsAsUtf8String()
-                .contains("example = \"alice@example.com\"");
+                .contains("@Example(\"alice@example.com\")");
     }
 
     @Test
-    void updateRequestRecordContainsSchemaExampleAnnotation() {
+    void updateRequestRecordRetainsExampleAnnotation() {
         assertThat(personCompilation).succeeded();
         assertThat(personCompilation)
                 .generatedSourceFile("mother.person.application.PersonUpdateRequest")
                 .contentsAsUtf8String()
-                .contains("example = \"Bob\"");
+                .contains("@Example(\"Bob\")");
     }
 
     @Test
@@ -68,21 +68,21 @@ class MotherPluginTest {
     }
 
     @Test
-    void requestRecordContainsSchemaDescriptionAnnotationFromDocOnConstructorParam() {
+    void requestRecordRetainsDocOnConstructorParam() {
         assertThat(personCompilation).succeeded();
         assertThat(personCompilation)
                 .generatedSourceFile("mother.person.application.CreatePersonRequest")
                 .contentsAsUtf8String()
-                .contains("description = \"Full name of the person\"");
+                .contains("@Doc(\"Full name of the person\")");
     }
 
     @Test
-    void updateRequestRecordContainsSchemaDescriptionAnnotation() {
+    void updateRequestRecordRetainsDocAnnotation() {
         assertThat(personCompilation).succeeded();
         assertThat(personCompilation)
                 .generatedSourceFile("mother.person.application.PersonUpdateRequest")
                 .contentsAsUtf8String()
-                .contains("description = \"Full name of the person\"");
+                .contains("@Doc(\"Full name of the person\")");
     }
 
     @Test

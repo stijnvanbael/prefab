@@ -103,6 +103,10 @@ class SharedRequestFrontendIsolationTest {
 
         assertThat(compilation).succeeded();
         assertThat(source(compilation, "CreateDocumentRequest")).doesNotContain("io.swagger", "@Schema");
+        var withSwagger = compile(FrontendTestProcessors.withoutRest());
+        assertThat(withSwagger).succeeded();
+        assertThat(source(withSwagger, "CreateDocumentRequest"))
+                .isEqualTo(source(compilation, "CreateDocumentRequest"));
     }
 
     @Test

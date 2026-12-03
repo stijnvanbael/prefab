@@ -4,11 +4,20 @@ import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.annotations.validation.MultipartFileSizeValidator;
 import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.core.service.Reference;
+import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.rest.PrefabRestAutoConfiguration;
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.media.Schema;
 import jakarta.validation.Validation;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.hibernate.validator.HibernateValidator;
 import org.junit.jupiter.api.Test;
+import org.springdoc.core.converters.PropertyCustomizingConverter;
+import org.springdoc.core.customizers.PropertyCustomizer;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -24,6 +33,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 class DocumentUploadAcceptanceTest {
+    @Test
+    void documentsTheGeneratedNoteRequest() throws Exception {
+        var type = Class.forName("com.example.documents.infrastructure.http.CreateRequest$CreateNoteRequest");
+        new ApplicationContextRunner()
+                .withUserConfiguration(PrefabCoreConfiguration.class)
+                .withBean(JsonMapper.class, JsonMapper::new)
+                .withConfiguration(AutoConfigurations.of(PrefabRestAutoConfiguration.class))
+                .run(context -> {
+                    var converters = new ModelConverters();
+                    converters.addConverter(new PropertyCustomizingConverter(
+                            Optional.of(List.of(context.getBean(PropertyCustomizer.class)))));
+                    var schema = converters.readAll(type).get(type.getSimpleName());
+                    assertThat(schema).isNotNull();
+                    var title = (Schema<?>) schema.getProperties().get("title");
+                    assertThat(title.getDescription()).isEqualTo("Note title");
+                    assertThat(title.getExample()).isEqualTo("Memo");
+                });
+    }
+
     @Test
     void createsFileAndJsonVariantsThroughTheSharedEndpoint() throws Exception {
         var serviceType = Class.forName("com.example.documents.application.DocumentService");

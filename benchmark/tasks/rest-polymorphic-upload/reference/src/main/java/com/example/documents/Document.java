@@ -1,6 +1,8 @@
 package com.example.documents;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.annotations.Doc;
+import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.RequestGroup;
 import be.appify.prefab.core.annotations.operation.Update;
@@ -29,7 +31,7 @@ public sealed interface Document permits Document.Photo, Document.Note {
     record Note(@Id Reference<Document> id, @Version long version, String title) implements Document {
         @Create
         @RequestGroup("create")
-        public Note(String title) {
+        public Note(@Doc("Note title") @Example("Memo") String title) {
             this(Reference.create(), 0L, title);
         }
 

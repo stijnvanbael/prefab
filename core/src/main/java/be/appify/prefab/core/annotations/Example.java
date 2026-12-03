@@ -12,14 +12,13 @@ import java.lang.annotation.Target;
  * <ul>
  *   <li>Object Mother generation: the annotated value becomes the default in the generated {@code Mother} class
  *       instead of the generic type-based fallback.</li>
- *   <li>OpenAPI / Swagger UI: the annotation processor emits
- *       {@code @Schema(example = "...")} on the corresponding field in the generated request or response record.</li>
+ *   <li>OpenAPI / Swagger UI: the REST frontend uses the annotation as the schema property's example.</li>
  *   <li>AsyncAPI documentation: the annotation processor includes an {@code "example"} key in the JSON Schema for
  *       the field of the generated event schema document.</li>
  * </ul>
  */
 @Target({ElementType.FIELD, ElementType.PARAMETER})
-@Retention(RetentionPolicy.CLASS)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface Example {
     /**
      * A representative example value for the field or parameter.
@@ -28,4 +27,3 @@ public @interface Example {
      */
     String value();
 }
-

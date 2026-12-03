@@ -90,13 +90,16 @@ and `@Multicast` event handlers.
 
 ## 6.4 Request/Response Records
 
-REST-specific request and response records are generated when `prefab-rest` is present. Application services and their
-operation methods are generated independently of REST.
+Shared request records and application services are generated independently of REST. REST-specific adapter request
+records, when needed, and response records are generated when `prefab-rest` is present.
 
 For each `@Create` constructor and `@Update` method, one request record is generated:
 
 - `CreateOrderRequest` — fields from the `@Create` constructor parameters
 - `UpdateOrderRequest` / `AddOrderLineRequest` — fields from each `@Update` method parameters
+
+The shared request fields retain `@Doc` and `@Example` rather than a Swagger `@Schema`. The REST frontend interprets
+them when SpringDoc builds the OpenAPI schema; the shared source does not change with the Swagger classpath.
 
 One response record:
 

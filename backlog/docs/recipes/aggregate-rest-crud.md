@@ -12,6 +12,8 @@ Keep operation intent in `core.annotations.operation`; for a REST-only custom me
 - Use `@Id Reference<Product>` and `@Version long version`; keep the aggregate immutable.
 - Put `@Create` on the constructor, never on the record type: a type-level `@Create` is a compile error on aggregates.
 - Use Jakarta validation on constructor and operation parameters.
+- Put `@Doc` and `@Example` on operation parameters for REST OpenAPI descriptions and examples; shared request
+  records retain those annotations rather than generated Swagger annotations.
 - A generated delete of a missing aggregate throws `NotFoundException`; it is not silently idempotent.
 - Run `mvn test` to compile the model, generate endpoints and test the generated client.
 

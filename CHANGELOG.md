@@ -60,6 +60,9 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 - Route-derived shared service arguments now require explicit `@ServiceKey` parameters (upsert lookup keys use
   `@CreateOrUpdate`). The migration marks cases that require application-specific review.
   Recipe: `be.appify.prefab.rewrite.MigrateServiceKeys`
+- Shared request records retain runtime `@Doc` and `@Example` instead of generated Swagger `@Schema` annotations.
+  The REST frontend supplies their description and example to SpringDoc. Not automated: reflection or other schema
+  tooling that reads Swagger annotations directly from generated requests must interpret Prefab annotations instead.
 - Grouped polymorphic REST requests carrying binary uploads must use multipart; JSON for a file-bearing variant now
   returns 415 instead of silently discarding the upload. Not automated: clients must send a file and cannot be migrated
   safely from source metadata alone.

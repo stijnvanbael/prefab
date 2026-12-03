@@ -10,8 +10,7 @@ import java.lang.annotation.Target;
  * <p>
  * The description is propagated to all generated API and schema artefacts:
  * <ul>
- *   <li>OpenAPI / Swagger UI: the annotation processor emits
- *       {@code @Schema(description = "...")} on the corresponding field in the generated request or response record.</li>
+ *   <li>OpenAPI / Swagger UI: the REST frontend uses the annotation as the schema property's description.</li>
  *   <li>AsyncAPI documentation: the annotation processor includes a {@code "description"} key in the JSON Schema
  *       for the field of the generated event schema document.</li>
  *   <li>Avro schemas: the annotation processor sets the {@code "doc"} property on the generated
@@ -19,7 +18,7 @@ import java.lang.annotation.Target;
  * </ul>
  */
 @Target({ElementType.TYPE, ElementType.FIELD, ElementType.PARAMETER})
-@Retention(RetentionPolicy.CLASS)
+@Retention(RetentionPolicy.RUNTIME)
 public @interface Doc {
 
     /**

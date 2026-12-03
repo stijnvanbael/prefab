@@ -1773,18 +1773,21 @@ CREATE TABLE "memory_entry"
 ### `@Doc`
 
 **Package:** `be.appify.prefab.core.annotations`
-**Target:** `TYPE`
+**Target:** `TYPE`, `FIELD`, `PARAMETER`; runtime retention
 
-Documents an aggregate or event type. Used by AsyncAPI / OpenAPI documentation generators.
+Documents a type, field, or operation parameter. The REST frontend uses field and parameter descriptions in
+OpenAPI property schemas, including generated request records; an explicit Swagger schema description takes
+precedence. Event generators also use the description in AsyncAPI and Avro schemas.
 
 ---
 
 ### `@Example`
 
 **Package:** `be.appify.prefab.core.annotations`
-**Target:** `TYPE`
+**Target:** `FIELD`, `PARAMETER`; runtime retention
 
-Provides example values for documentation generation.
+Provides example values for generated mothers and documentation. The REST frontend uses the annotation in
+OpenAPI property schemas, including generated request records; an explicit Swagger schema example takes precedence.
 
 ---
 

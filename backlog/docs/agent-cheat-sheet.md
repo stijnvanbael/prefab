@@ -110,6 +110,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` fo
 | A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update` on a method that returns the new state and `@RestEndpoint(operation = Update.class, path = "/pay", method = "POST")` |
 | Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child |
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
+| Describe an HTTP request field | `@Doc` and `@Example` on its operation parameter; `prefab-rest` supplies these to SpringDoc without adding Swagger annotations to the shared request |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
 | Publish an event | `@Event(topic = "…")` record + `private static final EventPublisher<E> P = EventPublisher.bind(E.class)`, then `P.publish(event)` in a constructor or update method |
 | Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)` (`be.appify.prefab.avro.format`); add `prefab-avro` to application dependencies and `prefab-avro-processor` with `provided` scope; JSON is the default, `-Aprefab.events.format` changes the default of a module; `serialization = …` is deprecated |

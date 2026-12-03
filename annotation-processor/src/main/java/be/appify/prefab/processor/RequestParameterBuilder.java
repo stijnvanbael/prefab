@@ -1,13 +1,10 @@
 package be.appify.prefab.processor;
 
-import be.appify.prefab.core.annotations.Doc;
-import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Text;
 import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.processor.dbmigration.DataType;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.AnnotationSpec;
-import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterSpec;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
@@ -29,16 +26,6 @@ import java.util.stream.Stream;
  */
 public class RequestParameterBuilder {
     private final List<PrefabPlugin> plugins;
-    private final boolean openApiIncluded;
-
-    private static boolean isOpenApiIncluded() {
-        try {
-            Class.forName("io.swagger.v3.oas.annotations.Operation");
-            return true;
-        } catch (ClassNotFoundException e) {
-            return false;
-        }
-    }
 
     /**
      * Constructs a RequestParameterBuilder with the given plugins.
@@ -47,19 +34,16 @@ public class RequestParameterBuilder {
      */
     public RequestParameterBuilder(List<PrefabPlugin> plugins) {
         this.plugins = plugins;
-        this.openApiIncluded = isOpenApiIncluded();
     }
 
     /**
-     * Constructs a builder that detects optional annotations on the application's compilation classpath.
+     * Constructs a builder for the active processing environment.
      *
      * @param plugins the list of Prefab plugins
      * @param processingEnvironment the active processing environment
      */
     public RequestParameterBuilder(List<PrefabPlugin> plugins, ProcessingEnvironment processingEnvironment) {
-        this.plugins = plugins;
-        this.openApiIncluded = processingEnvironment.getElementUtils()
-                .getTypeElement("io.swagger.v3.oas.annotations.media.Schema") != null;
+        this(plugins);
     }
 
     /**
@@ -207,17 +191,6 @@ public class RequestParameterBuilder {
             annotations.add(AnnotationSpec.builder(Size.class).addMember("max", "255").build());
         }
         digitsConstraint(parameter, effectiveType).ifPresent(annotations::add);
-        if (openApiIncluded) {
-            var exampleAnnotation = parameter.getAnnotation(Example.class);
-            var docAnnotation = parameter.getAnnotation(Doc.class);
-            if (exampleAnnotation.isPresent() || docAnnotation.isPresent()) {
-                var schemaClass = ClassName.get("io.swagger.v3.oas.annotations.media", "Schema");
-                var schemaBuilder = AnnotationSpec.builder(schemaClass);
-                exampleAnnotation.ifPresent(e -> schemaBuilder.addMember("example", "$S", e.value().value()));
-                docAnnotation.ifPresent(d -> schemaBuilder.addMember("description", "$S", d.value().value()));
-                annotations.add(schemaBuilder.build());
-            }
-        }
         return Optional.of(builder.addAnnotations(annotations).build());
     }
 }

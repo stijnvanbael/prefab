@@ -408,4 +408,10 @@ Tests exercise file bytes, missing and oversized parts, JSON-only variants, reje
 constraints, all-upload groups and route names that collide with generated locals. The expanded create/update
 benchmark reference passes its isolated acceptance test and its unchanged starter fails. No-REST service generation
 now supplies storage for binary operation parameters even when no aggregate field has type Binary.
+
+Packaged the standalone PostgreSQL no-REST fixture successfully with tests skipped after installing the reactor
+artifacts. Inspected its executable JAR: it contains `prefab-core` and `prefab-postgres` but no `prefab-rest`,
+Spring Web MVC, servlet API, or embedded servlet container. The only Tomcat artifact is `tomcat-embed-el` from
+validation; this is not a servlet container. Container-backed runtime acceptance remains unrun locally under the
+repository's image policy. This verifies packaging and dependency isolation, not AC #1 or full runtime compatibility.
 <!-- SECTION:NOTES:END -->

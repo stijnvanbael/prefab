@@ -55,6 +55,10 @@ class PlanTest(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertTrue(self.scope(*paths)["boundary"])
 
+    def test_rest_changes_verify_the_packaged_application_without_rest(self):
+        result = self.scope("rest/src/main/java/be/appify/prefab/rest/PrefabRestAutoConfiguration.java")
+        self.assertIn("rest/integration-tests/no-rest-application", result["modules"].split(","))
+
     def test_boundary_check_is_not_repeated_when_the_module_is_selected(self):
         for path in ("core/src/main/java/Changed.java", "api-boundary/src/test/java/Changed.java"):
             with self.subTest(path=path):
@@ -149,7 +153,7 @@ class PlanTest(unittest.TestCase):
     def test_release_manifest_matches_public_reactor_artifacts_and_classifiers(self):
         expected = set()
         for module in [".", *ci_plan.reactor(ROOT)]:
-            if module.startswith(("examples/", "benchmark", "api-boundary")):
+            if module.startswith(("examples/", "benchmark", "api-boundary", "rest/integration-tests/")):
                 continue
             directory = ROOT / module
             pom = ET.parse(directory / "pom.xml").getroot()

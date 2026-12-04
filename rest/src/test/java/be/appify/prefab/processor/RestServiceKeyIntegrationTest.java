@@ -32,6 +32,32 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 class RestServiceKeyIntegrationTest {
     @Test
+    void parentIsNotAReservedGeneratedServiceParameterName() {
+        var source = """
+                package test.keys;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.ServiceKey;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+                @Aggregate
+                public record Parcel(@Id String id, String label, long version) {
+                    @Create
+                    @RestEndpoint(operation = Create.class, path = "/{parent}")
+                    public Parcel(@ServiceKey String parent, String label) {
+                        this(parent, label, 0L);
+                    }
+                }
+                """;
+        var compilation = javac().withProcessors(new PrefabProcessor())
+                .compile(JavaFileObjects.forSourceString("test.keys.Parcel", source));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation).generatedSourceFile("test.keys.application.ParcelService")
+                .contentsAsUtf8String().contains("create(String parent");
+    }
+
+    @Test
     void createBindsAServiceKeyFromTheBodyAndARequestFieldFromTheRoute() throws Exception {
         var source = """
                 package test.keys;

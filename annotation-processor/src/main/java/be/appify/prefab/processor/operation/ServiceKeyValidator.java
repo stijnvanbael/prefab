@@ -76,15 +76,18 @@ public final class ServiceKeyValidator {
 
     private static boolean inheritedParentConflict(TypeElement owner, String name,
             ProcessingEnvironment processingEnvironment) {
-        return processingEnvironment.getTypeUtils().directSupertypes(owner.asType()).stream()
+        var matchesInheritedParent = processingEnvironment.getTypeUtils().directSupertypes(owner.asType()).stream()
                 .map(processingEnvironment.getTypeUtils()::asElement)
                 .filter(TypeElement.class::isInstance)
                 .map(TypeElement.class::cast)
-                .anyMatch(parent -> parent.getAnnotation(Aggregate.class) != null
-                        && ElementFilter.methodsIn(parent.getEnclosedElements()).stream()
-                        .filter(method -> method.getAnnotation(Parent.class) != null)
-                        .anyMatch(method -> matchesParent(name, method.getSimpleName().toString()))
-                        || inheritedParentConflict(parent, name, processingEnvironment));
+                .anyMatch(parent -> {
+                    var matchesParentHere = parent.getAnnotation(Aggregate.class) != null
+                            && ElementFilter.methodsIn(parent.getEnclosedElements()).stream()
+                            .filter(method -> method.getAnnotation(Parent.class) != null)
+                            .anyMatch(method -> matchesParent(name, method.getSimpleName().toString()));
+                    return matchesParentHere || inheritedParentConflict(parent, name, processingEnvironment);
+                });
+        return matchesInheritedParent;
     }
 
     private static boolean matchesParent(String name, String parent) {

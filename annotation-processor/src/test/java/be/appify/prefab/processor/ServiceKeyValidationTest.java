@@ -17,6 +17,7 @@ class ServiceKeyValidationTest {
             package test.keys;
             import be.appify.prefab.core.annotations.Aggregate;
             import be.appify.prefab.core.annotations.operation.Create;
+            import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
             import be.appify.prefab.core.annotations.operation.ServiceKey;
             import be.appify.prefab.core.annotations.operation.Update;
             import org.springframework.data.annotation.Id;
@@ -117,6 +118,53 @@ class ServiceKeyValidationTest {
         assertThat(result).failed();
         assertThat(result).hadErrorContaining("[@CreateOrUpdate] lookupKey '" + key
                 + "' is reserved by generated code.");
+    }
+
+    @Test
+    void rejectsMissingUpsertUpdateWithoutAnyFrontend() {
+        var source = upsertSource("missing", "code", """
+                @Update public Item rename(String label) { return this; }
+                """);
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("[@CreateOrUpdate] update must name exactly one @Update method.");
+    }
+
+    @Test
+    void rejectsAmbiguousUpsertUpdateWithoutAnyFrontend() {
+        var source = upsertSource("rename", "code", """
+                @Update public Item rename(String label) { return this; }
+                @Update public Item rename(long label) { return this; }
+                """);
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("[@CreateOrUpdate] update must name exactly one @Update method.");
+    }
+
+    @Test
+    void rejectsMissingUpsertLookupParameterWithoutAnyFrontend() {
+        var source = upsertSource("rename", "unknown", """
+                @Update public Item rename(String label) { return this; }
+                """);
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("[@CreateOrUpdate] lookupKey must name a create constructor parameter.");
+    }
+
+    private static String upsertSource(String update, String lookupKey, String updateMethods) {
+        return """
+                package test.keys;
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import org.springframework.data.annotation.Id;
+                @Aggregate public record Item(@Id String id, String label, long version) {
+                    @Create @CreateOrUpdate(update = "%1$s", lookupKey = "%2$s")
+                    public Item(String code, String label) { this(code, label, 0L); }
+                    %3$s
+                }
+                """.formatted(update, lookupKey, updateMethods);
     }
 
     private static Compilation compile(String method) {

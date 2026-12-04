@@ -382,6 +382,13 @@ other acceptance gaps are still open.
 The targeted route diagnostic test also passes for an operation route that collides with its implicit parent key.
 An upsert integration test also verifies that supported single-String value wrappers remain valid route bindings.
 
+PR review follow-up (2026-12-04): create-or-update structure is now validated in the shared processor even when
+frontends are absent, and the annotation reference documents the direct public update and constructor constraints.
+The packaged no-REST PostgreSQL smoke check now runs as a Failsafe integration test during reactor `verify`, using
+Testcontainers rather than a job-level PostgreSQL service; REST CI selection includes the fixture, which is excluded
+from published artifacts. A REST service-key regression test confirms `parent` is not a reserved generated name.
+The focused processor/REST tests, CI planner tests, and no-REST fixture package/test compilation pass. The
+Testcontainers runtime itself was not started locally due to the configured image policy.
 Next boundary work: shared request record construction currently consults frontend `requestMethodParameter` hooks
 when choosing its shape and generating `with` methods, so adding a frontend can alter application types. Separate
 shared plugin hooks from frontend-only method-parameter hooks, retain the transport hook for REST controllers and

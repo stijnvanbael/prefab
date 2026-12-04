@@ -27,6 +27,7 @@
         <module>streams-sns-sqs</module>
         <module>annotation-processor</module>
         <module>rest</module>
+        <module>rest/integration-tests/no-rest-application</module>
         <module>avro</module>
         <module>avro-processor</module>
         <module>test</module>

@@ -17,21 +17,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18.6-alpine
-        env:
-          POSTGRES_DB: prefab_norest
-          POSTGRES_USER: prefab_test
-          POSTGRES_PASSWORD: prefab_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U prefab_test -d prefab_norest"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -74,17 +59,6 @@ jobs:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
           MODULES: ${{ steps.scope.outputs.modules }}
         run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
-
-      - name: Verify packaged application without REST
-        if: contains(format(',{0},', steps.scope.outputs.modules), ',rest,')
-        env:
-          PREFAB_TEST_DB_URL: jdbc:postgresql://localhost:5432/prefab_norest
-          PREFAB_TEST_DB_USERNAME: prefab_test
-          PREFAB_TEST_DB_PASSWORD: prefab_test
-        run: |
-          mvn --batch-mode --no-transfer-progress install -pl postgres -am -DskipTests -Dgpg.skip=true
-          mvn --batch-mode --no-transfer-progress -f rest/integration-tests/no-rest-application/pom.xml package
-          java -jar rest/integration-tests/no-rest-application/target/no-rest-application-1.0-SNAPSHOT.jar
 
       - name: Verify the upgrade recipe on the previous release
         if: contains(format(',{0},', steps.scope.outputs.modules), ',rewrite,')

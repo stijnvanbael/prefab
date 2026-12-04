@@ -91,17 +91,6 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     private List<CreateOrUpdatePair> buildPairs(AggregateManifest manifest, PrefabContext context) {
-        manifest.constructorsWith(CreateOrUpdate.class).stream()
-                .filter(ctor -> ctor.getAnnotation(Create.class) == null)
-                .forEach(ctor -> context.logError("[@CreateOrUpdate] the constructor must also declare @Create.", ctor));
-        var pairedConstructors = manifest.constructorsWith(CreateOrUpdate.class).stream()
-                .filter(ctor -> ctor.getAnnotation(Create.class) != null)
-                .toList();
-        if (pairedConstructors.size() > 1) {
-            context.logError("[@CreateOrUpdate] only one create-or-update constructor is supported per aggregate.",
-                    pairedConstructors.get(1));
-            return List.of();
-        }
         return manifest.constructorsWith(Create.class).stream()
                 .flatMap(ctor -> findPairedUpdate(manifest, ctor, context).stream())
                 .toList();
@@ -115,22 +104,11 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
         }
         var update = CreateOrUpdateBinding.updateOf(manifest, ctor);
         if (update.isEmpty()) {
-            context.logError("[@CreateOrUpdate] update must name exactly one @Update method.", ctor);
             return Optional.empty();
         }
         if (manifest.isAsyncCommit() || ctor.getAnnotation(AsyncCommit.class) != null
                 || update.orElseThrow().getAnnotation(AsyncCommit.class) != null) {
             context.logError("[@CreateOrUpdate] asynchronous create or update operations cannot be combined.", ctor);
-            return Optional.empty();
-        }
-        if (binding.lookupKey().isBlank() || ctor.getParameters().stream()
-                .noneMatch(parameter -> parameter.getSimpleName().contentEquals(binding.lookupKey()))) {
-            context.logError("[@CreateOrUpdate] lookupKey must name a create constructor parameter.", ctor);
-            return Optional.empty();
-        }
-        if (ServiceKeys.isReserved(binding.lookupKey())) {
-            context.logError("[@CreateOrUpdate] lookupKey '" + binding.lookupKey()
-                    + "' is reserved by generated code.", ctor);
             return Optional.empty();
         }
         var parentName = CreateServiceWriter.parentFieldName(manifest);

@@ -371,7 +371,9 @@ not save the return value. Void async updates also receive the deprecation warni
 Declare `@CreateOrUpdate` on a `@Create` constructor to pair it with an `@Update` method. The shared service
 performs the upsert regardless of which frontend is installed. Matching HTTP routes alone do not pair operations.
 
-`update` names the update method and `lookupKey` names a constructor parameter used to find the aggregate.
+`update` must resolve to exactly one public `@Update` method on the aggregate, and an aggregate may declare only
+one paired constructor. `lookupKey` names a constructor parameter used to find the aggregate; both requirements are
+validated even when no frontend is installed.
 For REST, configure matching routes on both operations with `@RestEndpoint` and use the same method. If the create
 path contains the lookup key (e.g. `/{id}`), it must be first and the remainder must equal the update path.
 Otherwise the paths must match and the lookup key is supplied in the request body.

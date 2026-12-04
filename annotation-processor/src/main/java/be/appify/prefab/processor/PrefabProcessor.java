@@ -27,6 +27,7 @@ import be.appify.prefab.processor.frontend.FrontendValidator;
 import be.appify.prefab.processor.frontend.Frontends;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.ServiceKeyValidator;
+import be.appify.prefab.processor.operation.CreateOrUpdateValidator;
 import com.google.auto.service.AutoService;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -165,7 +166,8 @@ public class PrefabProcessor extends AbstractProcessor {
                 .map(element -> StreamStateFormats.validate(element, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
         var validServiceKeys = ServiceKeyValidator.validate(environment, processingEnv);
-        if (!validEvents || !validHandlers || !validState || !validServiceKeys) {
+        var validCreateOrUpdateBindings = CreateOrUpdateValidator.validate(environment, processingEnv);
+        if (!validEvents || !validHandlers || !validState || !validServiceKeys || !validCreateOrUpdateBindings) {
             return;
         }
         plugins.forEach(plugin -> {

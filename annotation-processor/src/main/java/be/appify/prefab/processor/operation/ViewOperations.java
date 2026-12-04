@@ -9,6 +9,7 @@ import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.annotations.operation.ViewOf;
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.view.ViewCommands;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -42,6 +43,7 @@ import java.util.Set;
  * @param operations the operations in a stable order
  * @param source     the type element
  */
+@PrefabApi
 public record ViewOperations(
         ClassName type,
         ClassName aggregate,

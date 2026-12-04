@@ -3,6 +3,7 @@ package be.appify.prefab.processor.operation;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.HashMap;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
@@ -14,6 +15,7 @@ import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 
 /** Validates frontend-neutral create-or-update declarations before generation. */
+@PrefabInternal
 public final class CreateOrUpdateValidator {
     private CreateOrUpdateValidator() {
     }

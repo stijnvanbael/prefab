@@ -1,11 +1,13 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.List;
 import java.util.stream.Stream;
 
 /**
  * Utility class for list operations.
  */
+@PrefabInternal
 public class ListUtil {
 
     private ListUtil() {

@@ -2,6 +2,8 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Text;
 import be.appify.prefab.core.annotations.operation.ServiceKey;
+import be.appify.prefab.core.api.PrefabApi;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.dbmigration.DataType;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.AnnotationSpec;
@@ -24,6 +26,7 @@ import java.util.stream.Stream;
 /**
  * Builder class for creating request parameters using plugins and default rules.
  */
+@PrefabApi
 public class RequestParameterBuilder {
     private final List<PrefabPlugin> plugins;
 
@@ -32,6 +35,7 @@ public class RequestParameterBuilder {
      *
      * @param plugins the list of Prefab plugins
      */
+    @PrefabInternal
     public RequestParameterBuilder(List<PrefabPlugin> plugins) {
         this.plugins = plugins;
     }
@@ -42,6 +46,7 @@ public class RequestParameterBuilder {
      * @param plugins the list of Prefab plugins
      * @param processingEnvironment the active processing environment
      */
+    @PrefabInternal
     public RequestParameterBuilder(List<PrefabPlugin> plugins, ProcessingEnvironment processingEnvironment) {
         this(plugins);
     }

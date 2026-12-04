@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.TypeName;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Optional;
  * @param doc         the {@code @Doc} description, if declared
  * @param example     the {@code @Example} value, if declared
  */
+@PrefabApi
 public record OperationField(
         String name,
         TypeName type,

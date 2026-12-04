@@ -1,9 +1,11 @@
 package be.appify.prefab.processor.frontend;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Locale;
 import java.util.Optional;
 
 /** What a frontend exposes when neither the operation nor the aggregate selects frontends. */
+@PrefabApi
 public enum FrontendPolicy {
     /** Every public operation: REST, GraphQL and Thymeleaf. */
     ALL_PUBLIC("all"),

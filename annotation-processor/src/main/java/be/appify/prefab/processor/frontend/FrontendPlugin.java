@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.frontend;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
@@ -22,6 +23,7 @@ import javax.lang.model.element.TypeElement;
  * <p>Applications select frontends by {@linkplain #id() id}. An id that no frontend on the processor path declares is a
  * compile error, so a typo or a missing dependency never silently hides an operation.
  */
+@PrefabApi
 public interface FrontendPlugin extends PrefabPlugin {
 
     /**

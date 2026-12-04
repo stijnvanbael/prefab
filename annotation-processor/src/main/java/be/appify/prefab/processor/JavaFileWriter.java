@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 
 import com.palantir.javapoet.JavaFile;
@@ -22,6 +23,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 /**
  * Utility class to write Java files using the annotation processing environment.
  */
+@PrefabInternal
 public class JavaFileWriter implements FileOutput {
 
     // Annotation processing is single-threaded; a plain HashMap is sufficient and avoids

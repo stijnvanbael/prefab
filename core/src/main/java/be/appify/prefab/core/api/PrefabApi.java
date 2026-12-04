@@ -13,7 +13,8 @@ import java.lang.annotation.Target;
  * cycle, and is listed in the changelog with its upgrade recipe. See decision-020 and the extension point guide.</p>
  *
  * <p>The tier of a type is resolved from the type itself, then its enclosing types, then its package. A type
- * without a marker is {@linkplain PrefabInternal internal}.</p>
+ * without a marker is {@linkplain PrefabInternal internal}. A member of an API type that is marked
+ * {@code @PrefabInternal} is the exception: it is not covered by the promise.</p>
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

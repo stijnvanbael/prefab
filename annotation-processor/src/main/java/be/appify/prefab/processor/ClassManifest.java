@@ -3,6 +3,7 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.operation.Parent;
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import java.lang.annotation.Annotation;
@@ -25,6 +26,7 @@ import javax.lang.model.element.VariableElement;
 import javax.tools.Diagnostic;
 
 /** Manifest representing a class in the Prefab domain model. */
+@PrefabApi
 public class ClassManifest {
     private static final Map<TypeElement, ClassManifest> manifestCache = new ConcurrentHashMap<>();
 

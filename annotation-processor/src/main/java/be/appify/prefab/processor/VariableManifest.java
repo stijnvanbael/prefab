@@ -2,6 +2,7 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Omit;
 import be.appify.prefab.core.annotations.Transient;
+import be.appify.prefab.core.api.PrefabApi;
 import java.lang.annotation.Annotation;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.springframework.data.annotation.Id;
 /**
  * Manifest representing a variable (field, method parameter, etc.) in the code being processed.
  */
+@PrefabApi
 public class VariableManifest {
     private static final Map<VariableElement, VariableManifest> manifestCache = new ConcurrentHashMap<>();
 

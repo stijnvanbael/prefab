@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.operation.RequestGroup;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.AggregateManifest;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 
 /** Resolves frontend-neutral polymorphic request-group declarations. */
+@PrefabInternal
 public final class RequestGroups {
     private RequestGroups() {
     }

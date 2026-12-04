@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.error;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.HashSet;
@@ -19,6 +20,7 @@ import javax.tools.Diagnostic;
  *
  * <p>All messages are emitted via the Messager to ensure proper IDE integration and error highlighting.
  */
+@PrefabInternal
 public class ErrorReporter {
     /**
      * Compiler option ({@code -Aprefab.diagnostics.stacktrace=true}) that appends the full stack trace of

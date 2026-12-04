@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,6 +11,7 @@ import javax.annotation.processing.Filer;
 import javax.tools.StandardLocation;
 
 /** Resolves application resources even when javac isolates the annotation processor's class loader. */
+@PrefabInternal
 public final class CompilerResources {
     private CompilerResources() {
     }

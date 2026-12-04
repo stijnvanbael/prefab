@@ -1,8 +1,11 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
+
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 /** Names used by generated parent-scoped service bindings. */
+@PrefabInternal
 public final class ParentBindings {
     /** Name of the service method that verifies parent ownership. */
     public static final String BELONGS_TO_PARENT = "belongsToParent";

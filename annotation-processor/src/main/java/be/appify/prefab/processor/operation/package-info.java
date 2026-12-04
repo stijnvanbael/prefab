@@ -7,6 +7,7 @@
  * or path: those stay on the operation annotations and are read, through {@link
  * be.appify.prefab.processor.operation.Operation#source()}, only by the frontend they belong to.
  *
- * <p>This package is part of the provisional plugin API of decision-009.
+ * <p>The types of this package are part of the plugin API of decision-009 and carry {@code @PrefabApi}, except the
+ * ones marked {@code @PrefabInternal}.
  */
 package be.appify.prefab.processor.operation;

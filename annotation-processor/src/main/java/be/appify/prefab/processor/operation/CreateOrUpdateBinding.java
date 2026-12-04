@@ -3,6 +3,7 @@ package be.appify.prefab.processor.operation;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.AggregateManifest;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Set;
 import javax.lang.model.element.ExecutableElement;
 
 /** Resolves the explicitly declared shared create-or-update operation. */
+@PrefabInternal
 public final class CreateOrUpdateBinding {
     private CreateOrUpdateBinding() {
     }

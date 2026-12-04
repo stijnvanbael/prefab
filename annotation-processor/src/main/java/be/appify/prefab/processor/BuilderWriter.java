@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.FieldSpec;
@@ -27,6 +28,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
  * the {@code prefab.builder.setterPrefix} annotation-processor option (compiler {@code -A} flag).
  * An empty prefix produces method names equal to the field name (e.g. {@code name(String name)}).
  */
+@PrefabInternal
 public class BuilderWriter {
 
     private static final String BUILDER = "Builder";

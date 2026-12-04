@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.dbmigration;
 
 import be.appify.prefab.core.annotations.DbMigration;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
@@ -20,6 +21,7 @@ import javax.lang.model.element.Element;
  * For MongoDB projects, {@code MongoMigrationPlugin} handles {@code @DbMigration} instead.
  * </p>
  */
+@PrefabInternal
 public class DbMigrationPlugin implements PrefabPlugin {
 
     private static final boolean JDBC_INCLUDED = isJdbcIncluded();

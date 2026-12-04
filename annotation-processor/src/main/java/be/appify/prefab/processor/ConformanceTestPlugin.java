@@ -2,6 +2,7 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.processor.event.EventBindings;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Generates event serialization checks and delegates frontend conformance checks.
  */
+@PrefabInternal
 public final class ConformanceTestPlugin implements PrefabPlugin {
     private static final ClassName INTEGRATION_TEST =
             ClassName.get("be.appify.prefab.test", "IntegrationTest");

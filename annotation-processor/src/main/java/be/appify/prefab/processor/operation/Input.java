@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import java.util.Optional;
  * @param type   the generated request record or query type; absent when the operation takes no input
  * @param fields the fields a client may supply
  */
+@PrefabApi
 public record Input(Optional<ClassName> type, List<OperationField> fields) {
 
     /** Copies the fields so that the record stays immutable. */

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 
 import com.palantir.javapoet.JavaFile;
@@ -19,6 +20,7 @@ import javax.tools.StandardLocation;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
+@PrefabInternal
 public class TestJavaFileWriter implements FileOutput {
     private static final Pattern SOURCE_ROOT = Pattern.compile("/src/[^/]+/java/");
     private final PrefabContext context;

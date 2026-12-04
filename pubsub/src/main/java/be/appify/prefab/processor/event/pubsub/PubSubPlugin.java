@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.event.pubsub;
 
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -24,6 +25,7 @@ import java.util.List;
 /**
  * Prefab plugin to generate Pub/Sub publishers and subscribers based on event annotations.
  */
+@PrefabInternal
 public class PubSubPlugin implements PrefabPlugin {
     private EventTypeRegistrarWriter eventTypeRegistrarWriter;
     private PubSubSubscriberWriter pubSubSubscriberWriter;

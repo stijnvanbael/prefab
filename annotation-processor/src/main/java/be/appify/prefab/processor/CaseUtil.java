@@ -1,8 +1,10 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.regex.Pattern;
 
 /** Utility class for case conversions. */
+@PrefabInternal
 public class CaseUtil {
 
     private static final Pattern TO_CAMEL_CASE = Pattern.compile("[._\\-](\\w)");

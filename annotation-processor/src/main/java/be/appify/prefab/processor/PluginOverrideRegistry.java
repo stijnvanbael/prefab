@@ -1,6 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -11,6 +12,7 @@ import java.util.Optional;
  * <p>Stores {@link PluginOverride} configurations indexed by plugin class, enabling efficient
  * queries during code generation. Immutable after construction.
  */
+@PrefabInternal
 public class PluginOverrideRegistry {
     private final Map<Class<?>, PluginOverride> overridesByPlugin;
 

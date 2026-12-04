@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import java.lang.annotation.Annotation;
@@ -13,6 +14,7 @@ import javax.lang.model.element.AnnotationValue;
  * Represents a manifest of an annotation, including its type and values.
  * @param <A> The type of the annotation.
  */
+@PrefabApi
 public class AnnotationManifest<A extends Annotation> {
     private final TypeManifest type;
     private final Map<String, AnnotationValue> values;

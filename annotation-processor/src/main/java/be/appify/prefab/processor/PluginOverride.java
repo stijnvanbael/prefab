@@ -1,10 +1,12 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabInternal;
 /**
  * Represents a single plugin override configuration.
  * Immutable record holding the override settings for a plugin on a specific aggregate.
  */
+@PrefabInternal
 public record PluginOverride(
         Class<?> pluginClass,
         boolean enabled,

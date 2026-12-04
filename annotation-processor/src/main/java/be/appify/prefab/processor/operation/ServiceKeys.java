@@ -2,11 +2,13 @@ package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.ServiceKey;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import javax.lang.model.element.ExecutableElement;
 
 /** Resolves service keys from frontend-neutral operation declarations. */
+@PrefabInternal
 public final class ServiceKeys {
     private ServiceKeys() {
     }

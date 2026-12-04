@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import java.util.Optional;
  * @param doc            the aggregate documentation, if declared
  * @param subtypes       the concrete variants of a polymorphic aggregate
  */
+@PrefabApi
 public record AggregateShape(
         ClassName type,
         List<OperationField> fields,

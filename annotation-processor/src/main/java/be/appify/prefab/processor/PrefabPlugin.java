@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.dbmigration.DataType;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.ParameterSpec;
@@ -20,6 +21,7 @@ import java.util.Set;
  * repository or test client must not duplicate a member contributed by Prefab or another plugin; a duplicate is
  * reported as a compiler error that names both contributors.
  */
+@PrefabApi
 public interface PrefabPlugin {
 
     /** The {@link #order()} of every built-in Prefab plugin. */

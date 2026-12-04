@@ -1,6 +1,9 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /** The role a parameter of a generated service method plays, so a frontend knows where to take its value from. */
+@PrefabApi
 public enum ParameterRole {
     /** The id of the aggregate the operation applies to. */
     ID,

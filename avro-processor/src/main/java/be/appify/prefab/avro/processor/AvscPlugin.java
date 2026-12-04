@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.AvscFiles;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.CompilerResources;
 import be.appify.prefab.processor.PrefabPlugin;
@@ -30,6 +31,7 @@ import org.apache.avro.Schema;
 
 
 /** Plugin that processes {@link Avsc}-annotated types and generates Java records from AVSC schema files. */
+@PrefabInternal
 public class AvscPlugin implements PrefabPlugin {
 
     private PrefabContext context;

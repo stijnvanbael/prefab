@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.api.PrefabApi;
 
 /**
  * Frontend-neutral access rule of an operation, derived from {@link Security}. Every frontend enforces the same rule.
@@ -9,6 +10,7 @@ import be.appify.prefab.core.annotations.operation.Security;
  * @param authority the required authority, or blank
  * @param role      the required role, or blank
  */
+@PrefabApi
 public record Access(boolean secured, String authority, String role) {
 
     /**

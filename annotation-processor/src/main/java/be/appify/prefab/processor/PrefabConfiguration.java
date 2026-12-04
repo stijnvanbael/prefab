@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Map;
 /**
  * Reads annotation-processor options and exposes typed configuration queries.
  */
+@PrefabInternal
 public final class PrefabConfiguration {
     public static final String OBSERVATIONS_ENABLED_OPTION = "prefab.observations.enabled";
 

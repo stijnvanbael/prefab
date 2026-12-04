@@ -7,6 +7,8 @@ copy:
     to: docs/prefab/recipes
   - from: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java
     to: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java
+  - from: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java
+    to: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java
   - from: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/ProductRepositoryMixin.java
     to: examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/ProductRepositoryMixin.java
   - from: examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/Customer.java

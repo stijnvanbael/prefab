@@ -4,7 +4,7 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.PublishesEvents;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -23,7 +23,9 @@ public record Order(
         String trackingCode,
         String status
 ) implements PublishesEvents {
-    @Update(path = "/ship", method = "POST")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Update.class, path = "/ship", method = "POST")
+    @Update
     public void ship(@NotNull String trackingCode) {
         publish(new OrderShipped(id, trackingCode));
     }
@@ -32,4 +34,3 @@ public record Order(
     public record OrderShipped(Reference<Order> id, String trackingCode) {
     }
 }
-

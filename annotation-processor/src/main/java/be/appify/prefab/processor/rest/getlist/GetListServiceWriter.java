@@ -1,8 +1,8 @@
 package be.appify.prefab.processor.rest.getlist;
 
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.SortOrder;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.SortOrder;
 import be.appify.prefab.core.service.SortRestrictions;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;

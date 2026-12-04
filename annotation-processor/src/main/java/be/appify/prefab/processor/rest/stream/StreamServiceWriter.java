@@ -2,7 +2,7 @@ package be.appify.prefab.processor.rest.stream;
 
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
-import be.appify.prefab.core.annotations.rest.Streaming;
+import be.appify.prefab.core.annotations.operation.Streaming;
 import be.appify.prefab.core.stream.StreamMessage;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;

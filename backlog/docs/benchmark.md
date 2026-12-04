@@ -41,7 +41,7 @@ an existing application. Reports show the pass rate per tier.
   credentials are needed**: nothing talks to AWS, GCP or a real identity provider.
 - The Claude Code CLI (`claude`), logged in or with `ANTHROPIC_API_KEY` set. Only `run` needs it; `validate`,
   `list`, `compare` and `classify` work without it.
-- **Usage budget.** The quick tier alone is 33 agent sessions; the feature and brownfield tiers add 14 longer ones. On
+- **Usage budget.** The quick tier alone is 34 agent sessions; the feature and brownfield tiers add 14 longer ones. On
   a Claude subscription, two Haiku runs in parallel used up a 5-hour usage limit within minutes, so prefer an API key
   for baselines, run one setup at a time, or pick tasks with `--tasks`. When the API answers with a usage or rate
   limit (HTTP 429), the harness stops starting new attempts, marks the remaining ones as skipped, flags the report as
@@ -157,15 +157,15 @@ project must fail. Run it after changing a task or Prefab itself. A task that no
 
 ## Tiers
 
-The 33 quick tasks are one feature on a tiny starting project each, done in a minute or two. Every documentation setup
-passes almost all of them (see [Recorded baselines](#recorded-baselines)), so they no longer show whether a doc change
+The 34 quick tasks are one feature on a tiny starting project each, usually done in a minute or two. Every documentation
+setup passed almost all of the earlier quick tasks (see [Recorded baselines](#recorded-baselines)), so they no longer show whether a doc change
 helps. Real work is bigger: a feature across several aggregates from a product-style spec, or a change to code the
 agent did not write. That is where small models drift, fall back to plain Spring or work around generated code.
 `tier` in `task.yml` says which kind a task is:
 
 | Tier | Tasks | What the agent gets | What it measures |
 |---|---|---|---|
-| `quick` (default) | 33 | A tiny starter and a prompt that names the contract | Whether the model knows the Prefab way for one intent; regressions |
+| `quick` (default) | 34 | A tiny starter and a prompt that names the contract | Whether the model knows the Prefab way for one intent; regressions |
 | `feature` | 8 | An empty project and a user story with acceptance criteria, in product language | Designing several aggregates, events and handlers, often with security or tenancy |
 | `brownfield` | 6 | The `shop` application (`benchmark/apps/shop`) plus a starter, and a change request or bug report | Reading existing code, then adding a feature, changing a contract, evolving a schema that holds data, fixing a failing test or a reported bug |
 
@@ -175,7 +175,8 @@ brownfield tasks take longer: they allow 40 to 45 minutes and 150 turns.
 
 ## How an attempt works
 
-1. **Workspace.** The harness copies `benchmark/template` (a standalone Spring Boot + Prefab Maven project), overlays
+1. **Workspace.** The harness copies `benchmark/template` (a standalone Spring Boot + Prefab Maven project with the
+   REST frontend), overlays
    the task's base application (`benchmark/apps/<base>/project`, brownfield tasks only) and then the task's
    `starter/`, applies the context setup, and commits the result to a fresh git repository outside the Prefab
    checkout.

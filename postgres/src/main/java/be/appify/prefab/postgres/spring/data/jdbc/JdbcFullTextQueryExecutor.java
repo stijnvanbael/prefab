@@ -3,7 +3,7 @@ package be.appify.prefab.postgres.spring.data.jdbc;
 import be.appify.prefab.core.diagnostics.PrefabConfigurationException;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.core.util.InitialsExpression;
 import be.appify.prefab.core.util.TsVectorExpression;

@@ -1,19 +1,22 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.problem.NotFoundException;
+import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
-import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
 import be.appify.prefab.processor.rest.create.CreateServiceWriter;
-import be.appify.prefab.processor.rest.update.UpdateManifest;
+import be.appify.prefab.processor.rest.update.UpdateBinding;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterSpec;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -24,19 +27,20 @@ class CreateOrUpdateServiceWriter {
 
     MethodSpec createOrUpdateMethod(
             AggregateManifest manifest,
-            CreateOrUpdateManifest createOrUpdate,
+            CreateOrUpdatePair createOrUpdate,
             PrefabContext context
     ) {
-        var create = createOrUpdate.createConstructor().getAnnotation(Create.class);
-        var pathVarNames = PathVariables.extractFrom(create.path());
+        var parentName = CreateServiceWriter.parentFieldName(manifest);
+        var pathVarNames = new HashSet<>(CreateOrUpdateBinding.keys(
+                createOrUpdate.createConstructor(), createOrUpdate.update().element(), parentName));
         var lookupVar = createOrUpdate.lookupVariable();
-        var update = createOrUpdate.updateManifest();
+        pathVarNames.add(lookupVar);
+        var update = createOrUpdate.update();
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
 
         var params = createOrUpdate.createConstructor().getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
-        var parentName = CreateServiceWriter.parentFieldName(manifest);
         var bodyParams = params.stream()
                 .filter(p -> !pathVarNames.contains(p.name()))
                 .filter(p -> parentName.map(name -> !name.equals(p.name())).orElse(true))
@@ -44,12 +48,12 @@ class CreateOrUpdateServiceWriter {
 
         var method = MethodSpec.methodBuilder("create")
                 .addModifiers(Modifier.PUBLIC)
-                .returns(String.class)
-                .addParameter(String.class, lookupVar);
+                .returns(String.class);
+        parentName.ifPresent(name -> method.addParameter(String.class, name + "Id"));
+        method.addParameter(String.class, lookupVar);
 
-        update.pathParameters().stream()
-                .filter(p -> !p.name().equals(lookupVar))
-                .forEach(p -> method.addParameter(String.class, p.name()));
+        CreateOrUpdateBinding.additionalKeys(createOrUpdate.createConstructor(), update.element(), parentName)
+                .forEach(name -> method.addParameter(String.class, name));
 
         if (!bodyParams.isEmpty()) {
             var requestType = ClassName.get(
@@ -64,7 +68,9 @@ class CreateOrUpdateServiceWriter {
                 "Creating or updating {} with id: {}", manifest.className(), lookupVar);
 
         var createArgs = buildCreateArgs(params, pathVarNames, parentName, context);
-        var updateDomainCall = buildUpdateDomainCall(update, bodyParams, pathVarNames);
+        var updatePathVars = new HashSet<>(pathVarNames);
+        update.pathParameters().stream().map(VariableManifest::name).forEach(updatePathVars::add);
+        var updateDomainCall = buildUpdateDomainCall(update, bodyParams, updatePathVars, lookupVar);
         var idFieldOpt = manifest.idField();
         var idName = idFieldOpt.map(VariableManifest::name).orElse("id");
         var idSuffix = idFieldOpt.filter(f -> f.type().isSingleValueType())
@@ -82,7 +88,7 @@ class CreateOrUpdateServiceWriter {
             AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
-            UpdateManifest update,
+            UpdateBinding update,
             CodeBlock createArgs,
             CodeBlock updateDomainCall,
             String idName,
@@ -117,15 +123,21 @@ class CreateOrUpdateServiceWriter {
                                 .map(aggregate -> {
                                     $L
                                     $L
+                                    $L
+                                    $L
                                 })
                                 .orElseGet(() -> {
                                     var aggregate = new $T($L);
                                     $L
+                                    $L
                                 })""",
                 repositoryName, lookupVar,
+                tenantCheck(manifest, lookupVar),
+                parentCheck(manifest, lookupVar),
                 updateDomainCall,
                 saveAndReturn,
                 manifest.type().asTypeName(), createArgs,
+                applyTenant(manifest),
                 saveAndReturn);
     }
 
@@ -134,7 +146,7 @@ class CreateOrUpdateServiceWriter {
             AggregateManifest manifest,
             String repositoryName,
             String lookupVar,
-            UpdateManifest update,
+            UpdateBinding update,
             CodeBlock createArgs,
             CodeBlock updateDomainCall,
             String idName,
@@ -147,25 +159,63 @@ class CreateOrUpdateServiceWriter {
                         return $N.findById($N)
                                 .map(aggregate -> {
                                     $L
-                                    var auditTimestamp = $T.now();
+                                    $L
+                                    $L
                                     aggregate = new $T($L);
                                     $L
                                 })
                                 .orElseGet(() -> {
                                     var aggregate = new $T($L);
+                                    $L
+                                    var auditTimestamp = $T.now();
                                     aggregate = new $T($L);
                                     $L
                                 })""",
                 repositoryName, lookupVar,
+                tenantCheck(manifest, lookupVar),
+                parentCheck(manifest, lookupVar),
                 updateDomainCall,
                 manifest.type().asTypeName(),
                 AuditFields.updateReconstructionArgs(manifest.fields()),
                 saveAndReturn,
                 manifest.type().asTypeName(), createArgs,
-                java.time.Instant.class,
+                applyTenant(manifest),
+                Instant.class,
                 manifest.type().asTypeName(),
                 AuditFields.createReconstructionArgs(manifest.fields()),
                 createSaveAndReturn);
+    }
+
+    private static CodeBlock tenantCheck(AggregateManifest manifest, String lookupVar) {
+        return manifest.tenantIdField()
+                .map(tenant -> CodeBlock.of("""
+                        if (tenantContextProvider.currentTenantId() != null
+                                && !tenantContextProvider.currentTenantId().equals(aggregate.$N())) {
+                            throw new $T($S + $N);
+                        }
+                        """, tenant.name(), NotFoundException.class, manifest.simpleName() + " with id ", lookupVar))
+                .orElseGet(() -> CodeBlock.of(""));
+    }
+
+    private static CodeBlock parentCheck(AggregateManifest manifest, String lookupVar) {
+        return CreateServiceWriter.parentFieldName(manifest)
+                .map(name -> CodeBlock.of("""
+                        if (!$N.equals(aggregate.$N().id())) {
+                            throw new $T($S + $N);
+                        }
+                        """, name + "Id", name, NotFoundException.class, manifest.simpleName() + " with id ", lookupVar))
+                .orElseGet(() -> CodeBlock.of(""));
+    }
+
+    private static CodeBlock applyTenant(AggregateManifest manifest) {
+        return manifest.tenantIdField()
+                .map(tenant -> CodeBlock.of("aggregate = new $T($L);\n", manifest.type().asTypeName(),
+                        manifest.fields().stream()
+                                .map(field -> field.name().equals(tenant.name())
+                                        ? CodeBlock.of("tenantContextProvider.currentTenantId()")
+                                        : CodeBlock.of("aggregate.$N()", field.name()))
+                                .collect(CodeBlock.joining(", "))))
+                .orElseGet(() -> CodeBlock.of(""));
     }
 
     private static CodeBlock updateReturnBlock(
@@ -196,11 +246,11 @@ class CreateOrUpdateServiceWriter {
     ) {
         return params.stream()
                 .map(param -> {
-                    if (pathVarNames.contains(param.name())) {
-                        return CodeBlock.of("$N", param.name());
-                    }
                     if (parentName.map(name -> name.equals(param.name())).orElse(false)) {
-                        return CodeBlock.of("$N", param.name() + "Id");
+                        return CodeBlock.of("new $T<>($N)", Reference.class, param.name() + "Id");
+                    }
+                    if (pathVarNames.contains(param.name())) {
+                        return keyArgument(param, param.name());
                     }
                     return context.requestParameterMapper().mapRequestParameter(param);
                 })
@@ -208,17 +258,21 @@ class CreateOrUpdateServiceWriter {
     }
 
     private CodeBlock buildUpdateDomainCall(
-            UpdateManifest update,
+            UpdateBinding update,
             java.util.List<VariableManifest> bodyParams,
-            Set<String> pathVarNames
+            Set<String> pathVarNames,
+            String lookupVar
     ) {
         var bodyParamNames = bodyParams.stream()
                 .map(VariableManifest::name)
                 .collect(Collectors.toSet());
         var args = update.parameters().stream()
                 .map(p -> {
-                    if (pathVarNames.contains(p.name()) || p.name().equals("id")) {
-                        return CodeBlock.of("$N", p.name());
+                    if (pathVarNames.contains(p.name())) {
+                        return keyArgument(p, p.name());
+                    }
+                    if (p.name().equals("id")) {
+                        return keyArgument(p, lookupVar);
                     }
                     if (bodyParamNames.contains(p.name())) {
                         return fromRequest(p);
@@ -239,5 +293,11 @@ class CreateOrUpdateServiceWriter {
                     parameter.name(), parameter.type().asTypeName(), parameter.name());
         }
         return CodeBlock.of("request.$N()", parameter.name());
+    }
+
+    private static CodeBlock keyArgument(VariableManifest parameter, String variable) {
+        return parameter.type().isSingleValueType()
+                ? CodeBlock.of("new $T($N)", parameter.type().asTypeName(), variable)
+                : CodeBlock.of("$N", variable);
     }
 }

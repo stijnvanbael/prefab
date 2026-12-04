@@ -1,13 +1,13 @@
 package be.appify.prefab.processor.thymeleaf;
 
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.binary.BinaryControllerUtil;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.thymeleaf.ScreenBinary;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.processor.JavaFileWriter;
 import be.appify.prefab.processor.operation.FilterSpec;
 import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.OperationField;
-import be.appify.prefab.processor.rest.ControllerUtil;
+import be.appify.prefab.processor.ParentBindings;
 import be.appify.prefab.thymeleaf.ChildSection;
 import be.appify.prefab.thymeleaf.ChildSectionProvider;
 import be.appify.prefab.thymeleaf.ChildSections;
@@ -447,7 +447,7 @@ final class ScreenControllerWriter {
 
     static void guardParent(MethodSpec.Builder method, Screen screen) {
         screen.parent().ifPresent(parent -> method
-                .beginControlFlow("if (!service.$N($N, id))", ControllerUtil.BELONGS_TO_PARENT, parent.pathVariable())
+                .beginControlFlow("if (!service.$N($N, id))", ParentBindings.BELONGS_TO_PARENT, parent.pathVariable())
                 .addStatement("throw new $T($S + id)", NotFoundException.class, screen.singular() + " ")
                 .endControlFlow());
     }
@@ -466,9 +466,9 @@ final class ScreenControllerWriter {
         method.addParameter(pathVariable("id"));
         guardParent(method, screen);
         return method.addStatement(
-                "return service.getById(id).map($T::$N).map($T::toResponseEntity)"
+                "return service.getById(id).map($T::$N).map($T::download)"
                         + ".orElseThrow(() -> new $T($S + id))",
-                screen.type(), download.field(), BinaryControllerUtil.class, NotFoundException.class,
+                screen.type(), download.field(), ScreenBinary.class, NotFoundException.class,
                 capitalize(download.field()) + " of " + screen.singular() + " ").build();
     }
 
@@ -647,7 +647,7 @@ final class ScreenControllerWriter {
     }
 
     static Optional<AnnotationSpec> access(String expression) {
-        return ControllerUtil.SECURITY_INCLUDED
+        return ScreenSecurity.available()
                 ? Optional.of(AnnotationSpec.builder(PRE_AUTHORIZE).addMember("value", "$S", expression).build())
                 : Optional.empty();
     }

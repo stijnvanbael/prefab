@@ -5,7 +5,7 @@ import java.util.Locale;
 
 /**
  * Prefab modules a benchmark task's starting project depends on, in addition to {@code prefab-core},
- * {@code prefab-annotation-processor} and {@code prefab-test}, which every project gets.
+ * {@code prefab-rest}, {@code prefab-annotation-processor} and {@code prefab-test}, which every project gets.
  */
 enum PrefabModule {
     POSTGRES("prefab-postgres", "compile"),

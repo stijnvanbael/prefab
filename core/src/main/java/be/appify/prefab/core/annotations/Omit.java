@@ -15,9 +15,9 @@ import java.lang.annotation.Target;
  * part of events that declare it.</p>
  *
  * <p>Because a client must not be able to read the value indirectly either, the annotation processor rejects an
- * omitted field that is also {@link be.appify.prefab.core.annotations.rest.Filter filterable}, has an
- * {@link be.appify.prefab.core.annotations.rest.Autocomplete autocomplete} endpoint, is the {@code @Id} of the
- * aggregate or is part of a {@link be.appify.prefab.core.annotations.rest.ViewOf view}. A request that sorts by an
+ * omitted field that is also {@link be.appify.prefab.core.annotations.operation.Filter filterable}, has an
+ * {@link be.appify.prefab.core.annotations.operation.Autocomplete autocomplete} endpoint, is the {@code @Id} of the
+ * aggregate or is part of a {@link be.appify.prefab.core.annotations.operation.ViewOf view}. A request that sorts by an
  * omitted field is answered with a bad request.</p>
  *
  * <p>By default a request never accepts the field either: a {@code @Create}, {@code @Update} or

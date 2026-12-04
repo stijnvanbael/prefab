@@ -1,6 +1,6 @@
 package be.appify.prefab.core.spring.data;
 
-import be.appify.prefab.core.annotations.rest.Filter;
+import be.appify.prefab.core.annotations.operation.Filter;
 import org.jspecify.annotations.Nullable;
 
 /**

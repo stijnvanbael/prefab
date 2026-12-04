@@ -1,21 +1,16 @@
 package be.appify.prefab.processor.rest;
 
-import be.appify.prefab.processor.FileOutput;
-import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabProcessor;
-import be.appify.prefab.processor.TestClientWriter;
-import com.palantir.javapoet.TypeSpec;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import static be.appify.prefab.processor.test.ProcessorTestUtil.generatedSourceContaining;
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
-import static com.palantir.javapoet.JavaFile.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -523,44 +518,18 @@ class RestWriterTest {
 
     @Test
     void testClientWithEnumFilterUsesStringValueOf() {
-        var processor = new CapturingTestClientProcessor();
         var compilation = javac()
-                .withProcessors(processor)
+                .withProcessors(new PrefabProcessor())
                 .compile(
                         sourceOf("rest/enumfilter/source/TaskStatus.java"),
                         sourceOf("rest/enumfilter/source/Task.java"));
 
         assertThat(compilation).succeeded();
-        var taskClientSource = processor.capturedSources.stream()
-                .filter(s -> s.contains("class TaskClient"))
-                .findFirst()
-                .orElse("");
+        var taskClientSource = generatedSourceContaining(compilation, "class TaskClient");
         assertTrue(taskClientSource.contains("String.valueOf(status)"),
                 "Expected enum filter to use String.valueOf(status) but got:\n" + taskClientSource);
         assertFalse(taskClientSource.contains("queryParam(\"status\", status)"),
                 "Expected no raw enum passed to queryParam but got:\n" + taskClientSource);
     }
 
-    @javax.annotation.processing.SupportedAnnotationTypes({"be.appify.prefab.core.annotations.*"})
-    static class CapturingTestClientProcessor extends PrefabProcessor {
-        final List<String> capturedSources = new java.util.ArrayList<>();
-
-        @Override
-        protected TestClientWriter createTestClientWriter(PrefabContext context) {
-            return new TestClientWriter(context, new CapturingFileOutput(capturedSources));
-        }
-    }
-
-    static class CapturingFileOutput implements FileOutput {
-        private final List<String> capturedSources;
-
-        CapturingFileOutput(List<String> capturedSources) {
-            this.capturedSources = capturedSources;
-        }
-
-        @Override
-        public void writeFile(String packagePrefix, String typeName, TypeSpec type) {
-            capturedSources.add(builder(packagePrefix, type).build().toString());
-        }
-    }
 }

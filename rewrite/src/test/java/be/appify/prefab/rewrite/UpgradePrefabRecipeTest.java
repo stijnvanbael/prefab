@@ -18,7 +18,11 @@ class UpgradePrefabRecipeTest {
                 .containsExactly(
                         UpgradePrefabDependencies.class.getName(),
                         MigrateEventSerialization.class.getName(),
-                        MigrateSseRegistry.class.getName());
+                        MigrateSseRegistry.class.getName(),
+                        MigrateOperationAnnotations.class.getName(),
+                        MigrateCreateOrUpdate.class.getName(),
+                        MigrateRequestGroups.class.getName(),
+                        MigrateServiceKeys.class.getName());
     }
 
     @Test

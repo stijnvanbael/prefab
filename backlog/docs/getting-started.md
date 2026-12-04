@@ -56,8 +56,14 @@ public record Product(
 }
 ```
 
-This single class causes Prefab to generate: a Spring MVC controller with four endpoints, a service, a
+With `prefab-rest` present, this single class causes Prefab to generate: a Spring MVC controller with four endpoints, a service, a
 Spring Data JDBC repository, request/response records, and a Flyway migration script.
+
+REST is an optional frontend. Include `prefab-rest` as an application dependency (and on the annotation processor
+classpath) to generate REST controllers, OpenAPI operation metadata, and HTTP test clients. Without it, Prefab still
+generates the application services and persistence layer but no REST controllers. Existing REST applications should
+add this module; their aggregate source and generated HTTP contract remain unchanged.
+Add `prefab-openapi` separately to serve SpringDoc documentation and Swagger UI; `prefab-rest` does not enable them.
 
 ---
 

@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.thymeleaf;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.CaseUtil;
 import be.appify.prefab.processor.PrefabContext;

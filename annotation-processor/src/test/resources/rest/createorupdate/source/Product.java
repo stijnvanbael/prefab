@@ -2,9 +2,9 @@ package rest.createorupdate;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.HttpMethod;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
 import be.appify.prefab.processor.mother.MotherPlugin;
@@ -21,12 +21,16 @@ public record Product(
         String name,
         String price
 ) {
-    @Create(method = HttpMethod.PUT, path = "/{id}")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Create.class, method = "PUT", path = "/{id}")
+    @Create
+    @CreateOrUpdate(update = "update", lookupKey = "id")
     public Product(String id, String name, String price) {
         this(id, 0L, name, price);
     }
 
-    @Update(method = HttpMethod.PUT)
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Update.class, method = "PUT")
+    @Update
     public Product update(String name, String price) {
         return new Product(id, version, name, price);
     }

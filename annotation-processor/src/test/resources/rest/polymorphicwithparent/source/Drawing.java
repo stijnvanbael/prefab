@@ -2,12 +2,13 @@ package rest.polymorphicwithparent;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Parent;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Parent;
+import be.appify.prefab.core.annotations.operation.RequestGroup;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.service.Reference;
 import java.util.UUID;
 
@@ -41,11 +42,13 @@ public sealed interface Drawing permits Drawing.Circle, Drawing.Rectangle {
     ) implements Drawing {
 
         @Create
+        @RequestGroup("create")
         public Circle(Reference<Canvas> canvas, double radius) {
             this(UUID.randomUUID().toString(), 0L, canvas, radius);
         }
 
         @Update
+        @RequestGroup("resize")
         public Circle resize(Reference<Canvas> canvas, double radius) {
             return new Circle(id, version, canvas, radius);
         }
@@ -60,14 +63,15 @@ public sealed interface Drawing permits Drawing.Circle, Drawing.Rectangle {
     ) implements Drawing {
 
         @Create
+        @RequestGroup("create")
         public Rectangle(Reference<Canvas> canvas, double width, double height) {
             this(UUID.randomUUID().toString(), 0L, canvas, width, height);
         }
 
         @Update
+        @RequestGroup("resize")
         public Rectangle resize(Reference<Canvas> canvas, double width, double height) {
             return new Rectangle(id, version, canvas, width, height);
         }
     }
 }
-

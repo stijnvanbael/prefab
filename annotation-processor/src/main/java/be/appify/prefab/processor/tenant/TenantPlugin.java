@@ -1,9 +1,9 @@
 package be.appify.prefab.processor.tenant;
 
 import be.appify.prefab.core.annotations.TenantId;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;

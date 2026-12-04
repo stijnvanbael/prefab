@@ -1,16 +1,10 @@
 package be.appify.prefab.processor.rest;
 
-import be.appify.prefab.processor.FileOutput;
-import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabProcessor;
-import be.appify.prefab.processor.TestClientWriter;
 import com.google.testing.compile.Compilation;
-import com.palantir.javapoet.TypeSpec;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import static be.appify.prefab.processor.test.ProcessorTestUtil.generatedSourceContaining;
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
@@ -105,51 +99,21 @@ class PluralAggregateTest {
 
     @Test
     void testClientMethodNamesUseCustomPlural() {
-        var processor = new CapturingTestClientProcessor();
         var testClientCompilation = javac()
-                .withProcessors(processor)
+                .withProcessors(new PrefabProcessor())
                 .compile(
                         sourceOf("rest/plural/source/Goose.java"),
                         sourceOf("rest/plural/source/Gosling.java"),
                         sourceOf("rest/plural/source/Fungus.java"));
 
         assertThat(testClientCompilation).succeeded();
-        var gooseClientSource = sourceContaining(processor.capturedSources, "class GooseClient");
+        var gooseClientSource = generatedSourceContaining(testClientCompilation, "class GooseClient");
         assertTrue(gooseClientSource.contains("findGeese"),
                 "Expected GooseClient to declare findGeese but got:\n" + gooseClientSource);
 
-        var fungusClientSource = sourceContaining(processor.capturedSources, "class FungusClient");
+        var fungusClientSource = generatedSourceContaining(testClientCompilation, "class FungusClient");
         assertTrue(fungusClientSource.contains("findFungi"),
                 "Expected FungusClient to declare findFungi but got:\n" + fungusClientSource);
     }
 
-    private static String sourceContaining(List<String> sources, String needle) {
-        return sources.stream()
-                .filter(s -> s.contains(needle))
-                .findFirst()
-                .orElse("");
-    }
-
-    @javax.annotation.processing.SupportedAnnotationTypes({"be.appify.prefab.core.annotations.*"})
-    static class CapturingTestClientProcessor extends PrefabProcessor {
-        final List<String> capturedSources = new ArrayList<>();
-
-        @Override
-        protected TestClientWriter createTestClientWriter(PrefabContext context) {
-            return new TestClientWriter(context, new CapturingFileOutput(capturedSources));
-        }
-    }
-
-    static class CapturingFileOutput implements FileOutput {
-        private final List<String> capturedSources;
-
-        CapturingFileOutput(List<String> capturedSources) {
-            this.capturedSources = capturedSources;
-        }
-
-        @Override
-        public void writeFile(String packagePrefix, String typeName, TypeSpec type) {
-            capturedSources.add(builder(packagePrefix, type).build().toString());
-        }
-    }
 }

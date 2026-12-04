@@ -2,8 +2,9 @@ package rest.pathvariable;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.ServiceKey;
+import be.appify.prefab.core.annotations.operation.Update;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -22,14 +23,15 @@ public record Subscription(
         String plan,
         String email) {
 
-    @Create(path = "/{plan}")
-    public Subscription(String plan, String email) {
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/{plan}")
+    @Create
+    public Subscription(@ServiceKey String plan, String email) {
         this(UUID.randomUUID().toString(), 0L, plan, email);
     }
 
-    @Update(path = "/{section}")
-    public Subscription updateSection(String section, String email) {
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Update.class, path = "/{section}")
+    @Update
+    public Subscription updateSection(@ServiceKey String section, String email) {
         return new Subscription(id, version, plan, email);
     }
 }
-

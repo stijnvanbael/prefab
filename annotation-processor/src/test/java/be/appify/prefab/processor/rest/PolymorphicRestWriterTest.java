@@ -5,7 +5,6 @@ import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 import org.junit.jupiter.api.Test;
 
-import static be.appify.prefab.processor.test.ProcessorTestUtil.contentsOf;
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
@@ -14,19 +13,20 @@ class PolymorphicRestWriterTest {
 
     @Test
     void nestedRecordsExposeFluentCopyBuildersWithCustomPrefix() {
-        var client = JavaFileObjects.forSourceString("rest.polymorphic.CopyClient", """
-                package rest.polymorphic;
-                import rest.polymorphic.application.CreateShapeRequest.CreateCircleRequest;
-                import rest.polymorphic.infrastructure.http.ShapeResponse.CircleResponse;
-                class CopyClient {
-                    CreateCircleRequest copy(CreateCircleRequest value) {
-                        return value.toBuilder().setRadius(2).build();
-                    }
-                    CircleResponse copy(CircleResponse value) {
-                        return value.toBuilder().setRadius(2).build();
-                    }
-                }
-                """);
+        var client = JavaFileObjects.forSourceString(
+                "rest.polymorphic.CopyClient", """
+                        package rest.polymorphic;
+                        import rest.polymorphic.application.CreateShapeRequest.CreateCircleRequest;
+                        import rest.polymorphic.infrastructure.http.ShapeResponse.CircleResponse;
+                        class CopyClient {
+                            CreateCircleRequest copy(CreateCircleRequest value) {
+                                return value.toBuilder().setRadius(2).build();
+                            }
+                            CircleResponse copy(CircleResponse value) {
+                                return value.toBuilder().setRadius(2).build();
+                            }
+                        }
+                        """);
         var compilation = javac().withOptions("-Aprefab.builder.setterPrefix=set")
                 .withProcessors(new PrefabProcessor())
                 .compile(sourceOf("rest/polymorphic/source/Shape.java"), client);
@@ -35,18 +35,20 @@ class PolymorphicRestWriterTest {
 
     @Test
     void nestedUpdateRecordsExposeFluentCopyBuildersWithCustomPrefix() {
-        var client = JavaFileObjects.forSourceString("rest.polymorphicwithparent.CopyClient", """
-                package rest.polymorphicwithparent;
-                import rest.polymorphicwithparent.application.DrawingResizeRequest.CircleResizeRequest;
-                class CopyClient {
-                    CircleResizeRequest copy(CircleResizeRequest value) {
-                        return value.toBuilder().setRadius(2).build();
-                    }
-                }
-                """);
+        var client = JavaFileObjects.forSourceString(
+                "rest.polymorphicwithparent.CopyClient", """
+                        package rest.polymorphicwithparent;
+                        import rest.polymorphicwithparent.application.DrawingResizeRequest.CircleResizeRequest;
+                        class CopyClient {
+                            CircleResizeRequest copy(CircleResizeRequest value) {
+                                return value.toBuilder().setRadius(2).build();
+                            }
+                        }
+                        """);
         var compilation = javac().withOptions("-Aprefab.builder.setterPrefix=set")
                 .withProcessors(new PrefabProcessor())
-                .compile(sourceOf("rest/polymorphicwithparent/source/Canvas.java"),
+                .compile(
+                        sourceOf("rest/polymorphicwithparent/source/Canvas.java"),
                         sourceOf("rest/polymorphicwithparent/source/Drawing.java"), client);
         assertThat(compilation).succeeded();
     }
@@ -90,16 +92,16 @@ class PolymorphicRestWriterTest {
         var content = assertThat(shapeCompilation)
                 .generatedSourceFile("rest.polymorphic.infrastructure.http.ShapeController")
                 .contentsAsUtf8String();
-        
+
         // Verify controller structure
         content.contains("public class ShapeController");
         content.contains("@RestController");
         content.contains("@RequestMapping");
         content.contains("path = \"shapes\"");
         content.contains("private final ShapeService service");
-        
+
         // Verify create operation
-        content.contains("public ResponseEntity<Void> create(@Valid @RequestBody CreateShapeRequest request)");
+        content.contains("public ResponseEntity<Void> create(@Valid @RequestBody CreateRequest request)");
         content.contains("@Operation");
         content.contains("Create a new Shape");
     }
@@ -110,7 +112,7 @@ class PolymorphicRestWriterTest {
         var content = assertThat(shapeCompilation)
                 .generatedSourceFile("rest.polymorphic.infrastructure.http.ShapeResponse")
                 .contentsAsUtf8String();
-        
+
         // Verify response sealed interface structure
         content.contains("public sealed interface ShapeResponse");
         content.contains("permits ShapeResponse.CircleResponse, ShapeResponse.RectangleResponse");
@@ -130,10 +132,10 @@ class PolymorphicRestWriterTest {
 
         content.contains("include = JsonTypeInfo.As.EXISTING_PROPERTY");
         content.contains("""
-                        @JsonProperty("type")
-                                public String type() {
-                                    return "Circle";
-                                }""");
+                @JsonProperty("type")
+                        public String type() {
+                            return "Circle";
+                        }""");
         content.contains("return \"Rectangle\";");
     }
 
@@ -143,7 +145,7 @@ class PolymorphicRestWriterTest {
         var content = assertThat(shapeCompilation)
                 .generatedSourceFile("rest.polymorphic.application.ShapeService")
                 .contentsAsUtf8String();
-        
+
         // Verify service structure
         content.contains("public class ShapeService");
         content.contains("@Component");
@@ -153,6 +155,8 @@ class PolymorphicRestWriterTest {
         content.contains("public String createRectangle(@Valid CreateShapeRequest.CreateRectangleRequest request)");
         content.contains("public Optional<Shape> getById(String id)");
         content.contains("public Page<Shape> getList(Pageable pageable)");
+        content.contains("shapeRepository.findById(id).orElseThrow(() -> new NotFoundException(");
+        content.contains("shapeRepository.deleteById(id)");
     }
 
     @Test
@@ -161,7 +165,7 @@ class PolymorphicRestWriterTest {
         var content = assertThat(shapeCompilation)
                 .generatedSourceFile("rest.polymorphic.application.CreateShapeRequest")
                 .contentsAsUtf8String();
-        
+
         // Verify sealed union request interface structure
         content.contains("public sealed interface CreateShapeRequest");
         content.contains("permits CreateShapeRequest.CreateCircleRequest, CreateShapeRequest.CreateRectangleRequest");

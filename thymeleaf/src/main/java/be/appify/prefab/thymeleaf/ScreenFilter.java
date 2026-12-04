@@ -1,6 +1,6 @@
 package be.appify.prefab.thymeleaf;
 
-import be.appify.prefab.core.annotations.rest.Filter;
+import be.appify.prefab.core.annotations.operation.Filter;
 
 import java.util.List;
 import java.util.Locale;

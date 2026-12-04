@@ -74,6 +74,18 @@ class CoreAutoConfigurationActivationTest {
     }
 
     @Test
+    void enablePrefabStartsWithoutWebOrServletClasses() {
+        runner.withUserConfiguration(PrefabApplication.class)
+                .withClassLoader(new FilteredClassLoader("org.springframework.web", "jakarta.servlet"))
+                .withPropertyValues("prefab.lineage.enabled=true")
+                .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasBean("be.appify.prefab.core.spring.PrefabCoreConfiguration")
+                        .hasSingleBean(StorageService.class));
+    }
+
+    @Test
     @DisplayName("registry configuration does not activate without an EventRegistryCustomizer")
     void registryConfiguration_withoutCustomizer_isInactive() {
         runner.withConfiguration(AutoConfigurations.of(PrefabRegistryConfiguration.class))

@@ -1,16 +1,16 @@
 package be.appify.prefab.processor;
 
-import be.appify.prefab.core.annotations.Doc;
-import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Text;
+import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.processor.dbmigration.DataType;
+import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.AnnotationSpec;
-import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.ParameterSpec;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Size;
 
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
@@ -20,8 +20,6 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-
-import static be.appify.prefab.processor.rest.ControllerUtil.OPENAPI_INCLUDED;
 
 /**
  * Builder class for creating request parameters using plugins and default rules.
@@ -39,25 +37,62 @@ public class RequestParameterBuilder {
     }
 
     /**
-     * Builds a body parameter for the given variable manifest.
+     * Constructs a builder for the active processing environment.
+     *
+     * @param plugins the list of Prefab plugins
+     * @param processingEnvironment the active processing environment
+     */
+    public RequestParameterBuilder(List<PrefabPlugin> plugins, ProcessingEnvironment processingEnvironment) {
+        this(plugins);
+    }
+
+    /**
+     * Builds a shared body parameter for the given variable manifest. Frontend plugins do not alter shared bodies.
      *
      * @param parameter the variable manifest
      * @return an optional ParameterSpec representing the body parameter
      */
     public Optional<ParameterSpec> buildBodyParameter(VariableManifest parameter) {
-        return plugins.stream().flatMap(plugin -> plugin.requestBodyParameter(parameter).stream())
+        return sharedPlugins().flatMap(plugin -> plugin.requestBodyParameter(parameter).stream())
                 .findFirst()
                 .or(() -> defaultParameters(parameter));
     }
 
     /**
-     * Builds a method parameter for the given variable manifest.
+     * Builds a method parameter for the given variable manifest using all plugins.
+     * Frontends should use the overload that selects their own frontend instead.
      *
      * @param parameter the variable manifest
      * @return an optional ParameterSpec representing the method parameter
      */
     public Optional<ParameterSpec> buildMethodParameter(VariableManifest parameter) {
         return plugins.stream().flatMap(plugin -> plugin.requestMethodParameter(parameter).stream())
+                .findFirst();
+    }
+
+    /**
+     * Builds a shared method parameter without consulting frontend-specific transport hooks.
+     *
+     * @param parameter the variable manifest
+     * @return an optional shared parameter
+     */
+    public Optional<ParameterSpec> buildSharedMethodParameter(VariableManifest parameter) {
+        return sharedPlugins()
+                .flatMap(plugin -> plugin.requestMethodParameter(parameter).stream())
+                .findFirst();
+    }
+
+    /**
+     * Builds a transport method parameter using shared plugins and the selected frontend only.
+     *
+     * @param parameter the variable manifest
+     * @param frontendId the frontend identifier
+     * @return an optional transport parameter
+     */
+    public Optional<ParameterSpec> buildMethodParameter(VariableManifest parameter, String frontendId) {
+        return plugins.stream()
+                .filter(plugin -> !(plugin instanceof FrontendPlugin frontend) || frontend.id().equals(frontendId))
+                .flatMap(plugin -> plugin.requestMethodParameter(parameter).stream())
                 .findFirst();
     }
 
@@ -74,6 +109,25 @@ public class RequestParameterBuilder {
                         .findFirst())
                 .map(spec -> ParameterSpec.builder(spec.type(), spec.name()).build())
                 .or(() -> plainParameter(parameter));
+    }
+
+    /**
+     * Builds a test-client parameter for one frontend without consulting other frontends.
+     *
+     * @param parameter the variable manifest
+     * @param frontendId the frontend identifier
+     * @return an optional unannotated transport parameter
+     */
+    public Optional<ParameterSpec> buildTestClientParameter(VariableManifest parameter, String frontendId) {
+        return buildMethodParameter(parameter, frontendId)
+                .or(() -> sharedPlugins().flatMap(plugin -> plugin.requestBodyParameter(parameter).stream())
+                        .findFirst())
+                .map(spec -> ParameterSpec.builder(spec.type(), spec.name()).build())
+                .or(() -> plainParameter(parameter));
+    }
+
+    private Stream<PrefabPlugin> sharedPlugins() {
+        return plugins.stream().filter(plugin -> !(plugin instanceof FrontendPlugin));
     }
 
     private static Optional<ParameterSpec> plainParameter(VariableManifest parameter) {
@@ -121,13 +175,14 @@ public class RequestParameterBuilder {
                 .build());
     }
 
-    private static Optional<ParameterSpec> defaultParameters(VariableManifest parameter) {
+    private Optional<ParameterSpec> defaultParameters(VariableManifest parameter) {
         var effectiveType = parameter.type().isSingleValueType()
                 ? parameter.type().fields().getFirst().type().asBoxed()
                 : parameter.type();
         var builder = ParameterSpec.builder(effectiveType.asTypeName(), parameter.name());
-        var annotations = new ArrayList<>(
-                parameter.annotations().stream().map(AnnotationManifest::asSpec).toList());
+        var annotations = new ArrayList<>(parameter.annotations().stream()
+                .filter(annotation -> !annotation.type().is(ServiceKey.class))
+                .map(AnnotationManifest::asSpec).toList());
         var alreadyValidated = parameter.annotations().stream().anyMatch(a -> a.type().is(Valid.class));
         if (!effectiveType.isStandardType() && !effectiveType.isEnum() && !alreadyValidated) {
             annotations.add(AnnotationSpec.builder(Valid.class).build());
@@ -136,17 +191,6 @@ public class RequestParameterBuilder {
             annotations.add(AnnotationSpec.builder(Size.class).addMember("max", "255").build());
         }
         digitsConstraint(parameter, effectiveType).ifPresent(annotations::add);
-        if (OPENAPI_INCLUDED) {
-            var exampleAnnotation = parameter.getAnnotation(Example.class);
-            var docAnnotation = parameter.getAnnotation(Doc.class);
-            if (exampleAnnotation.isPresent() || docAnnotation.isPresent()) {
-                var schemaClass = ClassName.get("io.swagger.v3.oas.annotations.media", "Schema");
-                var schemaBuilder = AnnotationSpec.builder(schemaClass);
-                exampleAnnotation.ifPresent(e -> schemaBuilder.addMember("example", "$S", e.value().value()));
-                docAnnotation.ifPresent(d -> schemaBuilder.addMember("description", "$S", d.value().value()));
-                annotations.add(schemaBuilder.build());
-            }
-        }
         return Optional.of(builder.addAnnotations(annotations).build());
     }
 }

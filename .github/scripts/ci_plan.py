@@ -124,6 +124,8 @@ def plan(root, changed, full=False):
 
     tests = dependents(reactor(root, test_artifacts=True), tests)
     modules = set(graph) if full else dependents(graph, production) | tests
+    if "rest" in modules:
+        modules.add("rest/integration-tests/no-rest-application")
     return {
         "full": full,
         "modules": ",".join(sorted(modules)),

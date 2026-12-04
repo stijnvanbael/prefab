@@ -2,7 +2,7 @@ package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

@@ -3,15 +3,15 @@ package be.appify.prefab.example.showcase.payment;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Multicast;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.service.Reference;
 import java.math.BigDecimal;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * The receipt of a payment. It is created and voided by event handlers, so it only exists once the Avro events of the

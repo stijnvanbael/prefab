@@ -3,7 +3,7 @@ package dbmigration.longidentifiers;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DbMigration;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Filter;
+import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.mother.MotherPlugin;

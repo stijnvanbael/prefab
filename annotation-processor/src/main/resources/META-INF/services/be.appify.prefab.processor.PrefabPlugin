@@ -7,7 +7,6 @@ be.appify.prefab.processor.event.asyncapi.EventSchemaDocumentationPlugin
 be.appify.prefab.processor.event.handler.StaticEventHandlerPlugin
 be.appify.prefab.processor.event.handler.byreference.ByReferenceEventHandlerPlugin
 be.appify.prefab.processor.event.handler.multicast.MulticastEventHandlerPlugin
-be.appify.prefab.processor.rest.RestFrontendPlugin
 be.appify.prefab.processor.rest.create.CreatePlugin
 be.appify.prefab.processor.rest.createorupdate.CreateOrUpdatePlugin
 be.appify.prefab.processor.rest.getbyid.GetByIdPlugin
@@ -25,4 +24,3 @@ be.appify.prefab.processor.rest.stream.StreamPlugin
 be.appify.prefab.processor.agent.AgentContextPlugin
 be.appify.prefab.processor.handwritten.HandWrittenCodePlugin
 be.appify.prefab.processor.format.JsonFormatPlugin
-

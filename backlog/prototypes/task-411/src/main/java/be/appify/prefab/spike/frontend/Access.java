@@ -1,6 +1,6 @@
 package be.appify.prefab.spike.frontend;
 
-import be.appify.prefab.core.annotations.rest.Security;
+import be.appify.prefab.core.annotations.operation.Security;
 
 /**
  * Frontend-neutral access rule of an operation, derived from {@code @Security}. Every frontend, and in the target

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.rest.delete;
 
+import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import com.palantir.javapoet.MethodSpec;
@@ -16,19 +17,25 @@ class DeleteServiceWriter {
         var method = MethodSpec.methodBuilder("delete")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(String.class, "id")
-                .addStatement("log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
+                .addStatement(
+                        "log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
                         manifest.className());
         if (tenantField.isPresent()) {
             var tf = tenantField.get();
-            method.addStatement("""
+            method.addStatement(
+                    """
                             $N.findById(id)
                                     .filter(aggregate -> tenantContextProvider.currentTenantId() == null
                                             || aggregate.$N().equals(tenantContextProvider.currentTenantId()))
-                                    .ifPresent(aggregate -> $N.deleteById(id))""",
-                    repositoryName, tf.name(), repositoryName);
+                                    .orElseThrow(() -> new $T($S + id))""",
+                    repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
         } else {
-            method.addStatement("%sRepository.deleteById(id)".formatted(uncapitalize(manifest.simpleName())));
+            method.addStatement(
+                    "$N.findById(id)"
+                            + ".orElseThrow(() -> new $T($S + id))",
+                    repositoryName, NotFoundException.class, manifest.simpleName() + " with id ");
         }
+        method.addStatement("$N.deleteById(id)", repositoryName);
         return method.build();
     }
 
@@ -38,24 +45,27 @@ class DeleteServiceWriter {
         var builder = MethodSpec.methodBuilder("delete")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(String.class, "id")
-                .addStatement("log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
+                .addStatement(
+                        "log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
                         manifest.className());
         if (tenantField.isPresent()) {
             var tf = tenantField.get();
-            builder.addStatement("""
-                            $N.findById(id)
-                                    .filter(aggregate -> tenantContextProvider.currentTenantId() == null
-                                            || aggregate.$N().equals(tenantContextProvider.currentTenantId()))
-                                    .ifPresent(aggregate -> {
-                                        aggregate.$N();
-                                        $N.deleteById(id);
-                                    })""",
-                    repositoryName, tf.name(), method.getSimpleName(), repositoryName);
+            builder.addStatement(
+                    """
+                            var aggregate = $N.findById(id)
+                                    .filter(found -> tenantContextProvider.currentTenantId() == null
+                                            || found.$N().equals(tenantContextProvider.currentTenantId()))
+                                    .orElseThrow(() -> new $T($S + id))""",
+                    repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
+            builder.addStatement("aggregate.$N()", method.getSimpleName());
         } else {
-            builder.addStatement("%sRepository.findById(id).ifPresent(aggregate -> aggregate.%s())"
-                    .formatted(uncapitalize(manifest.simpleName()), method.getSimpleName()));
-            builder.addStatement("%sRepository.deleteById(id)".formatted(uncapitalize(manifest.simpleName())));
+            builder.addStatement(
+                    "var aggregate = $N.findById(id)"
+                            + ".orElseThrow(() -> new $T($S + id))",
+                    repositoryName, NotFoundException.class, manifest.simpleName() + " with id ");
+            builder.addStatement("aggregate.$N()", method.getSimpleName());
         }
+        builder.addStatement("$N.deleteById(id)", repositoryName);
         return builder.build();
     }
 
@@ -63,10 +73,13 @@ class DeleteServiceWriter {
         return MethodSpec.methodBuilder("delete")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(String.class, "id")
-                .addStatement("log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
+                .addStatement(
+                        "log.debug($S, $T.class.getSimpleName(), id)", "Deleting {} with id: {}",
                         manifest.className())
-                .addStatement("%sRepository.deleteById(id)".formatted(uncapitalize(manifest.simpleName())))
+                .addStatement(
+                        "$NRepository.findById(id).orElseThrow(() -> new $T($S + id))",
+                        uncapitalize(manifest.simpleName()), NotFoundException.class, manifest.simpleName() + " with id ")
+                .addStatement("$NRepository.deleteById(id)", uncapitalize(manifest.simpleName()))
                 .build();
     }
 }
-

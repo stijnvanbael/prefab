@@ -1,0 +1,6 @@
+title: Selectively expose polymorphic REST operations
+category: rest-crud
+modules: [postgres, security]
+notes: >
+  Tests polymorphic frontend selection, explicit service-key route binding, shared-endpoint authorization and dispatch
+  without a database or container.

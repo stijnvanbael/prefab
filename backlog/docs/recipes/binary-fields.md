@@ -6,6 +6,7 @@ Use `Binary` for file content. Annotate a field with `@Download` to expose its d
 
 **Rules**
 - Multipart clients send the file under the generated operation parameter name.
+- Grouped polymorphic creates and updates put the subtype discriminator in the JSON `body` part; same-named file parts must have identical constraints.
 - Set a download filename and content type when those are part of the contract.
 - Request records and services hold `BinaryUpload`, not `MultipartFile`; call the service with `BinaryUpload.of(name, contentType, bytes)`.
 - Verify upload, stored metadata and downloaded bytes together.

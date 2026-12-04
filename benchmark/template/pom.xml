@@ -38,6 +38,10 @@
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-core</artifactId>
         </dependency>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-rest</artifactId>
+        </dependency>
 @@MODULE_DEPENDENCIES@@
         <dependency>
             <groupId>be.appify.prefab</groupId>

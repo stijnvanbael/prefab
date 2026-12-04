@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
 import be.appify.prefab.processor.ClassManifest;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;

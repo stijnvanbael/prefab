@@ -4,8 +4,9 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.ServiceKey;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.PublishesEvents;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -26,13 +27,16 @@ public record Ticket(
         String status
 ) implements PublishesEvents {
 
-    @Create(path = "/{queue}")
-    public static void open(String queue, @NotNull String subject) {
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/{queue}")
+    @Create
+    public static void open(@ServiceKey String queue, @NotNull String subject) {
         PublishesEvents.publishEvent(new TicketOpened(Reference.create(), queue, subject));
     }
 
-    @Update(path = "/{status}/transition")
-    public void transition(String status) {
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Update.class, path = "/{status}/transition")
+    @Update
+    public void transition(@ServiceKey String status) {
         publish(new TicketTransitioned(id, status));
     }
 
@@ -44,4 +48,3 @@ public record Ticket(
     public record TicketTransitioned(Reference<Ticket> id, String status) {
     }
 }
-

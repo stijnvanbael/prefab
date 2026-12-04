@@ -2,69 +2,38 @@ package be.appify.prefab.processor.rest.create;
 
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
-import javax.lang.model.type.TypeKind;
-import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
+import be.appify.prefab.processor.operation.RequestGroups;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
-import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 
 /**
- * Plugin that handles the @Create annotation to generate controller methods, service methods, request records, and test client methods for
- * creating new instances of a class.
+ * Generates shared service methods and request records for {@code @Create} operations.
  */
 public class CreatePlugin extends RestOperationPlugin {
-    private static final Pattern LEADING_PATH_VAR = Pattern.compile("^/\\{(\\w+)}(.*)$");
-
-    private final CreateControllerWriter controllerWriter = new CreateControllerWriter();
-    private final AsyncCreateControllerWriter asyncControllerWriter = new AsyncCreateControllerWriter();
     private final CreateServiceWriter serviceWriter = new CreateServiceWriter();
     private final AsyncCreateServiceWriter asyncServiceWriter = new AsyncCreateServiceWriter();
     private final CreateRequestRecordWriter requestRecordWriter = new CreateRequestRecordWriter();
-    private final CreateTestClientWriter testClientWriter = new CreateTestClientWriter();
     private final Map<AggregateManifest, Optional<ExecutableElement>> createConstructorsCache =
             Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<AggregateManifest, List<ExecutableElement>> asyncCreateFactoriesCache =
             Collections.synchronizedMap(new WeakHashMap<>());
-
-    @Override
-    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
-        var asyncFactories = asyncCreateFactoriesOf(manifest);
-        asyncFactories.stream()
-                .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
-                        factory.getAnnotation(Create.class).exposure(),
-                        factory.getAnnotation(Create.class).frontends()))
-                .forEach(factory -> builder.addMethod(asyncControllerWriter.createMethod(manifest, factory, context())));
-        if (asyncFactories.isEmpty()) {
-            createConstructorOf(manifest).ifPresent(createConstructor ->
-                    {
-                        if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
-                                createConstructor.getAnnotation(Create.class).exposure(),
-                                createConstructor.getAnnotation(Create.class).frontends())) {
-                            builder.addMethod(controllerWriter.createMethod(manifest, createConstructor, context()));
-                        }
-                    });
-        }
-    }
 
     @Override
     public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
@@ -76,28 +45,6 @@ public class CreatePlugin extends RestOperationPlugin {
             createConstructorOf(manifest).ifPresent(createConstructor ->
                     builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
                             serviceWriter.createMethod(manifest, createConstructor, context()), manifest.simpleName())));
-        }
-    }
-
-    @Override
-    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
-        var asyncFactories = asyncCreateFactoriesOf(manifest);
-        asyncFactories.stream()
-                .filter(factory -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
-                        factory.getAnnotation(Create.class).exposure(),
-                        factory.getAnnotation(Create.class).frontends()))
-                .forEach(factory -> testClientWriter.asyncCreateMethods(manifest, factory, context())
-                        .forEach(builder::addMethod));
-        if (asyncFactories.isEmpty()) {
-            createConstructorOf(manifest).ifPresent(createConstructor ->
-                    {
-                        if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(),
-                                createConstructor.getAnnotation(Create.class).exposure(),
-                                createConstructor.getAnnotation(Create.class).frontends())) {
-                            testClientWriter.createMethods(manifest, createConstructor, context())
-                                    .forEach(builder::addMethod);
-                        }
-                    });
         }
     }
 
@@ -133,7 +80,16 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     private void writePolymorphicAdditionalFiles(FileOutput fileWriter, PolymorphicAggregateManifest polymorphic) {
-        var grouped = groupSubtypesByPath(polymorphic);
+        var grouped = groupSubtypesByRequest(polymorphic);
+        grouped.values().stream().flatMap(List::stream).map(Map.Entry::getValue)
+                .filter(constructor -> RequestGroups.declared(constructor).filter(String::isBlank).isPresent())
+                .forEach(constructor -> context().logError("@RequestGroup name must not be blank.", constructor));
+        if (grouped.values().stream().filter(CreatePlugin::isUnionGroup).count() > 1) {
+            context().logError("A polymorphic aggregate can have only one create request union: its generated name "
+                    + "would otherwise be duplicated. Use one @RequestGroup or separate non-grouped creates.",
+                    polymorphic.type().asElement());
+            return;
+        }
         grouped.forEach((pathKey, entries) -> {
             if (isUnionGroup(entries)) {
                 requestRecordWriter.writeUnionRequestInterface(fileWriter, polymorphic, entries, context());
@@ -168,30 +124,8 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        var grouped = groupSubtypesByPath(manifest);
-        grouped.forEach((pathKey, entries) -> {
-            if (isUnionGroup(entries)) {
-                var publicEntries = entries.stream()
-                        .filter(e -> ExposureResolver.isExposed(
-                                context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
-                        .toList();
-                if (!publicEntries.isEmpty()) {
-                    builder.addMethod(controllerWriter.createDispatchMethodForPolymorphic(manifest, publicEntries));
-                }
-            } else {
-                entries.stream()
-                        .filter(e -> ExposureResolver.isExposed(
-                                context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
-                        .forEach(e -> builder.addMethod(
-                                controllerWriter.createMethodForPolymorphic(manifest, e.getKey(), e.getValue(), context())));
-            }
-        });
-    }
-
-    @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        var grouped = groupSubtypesByPath(manifest);
+        var grouped = groupSubtypesByRequest(manifest);
         grouped.forEach((pathKey, entries) -> {
             if (isUnionGroup(entries)) {
                 entries.forEach(e -> createConstructorOf(e.getKey()).ifPresent(ctor ->
@@ -207,56 +141,45 @@ public class CreatePlugin extends RestOperationPlugin {
         });
     }
 
-    @Override
-    public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        var grouped = groupSubtypesByPath(manifest);
-        grouped.forEach((pathKey, entries) -> {
-            var publicEntries = entries.stream()
-                    .filter(e -> ExposureResolver.isExposed(
-                            context(), (TypeElement) e.getKey().element(), e.getValue().getAnnotation(Create.class).exposure(), e.getValue().getAnnotation(Create.class).frontends()))
-                    .toList();
-            if (publicEntries.isEmpty()) {
-                return;
-            }
-            if (isUnionGroup(entries)) {
-                var create = publicEntries.getFirst().getValue().getAnnotation(Create.class);
-                builder.addMethod(testClientWriter.baseCreateMethodForPolymorphic(manifest, create));
-                publicEntries.forEach(e -> testClientWriter.createMethodsForPolymorphicUnion(manifest, e, context())
-                        .forEach(builder::addMethod));
-            } else {
-                publicEntries.forEach(e -> testClientWriter.createMethodsForPolymorphic(manifest, e.getKey(), e.getValue(), context())
-                        .forEach(builder::addMethod));
-            }
-        });
-    }
-
-    private Map<String, List<Map.Entry<AggregateManifest, ExecutableElement>>> groupSubtypesByPath(
+    /**
+     * Returns the groups used to generate polymorphic service methods and request types.
+     *
+     * @param manifest the polymorphic aggregate
+     * @return subtype constructors grouped by their declared shared request
+     */
+    public Map<String, List<Map.Entry<AggregateManifest, ExecutableElement>>> groupSubtypesByRequest(
             PolymorphicAggregateManifest manifest
     ) {
-        return manifest.subtypes().stream()
+        var creates = manifest.subtypes().stream()
                 .flatMap(subtype -> createConstructorOf(subtype)
                         .map(c -> Map.entry(subtype, c))
                         .stream())
-                .collect(Collectors.groupingBy(
-                        e -> {
-                            var create = e.getValue().getAnnotation(Create.class);
-                            return create.method() + "|" + create.path();
-                        },
-                        LinkedHashMap::new,
-                        Collectors.toList()));
+                .toList();
+        return RequestGroups.groupCreates(creates);
     }
 
-    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
-        return entries.size() >= 2 && entries.stream().anyMatch(e -> !e.getValue().getParameters().isEmpty());
+    /**
+     * Reports whether a group uses the shared polymorphic request union.
+     *
+     * @param entries the group of subtype constructors
+     * @return whether the shared service uses a union
+     */
+    public static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
+        return RequestGroups.usesCreateUnion(entries);
     }
 
-    private List<ExecutableElement> asyncCreateFactoriesOf(AggregateManifest manifest) {
+    /**
+     * Returns the asynchronous factory methods used by the shared service.
+     *
+     * @param manifest the aggregate
+     * @return its async create factories
+     */
+    public List<ExecutableElement> asyncCreateFactoriesOf(AggregateManifest manifest) {
         return asyncCreateFactoriesCache.computeIfAbsent(manifest, m -> {
             var factories = m.staticMethodsWith(Create.class).stream()
                     .filter(method -> m.isAsyncCommit()
                             || method.getAnnotationsByType(AsyncCommit.class).length > 0)
                     .toList();
-            validateNoDuplicateMappings(factories);
             validateVoidReturnType(factories);
             return factories;
         });
@@ -272,25 +195,13 @@ public class CreatePlugin extends RestOperationPlugin {
                         factory));
     }
 
-    private void validateNoDuplicateMappings(List<ExecutableElement> factories) {
-        factories.stream()
-                .collect(Collectors.groupingBy(f -> {
-                    var create = f.getAnnotation(Create.class);
-                    return create.method() + "|" + create.path();
-                }))
-                .values().stream()
-                .filter(group -> group.size() > 1)
-                .forEach(group -> group.stream().skip(1).forEach(duplicate -> {
-                    var create = duplicate.getAnnotation(Create.class);
-                    context().logError(
-                            "[@Create] " + duplicate.getSimpleName() + ": multiple @Create methods share the same HTTP method (" + create.method()
-                                    + ") and path (" + create.path() + ").\n"
-                                    + "Suggested fix: ensure each @Create method has a unique method + path combination.",
-                            duplicate);
-                }));
-    }
-
-    private Optional<ExecutableElement> createConstructorOf(AggregateManifest manifest) {
+    /**
+     * Returns the constructor used by the shared create service, excluding create-or-update pairs.
+     *
+     * @param manifest the aggregate
+     * @return the selected constructor, if one exists
+     */
+    public Optional<ExecutableElement> createConstructorOf(AggregateManifest manifest) {
         return createConstructorsCache.computeIfAbsent(manifest, m -> {
             var createConstructors = m.constructorsWith(Create.class).stream()
                     .filter(ctor -> !isPairedWithUpdate(m, ctor))
@@ -308,16 +219,6 @@ public class CreatePlugin extends RestOperationPlugin {
     }
 
     private boolean isPairedWithUpdate(AggregateManifest manifest, ExecutableElement ctor) {
-        var create = ctor.getAnnotation(Create.class);
-        var matcher = LEADING_PATH_VAR.matcher(create.path());
-        if (!matcher.matches()) {
-            return false;
-        }
-        var pathSuffix = matcher.group(2);
-        return manifest.methodsWith(Update.class).stream()
-                .anyMatch(m -> {
-                    var update = m.getAnnotationsByType(Update.class)[0];
-                    return update.method().equals(create.method()) && update.path().equals(pathSuffix);
-                });
+        return CreateOrUpdateBinding.updateOf(manifest, ctor).isPresent();
     }
 }

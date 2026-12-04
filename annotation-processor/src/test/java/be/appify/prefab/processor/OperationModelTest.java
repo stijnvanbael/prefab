@@ -2,9 +2,9 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.core.annotations.Frontend;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import be.appify.prefab.processor.frontend.CapturingFrontend;
 import be.appify.prefab.processor.frontend.FrontendPolicy;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -64,15 +64,16 @@ class OperationModelTest {
                 import be.appify.prefab.core.annotations.Exposure;
                 import be.appify.prefab.core.annotations.Frontend;
                 import be.appify.prefab.core.annotations.Omit;
-                import be.appify.prefab.core.annotations.rest.Autocomplete;
-                import be.appify.prefab.core.annotations.rest.Create;
-                import be.appify.prefab.core.annotations.rest.Delete;
-                import be.appify.prefab.core.annotations.rest.Filter;
-                import be.appify.prefab.core.annotations.rest.GetById;
-                import be.appify.prefab.core.annotations.rest.GetList;
-                import be.appify.prefab.core.annotations.rest.Security;
-                import be.appify.prefab.core.annotations.rest.SortOrder;
-                import be.appify.prefab.core.annotations.rest.Update;
+                import be.appify.prefab.core.annotations.operation.Autocomplete;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.Delete;
+                import be.appify.prefab.core.annotations.operation.Filter;
+                import be.appify.prefab.core.annotations.operation.GetById;
+                import be.appify.prefab.core.annotations.operation.GetList;
+                import be.appify.prefab.core.annotations.operation.Security;
+                import be.appify.prefab.core.annotations.operation.ServiceKey;
+                import be.appify.prefab.core.annotations.operation.SortOrder;
+                import be.appify.prefab.core.annotations.operation.Update;
                 import jakarta.validation.constraints.NotNull;
                 import java.util.UUID;
                 import org.springframework.data.annotation.Id;
@@ -100,8 +101,10 @@ class OperationModelTest {
                         return new Todo(id, version, title, secret, tag);
                     }
 
-                    @Update(path = "/{note}", exposure = Exposure.INTERNAL)
-                    public Todo annotate(String note, String text) {
+                    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                            operation = Update.class, path = "/{note}")
+                    @Update(exposure = Exposure.INTERNAL)
+                    public Todo annotate(@ServiceKey String note, String text) {
                         return this;
                     }
 
@@ -117,6 +120,14 @@ class OperationModelTest {
         assertThat(model.frontends()).containsExactly("rest");
         assertThat(model.parent()).isEmpty();
         assertThat(model.tenantField()).isEmpty();
+        assertThat(model.shape().type()).isEqualTo(ClassName.get("ops", "Todo"));
+        assertThat(model.shape().fields()).extracting("name")
+                .containsExactly("id", "version", "title", "secret", "tag");
+        assertThat(model.shape().responseFields()).extracting("name")
+                .containsExactly("id", "version", "title", "tag", "label");
+        assertThat(model.shape().responseFields().get(2).doc()).contains("What to do");
+        assertThat(model.shape().idField()).contains("id");
+        assertThat(model.shape().asyncCommit()).isFalse();
 
         var create = only(model, Operation.Create.class);
         assertThat(create.service().service()).isEqualTo("TodoService");
@@ -296,14 +307,89 @@ class OperationModelTest {
         assertThat(shape.isPolymorphic()).isTrue();
         assertThat(shape.subtypes()).containsExactly(
                 ClassName.get("rest.polymorphic", "Shape.Circle"), ClassName.get("rest.polymorphic", "Shape.Rectangle"));
+        assertThat(shape.shape().subtypes()).extracting(subtype -> subtype.type().canonicalName())
+                .containsExactly("rest.polymorphic.Shape.Circle", "rest.polymorphic.Shape.Rectangle");
+        assertThat(shape.shape().subtypes().getFirst().idField()).contains("id");
         assertThat(shape.operationsOf(Operation.Create.class))
                 .extracting(operation -> operation.service().method())
                 .containsExactly("createCircle", "createRectangle");
         assertThat(shape.operationsOf(Operation.Create.class)).extracting(Operation.Create::subtype)
                 .allSatisfy(subtype -> assertThat(subtype).isPresent());
+        assertThat(shape.operationsOf(Operation.Create.class))
+                .extracting(operation -> operation.service().parametersWith(ParameterRole.REQUEST).getFirst().type())
+                .containsExactly(
+                        ClassName.get("rest.polymorphic.application", "CreateShapeRequest", "CreateCircleRequest"),
+                        ClassName.get("rest.polymorphic.application", "CreateShapeRequest", "CreateRectangleRequest"));
+        assertThat(shape.operationsOf(Operation.Create.class))
+                .extracting(operation -> operation.input().type().orElseThrow())
+                .containsExactly(
+                        ClassName.get("rest.polymorphic.application", "CreateShapeRequest", "CreateCircleRequest"),
+                        ClassName.get("rest.polymorphic.application", "CreateShapeRequest", "CreateRectangleRequest"));
         assertThat(only(shape, Operation.GetById.class).result().kind()).isEqualTo(ResultKind.AGGREGATE);
         assertThat(only(shape, Operation.GetList.class).result().kind()).isEqualTo(ResultKind.PAGE);
         assertThat(only(shape, Operation.Delete.class).service().method()).isEqualTo("delete");
+    }
+
+    @Test
+    void polymorphicUpdatesBindToSubtypeServiceMethods() {
+        var model = compile(inline("ops.Shape", """
+                package ops;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import org.springframework.data.annotation.Id;
+
+                @Aggregate
+                public sealed interface Shape permits Shape.Circle, Shape.Rectangle {
+                    record Circle(@Id String id, double size) implements Shape {
+                        @RequestGroup("resize") @Update public Circle resize(double size) { return new Circle(id, size); }
+                    }
+                    record Rectangle(@Id String id, double size) implements Shape {
+                        @RequestGroup("resize") @Update public Rectangle resize(double size) { return new Rectangle(id, size); }
+                    }
+                }
+                """)).modelOf("Shape");
+
+        assertThat(model.operationsOf(Operation.Update.class))
+                .extracting(operation -> operation.service().method())
+                .containsExactly("circleResize", "rectangleResize");
+    }
+
+    @Test
+    void polymorphicCreatesDescribeSeparateAndBodylessServiceInputs() {
+        var model = compile(inline("ops.Shape", """
+                package ops;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+
+                @Aggregate
+                public sealed interface Shape permits Shape.Circle, Shape.Rectangle, Shape.Point {
+                    record Circle(@Id String id, double size) implements Shape {
+                        @RequestGroup("create") @Create public Circle(double size) { this("circle", size); }
+                    }
+                    record Rectangle(@Id String id, double size) implements Shape {
+                        @Create @RestEndpoint(operation = Create.class, path = "/rectangles")
+                        public Rectangle(double size) { this("rectangle", size); }
+                    }
+                    record Point(@Id String id) implements Shape {
+                        @RequestGroup("create") @Create public Point() { this("point"); }
+                    }
+                }
+                """)).modelOf("Shape");
+
+        var creates = model.operationsOf(Operation.Create.class);
+        assertThat(creates).hasSize(3);
+        assertThat(creates.get(0).input().type())
+                .contains(ClassName.get("ops.application", "CreateShapeRequest", "CreateCircleRequest"));
+        assertThat(creates.get(1).input().type())
+                .contains(ClassName.get("ops.application", "CreateRectangleRequest"));
+        assertThat(creates.get(2).input().type()).isEmpty();
+        assertThat(creates.get(2).service().parameters()).isEmpty();
     }
 
     @Test
@@ -313,7 +399,7 @@ class OperationModelTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.TenantId;
-                import be.appify.prefab.core.annotations.rest.GetById;
+                import be.appify.prefab.core.annotations.operation.GetById;
                 import org.springframework.data.annotation.Id;
 
                 @Aggregate
@@ -331,9 +417,9 @@ class OperationModelTest {
                         package viewops;
 
                         import be.appify.prefab.core.annotations.Aggregate;
-                        import be.appify.prefab.core.annotations.rest.Filter;
-                        import be.appify.prefab.core.annotations.rest.GetById;
-                        import be.appify.prefab.core.annotations.rest.GetList;
+                        import be.appify.prefab.core.annotations.operation.Filter;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import be.appify.prefab.core.annotations.operation.GetList;
                         import org.springframework.data.annotation.Id;
                         import org.springframework.data.annotation.Version;
 
@@ -345,9 +431,9 @@ class OperationModelTest {
                 inline("viewops.ItemSummary", """
                         package viewops;
 
-                        import be.appify.prefab.core.annotations.rest.GetById;
-                        import be.appify.prefab.core.annotations.rest.GetList;
-                        import be.appify.prefab.core.annotations.rest.ViewOf;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import be.appify.prefab.core.annotations.operation.GetList;
+                        import be.appify.prefab.core.annotations.operation.ViewOf;
 
                         @ViewOf(Item.class)
                         @GetById
@@ -357,9 +443,9 @@ class OperationModelTest {
                 inline("viewops.ItemEditor", """
                         package viewops;
 
-                        import be.appify.prefab.core.annotations.rest.Create;
-                        import be.appify.prefab.core.annotations.rest.Delete;
-                        import be.appify.prefab.core.annotations.rest.Update;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.Delete;
+                        import be.appify.prefab.core.annotations.operation.Update;
                         import be.appify.prefab.core.view.ViewCommands;
                         import org.springframework.stereotype.Component;
 
@@ -370,7 +456,9 @@ class OperationModelTest {
                                 return new Item("new", 0L, name);
                             }
 
-                            @Update(path = "/rename")
+                            @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                                    operation = Update.class, path = "/rename")
+                            @Update
                             public void rename(String id, String name) {}
 
                             @Delete
@@ -413,8 +501,8 @@ class OperationModelTest {
 
                 import be.appify.prefab.core.annotations.Aggregate;
                 import be.appify.prefab.core.annotations.Exposure;
-                import be.appify.prefab.core.annotations.rest.Create;
-                import be.appify.prefab.core.annotations.rest.GetById;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.GetById;
                 import org.springframework.data.annotation.Id;
 
                 @Aggregate(exposure = Exposure.INTERNAL)

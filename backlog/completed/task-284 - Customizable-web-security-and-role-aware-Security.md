@@ -29,7 +29,7 @@ Out of scope:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 `security` exposes a supported customisation extension point for the default `WebSecurityConfiguration` so adopters can contribute one or more customisers without replacing the generated `SecurityFilterChain` bean; with no customisers present, current default behaviour remains unchanged
-- [x] #2 `be.appify.prefab.core.annotations.rest.Security` adds an optional `role` attribute alongside the existing `authority` attribute, with Javadoc describing the intended Spring Security semantics
+- [x] #2 `be.appify.prefab.core.annotations.operation.Security` adds an optional `role` attribute alongside the existing `authority` attribute, with Javadoc describing the intended Spring Security semantics
 - [x] #3 For every generated REST endpoint that already supports `security = @Security(...)`, `authority = "X"` is reflected in generated source as an authority-based authorisation rule and is covered by tests so the configured authority has an observable effect
 - [x] #4 `role = "ADMIN"` is reflected in generated source as a role-based authorisation rule using Spring Security role semantics, and generated test support creates matching mock authentication so secured endpoint tests remain realistic
 - [x] #5 If both `authority` and `role` are set on the same `@Security` declaration, annotation processing fails with a clear compiler error telling the user to choose exactly one of them

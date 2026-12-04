@@ -102,6 +102,7 @@ com.example.processor.MyCustomPlugin
 | `writeEventFiles()`                                 | Round 1 only               | Generate event types (before aggregate code)     |
 | `getServiceDependencies(manifest)`                  | Per aggregate              | Add Spring beans injected into service           |
 | `requestBodyParameter(parameter)`                   | Per method parameter       | Override how a parameter maps to request body    |
+| `requestMethodParameter(parameter)`                 | Per method parameter       | Override a shared or frontend-specific method parameter |
 | `mapRequestParameter(parameter)`                    | Per method parameter       | Override how a request param maps to domain type |
 | `dataTypeOf(typeManifest)`                          | Per `@CustomType` field    | Provide SQL column type for custom types         |
 | `avroSchemaOf(typeManifest)`                        | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
@@ -114,6 +115,16 @@ Plugins run in ascending `order()`, then by fully-qualified class name, whatever
 processor path. All built-in plugins use `PrefabPlugin.DEFAULT_ORDER` (`0`). Return a positive value to run after
 them, so your methods appear later in generated types, or a negative value to run first and win hooks where the
 first non-empty result is used (`requestBodyParameter`, `mapRequestParameter`, `dataTypeOf`, `avroSchemaOf`, ...).
+
+Shared request records and service mappings consult these parameter hooks only on non-frontend plugins; a
+`FrontendPlugin` cannot change the shared application contract through them. Frontend adapters should use
+`RequestParameterBuilder.buildMethodParameter(parameter, frontendId)` and
+`buildTestClientParameter(parameter, frontendId)` to include shared plugins and their own transport hooks without
+consulting other frontends. For example, REST's binary method hook provides multipart parameters while the shared
+request continues to use `BinaryUpload`.
+For polymorphic REST creates and updates, extra multipart parameters must be `MultipartFile` parts. Generation
+rejects other contributed parameter types instead of silently omitting them from the generated client; same-named
+parts in grouped variants must also have identical constraints.
 
 Plugins only add to generated types. Adding a method with the same name and parameter types, a field or a nested
 type that Prefab or an earlier plugin already added to a generated controller, service, repository or test client
@@ -519,11 +530,15 @@ Implement `be.appify.prefab.processor.frontend.FrontendPlugin` (a `PrefabPlugin`
 | `writeFrontend(AggregateOperations, List<Operation>)` | Generate the adapter of one aggregate; called only with the operations this frontend exposes, and only when there is at least one |
 | `writeFrontend(ViewOperations, List<Operation>)` | Same for a view or `ViewCommands` type |
 | `writeTestSupport(AggregateOperations, List<Operation>)` | Generate test support (a test client) right after `writeFrontend` |
+| `checkHandWrittenTypes(List<TypeElement>, List<ExposedOperations>)` | Check original source types against this frontend's exposed adapters; called by `HandWrittenCodePlugin` for aggregates enabled for that plugin |
+| `writeConformanceTests(List<ExposedOperations>)` | Generate frontend conformance tests for aggregates enabled for `ConformanceTestPlugin` and not opted out with `conformanceTest = false`, in its output-target scope |
 | `agentContextSection(List<ExposedOperations>)` | The frontend's section of the agent context ("REST endpoints", "MCP tools", ...) |
 
 `Frontends.of(context)` (or `PrefabContext.frontends()`) answers which operations a frontend exposes (selection rules
 in the [annotation reference](annotation-reference.md#frontend-selection)). Every frontend must enforce `Access` from the
-model and map the service's error vocabulary to its protocol.
+model and map the service's error vocabulary to its protocol. The check hooks receive regular and polymorphic
+aggregates with only the operations selected for that frontend. The handwritten and conformance plugin switches and
+their per-aggregate `@Generate` overrides control these hooks.
 
 The built-in REST operation plugins (`CreatePlugin`, ...) honour the same selection when they generate controllers
 and test clients; `RestFrontendPlugin` declares the id and contributes the REST agent context section.

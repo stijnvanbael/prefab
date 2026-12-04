@@ -1,8 +1,8 @@
 package com.example.watch;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.service.Reference;
 import com.example.catalog.Product;
 import jakarta.validation.constraints.NotNull;

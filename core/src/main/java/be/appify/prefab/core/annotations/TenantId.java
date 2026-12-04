@@ -20,8 +20,8 @@ import java.lang.annotation.Target;
  *
  * <p>Only one {@code @TenantId} field is allowed per aggregate; the annotation processor raises a compile
  * error if more than one is declared.  The field must <em>not</em> appear in any generated request record
- * (i.e. not as a parameter of a {@link be.appify.prefab.core.annotations.rest.Create @Create} constructor or
- * an {@link be.appify.prefab.core.annotations.rest.Update @Update} method); a compile error is raised if it
+ * (i.e. not as a parameter of a {@link be.appify.prefab.core.annotations.operation.Create @Create} constructor or
+ * an {@link be.appify.prefab.core.annotations.operation.Update @Update} method); a compile error is raised if it
  * does.</p>
  *
  * <p>Example:</p>

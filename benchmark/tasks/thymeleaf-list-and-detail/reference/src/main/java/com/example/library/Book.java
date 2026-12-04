@@ -1,17 +1,17 @@
 package com.example.library;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DisplayField;
 import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.Omit;
 import be.appify.prefab.core.annotations.ScreenField;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.SortOrder;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.SortOrder;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;

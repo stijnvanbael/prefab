@@ -5,10 +5,11 @@ import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Multicast;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import com.example.shop.customer.Customer;
@@ -18,7 +19,7 @@ import java.math.BigDecimal;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * The invoice of an order. It has no create endpoint: an invoice is created by an event handler when an order is
@@ -73,7 +74,8 @@ public record Invoice(
     /**
      * Pays the invoice. Nothing is saved here; the invoice changes when it handles {@link InvoicePaid}.
      */
-    @Update(path = "/payment", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/payment", method = "POST")
     @AsyncCommit
     public void pay() {
         PAID.publish(new InvoicePaid(id, amount));

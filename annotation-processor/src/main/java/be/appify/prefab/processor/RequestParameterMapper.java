@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.CodeBlock;
 import java.util.List;
 
@@ -19,13 +20,14 @@ public class RequestParameterMapper {
     }
 
     /**
-     * Maps a request parameter for the given variable manifest.
+     * Maps a shared request parameter for the given variable manifest, without frontend plugin contributions.
      *
      * @param parameter the variable manifest
      * @return a CodeBlock representing the mapped request parameter
      */
     public CodeBlock mapRequestParameter(VariableManifest parameter) {
         return plugins.stream()
+                .filter(plugin -> !(plugin instanceof FrontendPlugin))
                 .flatMap(plugin -> plugin.mapRequestParameter(parameter).stream())
                 .findFirst()
                 .orElseGet(() -> defaultMapping(parameter));

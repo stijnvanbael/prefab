@@ -9,15 +9,15 @@ import be.appify.prefab.core.annotations.EventSnapshot;
 import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.Computed;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Streaming;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Streaming;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.processor.error.ErrorReporter;
 import be.appify.prefab.processor.handwritten.HandWrittenFindings;
@@ -26,6 +26,8 @@ import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.frontend.FrontendValidator;
 import be.appify.prefab.processor.frontend.Frontends;
 import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.ServiceKeyValidator;
+import be.appify.prefab.processor.operation.CreateOrUpdateValidator;
 import com.google.auto.service.AutoService;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -60,7 +62,7 @@ import javax.tools.Diagnostic;
  */
 @SupportedAnnotationTypes({
         "be.appify.prefab.core.annotations.*",
-        "be.appify.prefab.core.annotations.rest.Update",
+        "be.appify.prefab.core.annotations.operation.*",
 })
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
         "prefab.events.compatibility", EventFormats.OPTION, ErrorReporter.STACKTRACE_OPTION,
@@ -163,7 +165,9 @@ public class PrefabProcessor extends AbstractProcessor {
         var validState = context.streamStateElementsFromCurrentCompilation()
                 .map(element -> StreamStateFormats.validate(element, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
-        if (!validEvents || !validHandlers || !validState) {
+        var validServiceKeys = ServiceKeyValidator.validate(environment, processingEnv);
+        var validCreateOrUpdateBindings = CreateOrUpdateValidator.validate(environment, processingEnv);
+        if (!validEvents || !validHandlers || !validState || !validServiceKeys || !validCreateOrUpdateBindings) {
             return;
         }
         plugins.forEach(plugin -> {
@@ -261,7 +265,7 @@ public class PrefabProcessor extends AbstractProcessor {
             });
             views.forEach(view -> {
                 var exposed = frontends.exposedBy(plugin, view);
-                if (!exposed.isEmpty()) {
+                if (!exposed.isEmpty() && context.isPluginEnabledFor((TypeElement) view.source(), plugin.getClass())) {
                     runPlugin(context, plugin, ignored -> plugin.writeFrontend(view, exposed));
                 }
             });
@@ -464,7 +468,6 @@ public class PrefabProcessor extends AbstractProcessor {
     }
 
     private List<AggregateManifest> writeAggregates(PrefabContext context, List<AggregateManifest> aggregates) {
-        var testClientWriter = createTestClientWriter(context);
         var written = new ArrayList<AggregateManifest>();
         aggregates.forEach(manifest -> {
             if (!processedAggregateNames.add(manifest.qualifiedName())) {
@@ -476,10 +479,8 @@ public class PrefabProcessor extends AbstractProcessor {
             }
             var succeeded = context.guard().run(PROCESSOR_COMPONENT, manifest.type().asElement(),
                     () -> GeneratedFiles.buffered(processingEnv, () -> {
-                        new HttpWriter(context).writeHttpLayer(manifest);
                         new ApplicationWriter(context).writeApplicationLayer(manifest);
                         new PersistenceWriter(context).writePersistenceLayer(manifest);
-                        testClientWriter.writeTestSupport(manifest);
                     }));
             if (succeeded) {
                 written.add(manifest);
@@ -494,7 +495,6 @@ public class PrefabProcessor extends AbstractProcessor {
             PrefabContext context,
             List<PolymorphicAggregateManifest> polymorphicAggregates
     ) {
-        var testClientWriter = createTestClientWriter(context);
         var written = new ArrayList<PolymorphicAggregateManifest>();
         polymorphicAggregates.forEach(manifest -> {
             var name = manifest.packageName() + "." + manifest.simpleName();
@@ -508,9 +508,7 @@ public class PrefabProcessor extends AbstractProcessor {
                     () -> GeneratedFiles.buffered(processingEnv, () -> {
                         new PersistenceWriter(context).writePolymorphicPersistenceLayer(manifest);
                         new PolymorphicJdbcConverterWriter(context).writeConverters(manifest);
-                        new HttpWriter(context).writePolymorphicHttpLayer(manifest);
                         new ApplicationWriter(context).writePolymorphicApplicationLayer(manifest);
-                        testClientWriter.writePolymorphicTestSupport(manifest);
                     }));
             if (succeeded) {
                 written.add(manifest);
@@ -519,10 +517,6 @@ public class PrefabProcessor extends AbstractProcessor {
             }
         });
         return written;
-    }
-
-    protected TestClientWriter createTestClientWriter(PrefabContext context) {
-        return new TestClientWriter(context);
     }
 
     private void writeAdditionalFilesIfNeeded(

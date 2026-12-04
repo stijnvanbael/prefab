@@ -56,7 +56,8 @@ public record Product(
         return new Product(id, version, name, price, description);
     }
 
-    @Update(path = "/description")
+    @RestEndpoint(operation = Update.class, path = "/description")
+    @Update
     public Product updateDescription(String description) {
         return new Product(id, version, name, price, description);
     }
@@ -823,7 +824,8 @@ public record Session(
         @Version long version,
         String title) {
 
-    @Streaming(path = "/stream", event = "token", heartbeatSeconds = 15)
+    @RestEndpoint(operation = Streaming.class, path = "/stream")
+    @Streaming(event = "token", heartbeatSeconds = 15)
     public java.util.stream.Stream<String> streamTokens() {
         return TokenRegistry.streamFor(id);  // blocking source
     }
@@ -863,7 +865,8 @@ public record Session(
 
     @EventHandler
     @ByReference(property = "sessionId")
-    @Streaming(path = "/stream", event = "token", terminal = "done")
+    @RestEndpoint(operation = Streaming.class, path = "/stream")
+    @Streaming(event = "token", terminal = "done")
     public Session onTokenEmitted(TokenEmitted event) {
         return this;
     }
@@ -2284,8 +2287,8 @@ class PrincipalAuditContextProvider implements AuditContextProvider {
 
 Add `prefab-openapi` for the generated OpenAPI document at `/v3/api-docs` and Swagger UI at
 `/swagger-ui/index.html`. Add `prefab-async-api` for the compile-time event contract at
-`/async-api/asyncapi.json` and its browser viewer at `/async-api`. OpenAPI annotations are also emitted during
-compilation when the module is on the classpath.
+`/async-api/asyncapi.json` and its browser viewer at `/async-api`. REST-generated controllers and responses carry
+OpenAPI annotations; shared request fields retain `@Doc` and `@Example`, which the REST frontend supplies to SpringDoc.
 
 The showcase defaults to the `local` profile, where it disables JWT resource-server authentication and enables HTTP
 Basic for local use. Spring Boot generates a development password at startup; no OAuth credentials or static

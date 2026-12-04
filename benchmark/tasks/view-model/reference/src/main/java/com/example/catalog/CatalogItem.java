@@ -1,7 +1,7 @@
 package com.example.catalog;
 
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import java.math.BigDecimal;
 
 @ViewOf(Product.class)

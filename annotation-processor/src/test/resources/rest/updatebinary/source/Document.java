@@ -2,10 +2,10 @@ package rest.updatebinary;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.domain.Binary;
@@ -32,7 +32,8 @@ public record Document(
         this(UUID.randomUUID().toString(), 0L, title, attachment);
     }
 
-    @Update(path = "/attachment")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Update.class, path = "/attachment")
+    @Update
     public Document replaceAttachment(@ContentType("application/pdf") @FileSize(max = 1024) Binary attachment) {
         return new Document(id, version, title, attachment);
     }

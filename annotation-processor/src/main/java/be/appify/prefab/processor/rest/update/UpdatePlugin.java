@@ -3,16 +3,18 @@ package be.appify.prefab.processor.rest.update;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.processor.RequestRecordWriter;
 import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
+import be.appify.prefab.processor.operation.RequestGroups;
+import be.appify.prefab.processor.operation.ServiceKeys;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
@@ -20,43 +22,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
 
 import static org.apache.commons.text.WordUtils.capitalize;
 
 /**
- * Plugin responsible for generating update controller and service methods, as well as related request records and test
- * client methods.
+ * Plugin responsible for generating update service methods and related request records.
  */
 public class UpdatePlugin extends RestOperationPlugin {
-    private static final Pattern LEADING_PATH_VAR = Pattern.compile("^/\\{(\\w+)}(.*)$");
-
-    private final UpdateControllerWriter updateControllerWriter = new UpdateControllerWriter();
     private final UpdateServiceWriter updateServiceWriter = new UpdateServiceWriter();
     private final UpdateRequestRecordWriter updateRequestRecordWriter = new UpdateRequestRecordWriter();
-    private final UpdateTestClientWriter updateTestClientWriter = new UpdateTestClientWriter();
-
-    @Override
-    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
-        updateMethodsOf(manifest).forEach(update ->
-                {
-                    if (ExposureResolver.isExposed(
-                            context(), (TypeElement) manifest.element(),
-                            update.element().getAnnotation(Update.class).exposure(),
-                            update.element().getAnnotation(Update.class).frontends())) {
-                        builder.addMethod(updateControllerWriter.updateMethod(manifest, update, context()));
-                    }
-                });
-    }
 
     @Override
     public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
-        updateMethodsOf(manifest).forEach(update ->
+        updateBindingsOf(manifest).forEach(update ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
                         updateServiceWriter.updateMethod(manifest, update, context()), manifest.simpleName())));
     }
@@ -65,7 +47,7 @@ public class UpdatePlugin extends RestOperationPlugin {
     public void writeAdditionalFiles(List<AggregateManifest> manifests) {
         if (!manifests.isEmpty()) {
             var fileWriter = new OutputTargetFileOutput(context(), "application", OutputTarget.MAIN);
-            manifests.forEach(manifest -> updateMethodsOf(manifest).forEach(update -> {
+            manifests.forEach(manifest -> updateBindingsOf(manifest).forEach(update -> {
                 if (!update.requestParameters().isEmpty()) {
                     updateRequestRecordWriter.writeUpdateRequestRecord(fileWriter, manifest, update,
                             context().requestParameterBuilder(), context().builderSetterPrefix());
@@ -84,9 +66,25 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     private void writePolymorphicUpdateAdditionalFiles(FileOutput fileWriter, PolymorphicAggregateManifest polymorphic) {
-        var grouped = groupSubtypesByPath(polymorphic);
+        var grouped = groupBindingsByRequest(polymorphic);
+        grouped.values().stream().flatMap(List::stream).map(entry -> entry.getValue().element())
+                .filter(method -> RequestGroups.declared(method).filter(String::isBlank).isPresent())
+                .forEach(method -> context().logError("@RequestGroup name must not be blank.", method));
+        var unionCounts = grouped.values().stream().filter(UpdatePlugin::isBindingUnionGroup)
+                .collect(Collectors.groupingBy(entries -> entries.getFirst().getValue().operationName(),
+                        LinkedHashMap::new, Collectors.counting()));
+        unionCounts.forEach((name, count) -> {
+            if (count > 1) {
+                context().logError("A polymorphic aggregate can have only one request union for update '" + name
+                        + "': its generated name would otherwise be duplicated. Use one @RequestGroup.",
+                        polymorphic.type().asElement());
+            }
+        });
         grouped.forEach((pathKey, entries) -> {
-            if (isUnionGroup(entries)) {
+            if (isBindingUnionGroup(entries) && unionCounts.get(entries.getFirst().getValue().operationName()) > 1) {
+                return;
+            }
+            if (isBindingUnionGroup(entries)) {
                 entries.forEach(e -> {
                     if (!e.getValue().requestParameters().isEmpty()) {
                         writePolymorphicUpdateRequestRecord(fileWriter, polymorphic, e.getKey(), e.getValue());
@@ -108,11 +106,11 @@ public class UpdatePlugin extends RestOperationPlugin {
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
             AggregateManifest subtype,
-            UpdateManifest update
+            UpdateBinding update
     ) {
         var leafName = leafName(subtype.simpleName());
         var name = "%s%sRequest".formatted(leafName, capitalize(update.operationName()));
-        var type = be.appify.prefab.processor.rest.ControllerUtil.writeRecord(
+        var type = RequestRecordWriter.writeRecord(
                 com.palantir.javapoet.ClassName.get(polymorphic.packageName() + ".application", name),
                 update.requestParameters(),
                 context().requestParameterBuilder(),
@@ -122,67 +120,64 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
-        updateMethodsOf(manifest).stream()
-                .filter(update -> ExposureResolver.isExposed(
-                        context(), (TypeElement) manifest.element(),
-                        update.element().getAnnotation(Update.class).exposure(),
-                        update.element().getAnnotation(Update.class).frontends()))
-                .forEach(update -> updateTestClientWriter.updateMethods(manifest, update, context())
-                        .forEach(builder::addMethod));
-    }
-
-    @Override
-    public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        var grouped = groupSubtypesByPath(manifest);
-        grouped.forEach((pathKey, entries) -> {
-            if (isUnionGroup(entries)) {
-                builder.addMethod(updateControllerWriter.updateDispatchMethodForPolymorphic(manifest, entries));
-            } else {
-                entries.forEach(e -> builder.addMethod(
-                        updateControllerWriter.updateMethodForPolymorphic(manifest, e.getKey(), e.getValue(), context())));
-            }
-        });
-    }
-
-    @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
         manifest.subtypes().forEach(subtype ->
-                updateMethodsOf(subtype).forEach(update ->
+                updateBindingsOf(subtype).forEach(update ->
                         builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
                                 updateServiceWriter.updateMethodForPolymorphic(manifest, subtype, update, context()),
                                 manifest.simpleName()))));
     }
 
-    @Override
-    public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        var grouped = groupSubtypesByPath(manifest);
-        grouped.forEach((pathKey, entries) -> {
-            if (isUnionGroup(entries)) {
-                builder.addMethod(updateTestClientWriter.baseUpdateMethodForPolymorphic(manifest, entries.getFirst().getValue()));
-                entries.forEach(e -> updateTestClientWriter.updateMethodsForPolymorphicUnion(manifest, e, context())
-                        .forEach(builder::addMethod));
-            } else {
-                entries.forEach(e -> updateTestClientWriter.updateMethodsForPolymorphic(manifest, e.getKey(), e.getValue(), context())
-                        .forEach(builder::addMethod));
-            }
-        });
+    /**
+     * Returns the groups used to generate polymorphic update request unions.
+     *
+     * @param manifest the polymorphic aggregate
+     * @return update bindings grouped in generation order
+     */
+    public Map<String, List<Map.Entry<AggregateManifest, UpdateManifest>>> groupSubtypesByRequest(
+            PolymorphicAggregateManifest manifest
+    ) {
+        var groups = new LinkedHashMap<String, List<Map.Entry<AggregateManifest, UpdateManifest>>>();
+        groupBindingsByRequest(manifest).forEach((name, entries) -> groups.put(name,
+                entries.stream().map(entry -> Map.entry(entry.getKey(), legacyManifest(entry.getValue()))).toList()));
+        return groups;
     }
 
-    private Map<String, List<Map.Entry<AggregateManifest, UpdateManifest>>> groupSubtypesByPath(
+    private Map<String, List<Map.Entry<AggregateManifest, UpdateBinding>>> groupBindingsByRequest(
             PolymorphicAggregateManifest manifest
     ) {
         return manifest.subtypes().stream()
-                .flatMap(subtype -> updateMethodsOf(subtype).stream()
+                .flatMap(subtype -> updateBindingsOf(subtype).stream()
                         .map(update -> Map.entry(subtype, update)))
                 .collect(Collectors.groupingBy(
-                        e -> e.getValue().method() + "|" + e.getValue().path() + "|" + e.getValue().operationName(),
+                        e -> RequestGroups.declared(e.getValue().element())
+                                .map(name -> "group:" + name + "|" + e.getValue().operationName())
+                                .orElseGet(() -> "operation:" + e.getKey().qualifiedName() + "|"
+                                        + e.getValue().element()),
                         LinkedHashMap::new,
                         Collectors.toList()));
     }
 
-    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, UpdateManifest>> entries) {
-        return entries.size() >= 2 && entries.stream().anyMatch(e -> !e.getValue().requestParameters().isEmpty());
+    /**
+     * Returns whether a group generates a shared update request union.
+     *
+     * @param entries the update bindings in a group
+     * @return whether the shared request is a union
+     */
+    public static boolean isUnionGroup(List<Map.Entry<AggregateManifest, UpdateManifest>> entries) {
+        return entries.size() >= 2 && entries.stream()
+                .anyMatch(entry -> hasRequestParameters(entry.getKey(), entry.getValue().parameters()));
+    }
+
+    private static boolean isBindingUnionGroup(List<Map.Entry<AggregateManifest, UpdateBinding>> entries) {
+        return entries.size() >= 2 && entries.stream()
+                .anyMatch(entry -> hasRequestParameters(entry.getKey(), entry.getValue().parameters()));
+    }
+
+    private static boolean hasRequestParameters(AggregateManifest aggregate, List<VariableManifest> parameters) {
+        var parentName = aggregate.parent().map(VariableManifest::name);
+        return parameters.stream()
+                .anyMatch(parameter -> parentName.map(name -> !name.equals(parameter.name())).orElse(true));
     }
 
     private static String leafName(String simpleName) {
@@ -190,7 +185,25 @@ public class UpdatePlugin extends RestOperationPlugin {
         return dotIndex >= 0 ? simpleName.substring(dotIndex + 1) : simpleName;
     }
 
-    private List<UpdateManifest> updateMethodsOf(AggregateManifest manifest) {
+    /**
+     * Returns the shared update bindings excluding create-or-update pairs.
+     *
+     * @param manifest the aggregate or subtype
+     * @return the update bindings
+     */
+    public List<UpdateManifest> updateMethodsOf(AggregateManifest manifest) {
+        return updateBindingsOf(manifest).stream().map(UpdatePlugin::legacyManifest).toList();
+    }
+
+    private static UpdateManifest legacyManifest(UpdateBinding binding) {
+        var endpoint = RestEndpointSettings.resolve(binding.element(), Update.class);
+        return new UpdateManifest(binding.operationName(), binding.parameters(), binding.requestParameters(),
+                binding.pathParameters(), binding.aggregateParameters(), binding.parentEntityParameters(),
+                binding.stateful(), binding.asyncCommit(), endpoint.method(), endpoint.path(),
+                binding.security(), binding.element());
+    }
+
+    private List<UpdateBinding> updateBindingsOf(AggregateManifest manifest) {
         var parentField = manifest.parent();
         var parentFieldName = parentField.map(VariableManifest::name);
         return manifest.methodsWith(Update.class).stream()
@@ -198,7 +211,7 @@ public class UpdatePlugin extends RestOperationPlugin {
                 .map(element -> {
                     var update = element.getAnnotationsByType(Update.class)[0];
                     var allParams = getParametersOf(element, context().processingEnvironment());
-                    var pathVarNames = PathVariables.extractFrom(update.path());
+                    var pathVarNames = ServiceKeys.names(element);
                     var pathParameters = allParams.stream()
                             .filter(p -> pathVarNames.contains(p.name()))
                             .toList();
@@ -210,7 +223,7 @@ public class UpdatePlugin extends RestOperationPlugin {
                             .filter(p -> !p.type().annotationsOfType(Aggregate.class).isEmpty())
                             .toList();
                     var parentEntityParams = resolveParentEntityParameters(allParams, parentField);
-                    return new UpdateManifest(
+                    return new UpdateBinding(
                             element.getSimpleName().toString(),
                             allParams,
                             requestParameters,
@@ -220,8 +233,6 @@ public class UpdatePlugin extends RestOperationPlugin {
                             element.getReturnType().toString().equals("void"),
                             manifest.isAsyncCommit()
                                     || element.getAnnotationsByType(AsyncCommit.class).length > 0,
-                            update.method(),
-                            update.path(),
                             update.security(),
                             element);
                 })
@@ -229,17 +240,9 @@ public class UpdatePlugin extends RestOperationPlugin {
     }
 
     private boolean isPairedWithCreate(AggregateManifest manifest, ExecutableElement updateMethod) {
-        var update = updateMethod.getAnnotationsByType(Update.class)[0];
         return manifest.constructorsWith(Create.class).stream()
-                .anyMatch(ctor -> {
-                    var create = ctor.getAnnotation(Create.class);
-                    var matcher = LEADING_PATH_VAR.matcher(create.path());
-                    if (!matcher.matches()) {
-                        return false;
-                    }
-                    var pathSuffix = matcher.group(2);
-                    return create.method().equals(update.method()) && pathSuffix.equals(update.path());
-                });
+                .anyMatch(ctor -> CreateOrUpdateBinding.updateOf(manifest, ctor)
+                        .filter(updateMethod::equals).isPresent());
     }
 
     private List<VariableManifest> resolveParentEntityParameters(

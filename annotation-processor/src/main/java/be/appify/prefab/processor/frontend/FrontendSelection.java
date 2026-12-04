@@ -26,14 +26,14 @@ public record FrontendSelection(String frontend, FrontendPolicy policy) {
      * @return {@code true} when the frontend must expose the operation
      */
     public boolean exposes(Operation operation, Set<String> aggregateFrontends) {
-        if (operation.exposure() != Exposure.PUBLIC) {
+        var operationExposed = isExposed(operation.exposure(), operation.frontends(), aggregateFrontends);
+        if (!operationExposed) {
             return false;
         }
-        var declared = operation.frontends().isEmpty() ? aggregateFrontends : operation.frontends();
-        if (declared.isEmpty()) {
-            return policy == FrontendPolicy.ALL_PUBLIC;
-        }
-        return declared.contains(frontend);
+        return !(operation instanceof Operation.Create create)
+                || create.pairedUpdate()
+                        .map(update -> isExposed(update.exposure(), update.frontends(), aggregateFrontends))
+                        .orElse(true);
     }
 
     /**
@@ -48,5 +48,13 @@ public record FrontendSelection(String frontend, FrontendPolicy policy) {
     public boolean selects(Set<String> operationFrontends, Set<String> aggregateFrontends) {
         var declared = operationFrontends.isEmpty() ? aggregateFrontends : operationFrontends;
         return declared.isEmpty() ? policy == FrontendPolicy.ALL_PUBLIC : declared.contains(frontend);
+    }
+
+    private boolean isExposed(
+            Exposure exposure,
+            Set<String> operationFrontends,
+            Set<String> aggregateFrontends
+    ) {
+        return exposure == Exposure.PUBLIC && selects(operationFrontends, aggregateFrontends);
     }
 }

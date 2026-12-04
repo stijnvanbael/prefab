@@ -1,9 +1,10 @@
 package com.example.ordering;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
@@ -25,7 +26,8 @@ public record Order(
         this(Reference.create(), 0L, customerEmail, total, OrderStatus.OPEN);
     }
 
-    @Update(path = "/ship", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/ship", method = "POST")
     public Order ship() {
         return new Order(id, version, customerEmail, total, OrderStatus.SHIPPED);
     }

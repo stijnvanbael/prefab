@@ -2,8 +2,8 @@ package stream.pull;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Streaming;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Streaming;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -28,9 +28,9 @@ public record RecordSession(
         this(UUID.randomUUID().toString(), 0L, title);
     }
 
-    @Streaming(path = "/tokens", event = "token")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Streaming.class, path = "/tokens")
+    @Streaming(event = "token")
     public Stream<TokenItem> streamTokenItems() {
         return List.of(new TokenItem("hello"), new TokenItem("world")).stream();
     }
 }
-

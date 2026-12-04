@@ -7,6 +7,8 @@ Set `security = @Security(role = "...")` or `security = @Security(authority = ".
 **Rules**
 - Use roles for role checks and remember Spring's `ROLE_` authority prefix; use `authority` for an exact authority.
 - Test anonymous access, an authenticated user without permission, and an authorized user.
+- Exposed polymorphic create or update variants sharing one REST endpoint must declare the same `@RequestGroup` and use the same security rule; align the rules or use separate routes.
+- Give exposed polymorphic variants without request bodies separate REST routes; there is no body discriminator to select a variant.
 - For a public endpoint, use the documented `HttpSecurityCustomizer` hook; do not add a competing filter chain.
 - With `prefab-thymeleaf`, generated browser routes use the same operation rules. `prefab-security` adds a CSRF-enabled session/form-login chain for `/ui/**` while keeping the API's JWT chain stateless.
 

@@ -1,13 +1,12 @@
 package be.appify.prefab.processor.rest.create;
 
-import be.appify.prefab.core.annotations.rest.Create;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.BuilderWriter;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.FileOutput;
 import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.processor.rest.PathVariables;
+import be.appify.prefab.processor.operation.ServiceKeys;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
@@ -21,7 +20,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.writeRecord;
+import static be.appify.prefab.processor.RequestRecordWriter.writeRecord;
 import static org.apache.commons.text.WordUtils.capitalize;
 
 public class CreateRequestRecordWriter {
@@ -31,8 +30,17 @@ public class CreateRequestRecordWriter {
             ExecutableElement constructor,
             PrefabContext context
     ) {
-        var create = constructor.getAnnotation(Create.class);
-        var pathVarNames = PathVariables.extractFrom(create != null ? create.path() : "");
+        writeRequestRecord(fileWriter, manifest, constructor, context, ServiceKeys.names(constructor));
+    }
+
+    /** Writes a create request using the provided shared service key names. */
+    public void writeRequestRecord(
+            FileOutput fileWriter,
+            AggregateManifest manifest,
+            ExecutableElement constructor,
+            PrefabContext context,
+            Set<String> pathVarNames
+    ) {
         var name = "Create%sRequest".formatted(manifest.simpleName());
         var parentName = CreateServiceWriter.parentFieldName(manifest);
         buildRequestRecord(fileWriter, manifest, constructor, context, pathVarNames, name, parentName);
@@ -106,13 +114,15 @@ public class CreateRequestRecordWriter {
         var leafName = leafName(entry.getKey().simpleName());
         var nestedName = "Create%sRequest".formatted(leafName);
         var parentFieldName = CreateServiceWriter.parentFieldName(entry.getKey());
+        var keys = ServiceKeys.names(entry.getValue());
         var params = entry.getValue().getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .filter(p -> parentFieldName.map(pfn -> !pfn.equals(p.name())).orElse(true))
+                .filter(p -> !keys.contains(p.name()))
                 .toList();
         var recordParams = params.stream()
                 .flatMap(p -> context.requestParameterBuilder().buildBodyParameter(p)
-                        .or(() -> context.requestParameterBuilder().buildMethodParameter(p))
+                        .or(() -> context.requestParameterBuilder().buildSharedMethodParameter(p))
                         .stream())
                 .toList();
         var builder = TypeSpec.recordBuilder(nestedName)
@@ -142,10 +152,15 @@ public class CreateRequestRecordWriter {
         var leafName = leafName(subtype.simpleName());
         var name = "Create%sRequest".formatted(leafName);
         var parentFieldName = CreateServiceWriter.parentFieldName(subtype);
+        var pathVariables = ServiceKeys.names(constructor);
         var bodyParams = constructor.getParameters().stream()
                 .map(param -> VariableManifest.of(param, context.processingEnvironment()))
                 .filter(p -> parentFieldName.map(pfn -> !pfn.equals(p.name())).orElse(true))
+                .filter(p -> !pathVariables.contains(p.name()))
                 .toList();
+        if (bodyParams.isEmpty()) {
+            return;
+        }
         var type = writeRecord(ClassName.get(subtype.packageName() + ".application", name),
                 bodyParams,
                 context.requestParameterBuilder(),
@@ -164,8 +179,7 @@ public class CreateRequestRecordWriter {
             ExecutableElement factoryMethod,
             PrefabContext context
     ) {
-        var create = factoryMethod.getAnnotation(Create.class);
-        var pathVarNames = PathVariables.extractFrom(create != null ? create.path() : "");
+        var pathVarNames = ServiceKeys.names(factoryMethod);
         var name = capitalize(factoryMethod.getSimpleName().toString()) + "Request";
         var parentName = manifest.parent()
                 .filter(p -> !p.type().parameters().isEmpty())

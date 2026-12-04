@@ -19,7 +19,7 @@ class GeneratePluginOverrideIntegrationTest {
 
                         import be.appify.prefab.core.annotations.Aggregate;
                         import be.appify.prefab.core.annotations.Generate;
-                        import be.appify.prefab.core.annotations.rest.Create;
+                        import be.appify.prefab.core.annotations.operation.Create;
                         import be.appify.prefab.core.service.Reference;
                         import be.appify.prefab.processor.rest.create.CreatePlugin;
                         import org.springframework.data.annotation.Id;
@@ -56,7 +56,7 @@ class GeneratePluginOverrideIntegrationTest {
                         import be.appify.prefab.core.annotations.Aggregate;
                         import be.appify.prefab.core.annotations.Generate;
                         import be.appify.prefab.core.annotations.OutputTarget;
-                        import be.appify.prefab.core.annotations.rest.Create;
+                        import be.appify.prefab.core.annotations.operation.Create;
                         import be.appify.prefab.core.service.Reference;
                         import be.appify.prefab.processor.rest.create.CreatePlugin;
                         import org.springframework.data.annotation.Id;
@@ -98,7 +98,7 @@ class GeneratePluginOverrideIntegrationTest {
 
                         import be.appify.prefab.core.annotations.Aggregate;
                         import be.appify.prefab.core.annotations.Generate;
-                        import be.appify.prefab.core.annotations.rest.Create;
+                        import be.appify.prefab.core.annotations.operation.Create;
                         import be.appify.prefab.core.service.Reference;
                         import be.appify.prefab.processor.rest.create.CreatePlugin;
                         import org.springframework.data.annotation.Id;
@@ -135,7 +135,7 @@ class GeneratePluginOverrideIntegrationTest {
                         import be.appify.prefab.core.annotations.Aggregate;
                         import be.appify.prefab.core.annotations.Generate;
                         import be.appify.prefab.core.annotations.OutputTarget;
-                        import be.appify.prefab.core.annotations.rest.Create;
+                        import be.appify.prefab.core.annotations.operation.Create;
                         import be.appify.prefab.core.service.Reference;
                         import be.appify.prefab.processor.mother.MotherPlugin;
                         import org.springframework.data.annotation.Id;
@@ -175,7 +175,7 @@ class GeneratePluginOverrideIntegrationTest {
                         package test.motherdefault;
 
                         import be.appify.prefab.core.annotations.Aggregate;
-                        import be.appify.prefab.core.annotations.rest.Create;
+                        import be.appify.prefab.core.annotations.operation.Create;
                         import be.appify.prefab.core.service.Reference;
                         import org.springframework.data.annotation.Id;
                         import org.springframework.data.annotation.Version;

@@ -1,17 +1,15 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.core.view.ViewAssembler;
 import be.appify.prefab.core.view.ViewContext;
 import be.appify.prefab.processor.operation.ViewOperations;
-import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
@@ -38,16 +36,9 @@ import javax.lang.model.type.TypeMirror;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PagedModel;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 
-import static be.appify.prefab.processor.CaseUtil.toKebabCase;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static org.apache.commons.text.WordUtils.capitalize;
@@ -153,18 +144,6 @@ final class ViewWriter {
         var filters = getList == null ? List.<GetListUtil.FilterManifest>of() : GetListUtil.filterPropertiesOf(aggregate);
         var model = new ViewModel(aggregate, view, mapping.get(), getById, getList, filters);
         writeService(context, model);
-        // The service always has both queries; REST only exposes the ones that select it (or that nothing selects)
-        var restSelection = context.frontends().selection(Frontend.REST);
-        var viewFrontends = Set.of(viewElement.getAnnotation(ViewOf.class).frontends());
-        var restGetById = getById != null && restSelection.selects(Set.of(getById.frontends()), viewFrontends)
-                ? getById : null;
-        var restGetList = getList != null && restSelection.selects(Set.of(getList.frontends()), viewFrontends)
-                ? getList : null;
-        if (restGetById != null || restGetList != null) {
-            writeController(context, new ViewModel(aggregate, view, mapping.get(), restGetById, restGetList, filters));
-            new TestClientWriter(context).writeViewTestSupport(
-                    viewElement, view, basePath(view), restGetById, restGetList, filters);
-        }
         writeMother(context, viewElement, view);
         written.add(ViewOperations.ofView(viewElement, processingEnvironment));
     }
@@ -430,104 +409,8 @@ final class ViewWriter {
         return map.build();
     }
 
-    private void writeController(PrefabContext context, ViewModel model) {
-        var view = model.view();
-        var serviceType = ClassName.get(view.packageName() + ".application", view.simpleName() + "Service");
-        var controllerType = view.simpleName() + "Controller";
-        var basePath = basePath(view);
-        var type = TypeSpec.classBuilder(controllerType)
-                .addModifiers(PUBLIC)
-                .addAnnotation(RestController.class)
-                .addAnnotation(AnnotationSpec.builder(RequestMapping.class)
-                        .addMember("path", "$S", basePath)
-                        .build())
-                .addField(serviceType, "service", PRIVATE, Modifier.FINAL)
-                .addMethod(MethodSpec.constructorBuilder()
-                        .addModifiers(PUBLIC)
-                        .addParameter(serviceType, "service")
-                        .addStatement("this.service = service")
-                        .build());
-        ControllerUtil.tagAnnotation(view.simpleName()).ifPresent(type::addAnnotation);
-        if (model.getById() != null) {
-            var getById = model.getById();
-            var idParameter = ParameterSpec.builder(String.class, "id")
-                    .addAnnotation(PathVariable.class);
-            ControllerUtil.pathParameterAnnotation("The " + view.simpleName() + " ID")
-                    .ifPresent(idParameter::addAnnotation);
-            var method = MethodSpec.methodBuilder("getById")
-                    .addModifiers(PUBLIC)
-                    .addAnnotation(requestMapping(getById.method(), getById.path()))
-                    .returns(ParameterizedTypeName.get(
-                            ClassName.get(ResponseEntity.class), view.type().asTypeName()))
-                    .addParameter(idParameter.build())
-                    .addParameter(Principal.class, "principal")
-                    .addStatement("return service.getById(id, principal).map($T::ok).orElse($T.notFound().build())",
-                            ResponseEntity.class, ResponseEntity.class);
-            ControllerUtil.operationAnnotation("Get " + view.simpleName() + " by ID").ifPresent(method::addAnnotation);
-            ControllerUtil.securedAnnotation(getById.security()).ifPresent(method::addAnnotation);
-            type.addMethod(method.build());
-        }
-        if (model.getList() != null) {
-            var getList = model.getList();
-            var method = MethodSpec.methodBuilder("getList")
-                    .addModifiers(PUBLIC)
-                    .addAnnotation(requestMapping(getList.method(), getList.path()))
-                    .returns(ParameterizedTypeName.get(
-                            ClassName.get(ResponseEntity.class),
-                            ParameterizedTypeName.get(ClassName.get(PagedModel.class), view.type().asTypeName())))
-                    .addParameter(pageableParameter(getList))
-                    .addParameter(Principal.class, "principal")
-                    .addParameters(model.filters().stream()
-                            .map(filter -> ParameterSpec.builder(
-                                    GetListUtil.filterParameterType(filter), filter.parameterName()).build())
-                            .toList())
-                    .addStatement("return $T.ok(new $T(service.getList(pageable, principal$L)))",
-                            ResponseEntity.class, PagedModel.class,
-                            model.filters().stream()
-                                    .map(filter -> ", " + filter.parameterName())
-                                    .collect(java.util.stream.Collectors.joining()));
-            ControllerUtil.operationAnnotation("List " + view.plural()).ifPresent(method::addAnnotation);
-            ControllerUtil.securedAnnotation(getList.security()).ifPresent(method::addAnnotation);
-            type.addMethod(method.build());
-        }
-        new JavaFileWriter(context.processingEnvironment(), "infrastructure.http")
-                .writeFile(view.packageName(), controllerType, type.build());
-    }
-
-    private static AnnotationSpec requestMapping(String method, String path) {
-        return AnnotationSpec.builder(RequestMapping.class)
-                .addMember("method", "$T.$N", RequestMethod.class, method)
-                .addMember("path", "$S", path)
-                .build();
-    }
-
-    private static ParameterSpec pageableParameter(GetList getList) {
-        var parameter = ParameterSpec.builder(Pageable.class, "pageable");
-        var sortDefaults = java.util.Arrays.stream(getList.sorted())
-                .map(order -> AnnotationSpec.builder(org.springframework.data.web.SortDefault.class)
-                        .addMember("sort", "$S", order.property())
-                        .addMember("direction", "$T.$L", org.springframework.data.domain.Sort.Direction.class,
-                                order.direction() == be.appify.prefab.core.annotations.rest.SortOrder.Direction.ASCENDING
-                                        ? "ASC" : "DESC")
-                        .build())
-                .toList();
-        if (!sortDefaults.isEmpty()) {
-            parameter.addAnnotation(AnnotationSpec.builder(
-                            org.springframework.data.web.SortDefault.SortDefaults.class)
-                    .addMember("value", "{$L}", sortDefaults.stream()
-                            .map(annotation -> CodeBlock.of("$L", annotation))
-                            .collect(CodeBlock.joining(", ")))
-                    .build());
-        }
-        return parameter.build();
-    }
-
     private static String uncapitalize(String value) {
         return org.apache.commons.text.WordUtils.uncapitalize(value);
-    }
-
-    private static String basePath(ClassManifest view) {
-        return "/" + toKebabCase(view.plural());
     }
 
     private void writeMother(PrefabContext context, TypeElement viewElement, ClassManifest view) {

@@ -15,14 +15,14 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.writeRecord;
+import static be.appify.prefab.processor.RequestRecordWriter.writeRecord;
 import static org.apache.commons.text.WordUtils.capitalize;
 
 class UpdateRequestRecordWriter {
     void writeUpdateRequestRecord(
             FileOutput fileWriter,
             AggregateManifest manifest,
-            UpdateManifest update,
+            UpdateBinding update,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
     ) {
@@ -36,7 +36,7 @@ class UpdateRequestRecordWriter {
     void writeUnionUpdateRequestInterface(
             FileOutput fileWriter,
             PolymorphicAggregateManifest polymorphic,
-            List<Map.Entry<AggregateManifest, UpdateManifest>> group,
+            List<Map.Entry<AggregateManifest, UpdateBinding>> group,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
     ) {
@@ -73,7 +73,7 @@ class UpdateRequestRecordWriter {
 
     private TypeSpec buildNestedRecord(
             ClassName unionClass,
-            Map.Entry<AggregateManifest, UpdateManifest> entry,
+            Map.Entry<AggregateManifest, UpdateBinding> entry,
             String operationName,
             RequestParameterBuilder parameterBuilder,
             String builderSetterPrefix
@@ -82,7 +82,7 @@ class UpdateRequestRecordWriter {
         var nestedName = "%s%sRequest".formatted(leafName, operationName);
         var recordParams = entry.getValue().requestParameters().stream()
                 .flatMap(p -> parameterBuilder.buildBodyParameter(p)
-                        .or(() -> parameterBuilder.buildMethodParameter(p))
+                        .or(() -> parameterBuilder.buildSharedMethodParameter(p))
                         .stream())
                 .toList();
         var builder = TypeSpec.recordBuilder(nestedName)

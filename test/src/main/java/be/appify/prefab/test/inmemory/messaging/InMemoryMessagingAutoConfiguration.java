@@ -155,7 +155,7 @@ public class InMemoryMessagingAutoConfiguration {
 
     /** Pub/Sub support: the production serializers and subscriptions of generated Pub/Sub subscribers. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(PubSubAdmin.class)
+    @ConditionalOnClass({PubSubAdmin.class, PubSubSerializer.class})
     static class PubSubMessaging {
 
         @Bean
@@ -202,7 +202,7 @@ public class InMemoryMessagingAutoConfiguration {
 
     /** SNS/SQS support: the production serializers and subscriptions of generated SQS subscribers. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(SnsTemplate.class)
+    @ConditionalOnClass({SnsTemplate.class, SnsSerializer.class})
     static class SnsMessaging {
 
         @Bean

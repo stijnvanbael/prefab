@@ -4,6 +4,7 @@ import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import org.springframework.core.Ordered;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
+import org.springframework.util.ClassUtils;
 
 /**
  * Gives every test a clean messaging slate on real SNS/SQS infrastructure.
@@ -30,7 +31,9 @@ public class SnsTestExecutionListener extends AbstractTestExecutionListener {
 
     @Override
     public void prepareTestInstance(TestContext testContext) {
-        if (!TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
+        if (!ClassUtils.isPresent("be.appify.prefab.core.sns.SqsUtil",
+                SnsTestExecutionListener.class.getClassLoader())
+                || !TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;
         }
         testContext.getApplicationContext().getBeanProvider(SnsTestCleaner.class).ifAvailable(SnsTestCleaner::resetSubscriptions);

@@ -28,7 +28,7 @@ import java.util.Map;
  * Autoconfiguration for Kafka test support.
  */
 @AutoConfiguration(before = ServiceConnectionAutoConfiguration.class)
-@ConditionalOnClass(KafkaTemplate.class)
+@ConditionalOnClass({KafkaTemplate.class, DynamicDeserializer.class})
 @ConditionalOnBean(PrefabCoreConfiguration.class)
 public class KafkaTestAutoConfiguration {
 

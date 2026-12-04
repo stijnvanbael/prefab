@@ -232,7 +232,7 @@ infrastructure publisher; tests can install one with `PublishedEventsExtension` 
 **Package:** `be.appify.prefab.core.messaging`
 
 Central registry that maps topic names to Java types, serialization formats, and partitioning
-key extractors. It also implements `JacksonJsonTypeResolver` for the Kafka JSON deserializer (`prefab-kafka`).
+key extractors.
 
 | Method | Description |
 |--------|-------------|

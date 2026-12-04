@@ -32,8 +32,10 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
@@ -68,6 +70,7 @@ final class OperationFactory {
     private final Optional<String> tenantField;
     private final List<ClassName> subtypes;
     private final List<AggregateManifest> subtypeManifests;
+    private final Set<ExecutableElement> unionCreateConstructors;
     private final AggregateManifest manifest;
     private final PolymorphicAggregateManifest polymorphic;
     private final List<VariableManifest> responseFields;
@@ -86,6 +89,7 @@ final class OperationFactory {
         this.tenantField = manifest.tenantIdField().map(VariableManifest::name);
         this.subtypes = List.of();
         this.subtypeManifests = List.of();
+        this.unionCreateConstructors = Set.of();
         this.responseFields = manifest.responseFields();
     }
 
@@ -102,6 +106,17 @@ final class OperationFactory {
         this.parent = polymorphic.parent().flatMap(OperationFactory::parentRef);
         this.tenantField = Optional.empty();
         this.subtypeManifests = polymorphic.subtypes();
+        var creates = subtypeManifests.stream()
+                .flatMap(subtype -> subtype.constructorsWith(Create.class).stream()
+                        .filter(candidate -> pairedUpdate(subtype, candidate).isEmpty())
+                        .limit(1)
+                        .map(candidate -> Map.entry(subtype, candidate)))
+                .toList();
+        this.unionCreateConstructors = RequestGroups.groupCreates(creates).values().stream()
+                .filter(RequestGroups::usesCreateUnion)
+                .flatMap(List::stream)
+                .map(Map.Entry::getValue)
+                .collect(Collectors.toUnmodifiableSet());
         this.subtypes = subtypeManifests.stream()
                 .map(subtype -> ClassName.get(subtype.packageName(), subtype.simpleName()))
                 .toList();
@@ -198,7 +213,7 @@ final class OperationFactory {
                 constructor.getAnnotation(CreateOrUpdate.class).lookupKey());
         var subtype = subtypeOf(owner);
         var leaf = leafName(owner.simpleName());
-        var union = polymorphic != null && paired.isEmpty() && usesCreateUnion(constructor);
+        var union = paired.isEmpty() && unionCreateConstructors.contains(constructor);
         var requestName = polymorphic == null
                 ? "Create%sRequest".formatted(owner.simpleName())
                 : "Create%sRequest".formatted(leaf);
@@ -238,20 +253,6 @@ final class OperationFactory {
             );
         });
         return new Operation.Create(header, subtype, lookupKey, pairedUpdate);
-    }
-
-    private boolean usesCreateUnion(ExecutableElement constructor) {
-        var groupName = RequestGroups.declared(constructor);
-        if (groupName.isEmpty()) {
-            return false;
-        }
-        var group = subtypeManifests.stream()
-                .flatMap(subtype -> subtype.constructorsWith(Create.class).stream()
-                        .filter(candidate -> pairedUpdate(subtype, candidate).isEmpty())
-                        .limit(1))
-                .filter(candidate -> RequestGroups.declared(candidate).equals(groupName))
-                .toList();
-        return group.size() >= 2 && group.stream().anyMatch(candidate -> !candidate.getParameters().isEmpty());
     }
 
     private Operation asyncCreate(AggregateManifest owner, TypeElement ownerType, ExecutableElement factory) {

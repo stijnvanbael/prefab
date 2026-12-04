@@ -64,6 +64,8 @@ overloads still have compatibility callers, so they cannot simply be deleted.
 Consolidation analysis: shared generation, operation metadata and REST routing independently reconstructed create
 groups and union decisions. Reuse one ordered frontend-neutral grouping rule while retaining the legacy plugin
 methods, and calculate union membership once per aggregate instead of rescanning every subtype for each constructor.
+Grouping tests cover ordering, separate requests, mixed-body unions and bodyless groups; operation-model and REST
+integration tests pass with the shared rule.
 CI follow-up: the in-memory filter's class-name check loaded Boot health auto-configurations and inadvertently
 required actuator classes removed from core by the REST extraction. Check the class resource instead: the test still
 detects renamed or missing excluded auto-configurations without resolving optional superclass dependencies.

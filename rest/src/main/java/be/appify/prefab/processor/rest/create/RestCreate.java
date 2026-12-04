@@ -189,7 +189,7 @@ public final class RestCreate {
                     manifest, entry.getValue(), true))) {
                 return;
             }
-            if (isUnionGroup(entries)) {
+            if (RequestGroups.usesCreateUnion(entries)) {
                 var parts = PolymorphicCreateParts.union(manifest, selected, context, true);
                 if (parts.isEmpty()) {
                     return;
@@ -258,7 +258,7 @@ public final class RestCreate {
                     manifest, entry.getValue(), false))) {
                 return;
             }
-            if (isUnionGroup(entries)) {
+            if (RequestGroups.usesCreateUnion(entries)) {
                 var parts = PolymorphicCreateParts.union(manifest, selected, context, false);
                 if (parts.isEmpty()) {
                     return;
@@ -298,7 +298,7 @@ public final class RestCreate {
             AggregateOperations aggregate,
             List<Operation> exposed
     ) {
-        var groups = new LinkedHashMap<String, List<Map.Entry<AggregateManifest, ExecutableElement>>>();
+        var creates = new ArrayList<Map.Entry<AggregateManifest, ExecutableElement>>();
         var operationsBySubtype = aggregate.operationsOf(Operation.Create.class).stream()
                 .filter(operation -> operation.lookupKey().isEmpty())
                 .filter(operation -> operation.subtype().isPresent())
@@ -313,14 +313,10 @@ public final class RestCreate {
                 return;
             }
             var constructor = (ExecutableElement) selected.orElseThrow().source();
-            var groupName = RequestGroups.declared(constructor)
-                    .map(name -> "group:" + name)
-                    .orElseGet(() -> "operation:" + subtype.qualifiedName());
-            groups.computeIfAbsent(groupName, ignored -> new ArrayList<>())
-                    .add(Map.entry(subtype, constructor));
+            creates.add(Map.entry(subtype, constructor));
         });
         var routes = new LinkedHashMap<String, List<RouteEntry>>();
-        groups.forEach((groupName, entries) -> entries.stream()
+        RequestGroups.groupCreates(creates).forEach((groupName, entries) -> entries.stream()
                 .filter(entry -> isSelected(exposed, Operation.Create.class, entry.getValue()))
                 .forEach(entry -> {
                     var endpoint = RestEndpointSettings.resolve(entry.getValue(), Create.class);
@@ -328,10 +324,6 @@ public final class RestCreate {
                             .add(new RouteEntry(groupName, entries, entry));
                 }));
         return routes;
-    }
-
-    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
-        return entries.size() >= 2 && entries.stream().anyMatch(entry -> !entry.getValue().getParameters().isEmpty());
     }
 
     private boolean compatible(List<RouteEntry> route, PolymorphicAggregateManifest manifest, boolean report) {

@@ -15,13 +15,11 @@ import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.type.TypeKind;
 
@@ -152,16 +150,12 @@ public class CreatePlugin extends RestOperationPlugin {
     public Map<String, List<Map.Entry<AggregateManifest, ExecutableElement>>> groupSubtypesByRequest(
             PolymorphicAggregateManifest manifest
     ) {
-        return manifest.subtypes().stream()
+        var creates = manifest.subtypes().stream()
                 .flatMap(subtype -> createConstructorOf(subtype)
                         .map(c -> Map.entry(subtype, c))
                         .stream())
-                .collect(Collectors.groupingBy(
-                        e -> RequestGroups.declared(e.getValue())
-                                .map(name -> "group:" + name)
-                                .orElseGet(() -> "operation:" + e.getKey().qualifiedName()),
-                        LinkedHashMap::new,
-                        Collectors.toList()));
+                .toList();
+        return RequestGroups.groupCreates(creates);
     }
 
     /**
@@ -171,7 +165,7 @@ public class CreatePlugin extends RestOperationPlugin {
      * @return whether the shared service uses a union
      */
     public static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
-        return entries.size() >= 2 && entries.stream().anyMatch(e -> !e.getValue().getParameters().isEmpty());
+        return RequestGroups.usesCreateUnion(entries);
     }
 
     /**

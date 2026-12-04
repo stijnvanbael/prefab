@@ -3,6 +3,7 @@ package be.appify.prefab.processor.format;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.JavaFileObjects;
 import java.io.IOException;
+import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.Test;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -46,23 +47,14 @@ class EventFormatsTest {
     }
 
     @Test
-    void explicitSerializationBeatsTheCompilerOption() throws IOException {
+    void explicitFormatBeatsTheCompilerOption() throws IOException {
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .withOptions("-Aprefab.events.format=example.CustomFormat")
-                .compile(source("@Event(topic = \"t\", serialization = Event.Serialization.JSON)"));
+                .compile(source("@Event(topic = \"t\", format = JsonFormat.class)",
+                        "import be.appify.prefab.core.format.JsonFormat;"));
 
         assertThat(compilation).succeeded();
         assertThat(registrarOf(compilation)).contains("JsonFormat.class");
-    }
-
-    @Test
-    void rejectsFormatAndSerializationTogether() {
-        var compilation = javac().withProcessors(new PrefabProcessor()).compile(source(
-                "@Event(topic = \"t\", format = JsonFormat.class, serialization = Event.Serialization.JSON)",
-                "import be.appify.prefab.core.format.JsonFormat;"));
-
-        assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining("sets both format and serialization");
     }
 
     @Test
@@ -90,16 +82,7 @@ class EventFormatsTest {
         assertThat(compilation).hadErrorContaining("Add prefab-avro");
     }
 
-    @Test
-    void rejectsLegacyAvroSerializationWithoutAvroProcessorOnThePath() {
-        var compilation = javac().withProcessors(new PrefabProcessor())
-                .compile(source("@Event(topic = \"t\", serialization = Event.Serialization.AVRO)"));
-
-        assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining("prefab-avro-processor");
-    }
-
-    private static javax.tools.JavaFileObject source(String annotation, String... imports) {
+    private static JavaFileObject source(String annotation, String... imports) {
         return JavaFileObjects.forSourceString("example.Changed", """
                 package example;
                 import be.appify.prefab.core.annotations.Event;

@@ -1,7 +1,7 @@
 package be.appify.prefab.test.domain;
 
 import be.appify.prefab.core.domain.DomainEventPublisher;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -112,9 +112,11 @@ class DomainEventPublisherTestExecutionListenerTest {
 
     record Fired() {}
 
-    record PublishingAggregate() implements PublishesEvents {
+    record PublishingAggregate() {
+        private static final EventPublisher<Fired> FIRED = EventPublisher.bind(Fired.class);
+
         void fire() {
-            publish(new Fired());
+            FIRED.publish(new Fired());
         }
     }
 
@@ -122,7 +124,7 @@ class DomainEventPublisherTestExecutionListenerTest {
         final AtomicInteger count = new AtomicInteger();
 
         @Override
-        public void publish(Object event) {
+        public void dispatch(Object event) {
             count.incrementAndGet();
         }
     }

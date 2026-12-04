@@ -1,7 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.api.PrefabApi;
-import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -35,7 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * recorded failures with {@link #drainFailures()}.
  */
 @PrefabApi
-public class InMemoryEventBus implements DomainEventDispatcher {
+public class InMemoryEventBus {
     private static final Logger log = LoggerFactory.getLogger(InMemoryEventBus.class);
     // ScopedValue is unavailable because the project compiles for release 21; the queue is removed again when the
     // outermost delivery ends.
@@ -95,17 +94,28 @@ public class InMemoryEventBus implements DomainEventDispatcher {
         this.messageLineage = messageLineage;
     }
 
-    @Override
+    /**
+     * @param eventType the event class
+     * @return whether the bus supports the class
+     */
     public boolean canDispatch(Class<?> eventType) {
         return codecs.stream().anyMatch(codec -> codec.supports(eventType));
     }
 
-    @Override
+    /**
+     * @param eventType the concrete event type
+     * @return whether the bus supports the type
+     */
     public boolean canDispatch(EventType<?> eventType) {
         return codecs.stream().anyMatch(codec -> codec.supports(eventType));
     }
 
-    @Override
+    /**
+     * Dispatches an event to its registered or overridden topics.
+     *
+     * @param event the event to dispatch
+     * @param topicOverrides topics to use instead of the registered ones
+     */
     public void dispatch(Object event, String... topicOverrides) {
         var topics = topicOverrides.length > 0 ? List.of(topicOverrides) : eventRegistry.topicsForDispatch(event);
         var codec = codecFor(event);

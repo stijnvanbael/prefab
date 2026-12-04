@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  *   <li>A {@code @Create} static factory method must return {@code void} and publish the event itself.
  *       The generated endpoint returns {@code 202 Accepted} without persisting an aggregate.</li>
  *   <li>An {@code @Update} method publishes the event and returns the current aggregate. The generated
- *       endpoint returns {@code 202 Accepted} without saving the return value. Void updates are deprecated
- *       and scheduled for removal in the next major version.</li>
+ *       endpoint returns {@code 202 Accepted} without saving the return value. An update method must return
+ *       the current aggregate; a void return type is a compile-time error.</li>
  *   <li>{@code @EventHandler} methods on an {@code @AsyncCommit} aggregate automatically receive a
  *       deduplication guard in the generated broker consumer. The deduplication key is taken from the
  *       {@code @EventId}-annotated field on the event record.</li>

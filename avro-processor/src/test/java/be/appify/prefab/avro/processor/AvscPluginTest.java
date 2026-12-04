@@ -111,7 +111,7 @@ class AvscPluginTest {
                 .contains("topic = \"simple-avsc\"");
         assertThat(simpleCompilation).generatedSourceFile("event.avsc.SimpleAvscEvent")
                 .contentsAsUtf8String()
-                .contains("serialization = Event.Serialization.AVRO");
+                .contains("format = AvroFormat.class");
         assertThat(simpleCompilation).generatedSourceFile("event.avsc.SimpleAvscEvent")
                 .contentsAsUtf8String()
                 .contains("namespace = \"event.avsc\"");

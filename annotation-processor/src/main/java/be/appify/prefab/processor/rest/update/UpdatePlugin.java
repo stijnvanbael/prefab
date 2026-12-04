@@ -18,10 +18,12 @@ import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
@@ -35,6 +37,7 @@ import static org.apache.commons.text.WordUtils.capitalize;
 public class UpdatePlugin extends RestOperationPlugin {
     private final UpdateServiceWriter updateServiceWriter = new UpdateServiceWriter();
     private final UpdateRequestRecordWriter updateRequestRecordWriter = new UpdateRequestRecordWriter();
+    private final Set<ExecutableElement> invalidReturnTypes = new HashSet<>();
 
     @Override
     public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
@@ -199,14 +202,24 @@ public class UpdatePlugin extends RestOperationPlugin {
         var endpoint = RestEndpointSettings.resolve(binding.element(), Update.class);
         return new UpdateManifest(binding.operationName(), binding.parameters(), binding.requestParameters(),
                 binding.pathParameters(), binding.aggregateParameters(), binding.parentEntityParameters(),
-                binding.stateful(), binding.asyncCommit(), endpoint.method(), endpoint.path(),
+                binding.asyncCommit(), endpoint.method(), endpoint.path(),
                 binding.security(), binding.element());
     }
 
     private List<UpdateBinding> updateBindingsOf(AggregateManifest manifest) {
+        var updateMethods = manifest.methodsWith(Update.class);
+        updateMethods.stream()
+                .filter(method -> !context().processingEnvironment().getTypeUtils()
+                        .isAssignable(method.getReturnType(), manifest.element().asType()))
+                .filter(invalidReturnTypes::add)
+                .forEach(method -> context().logError(
+                        "[@Update] " + method.getSimpleName()
+                                + ": method must return the updated aggregate instance; void and non-aggregate "
+                                + "return types are not supported.",
+                        method));
         var parentField = manifest.parent();
         var parentFieldName = parentField.map(VariableManifest::name);
-        return manifest.methodsWith(Update.class).stream()
+        return updateMethods.stream()
                 .filter(element -> !isPairedWithCreate(manifest, element))
                 .map(element -> {
                     var update = element.getAnnotationsByType(Update.class)[0];
@@ -230,7 +243,6 @@ public class UpdatePlugin extends RestOperationPlugin {
                             pathParameters,
                             aggregateParams,
                             parentEntityParams,
-                            element.getReturnType().toString().equals("void"),
                             manifest.isAsyncCommit()
                                     || element.getAnnotationsByType(AsyncCommit.class).length > 0,
                             update.security(),

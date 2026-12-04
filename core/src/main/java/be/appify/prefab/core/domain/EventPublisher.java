@@ -60,6 +60,6 @@ public final class EventPublisher<E> {
         if (publisher == null) {
             throw new IllegalStateException("No domain event publisher is registered for " + type);
         }
-        publisher.publish(type.type() instanceof ParameterizedType ? new TypedEvent<>(type, event) : event);
+        publisher.dispatch(type.type() instanceof ParameterizedType ? new TypedEvent<>(type, event) : event);
     }
 }

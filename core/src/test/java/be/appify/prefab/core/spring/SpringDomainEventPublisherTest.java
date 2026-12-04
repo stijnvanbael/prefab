@@ -44,7 +44,7 @@ class SpringDomainEventPublisherTest {
         dispatcher = new TrackingDispatcher(true);
         publisher = new SpringDomainEventPublisher(applicationEventPublisher, List.of(dispatcher));
 
-        publisher.publish(event);
+        publisher.dispatch(event);
 
         assertEquals(List.of(event), dispatcher.received);
         assertEquals(List.of(), applicationEventPublisher.received);
@@ -57,7 +57,7 @@ class SpringDomainEventPublisherTest {
         dispatcher = new TrackingDispatcher(false);
         publisher = new SpringDomainEventPublisher(applicationEventPublisher, List.of(dispatcher));
 
-        publisher.publish(event);
+        publisher.dispatch(event);
 
         assertEquals(List.of(event), applicationEventPublisher.received);
         assertEquals(List.of(), dispatcher.received);
@@ -71,7 +71,7 @@ class SpringDomainEventPublisherTest {
         var second = new TrackingDispatcher(true);
         publisher = new SpringDomainEventPublisher(applicationEventPublisher, List.of(first, second));
 
-        publisher.publish(event);
+        publisher.dispatch(event);
 
         assertEquals(List.of(event), first.received);
         assertEquals(List.of(event), second.received);
@@ -84,7 +84,7 @@ class SpringDomainEventPublisherTest {
         publisher = new SpringDomainEventPublisher(applicationEventPublisher, List.of());
         var event = new UnregisteredEvent("data");
 
-        publisher.publish(event);
+        publisher.dispatch(event);
 
         assertEquals(List.of(event), applicationEventPublisher.received);
     }

@@ -113,7 +113,7 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` fo
 | Describe an HTTP request field | Add `prefab-openapi` for SpringDoc; use `@Doc` and `@Example` on operation parameters. `prefab-rest` supplies them without adding Swagger annotations to the shared request |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
 | Publish an event | `@Event(topic = "…")` record + `private static final EventPublisher<E> P = EventPublisher.bind(E.class)`, then `P.publish(event)` in a constructor or update method |
-| Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)` (`be.appify.prefab.avro.format`); add `prefab-avro` to application dependencies and `prefab-avro-processor` with `provided` scope; JSON is the default, `-Aprefab.events.format` changes the default of a module; `serialization = …` is deprecated |
+| Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)`; add `prefab-avro` to application dependencies and `prefab-avro-processor` with `provided` scope; JSON is the default, `-Aprefab.events.format` changes the default of a module |
 | Keep Prefab Streams state in another format than JSON | `@StreamState(format = …)` on the state type (it must decode without transport metadata); stores rebuilt from a topic use the topic's format, changing the format needs a store reset |
 | Trace event causes | Enable `prefab.lineage.enabled=true`; inject `MessageLineage` to inspect the current message and correlation IDs. See [message lineage](feature-guides.md#message-lineage). |
 | Set a code-first Avro namespace | Defaults to the Java package; use `@AvroSchema(namespace = "…")` to override |
@@ -160,7 +160,6 @@ modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` fo
   method for `@AsyncCommit`). On the type it is a compile error.
 - Do **not** hand-write request/response DTOs. Use the generated `Create…Request` and `…Response` records.
 - Do **not** hide a field by writing a second record or a `@ViewOf` view without it. Put `@Omit` on the field.
-- Do **not** use deprecated `PublishesEvents.publish(...)` / `DomainEventPublisher.publish(...)`.
 - Do **not** upgrade Prefab by editing versions and fixing errors by hand. Run the `prefab-rewrite` recipe first.
 - Do **not** import a type marked `@GeneratedCodeSupport` or `@PrefabInternal`, or one in an `internal` package, even when
   the IDE offers it; only `@PrefabApi` and `@Incubating` types are meant for application code. Generated code uses the

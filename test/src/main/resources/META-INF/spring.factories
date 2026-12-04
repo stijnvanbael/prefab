@@ -13,8 +13,6 @@ org.springframework.test.context.TestExecutionListener=\
   be.appify.prefab.test.context.ContextFailureTestExecutionListener
 org.springframework.boot.autoconfigure.service.connection.ConnectionDetailsFactory=\
   be.appify.prefab.test.pubsub.PubSubContainerConnectionDetailsFactory
-org.springframework.boot.EnvironmentPostProcessor=\
-  be.appify.prefab.test.persistence.PostgresTestEnvironmentPostProcessor
 org.springframework.test.context.ContextCustomizerFactory=\
   be.appify.prefab.test.inmemory.ContainersModeContextCustomizerFactory
 org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=\

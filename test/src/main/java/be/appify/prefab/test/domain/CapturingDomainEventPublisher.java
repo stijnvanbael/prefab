@@ -1,26 +1,23 @@
 package be.appify.prefab.test.domain;
 
 import be.appify.prefab.core.api.PrefabApi;
-import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.domain.TypedEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A {@link DomainEventPublisher} that captures published events for later assertion in unit tests.
+ * Captures published events for later assertion in unit tests.
  *
  * <p>Intended for use with {@link PublishedEventsExtension}, which installs and uninstalls
  * this publisher around each test method.
  */
 @PrefabApi
-public class CapturingDomainEventPublisher extends DomainEventPublisher {
+public class CapturingDomainEventPublisher {
 
     private final List<Object> capturedEvents = new ArrayList<>();
 
-    @Override
-    @Deprecated(since = "0.12.2")
-    public void publish(Object event) {
+    void capture(Object event) {
         capturedEvents.add(TypedEvent.payload(event));
     }
 

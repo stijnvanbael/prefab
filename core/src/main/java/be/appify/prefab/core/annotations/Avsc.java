@@ -18,7 +18,7 @@ import java.lang.annotation.Target;
  * <p>Single-event usage:
  *
  * <pre>{@code
- * @Event(topic = "sale", serialization = Event.Serialization.AVRO)
+ * @Event(topic = "sale", format = AvroFormat.class)
  * @Avsc("avro/sale-created.avsc")
  * public interface SaleCreated {
  *     @PartitioningKey
@@ -29,7 +29,7 @@ import java.lang.annotation.Target;
  * <p>Multiple-event usage (all generated records implement {@code SaleEvent}):
  *
  * <pre>{@code
- * @Event(topic = "sale", serialization = Event.Serialization.AVRO)
+ * @Event(topic = "sale", format = AvroFormat.class)
  * @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc", "avro/sale-cancelled.avsc"})
  * public interface SaleEvent {
  *     String tenantId();
@@ -45,7 +45,7 @@ import java.lang.annotation.Target;
  * <p>Per-generated-type interface usage:
  *
  * <pre>{@code
- * @Event(topic = "sale", serialization = Event.Serialization.AVRO)
+ * @Event(topic = "sale", format = AvroFormat.class)
  * @Avsc({
  *         "avro/sale-created.avsc",
  *         "avro/sale-paid.avsc"
@@ -73,7 +73,7 @@ import java.lang.annotation.Target;
  * once the generated classes are available.
  *
  * <pre>{@code
- * @Event(topic = "sale", serialization = Event.Serialization.AVRO)
+ * @Event(topic = "sale", format = AvroFormat.class)
  * @Avsc(files = {
  *         @AvscFile(path = "avro/sale-created.avsc", keyProperty = "saleId"),
  *         @AvscFile(path = "avro/sale-paid.avsc", keyProperty = "paymentId")

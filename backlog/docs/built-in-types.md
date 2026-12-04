@@ -210,27 +210,20 @@ public class JwtTenantContextProvider implements TenantContextProvider {
 
 ---
 
-## `PublishesEvents`
+## `EventPublisher`
 
 **Package:** `be.appify.prefab.core.domain`
 
-Implement on an aggregate to gain the `publish(Object event)` convenience method.
+Bind a type-safe event publisher once and use it to publish events without making an aggregate
+implement a publishing interface.
 
 ```java
-public interface PublishesEvents {
-    default void publish(Object event) { ... }
-}
+private static final EventPublisher<OrderCreated> CREATED = EventPublisher.bind(OrderCreated.class);
 ```
 
-Internally delegates to `DomainEventPublisher.getInstance()`. In a running Spring application,
-`SpringDomainEventPublisher` registers itself as the active instance on startup (via
-`DomainEventPublisher.setInstance(this)`) and unregisters itself on shutdown (via
-`DomainEventPublisher.reset()`). This ensures no static state leaks between Spring context
-lifecycles.
-
-When no publisher is registered (e.g. in plain unit tests without Spring), `publish()` silently
-does nothing — unless you explicitly install a `CapturingDomainEventPublisher` via the
-`PublishedEventsExtension` (see [Feature Guides — Unit Testing Domain Events](feature-guides.md#712-unit-testing-domain-events)).
+Generic events use an `EventType` token to retain their type arguments:
+`EventPublisher.bind(new EventType<Changed<Customer>>() {})`. Publishing requires an active
+infrastructure publisher; tests can install one with `PublishedEventsExtension` from `prefab-test`.
 
 ---
 
@@ -243,8 +236,8 @@ key extractors. It also implements `JacksonJsonTypeResolver` for the Kafka JSON 
 
 | Method | Description |
 |--------|-------------|
-| `register(topic, type, serialization)` | Register a type with its serialization format |
-| `register(topic, type, serialization, keyExtractor)` | Register with a partitioning key extractor |
+| `register(topic, type, format)` | Register a type with its serialization format class |
+| `register(topic, type, format, keyExtractor)` | Register with a partitioning key extractor |
 | `register(topic, serialization)` | Register serialization format only (non-Kafka transports) |
 | `contains(topic)` | Check if a serialization format is registered |
 | `serialization(topic)` | Look up the serialization format for a topic |

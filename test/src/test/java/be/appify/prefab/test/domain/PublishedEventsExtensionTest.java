@@ -1,7 +1,7 @@
 package be.appify.prefab.test.domain;
 
 import be.appify.prefab.core.domain.DomainEventPublisher;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -12,9 +12,11 @@ class PublishedEventsExtensionTest {
 
     record Ping(String message) {}
 
-    record PingSender() implements PublishesEvents {
+    record PingSender() {
+        private static final EventPublisher<Ping> PINGS = EventPublisher.bind(Ping.class);
+
         void send(String message) {
-            publish(new Ping(message));
+            PINGS.publish(new Ping(message));
         }
     }
 
@@ -47,8 +49,5 @@ class PublishedEventsExtensionTest {
         // but calling reset() manually should work and leave null behind.
         DomainEventPublisher.reset();
         assertThat(DomainEventPublisher.getInstance()).isNull();
-        // Re-install so afterEach can reset cleanly.
-        DomainEventPublisher.setInstance(new CapturingDomainEventPublisher());
     }
 }
-

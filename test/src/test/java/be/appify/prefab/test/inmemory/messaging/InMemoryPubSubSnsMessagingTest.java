@@ -254,7 +254,7 @@ public class InMemoryPubSubSnsMessagingTest {
         runner.withPropertyValues("prefab.lineage.enabled=true").run(context -> {
             var lineage = context.getBean(MessageLineage.class);
             var bus = context.getBean(InMemoryEventBus.class);
-            context.getBean(EventRegistry.class).register("outgoing", PubSubUserCreated.class, Event.Serialization.JSON);
+            context.getBean(EventRegistry.class).register("outgoing", PubSubUserCreated.class, JsonFormat.class);
             var outgoing = new ArrayList<EncodedMessage>();
             bus.subscribe("outgoing", "collector", outgoing::add);
             context.getBean(PubSubSubscriptions.class).subscribe(

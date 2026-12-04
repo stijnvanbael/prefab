@@ -34,6 +34,8 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### Breaking Changes
 
+- Remove `@Event.serialization` and its `Event.Serialization` enum; use `@Event(format = JsonFormat.class)` or `@Event(format = AvroFormat.class)`. Recipe: `be.appify.prefab.rewrite.MigrateEventSerialization`
+- Remove the remaining deprecated APIs before 1.0: replace `PublishesEvents` and direct `DomainEventPublisher`/`DomainEventDispatcher` publication with a bound `EventPublisher`; use `PublishedEventsExtension` to install a `CapturingDomainEventPublisher`, which no longer extends the internal publisher bridge; use `InMemoryEventBus` directly rather than as a `DomainEventDispatcher`; pass a `SerializationFormat` class to `EventRegistry.register` instead of the removed enum and `EventRegistry.formatOf`; configure custom Avro types through `SerializationFormatPlugin.customType`; remove `Key` registration/parsing helpers; replace `PostgresTestEnvironmentPostProcessor` registration with `PostgresTestAutoConfiguration`. Aggregate `@Update` methods must return the aggregate; void and other return types are compile-time errors, and the obsolete `stateful` component is removed from `UpdateBinding` and `UpdateManifest`. Not automated: adapting publisher bindings, custom type plugins, updates and test-harness usage requires application-specific edits.
 - `PubSubUtil` and `SqsUtil` no longer expose the bulk-destructive test helpers `deleteAllTopics()`, `deleteAllSubscriptions()`, `deleteSubscription(String)`, `deleteAllQueues()` and `resetSubscriptions()`, so no application bean can delete topics, queues or subscriptions by mistake. `prefab-test` now performs this cleanup through `PubSubTestCleaner` and `SnsTestCleaner`, with unchanged test isolation. Not automated: the removed methods were only meant for `prefab-test`; applications that called them must delete the infrastructure through the Pub/Sub or AWS client instead.
 - REST generation is now provided by the optional `prefab-rest` module. Applications that generate REST endpoints must add
   `prefab-rest` as an application dependency and keep it on the annotation-processor path; applications that omit it
@@ -82,7 +84,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### Deprecations
 
-- `@Event(serialization = ...)` is deprecated in favour of `@Event(format = ...)`. Recipe: `be.appify.prefab.rewrite.MigrateEventSerialization`
+- None.
 
 ### New Features
 

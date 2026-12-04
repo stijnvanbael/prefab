@@ -21,14 +21,12 @@ import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 
 /**
  * Resolves the serialization format of {@code @Event} declarations at compile time. The order is: an explicit
- * {@code format}, an explicit (deprecated) {@code serialization}, the compiler option {@value #OPTION}, and
- * {@code JsonFormat}.
+ * {@code format}, the compiler option {@value #OPTION}, and {@code JsonFormat}.
  */
 public final class EventFormats {
     /** Compiler option that sets the default format of a module, as a fully qualified class name. */
@@ -83,8 +81,8 @@ public final class EventFormats {
     }
 
     /**
-     * Validates the format declarations of an event: {@code format} and {@code serialization} are mutually exclusive
-     * and the format must have a {@link SerializationFormatPlugin} on the processor path.
+     * Validates the format declaration of an event and checks for a matching
+     * {@link SerializationFormatPlugin} on the processor path.
      *
      * @param element the event declaration
      * @param context the processing context
@@ -101,12 +99,6 @@ public final class EventFormats {
         }
         var valid = true;
         for (var mirror : declarations(element)) {
-            if (explicitFormat(mirror).isPresent() && explicitSerialization(mirror).isPresent()) {
-                context.logError("@Event sets both format and serialization on %s; use format only."
-                        .formatted(element.getSimpleName()), element);
-                valid = false;
-                continue;
-            }
             var format = resolve(mirror, context);
             if (!hasPlugin(format, context)) {
                 context.logError(("No SerializationFormatPlugin for %s on the annotation processor path. "
@@ -187,9 +179,7 @@ public final class EventFormats {
     }
 
     private static String resolve(AnnotationMirror mirror, PrefabContext context) {
-        return explicitFormat(mirror)
-                .or(() -> explicitSerialization(mirror).map(EventFormats::formatOfSerialization))
-                .orElseGet(() -> defaultFormat(context));
+        return explicitFormat(mirror).orElseGet(() -> defaultFormat(context));
     }
 
     private static String defaultFormat(PrefabContext context) {
@@ -198,23 +188,12 @@ public final class EventFormats {
                 .orElse(JSON);
     }
 
-    private static String formatOfSerialization(String serialization) {
-        return "AVRO".equals(serialization) ? AVRO : JSON;
-    }
-
     private static Optional<String> explicitFormat(AnnotationMirror mirror) {
         return value(mirror, "format")
                 .map(AnnotationValue::getValue)
                 .filter(DeclaredType.class::isInstance)
                 .map(type -> ((TypeElement) ((DeclaredType) type).asElement()).getQualifiedName().toString())
                 .filter(name -> !name.equals(UNSPECIFIED));
-    }
-
-    private static Optional<String> explicitSerialization(AnnotationMirror mirror) {
-        return value(mirror, "serialization")
-                .map(AnnotationValue::getValue)
-                .filter(VariableElement.class::isInstance)
-                .map(constant -> ((VariableElement) constant).getSimpleName().toString());
     }
 
     static Optional<AnnotationValue> value(AnnotationMirror mirror, String name) {

@@ -1,7 +1,6 @@
 package be.appify.prefab.core.kafka;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
@@ -21,14 +20,6 @@ class EventRegistryTest {
     @BeforeEach
     void setUp() {
         registry = new EventRegistry();
-    }
-
-    @Test
-    void reportsTheMissingAvroRuntimeModuleForLegacySerialization() {
-        var exception = assertThrows(IllegalStateException.class,
-                () -> EventRegistry.formatOf(Event.Serialization.AVRO));
-
-        assertTrue(exception.getMessage().contains("prefab-avro"));
     }
 
     @Test

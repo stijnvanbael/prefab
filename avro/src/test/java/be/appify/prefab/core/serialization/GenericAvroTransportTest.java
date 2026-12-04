@@ -27,8 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GenericAvroTransportTest {
-    @Event(topic = "string-avro", serialization = Event.Serialization.AVRO, typeArguments = String.class)
-    @Event(topic = "integer-avro", serialization = Event.Serialization.AVRO, typeArguments = Integer.class)
+    @Event(topic = "string-avro", format = AvroFormat.class, typeArguments = String.class)
+    @Event(topic = "integer-avro", format = AvroFormat.class, typeArguments = Integer.class)
     public record Changed<T>(T payload) {}
 
     @Test

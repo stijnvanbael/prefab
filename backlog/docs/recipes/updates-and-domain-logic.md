@@ -9,6 +9,6 @@ Keep invariants in aggregate methods. Annotate an operation with `@Update`; vali
 - Make repeated commands safe where retries are possible.
 - Add tests for both the accepted transition and the rejected or repeated case.
 
-**Common mistake:** mutating state or returning `void`. Return the new state from a normal `@Update`; the legacy void form is deprecated. `@AsyncCommit` is a distinct event-driven pattern—see [the update reference](../annotation-reference.md#update) before using it.
+**Common mistake:** mutating state or returning `void`. Return the updated aggregate from every aggregate `@Update`; void and non-aggregate return types are compile-time errors for aggregate methods. `@AsyncCommit` is a distinct event-driven pattern—see [the update reference](../annotation-reference.md#update) before using it.
 
 Details: [REST CRUD operations](../feature-guides.md#71-rest-crud-operations), [`@Update`](../annotation-reference.md#update).

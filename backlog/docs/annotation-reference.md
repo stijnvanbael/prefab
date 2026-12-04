@@ -104,11 +104,11 @@ An `@EventHandler` on the same aggregate then persists it when the event arrives
 
 **Behaviour:**
 
-- On `@Create` static factory method: must have `void` return type and call `PublishesEvents.publishEvent(event)`
-  internally; the generated endpoint returns `202 Accepted`. The event is routed through the Spring application event
+- On `@Create` static factory method: must have `void` return type and publish the event through a bound
+  `EventPublisher`; the generated endpoint returns `202 Accepted`. The event is routed through the Spring application event
   bus to the generated Kafka (or Pub/Sub, SNS) producer.
 - On `@Update` method: publish the event and return the current aggregate; the endpoint returns `202 Accepted` and
-  `repository.save()` is **not** called. Returning `void` is deprecated and produces a compiler warning.
+  `repository.save()` is **not** called. The method must return the aggregate; a `void` return type is a compile-time error.
 - `@EventHandler` methods on an `@AsyncCommit` aggregate receive a deduplication guard in the generated consumer.
 
 > **⚠ Warning**: A `@Create @AsyncCommit` method with a non-void return type will cause a **compile-time error**.
@@ -125,14 +125,17 @@ public record Order(
         String customerId,
         String status
 ) {
+    private static final EventPublisher<OrderPlaced> PLACED = EventPublisher.bind(OrderPlaced.class);
+    private static final EventPublisher<OrderCancelled> CANCELLED = EventPublisher.bind(OrderCancelled.class);
+
     @Create
     public static void create(@NotNull String customerId) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId));
     }
 
     @Update
     public Order cancel() {
-        PublishesEvents.publishEvent(new OrderCancelled(id));
+        CANCELLED.publish(new OrderCancelled(id));
         return this;
     }
 
@@ -160,10 +163,12 @@ public record Order(
         String customerId,
         String status
 ) {
+    private static final EventPublisher<OrderPlaced> PLACED = EventPublisher.bind(OrderPlaced.class);
+
     @Create
     @AsyncCommit
     public static void create(@NotNull String customerId) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId));
     }
 
     @Update
@@ -197,8 +202,7 @@ REST/event contracts but not be stored in the database, prefer [`@Transient`](#t
 **Attributes:** None
 
 To include a `@CustomType` field in migrations or Avro schemas, implement a `PrefabPlugin` and override
-`dataTypeOf()` and, per format, `SerializationFormatPlugin.customType()` (the Avro hooks `avroSchemaOf()`, `toAvroValueOf()` and
-`fromAvroValueOf()` are deprecated).
+`dataTypeOf()` and, per format, `SerializationFormatPlugin.customType()`.
 
 ---
 
@@ -345,24 +349,22 @@ public Order update(String customerName) {
 }
 ```
 
-The legacy `void` form, which may mutate the existing aggregate or its mutable contents, is deprecated
-and scheduled for removal in the next major version. Prefab emits a compile-time warning but preserves
-its existing behavior for now. Annotate legacy methods with `@Deprecated(forRemoval = true)` and document
-their replacement, then migrate to an aggregate-returning method. Java cannot deprecate only the
-`void` use of `@Update`, so the `@Update` annotation itself is not deprecated.
+An aggregate update must return the updated aggregate instance. Void-returning and other non-aggregate return
+types are compile-time errors for aggregate methods. This requirement does not apply to methods on
+`ViewCommands`. Use an immutable aggregate update method that returns a new aggregate instance:
 
 ```java
-/** @deprecated Return a new Order from an immutable update method instead. */
-@Deprecated(forRemoval = true)
 @Update
 @RestEndpoint(operation = Update.class, path = "/lines", method = "POST")
-public void addLine(Line line) {
-    lines.add(line);
+public Order addLine(Line line) {
+    var updatedLines = new ArrayList<>(lines);
+    updatedLines.add(line);
+    return new Order(id, version, updatedLines);
 }
 ```
 
 For `@AsyncCommit` updates, continue publishing the event and return `this`; the generated service does
-not save the return value. Void async updates also receive the deprecation warning.
+not save the return value. A void async update is also a compile-time error.
 
 ---
 
@@ -1124,7 +1126,6 @@ event types are declared in dependency modules.
 | `publishTo`     | `PublishTo`           | `FIRST`          | Controls which topics the producer publishes to. `FIRST` = primary topic only (backward-compatible). `ALL` = every listed topic.                         |
 | `platform`      | `Event.Platform`      | `DERIVED`        | Messaging platform. Auto-detected when only one is configured.                                                                                           |
 | `format`        | `Class<? extends SerializationFormat>` | `SerializationFormat.Unspecified` | Serialization format, a class literal such as `JsonFormat.class` or `AvroFormat.class`. Resolved as described below. |
-| `serialization` | `Event.Serialization` | `JSON`           | **Deprecated**, use `format`. `JSON` maps to `JsonFormat` and `AVRO` to `AvroFormat`.                                                                    |
 | `typeArguments` | `Class<?>[]` | `{}` | Ordered concrete arguments for this binding of a generic event declaration. Repeat `@Event` for each parameterisation; each owns its topics, platform, format, versions and fan-out. |
 | `conformanceTest` | `boolean` | `true` | Generate an event serialization round-trip test; set to `false` to opt out for this event binding. |
 
@@ -1136,19 +1137,20 @@ record Changed<T>(@PartitioningKey String id, T payload) {}
 ```
 
 Publish through a once-bound `EventPublisher.bind(new EventType<Changed<Customer>>() {})`;
-ordinary events can use `EventPublisher.bind(CustomerCreated.class)`. Legacy direct
-publication is deprecated, and publishing an erased generic event fails explicitly.
+ordinary events can use `EventPublisher.bind(CustomerCreated.class)`. Publishing through
+the removed legacy direct-publication APIs is no longer supported, and publishing an erased
+generic event fails explicitly.
 Handlers must name a declared concrete binding (`Changed<Customer>`). Raw, wildcard,
 unresolved, incorrectly bounded and undeclared bindings are compiler errors; arguments
 must be non-generic class literals. Generic Avro supports code-first records, not
 generic interfaces or `@Avsc` contracts. See [the event guide](feature-guides.md#72-event-publishing)
 for stream tokens, migrations and transport limits.
 
-**Format resolution.** The processor resolves the format of an event as: an explicit `format`, an explicit (deprecated)
-`serialization`, the compiler option `-Aprefab.events.format=<fully qualified class name>` (the default of a module,
-for example in the `maven-compiler-plugin` configuration), and finally `JsonFormat`. Setting both `format` and
-`serialization` is a compile error. A format class without a matching `SerializationFormatPlugin` on the annotation
-processor path is a compile error that names the module to add (`prefab-avro-processor` for `AvroFormat`). Avro also
+**Format resolution.** The processor resolves the format of an event as: an explicit `format`, the compiler option
+`-Aprefab.events.format=<fully qualified class name>` (the default of a module,
+for example in the `maven-compiler-plugin` configuration), and finally `JsonFormat`. A format class without a
+matching `SerializationFormatPlugin` on the annotation processor path is a compile error
+that names the module to add (`prefab-avro-processor` for `AvroFormat`). Avro also
 requires the `prefab-avro` runtime module as an application dependency; the processor reports a compile error when it
 is missing. Each generated registrar records the resolved format class, so modules compiled with different defaults
 work together. Writing a format of your own: [extension points](extension-points.md#810-serialization-formats).
@@ -1987,7 +1989,7 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | Annotation            | Target                    | Retention | Purpose                                                                                                                                                                                                                                                               |
 |-----------------------|---------------------------|-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `@Aggregate`          | Type                      | RUNTIME   | Marks an aggregate root; configures default exposure and frontends                                                                                                                                                                                                            |
-| `@AsyncCommit`        | Type, Constructor, Method | SOURCE    | Async-commit (listen-to-self) pattern. At **type level**: all `@Create` and `@Update` methods become async (202, no `repository.save()`). At **method level**: only that method is async. `@Create` methods must be `void` and call `PublishesEvents.publishEvent()`. |
+| `@AsyncCommit`        | Type, Constructor, Method | SOURCE    | Async-commit (listen-to-self) pattern. At **type level**: all `@Create` and `@Update` methods become async (202, no `repository.save()`). At **method level**: only that method is async. `@Create` methods must be `void` and publish through a bound `EventPublisher`. |
 | `@CustomType`         | Type                      | RUNTIME   | Opt out of automatic field mapping                                                                                                                                                                                                                                    |
 | `@Generate`           | Type                      | SOURCE    | Per-aggregate plugin override (`enabled` and output `target`)                                                                                                                                                                                                         |
 | `@Create`             | Type, Constructor, Method | SOURCE    | Create operation or a `@ViewOf` create form                                                                                                                                                                                                                           |

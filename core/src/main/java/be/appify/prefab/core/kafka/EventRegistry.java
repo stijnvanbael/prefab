@@ -706,95 +706,14 @@ public class EventRegistry {
     }
 
     /**
-     * Registers an event for a topic with a legacy {@link Event.Serialization} constant.
-     *
-     * @param topic         the topic or channel name
-     * @param type          the event type
-     * @param serialization the legacy serialization constant
-     * @param <E>           the event type
-     * @deprecated use {@link #register(String, Class, Class)} with a {@link SerializationFormat} class
-     */
-    @Deprecated(forRemoval = true)
-    @SuppressWarnings("deprecation")
-    public <E> void register(String topic, Class<E> type, Event.Serialization serialization) {
-        register(topic, type, formatOf(serialization));
-    }
-
-    /**
-     * Registers an event with a key extractor for a topic with a legacy {@link Event.Serialization} constant.
-     *
-     * @param topic         the topic or channel name
-     * @param type          the event type
-     * @param serialization the legacy serialization constant
-     * @param keyExtractor  returns the partitioning key of an event
-     * @param <E>           the event type
-     * @deprecated use {@link #register(String, Class, Class, Function)} with a {@link SerializationFormat} class
-     */
-    @Deprecated(forRemoval = true)
-    @SuppressWarnings("deprecation")
-    public <E> void register(String topic, Class<E> type, Event.Serialization serialization,
-            Function<E, String> keyExtractor) {
-        register(topic, type, formatOf(serialization), keyExtractor);
-    }
-
-    /**
-     * Registers a concrete binding for a topic with a legacy {@link Event.Serialization} constant.
-     *
-     * @param topic         the topic or channel name
-     * @param type          the concrete binding
-     * @param serialization the legacy serialization constant
-     * @param <E>           the event type
-     * @deprecated use {@link #register(String, EventType, Class)} with a {@link SerializationFormat} class
-     */
-    @Deprecated(forRemoval = true)
-    @SuppressWarnings("deprecation")
-    public <E> void register(String topic, EventType<E> type, Event.Serialization serialization) {
-        register(topic, type, formatOf(serialization));
-    }
-
-    /**
-     * Registers the legacy serialization constant of a topic without a type.
-     *
-     * @param topic         the topic or channel name
-     * @param serialization the legacy serialization constant
-     * @deprecated use {@link #register(String, Class)} with a {@link SerializationFormat} class
-     */
-    @Deprecated(forRemoval = true)
-    @SuppressWarnings("deprecation")
-    public void register(String topic, Event.Serialization serialization) {
-        register(topic, formatOf(serialization));
-    }
-
-    /**
-     * The format an {@link Event} declaration selects at runtime: its {@code format}, otherwise the format that its
-     * legacy {@code serialization} constant stands for. The compiler option that sets the default of a module is only
-     * known to the annotation processor, which records the resolved format in the generated registrars.
+     * The format declared on an {@link Event}, defaulting to JSON when the format is unspecified. The compiler option
+     * that sets the default of a module is only known to the annotation processor, which records the resolved format
+     * in the generated registrars.
      *
      * @param declaration the annotation
      * @return the format class
      */
-    @SuppressWarnings("deprecation")
     public static Class<? extends SerializationFormat> declaredFormat(Event declaration) {
-        return declaration.format() != SerializationFormat.Unspecified.class
-                ? declaration.format() : formatOf(declaration.serialization());
-    }
-
-    /**
-     * Maps a legacy serialization constant to the format class that replaces it.
-     *
-     * @param serialization the constant
-     * @return the format class
-     */
-    @SuppressWarnings("deprecation")
-    public static Class<? extends SerializationFormat> formatOf(Event.Serialization serialization) {
-        if (serialization != Event.Serialization.AVRO) {
-            return JsonFormat.class;
-        }
-        try {
-            return Class.forName("be.appify.prefab.avro.format.AvroFormat")
-                    .asSubclass(SerializationFormat.class);
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("AVRO event serialization requires the prefab-avro module", e);
-        }
+        return declaration.format() != SerializationFormat.Unspecified.class ? declaration.format() : JsonFormat.class;
     }
 }

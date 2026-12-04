@@ -6,7 +6,7 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.Update;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
@@ -22,18 +22,22 @@ public record Order(
         @Id Reference<Order> id,
         String customerId,
         String status
-) implements PublishesEvents {
+) {
+    private static final EventPublisher<OrderPlaced> PLACED = EventPublisher.bind(OrderPlaced.class);
+    private static final EventPublisher<OrderCancelled> CANCELLED = EventPublisher.bind(OrderCancelled.class);
+
     @Create
     @AsyncCommit
     public static void placeOrder(@NotNull String customerId) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId));
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Update.class, path = "/cancel")
     @Update
     @AsyncCommit
-    public void cancel() {
-        publish(new OrderCancelled(id));
+    public Order cancel() {
+        CANCELLED.publish(new OrderCancelled(id));
+        return this;
     }
 
     @Event(topic = "orders")

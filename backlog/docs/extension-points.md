@@ -31,7 +31,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Application services | `Exposure.INTERNAL` operations, `@Computed` | `PrefabPlugin.writeService`, `getServiceDependencies`; domain events and `@EventHandler`s for side effects | §8.6 override; no per-operation metrics yet (TASK-366) |
 | Repositories and queries | `@Filter`, `@Indexed`, `@Autocomplete` | `@RepositoryMixin` (§8.2), `PrefabPlugin.writeRepository`, replaceable `RangeQueryExecutor` / `FullTextQueryExecutor` beans | Row-level read scoping is planned (TASK-322) |
 | Persistence and migrations | `@DbColumn`, `@DbRename`, `@DbDefaultValue`, `@DbDocument`, `@DbMigration(enabled)`, `@CustomType` | `PrefabPlugin.dataTypeOf`; manual `V{n}__*.sql` migrations ([database migrations](database-migrations.md)) | Applied generated migrations are immutable |
-| Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler`; `PrefabPlugin.avroSchemaOf` / `toAvroValueOf` / `fromAvroValueOf` | New brokers need a provider SPI (TASK-180) |
+| Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler` | `SerializationFormatPlugin.customType` is provisional (§8.10); new brokers need a provider SPI (TASK-180) |
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; a full chain replacement named `prefabSecurityFilterChain` | Field and row policies are planned (TASK-322) |
 | Tenancy and audit | `@TenantId`, audit fields | `TenantContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
@@ -108,16 +108,13 @@ com.example.processor.MyCustomPlugin
 | `requestMethodParameter(parameter)`                 | Per method parameter       | Override a shared or frontend-specific method parameter |
 | `mapRequestParameter(parameter)`                    | Per method parameter       | Override how a request param maps to domain type |
 | `dataTypeOf(typeManifest)`                          | Per `@CustomType` field    | Provide SQL column type for custom types         |
-| `avroSchemaOf(typeManifest)`                        | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
-| `toAvroValueOf(type, value)`                        | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
-| `fromAvroValueOf(type, value)`                      | Per `@CustomType` field    | **Deprecated**, use `SerializationFormatPlugin.customType` (§8.10) |
 
 ### Plugin order and member conflicts
 
 Plugins run in ascending `order()`, then by fully-qualified class name, whatever the order of jars on the
 processor path. All built-in plugins use `PrefabPlugin.DEFAULT_ORDER` (`0`). Return a positive value to run after
 them, so your methods appear later in generated types, or a negative value to run first and win hooks where the
-first non-empty result is used (`requestBodyParameter`, `mapRequestParameter`, `dataTypeOf`, `avroSchemaOf`, ...).
+first non-empty result is used (`requestBodyParameter`, `mapRequestParameter`, `dataTypeOf`, ...).
 
 Shared request records and service mappings consult these parameter hooks only on non-frontend plugins; a
 `FrontendPlugin` cannot change the shared application contract through them. Frontend adapters should use
@@ -452,8 +449,8 @@ Register it in `META-INF/services/be.appify.prefab.processor.PrefabPlugin` and p
 processor path. A format class without a plugin is a compile error that names the module to add. The plugin generates
 the schemas, converters and registrars the format needs for the events that resolve to it, in
 `writeAdditionalFiles` like any other plugin, using `EventFormats.uses(element, MyFormat.class, context)` to select them.
-`customType(type)` tells how a `@CustomType` is written in the format; the Avro hooks `avroSchemaOf`, `toAvroValueOf` and
-`fromAvroValueOf` on `PrefabPlugin` are deprecated in favour of it.
+`customType(type)` describes how a `@CustomType` is represented by that format. It supplies the schema and value
+conversion behavior needed by generated serializers and deserializers.
 
 ### Worked example
 
@@ -483,10 +480,11 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
 
 ### Rules
 
-* The class names `JsonFormat` and `AvroFormat` and the `SerializationFormat` / `SerializationFormatPlugin` interfaces are
-  stable contracts ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md));
-  `SerializationFormatPlugin` and the `format` package are not part of the plugin API (§8.13) until the plugin
-  contract is frozen, so a format plugin outside Prefab must be built against the exact Prefab version it runs with.
+* The class names `JsonFormat` and `AvroFormat` and the `SerializationFormat` interface are stable contracts
+  ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md)).
+  `SerializationFormatPlugin` and the `format` package remain provisional and are not part of the stable plugin API
+  (§8.13) until the plugin contract is frozen, so an external format plugin must be built against the exact Prefab
+  version it runs with.
 * Settings that only one format needs go on that format's own annotation, never on `@Event`.
 * Avro runtime support lives in `prefab-avro` (package `be.appify.prefab.avro.format`); add that module to application
   dependencies and keep `prefab-avro-processor` on the annotation-processor path (TASK-423).

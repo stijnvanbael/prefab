@@ -47,18 +47,4 @@ class AvroFormatSelectionTest {
                 .contains("OrderPlaced");
     }
 
-    @Test
-    void legacySerializationStillSelectsAvro() {
-        var compilation = javac().withProcessors(new PrefabProcessor())
-                .compile(JavaFileObjects.forSourceString("event.format.OrderPlaced", """
-                        package event.format;
-                        import be.appify.prefab.core.annotations.Event;
-                        @Event(topic = "orders", serialization = Event.Serialization.AVRO)
-                        public record OrderPlaced(String id) {}
-                        """));
-
-        assertThat(compilation).succeeded();
-        assertThat(generatedSourceOf(compilation, "event.format.infrastructure.event.OrderPlacedEventTypeRegistrar"))
-                .contains("AvroFormat.class");
-    }
 }

@@ -4,8 +4,6 @@ import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.TestEventConsumer;
 import benchmark.support.Api;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,10 +30,4 @@ class OrderPlacedUpgradeAcceptanceTest {
                 }));
     }
 
-    @Test
-    void theDeprecatedSerializationSettingIsGone() throws Exception {
-        var source = Files.readString(Path.of("src/main/java/com/example/ordering/OrderPlaced.java"));
-
-        assertThat(source).doesNotContain("serialization").doesNotContain("Serialization");
-    }
 }

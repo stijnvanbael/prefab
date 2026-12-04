@@ -159,14 +159,16 @@ class EventSchemaFactoryWriterTest {
         var baseSource = JavaFileObjects.forSourceString("event.avro.NullableEvent", """
                 package event.avro;
                 import be.appify.prefab.core.annotations.Event;
-                @Event(topic = "nullable", serialization = Event.Serialization.AVRO)
+                import be.appify.prefab.avro.format.AvroFormat;
+                @Event(topic = "nullable", format = AvroFormat.class)
                 public record NullableEvent(String id, String name, String description) {}
                 """);
         var nullableSource = JavaFileObjects.forSourceString("event.avro.NullableEvent", """
                 package event.avro;
                 import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
                 import org.jspecify.annotations.Nullable;
-                @Event(topic = "nullable", serialization = Event.Serialization.AVRO)
+                @Event(topic = "nullable", format = AvroFormat.class)
                 public record NullableEvent(String id, String name, @Nullable String description) {}
                 """);
 
@@ -187,7 +189,8 @@ class EventSchemaFactoryWriterTest {
                 JavaFileObjects.forSourceString("event.avro.LegacyNullableEvent", """
                         package event.avro;
                         import be.appify.prefab.core.annotations.Event;
-                        @Event(topic = "legacy-nullable", serialization = Event.Serialization.AVRO)
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        @Event(topic = "legacy-nullable", format = AvroFormat.class)
                         public record LegacyNullableEvent(
                                 String id,
                                 @jakarta.annotation.Nullable String description
@@ -272,8 +275,9 @@ class EventSchemaFactoryWriterTest {
                 package codefirst;
 
                 import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
 
-                @Event(topic = "code-first", serialization = Event.Serialization.AVRO)
+                @Event(topic = "code-first", format = AvroFormat.class)
                 public record CodeFirstEvent(String value) {}
                 """);
         var compilation = javac()

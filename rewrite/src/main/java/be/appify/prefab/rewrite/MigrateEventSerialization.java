@@ -18,8 +18,8 @@ import org.openrewrite.java.tree.TypeUtils;
  * Replaces the deprecated {@code @Event(serialization = Serialization.X)} attribute with
  * {@code @Event(format = XFormat.class)}.
  *
- * <p>{@code Serialization.JSON} maps to {@code JsonFormat} and {@code Serialization.AVRO} to {@code AvroFormat}, which
- * is exactly how Prefab itself resolves the deprecated attribute.
+ * <p>{@code Serialization.JSON} maps to {@code JsonFormat} and {@code Serialization.AVRO} to {@code AvroFormat},
+ * preserving the behavior of releases that supported the removed attribute.
  */
 public class MigrateEventSerialization extends Recipe {
     private static final String EVENT = "be.appify.prefab.core.annotations.Event";
@@ -38,7 +38,7 @@ public class MigrateEventSerialization extends Recipe {
 
     @Override
     public String getDescription() {
-        return "The `serialization` attribute of `@Event` is deprecated. `Serialization.JSON` becomes "
+        return "The `serialization` attribute of `@Event` was removed. `Serialization.JSON` becomes "
                 + "`format = JsonFormat.class` and `Serialization.AVRO` becomes `format = AvroFormat.class`.";
     }
 

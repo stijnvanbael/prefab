@@ -54,7 +54,7 @@ public class AvscPlugin implements PrefabPlugin {
             context.processingEnvironment().getMessager().printMessage(
                     Diagnostic.Kind.ERROR,
                     "@Avsc requires @Event to be present on the same type. "
-                            + "Add @Event(topic = \"...\", serialization = Event.Serialization.AVRO).",
+                            + "Add @Event(topic = \"...\", format = AvroFormat.class).",
                     element);
             return;
         }

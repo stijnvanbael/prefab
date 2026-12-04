@@ -38,7 +38,12 @@ public class PublishedEventsExtension implements BeforeEachCallback, AfterEachCa
     public void beforeEach(ExtensionContext context) {
         var publisher = new CapturingDomainEventPublisher();
         context.getStore(NAMESPACE).put(CapturingDomainEventPublisher.class, publisher);
-        DomainEventPublisher.setInstance(publisher);
+        DomainEventPublisher.setInstance(new DomainEventPublisher() {
+            @Override
+            public void dispatch(Object event) {
+                publisher.capture(event);
+            }
+        });
     }
 
     @Override
@@ -56,4 +61,3 @@ public class PublishedEventsExtension implements BeforeEachCallback, AfterEachCa
         return extensionContext.getStore(NAMESPACE).get(CapturingDomainEventPublisher.class);
     }
 }
-

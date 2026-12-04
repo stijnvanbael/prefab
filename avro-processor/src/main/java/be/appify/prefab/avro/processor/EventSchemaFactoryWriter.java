@@ -502,9 +502,9 @@ class EventSchemaFactoryWriter {
         return AvroCustomTypes.schema(context, type)
                 .orElseGet(() -> {
                     context.logError(
-                            ("@CustomType '%s' has no Avro schema: no PrefabPlugin provides an avroSchemaOf() " +
-                            "implementation. Implement PrefabPlugin.avroSchemaOf() to support Avro serialization " +
-                            "for this type.").formatted(type),
+                            ("@CustomType '%s' has no Avro schema: no serialization-format plugin provides a " +
+                            "custom-type mapping. Implement SerializationFormatPlugin.customType() to support " +
+                            "Avro serialization for this type.").formatted(type),
                             type.asElement());
                     return CodeBlock.of("$T.create($T.NULL)", Schema.class, Schema.Type.class);
                 });
@@ -708,8 +708,8 @@ class EventSchemaFactoryWriter {
             context.processingEnvironment().getMessager().printMessage(
                     javax.tools.Diagnostic.Kind.WARNING,
                     ("Field '%s' of @CustomType '%s' is omitted from the Avro schema: no " +
-                    "PrefabPlugin provides an avroSchemaOf() implementation. Implement " +
-                    "PrefabPlugin.avroSchemaOf() to include this field in the Avro schema.")
+                    "serialization-format plugin provides a custom-type mapping. Implement " +
+                    "SerializationFormatPlugin.customType() to include this field in the Avro schema.")
                             .formatted(field.name(), field.type()),
                     field.element());
         }

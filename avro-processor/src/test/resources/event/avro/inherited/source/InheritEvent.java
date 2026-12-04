@@ -1,8 +1,9 @@
 package event.avro;
 
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.avro.format.AvroFormat;
 
-@Event(topic = "inherited", serialization = Event.Serialization.AVRO)
+@Event(topic = "inherited", format = AvroFormat.class)
 public class InheritEvent extends SuperType {
     private String subField;
 

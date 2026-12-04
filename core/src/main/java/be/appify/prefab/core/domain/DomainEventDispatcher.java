@@ -1,5 +1,7 @@
 package be.appify.prefab.core.domain;
 
+import be.appify.prefab.core.api.PrefabInternal;
+
 /**
  * Strategy interface for infrastructure adapters that can receive domain events directly,
  * bypassing the Spring {@code ApplicationEventPublisher} bus.
@@ -11,6 +13,7 @@ package be.appify.prefab.core.domain;
  * {@code @Event} and therefore not registered in any infrastructure registry) continue to flow
  * through {@code ApplicationEventPublisher} unchanged.
  */
+@PrefabInternal
 public interface DomainEventDispatcher {
 
     /**
@@ -47,18 +50,4 @@ public interface DomainEventDispatcher {
      */
     void dispatch(Object event, String... topicOverrides);
 
-    /**
-     * Convenience method that checks for {@code null} and calls {@link #dispatch} only when the event
-     * is non-null and {@link #canDispatch} returns {@code true}.
-     *
-     * @param event the domain event to publish
-     * @deprecated Application code should use a bound {@link EventPublisher}.
-     */
-    @Deprecated(since = "0.12.2")
-    default void publish(Object event, String... topicOverrides) {
-        if (event != null && (event instanceof TypedEvent<?> typed
-                ? canDispatch(typed.type()) : canDispatch(event.getClass()))) {
-            dispatch(event, topicOverrides);
-        }
-    }
 }

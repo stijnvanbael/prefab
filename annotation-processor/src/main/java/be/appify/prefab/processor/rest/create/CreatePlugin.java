@@ -191,7 +191,7 @@ public class CreatePlugin extends RestOperationPlugin {
                 .forEach(factory -> context().logError(
                         "[@AsyncCommit @Create] " + factory.getSimpleName() + ": method must have void return type. "
                                 + "Non-void return types are silently discarded by the framework, so the event is never published.\n"
-                                + "Suggested fix: change return type to void and use PublishesEvents.publishEvent(event) to emit events.",
+                                + "Suggested fix: change return type to void and publish through a bound EventPublisher.",
                         factory));
     }
 

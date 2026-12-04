@@ -15,6 +15,10 @@
     <dependencies>
         <dependency>
             <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-annotation-processor</artifactId>
             <scope>provided</scope>
         </dependency>
@@ -42,6 +46,11 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -94,6 +103,30 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <configuration>
+                    <parameter>
+                        <!--
+                            The API tier of this artifact by name (TASK-456): a package for a @PrefabApi package marker,
+                            a type for a @PrefabApi type marker. RuntimeApiCompatibilityTest (api-boundary) fails when
+                            this list and the markers disagree.
+                        -->
+                        <includes>
+                        <!-- @PrefabApi types -->
+                        <include>be.appify.prefab.core.pubsub.PubSubConnectionDetails</include>
+                        </includes>
+                        <excludes>
+                        <!--
+                            Acknowledged breaks of the API tier. One entry per intended break, naming the changelog entry, removed
+                            again once the release that contains it is the baseline:
+                            <exclude>be.appify.prefab.Type#removedMember()</exclude>
+                        -->
+                        </excludes>
+                    </parameter>
+                </configuration>
             </plugin>
         </plugins>
     </build>

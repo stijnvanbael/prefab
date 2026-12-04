@@ -4,7 +4,7 @@ import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.StreamStates;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.streams.GlobalStore;
 import be.appify.prefab.streams.GlobalStoreUpdater;
 import be.appify.prefab.streams.PrefabStream;

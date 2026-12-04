@@ -229,10 +229,10 @@ infrastructure publisher; tests can install one with `PublishedEventsExtension` 
 
 ## `EventRegistry`
 
-**Package:** `be.appify.prefab.core.kafka`
+**Package:** `be.appify.prefab.core.messaging`
 
 Central registry that maps topic names to Java types, serialization formats, and partitioning
-key extractors. It also implements `JacksonJsonTypeResolver` for the Kafka JSON deserializer.
+key extractors.
 
 | Method | Description |
 |--------|-------------|
@@ -251,7 +251,7 @@ normally interact with this directly.
 
 ### `EventRegistryCustomizer`
 
-**Package:** `be.appify.prefab.core.kafka`
+**Package:** `be.appify.prefab.core.messaging`
 
 Callback interface for populating an `EventRegistry` at startup. All `@Component` beans
 implementing this interface are collected by `PrefabRegistryConfiguration` and applied

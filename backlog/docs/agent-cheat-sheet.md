@@ -91,9 +91,9 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 
 Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Import `prefab-bom` (`<type>pom</type>`,
 `<scope>import</scope>`) in `dependencyManagement` and declare the Prefab artifacts without a `<version>`. Add only the
-modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` for HTTP endpoints, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`,
-`prefab-security`, `prefab-test`). Declare `prefab-annotation-processor` and `prefab-avro-processor` with
-`<scope>provided</scope>` and `prefab-test` with `<scope>test</scope>`; messaging modules do not bring the processor.
+modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` for HTTP endpoints, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`, `prefab-pubsub` or
+`prefab-sns-sqs` for the messaging platform, `prefab-security`, `prefab-test`). Declare `prefab-annotation-processor` and `prefab-avro-processor` with
+`<scope>provided</scope>` and `prefab-test` with `<scope>test</scope>`; each messaging module holds the runtime of its platform and does not bring the processor.
 
 ## Intent → what to use
 

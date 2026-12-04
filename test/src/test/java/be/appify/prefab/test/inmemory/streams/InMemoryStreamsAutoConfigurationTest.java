@@ -5,7 +5,7 @@ import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.StreamProcessor;

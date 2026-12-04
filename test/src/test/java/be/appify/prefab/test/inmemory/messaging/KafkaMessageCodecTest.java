@@ -8,8 +8,8 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.avro.format.SchemaRegistrySupport;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.EventVersions;
 import be.appify.prefab.core.versioning.Migration;
@@ -54,7 +54,7 @@ public class KafkaMessageCodecTest {
         registry.register("users", UserCreated.class, JsonFormat.class);
         registry.register("customers", customers, JsonFormat.class);
         var properties = new KafkaProperties();
-        KafkaSchemaRegistrySupport.enableMockSchemaRegistry(properties);
+        SchemaRegistrySupport.enableMockSchemaRegistry(properties.getProperties());
         var formats = SerializationFormats.of(new JsonFormat());
         return new KafkaMessageCodec(new DynamicSerializer(properties, formats, registry),
                 new DynamicDeserializer(properties, formats, registry, new EventMigrator(List.of(new Migrate()))),

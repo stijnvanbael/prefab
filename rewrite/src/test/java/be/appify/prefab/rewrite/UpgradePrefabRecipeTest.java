@@ -24,7 +24,8 @@ class UpgradePrefabRecipeTest {
                         MigrateRequestGroups.class.getName(),
                         MigrateServiceKeys.class.getName(),
                         "be.appify.prefab.rewrite.RenamePage",
-                        "be.appify.prefab.rewrite.MigrateStreamBackend");
+                        "be.appify.prefab.rewrite.MigrateStreamBackend",
+                        "be.appify.prefab.rewrite.MoveEventRegistry");
     }
 
     @Test
@@ -39,6 +40,8 @@ class UpgradePrefabRecipeTest {
         Class.forName("be.appify.prefab.core.format.JsonFormat");
         Class.forName("be.appify.prefab.avro.format.AvroFormat");
         Class.forName("be.appify.prefab.core.spring.PrefabPage");
+        Class.forName("be.appify.prefab.core.messaging.EventRegistry");
+        Class.forName("be.appify.prefab.core.messaging.EventRegistryCustomizer");
     }
 
     private static Recipe load() {

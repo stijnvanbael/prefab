@@ -9,6 +9,7 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
+import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Field;
@@ -32,9 +33,15 @@ public class TestSqsSubscriberExecutionListener extends AbstractTestExecutionLis
     public TestSqsSubscriberExecutionListener() {
     }
 
+    // prefab-sns-sqs is optional for prefab-test: without it there is nothing to subscribe to.
+    private static boolean isRuntimeAvailable() {
+        return ClassUtils.isPresent("be.appify.prefab.core.sns.SqsUtil",
+                TestSqsSubscriberExecutionListener.class.getClassLoader());
+    }
+
     @Override
     public void prepareTestInstance(TestContext testContext) {
-        if (!TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
+        if (!isRuntimeAvailable() || !TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;
         }
         environment = testContext.getApplicationContext().getBean(Environment.class);

@@ -2,7 +2,7 @@ package be.appify.prefab.streams.pubsub;
 
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormats;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSerializer;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;

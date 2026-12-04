@@ -1,6 +1,6 @@
 package be.appify.prefab.streams.snssqs;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.sns.SnsConfiguration;
 import be.appify.prefab.core.sns.SnsSerializer;
 import be.appify.prefab.core.sns.SqsUtil;

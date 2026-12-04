@@ -7,8 +7,7 @@ import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.kafka.KafkaPrefabStreams;
 import be.appify.prefab.streams.kafka.KafkaStateStoreAccess;
@@ -35,6 +34,12 @@ import tools.jackson.databind.json.JsonMapper;
  * constructor).
  */
 public final class KafkaTopologyTestHarness implements TopologyTestHarness {
+    /**
+     * The client property with which the Avro format opts into Confluent's in-memory registry, for tests only. It is
+     * a plain string here because the harness must not depend on {@code prefab-avro}, which is discovered at runtime.
+     */
+    private static final String MOCK_SCHEMA_REGISTRY_ENABLED = "prefab.mock-schema-registry.enabled";
+
     private final EventRegistry eventRegistry = new EventRegistry();
     private final StreamsBuilder streamsBuilder = new StreamsBuilder();
     private final DynamicSerializer serializer;
@@ -76,7 +81,7 @@ public final class KafkaTopologyTestHarness implements TopologyTestHarness {
         this.tracing = tracing;
         var conversionService = new DefaultConversionService();
         var kafkaProperties = new KafkaProperties();
-        KafkaSchemaRegistrySupport.enableMockSchemaRegistry(kafkaProperties);
+        kafkaProperties.getProperties().put(MOCK_SCHEMA_REGISTRY_ENABLED, Boolean.TRUE.toString());
         var all = new ArrayList<SerializationFormat>();
         all.add(new JsonFormat());
         ServiceLoader.load(SerializationFormatProvider.class).stream()

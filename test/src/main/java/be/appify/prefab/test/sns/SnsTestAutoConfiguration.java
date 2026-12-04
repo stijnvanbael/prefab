@@ -1,6 +1,7 @@
 package be.appify.prefab.test.sns;
 
 import be.appify.prefab.core.sns.SnsConfiguration;
+import be.appify.prefab.core.sns.SqsUtil;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
@@ -23,7 +24,7 @@ import static org.testcontainers.containers.localstack.LocalStackContainer.Servi
  * Autoconfiguration for SNS/SQS tests using LocalStack.
  */
 @AutoConfiguration(after = SnsConfiguration.class)
-@ConditionalOnClass(SnsTemplate.class)
+@ConditionalOnClass({SnsTemplate.class, SqsUtil.class})
 @ConditionalOnBean(PrefabCoreConfiguration.class)
 @Import({SnsTestCleaner.class, SnsTestLifecycle.class})
 public class SnsTestAutoConfiguration {

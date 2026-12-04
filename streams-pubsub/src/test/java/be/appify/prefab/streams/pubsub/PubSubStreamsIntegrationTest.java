@@ -3,7 +3,7 @@ package be.appify.prefab.streams.pubsub;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.Keyed;
-import be.appify.prefab.core.kafka.EventRegistryCustomizer;
+import be.appify.prefab.core.messaging.EventRegistryCustomizer;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubUtil;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;

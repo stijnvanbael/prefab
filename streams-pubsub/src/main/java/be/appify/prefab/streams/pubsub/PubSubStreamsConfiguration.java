@@ -1,6 +1,6 @@
 package be.appify.prefab.streams.pubsub;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubConfiguration;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubSerializer;

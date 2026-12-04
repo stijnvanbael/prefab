@@ -1,6 +1,6 @@
 package be.appify.prefab.example.showcase.streams;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.example.showcase.ordering.OrderClient;
 import be.appify.prefab.example.showcase.support.Shop;
 import be.appify.prefab.test.IntegrationTest;

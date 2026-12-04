@@ -2,12 +2,12 @@ package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.avro.format.SchemaRegistrySupport;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
-import be.appify.prefab.core.kafka.PrefabRegistryConfiguration;
+import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubMessageDecoder;
@@ -144,16 +144,18 @@ public class InMemoryMessagingAutoConfiguration {
         // No registry runs in memory: a URL configured for the real application (e.g. http://localhost:8081)
         // would only make the first Avro event fail with a connection error.
         private static void useMockSchemaRegistry(KafkaProperties kafkaProperties) {
-            kafkaProperties.getProperties().remove(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            kafkaProperties.getProducer().getProperties().remove(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            kafkaProperties.getConsumer().getProperties().remove(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            KafkaSchemaRegistrySupport.enableMockSchemaRegistry(kafkaProperties);
+            kafkaProperties.getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
+            kafkaProperties.getProducer().getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
+            kafkaProperties.getConsumer().getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
+            // Only the compile-time constants of SchemaRegistrySupport are used, so prefab-avro stays optional here.
+            kafkaProperties.getProperties().put(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED,
+                    Boolean.TRUE.toString());
         }
     }
 
     /** Pub/Sub support: the production serializers and subscriptions of generated Pub/Sub subscribers. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(PubSubAdmin.class)
+    @ConditionalOnClass({PubSubAdmin.class, PubSubSerializer.class})
     static class PubSubMessaging {
 
         @Bean
@@ -200,7 +202,7 @@ public class InMemoryMessagingAutoConfiguration {
 
     /** SNS/SQS support: the production serializers and subscriptions of generated SQS subscribers. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(SnsTemplate.class)
+    @ConditionalOnClass({SnsTemplate.class, SnsSerializer.class})
     static class SnsMessaging {
 
         @Bean

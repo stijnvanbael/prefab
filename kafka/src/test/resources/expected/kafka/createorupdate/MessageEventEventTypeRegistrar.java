@@ -1,7 +1,7 @@
 package kafka.createorupdate.infrastructure.event;
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.EventRegistryCustomizer;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistryCustomizer;
 import kafka.createorupdate.MessageEvent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

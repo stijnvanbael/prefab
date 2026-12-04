@@ -17,8 +17,8 @@ final class RuntimeArtifacts {
     /** Maven artifact ids of the published runtime artifacts, without the {@code prefab-} prefix. */
     static final List<String> ARTIFACTS = List.of(
             "core", "rest", "test", "postgres", "mongodb", "security", "openapi", "async-api", "thymeleaf", "streams",
-            "streams-engine", "avro", "streams-kafka", "streams-pubsub", "streams-postgres", "streams-mongodb",
-            "streams-sns-sqs");
+            "streams-engine", "avro", "kafka", "pubsub", "sns-sqs", "streams-kafka", "streams-pubsub", "streams-postgres",
+            "streams-mongodb", "streams-sns-sqs");
 
     private static volatile JavaClasses cached;
 

@@ -1,7 +1,7 @@
 package be.appify.prefab.streams.pubsub;
 
 import be.appify.prefab.core.domain.EventType;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.streams.engine.StreamTopicResolver;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

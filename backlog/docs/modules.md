@@ -9,7 +9,7 @@
 | Module                 | Artifact ID                   | Required?          | Description                                    |
 |------------------------|-------------------------------|--------------------|------------------------------------------------|
 | `bom`                  | `prefab-bom`                  | Recommended        | Bill of materials: imports the version of every Prefab artifact, see [Maven Dependency Snippet](#maven-dependency-snippet) |
-| `core`                 | `prefab-core`                 | **Always**         | Framework types, annotations, interfaces       |
+| `core`                 | `prefab-core`                 | **Always**         | Framework types, annotations, interfaces and the platform-neutral messaging registry (`core.messaging`); no Kafka, Pub/Sub or SNS/SQS runtime |
 | `streams`              | `prefab-streams`              | Streams DSL        | Backend-neutral stream DSL and test API        |
 | `streams-engine`       | `prefab-streams-engine`       | Streams without Kafka | In-process streams engine and in-memory test harness; also runs the topologies of `@IntegrationTest` in memory |
 | `streams-postgres`     | `prefab-streams-postgres`     | Streams state on Postgres | Postgres state, inbox, outbox and relay lease for the in-process engine |
@@ -21,9 +21,9 @@
 | `rest`                 | `prefab-rest`                  | REST endpoints     | Optional REST frontend: Spring MVC controllers, OpenAPI annotations and generated HTTP test clients |
 | `postgres`             | `prefab-postgres`             | PostgreSQL         | Spring Data JDBC + Flyway + PostgreSQL support |
 | `mongodb`              | `prefab-mongodb`              | MongoDB            | Spring Data MongoDB support                    |
-| `kafka`                | `prefab-kafka`                | Kafka events       | Kafka producer/consumer configuration          |
-| `pubsub`               | `prefab-pubsub`               | GCP Pub/Sub        | Google Cloud Pub/Sub support                   |
-| `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer support       |
+| `kafka`                | `prefab-kafka`                | Kafka events       | Kafka runtime (producer/consumer configuration, serializers, topic provisioning, startup diagnostics) and the Kafka plugin of the annotation processor |
+| `pubsub`               | `prefab-pubsub`               | GCP Pub/Sub        | Google Cloud Pub/Sub runtime (publisher, subscriptions, topic provisioning, startup diagnostics) and the Pub/Sub plugin of the annotation processor |
+| `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer runtime (topic provisioning, startup diagnostics) and the SNS/SQS plugin of the annotation processor |
 | `avro`                 | `prefab-avro`                 | Avro serialization | Optional Avro runtime serialization/deserialization support; required by applications using `AvroFormat` |
 | `avro-processor`       | `prefab-avro-processor`       | Avro events        | Avro serialization generation and AVSC schema → Java record generation |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2; session login and CSRF for `/ui/**` when Thymeleaf is present, stateless bearer-token API |
@@ -168,7 +168,8 @@ same `${prefab.version}` property instead. A parent that already manages Spring 
 `prefab-annotation-processor` and `prefab-avro-processor` generate code while the application compiles. Declare each
 with `<scope>provided</scope>` (as in the snippet above); they bring JavaPoet, JSqlParser and other generator
 libraries that must not ship with the application. The messaging modules (`prefab-kafka`, `prefab-pubsub`,
-`prefab-sns-sqs`) contribute their generator as a plugin of the processor and do not bring the processor along:
+`prefab-sns-sqs`) hold the runtime of their platform, each registered by its own auto-configuration, and contribute
+their generator as a plugin of the processor without bringing the processor along:
 the application always declares `prefab-annotation-processor` itself, and `prefab-avro-processor` when it uses Avro.
 Test libraries such as `compile-testing` are test-scoped in every Prefab module.
 

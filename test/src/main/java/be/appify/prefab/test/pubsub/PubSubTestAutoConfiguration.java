@@ -4,6 +4,7 @@ import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import be.appify.prefab.core.pubsub.PubSubConfiguration;
+import be.appify.prefab.core.pubsub.PubSubUtil;
 import com.google.api.gax.core.CredentialsProvider;
 import com.google.api.gax.core.NoCredentialsProvider;
 import com.google.api.gax.grpc.GrpcTransportChannel;
@@ -29,7 +30,7 @@ import be.appify.prefab.test.TestContainerNameResolver;
  * Autoconfiguration for Pub/Sub tests.
  */
 @AutoConfiguration(after = PubSubConfiguration.class)
-@ConditionalOnClass(PubSubAdmin.class)
+@ConditionalOnClass({PubSubAdmin.class, PubSubUtil.class})
 @ConditionalOnBean(PrefabCoreConfiguration.class)
 @Import({PubSubTestCleaner.class, PubSubTestLifecycle.class})
 public class PubSubTestAutoConfiguration {

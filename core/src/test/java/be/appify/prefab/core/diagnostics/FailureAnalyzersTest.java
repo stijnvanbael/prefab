@@ -1,6 +1,6 @@
 package be.appify.prefab.core.diagnostics;
 
-import io.awspring.cloud.sns.core.SnsTemplate;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -11,10 +11,10 @@ class FailureAnalyzersTest {
 
     @Test
     void keepsTheOriginalExceptionAsCauseOfTheAnalysis() {
-        var missingBean = new NoSuchBeanDefinitionException(SnsTemplate.class);
+        var missingBean = new NoSuchBeanDefinitionException(Long.class);
         var failure = new BeanCreationException("Error creating bean", missingBean);
 
-        var analysis = new MessagingBeanFailureAnalyzer().analyze(failure);
+        var analysis = analyzerOfLong().analyze(failure);
 
         assertThat(analysis).isNotNull();
         assertThat(analysis.getCause()).isSameAs(failure);
@@ -24,7 +24,7 @@ class FailureAnalyzersTest {
     void leavesUnknownMissingBeansToSpringBoot() {
         var failure = new NoSuchBeanDefinitionException(String.class);
 
-        assertThat(new MessagingBeanFailureAnalyzer().analyze(failure)).isNull();
+        assertThat(analyzerOfLong().analyze(failure)).isNull();
     }
 
     @Test
@@ -37,5 +37,10 @@ class FailureAnalyzersTest {
         assertThat(analysis.getDescription()).isEqualTo("Something is wrong.");
         assertThat(analysis.getAction()).isEqualTo("Fix it.");
         assertThat(analysis.getCause()).isSameAs(failure);
+    }
+
+    private static MissingBeanFailureAnalyzer analyzerOfLong() {
+        return new MissingBeanFailureAnalyzer(Map.of("java.lang.Long", new FailureReport("A long is missing.", "Add one."))) {
+        };
     }
 }

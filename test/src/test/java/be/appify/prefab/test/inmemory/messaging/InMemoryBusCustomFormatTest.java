@@ -7,7 +7,7 @@ import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.test.inmemory.InMemoryTransactionManager;
 import java.nio.charset.StandardCharsets;

@@ -8,7 +8,7 @@ import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.test.inmemory.InMemoryTransactionManager;
 import java.util.ArrayList;

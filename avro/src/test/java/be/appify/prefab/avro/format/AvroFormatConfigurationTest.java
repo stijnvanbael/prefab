@@ -3,7 +3,7 @@ package be.appify.prefab.avro.format;
 import be.appify.prefab.core.format.FormatConfiguration;
 import be.appify.prefab.core.format.SerializationFormatProvider;
 import be.appify.prefab.core.format.SerializationFormats;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import java.util.ServiceLoader;
 import org.apache.avro.Schema;

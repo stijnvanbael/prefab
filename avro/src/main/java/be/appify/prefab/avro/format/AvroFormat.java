@@ -7,9 +7,8 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.Wire;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
-import be.appify.prefab.core.kafka.UnknownEventTypeException;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroDeserializer;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroSerializer;
 import java.io.ByteArrayOutputStream;
@@ -44,7 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>On Kafka a payload is a Confluent-framed Avro datum and its writer schema is resolved through a schema registry,
  * which must be configured with {@code schema.registry.url}; tests can opt into Confluent's in-memory registry with
- * {@value KafkaSchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}. On Pub/Sub and SNS/SQS a payload is a bare Avro
+ * {@value SchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}. On Pub/Sub and SNS/SQS a payload is a bare Avro
  * binary datum (TASK-275 makes it self-describing).
  *
  * <p>The format owns the reader schemas and the converters between events and Avro records. Generated
@@ -378,8 +377,8 @@ public class AvroFormat implements SerializationFormat {
      * Returns Kafka client properties that are safe to use for Avro serialization and deserialization.
      *
      * <p>If no topic uses Avro, the input properties are returned unchanged. Otherwise
-     * {@value KafkaSchemaRegistrySupport#SCHEMA_REGISTRY_URL} is required, unless the caller has explicitly opted
-     * into the in-memory mock registry with {@value KafkaSchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}.
+     * {@value SchemaRegistrySupport#SCHEMA_REGISTRY_URL} is required, unless the caller has explicitly opted
+     * into the in-memory mock registry with {@value SchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}.
      *
      * @param kafkaClientProperties the Kafka client properties to validate
      * @return validated properties, with the mock URL injected only after explicit opt-in
@@ -390,24 +389,24 @@ public class AvroFormat implements SerializationFormat {
         if (avroTopics().isEmpty()) {
             return properties;
         }
-        var url = properties.get(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL);
+        var url = properties.get(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
         if (url != null && !url.toString().isBlank()) {
             return properties;
         }
-        var mock = properties.get(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED);
+        var mock = properties.get(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED);
         if (mock != null && Boolean.parseBoolean(mock.toString())) {
-            properties.put(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL,
-                    KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_URL);
+            properties.put(SchemaRegistrySupport.SCHEMA_REGISTRY_URL,
+                    SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_URL);
             return properties;
         }
         throw new PrefabConfigurationException(
                 "Missing Kafka property '%s' for AVRO event serialization. Affected registrations: %s"
-                        .formatted(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL, describeAffectedRegistrations()),
+                        .formatted(SchemaRegistrySupport.SCHEMA_REGISTRY_URL, describeAffectedRegistrations()),
                 "Configure a real schema registry URL (spring.kafka.properties.%s) before starting the application. "
-                        .formatted(KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL)
+                        .formatted(SchemaRegistrySupport.SCHEMA_REGISTRY_URL)
                         + "For tests only, explicitly opt into the in-memory mock registry with "
                         + "'spring.kafka.properties.%s=true' (or the producer/consumer/streams-scoped equivalent)."
-                        .formatted(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED));
+                        .formatted(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED));
     }
 
     private Set<String> avroTopics() {

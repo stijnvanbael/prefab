@@ -1,6 +1,7 @@
 package com.example.tenancy;
 
 import be.appify.prefab.core.tenant.TenantContextProvider;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -8,10 +9,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 class HeaderTenantContextProvider implements TenantContextProvider {
     @Override
-    public String currentTenantId() {
+    public Optional<String> currentTenantId() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
-            return attributes.getRequest().getHeader("X-Tenant-Id");
+            return Optional.ofNullable(attributes.getRequest().getHeader("X-Tenant-Id"));
         }
-        return null;
+        return Optional.empty();
     }
 }

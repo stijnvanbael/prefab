@@ -388,7 +388,7 @@ final class ViewWriter {
     }
 
     private static CodeBlock viewContext() {
-        return CodeBlock.of("$T.of(principal, tenantContextProvider.currentTenantId())", ViewContext.class);
+        return CodeBlock.of("$T.of(principal, tenantContextProvider.currentTenantId().orElse(null))", ViewContext.class);
     }
 
     private static MethodSpec mapMethod(ViewModel model, TypeName viewType, TypeName aggregateType) {

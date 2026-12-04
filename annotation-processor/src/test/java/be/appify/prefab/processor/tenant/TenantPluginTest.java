@@ -59,7 +59,7 @@ class TenantPluginTest {
         assertThat(compilation)
                 .generatedSourceFile("tenant.project.application.ProjectService")
                 .contentsAsUtf8String()
-                .contains("aggregate.organisationId().equals(tenantContextProvider.currentTenantId())");
+                .contains("aggregate.organisationId().equals(tenantContextProvider.currentTenantId().get())");
     }
 
     @Test
@@ -85,7 +85,7 @@ class TenantPluginTest {
         assertThat(compilation)
                 .generatedSourceFile("tenant.project.application.ProjectService")
                 .contentsAsUtf8String()
-                .contains("aggregate.organisationId().equals(tenantContextProvider.currentTenantId())");
+                .contains("aggregate.organisationId().equals(tenantContextProvider.currentTenantId().get())");
     }
 
     @Test
@@ -98,7 +98,7 @@ class TenantPluginTest {
         assertThat(compilation)
                 .generatedSourceFile("tenant.project.application.ProjectService")
                 .contentsAsUtf8String()
-                .contains("tenantContextProvider.currentTenantId() == null");
+                .contains("tenantContextProvider.currentTenantId().isEmpty()");
     }
 
     @Test

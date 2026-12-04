@@ -183,6 +183,8 @@
                         <exclude>be.appify.prefab.core.annotations.rest.SortOrder</exclude>
                         <exclude>be.appify.prefab.core.annotations.rest.Streaming</exclude>
                         <exclude>be.appify.prefab.core.annotations.rest.Update</exclude>
+                        <!-- Changelog: "TenantContextProvider.currentTenantId() returns Optional<String>" (TASK-452). -->
+                        <exclude>be.appify.prefab.core.tenant.TenantContextProvider#currentTenantId()</exclude>
                         <!-- Changelog: "Remove @Event.serialization and its Event.Serialization enum" (TASK-451). -->
                         <exclude>be.appify.prefab.core.annotations.Event#serialization()</exclude>
                         <exclude>be.appify.prefab.core.annotations.Event$Serialization</exclude>

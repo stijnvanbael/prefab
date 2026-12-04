@@ -626,15 +626,15 @@ public record Project(
 }
 ```
 
-Implement `TenantContextProvider` as a Spring bean to supply the tenant ID:
+Implement `TenantContextProvider` as a Spring bean to supply the tenant ID. Return `Optional.empty()` to disable tenant filtering:
 
 ```java
 
 @Component
 public class JwtTenantContextProvider implements TenantContextProvider {
     @Override
-    public String currentTenantId() {
-        return extractOrgIdFromJwt();
+    public Optional<String> currentTenantId() {
+        return Optional.ofNullable(extractOrgIdFromJwt());
     }
 }
 ```

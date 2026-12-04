@@ -175,8 +175,8 @@ class GetListServiceWriter {
     ) {
         method.addStatement("var tenantId = tenantContextProvider.currentTenantId()");
         method.addStatement("""
-                        return tenantId != null
-                            ? $N.findBy$N(tenantId, pageable)
+                        return tenantId.isPresent()
+                            ? $N.findBy$N(tenantId.get(), pageable)
                             : $N.find$N($L)""",
                 repositoryName,
                 capitalize(tenantField.name()),
@@ -254,7 +254,7 @@ class GetListServiceWriter {
         return manifest.fields().stream()
                 .map(field -> {
                     if (field.name().equals(tenantField.name())) {
-                        return CodeBlock.of("tenantContextProvider.currentTenantId()");
+                        return CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)");
                     }
                     if (filters.stream().anyMatch(f -> f.field().name().equals(field.name()))) {
                         return filterField(field);

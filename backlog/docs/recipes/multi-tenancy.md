@@ -4,6 +4,8 @@
 
 Add one non-null `@TenantId` component to an aggregate. Provide exactly one `TenantContextProvider` bean so Prefab can populate the tenant on create and scope reads, updates and deletes to the current tenant.
 
+`TenantContextProvider.currentTenantId()` returns `Optional<String>`; return `Optional.empty()` only when tenant filtering should be off, never to signal a missing claim in a secured application.
+
 **Rules**
 - Tenant identity comes from the authenticated request context, not a client-writable aggregate field.
 - Use one tenant component per aggregate.

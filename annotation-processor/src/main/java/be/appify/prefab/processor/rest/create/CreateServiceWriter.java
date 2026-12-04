@@ -207,7 +207,7 @@ public class CreateServiceWriter {
     private static CodeBlock reconstructionArgs(AggregateManifest manifest, VariableManifest tenantField) {
         return manifest.fields().stream()
                 .map(field -> field.name().equals(tenantField.name())
-                        ? CodeBlock.of("tenantContextProvider.currentTenantId()")
+                        ? CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)")
                         : CodeBlock.of("aggregate.$N()", field.name()))
                 .collect(CodeBlock.joining(", "));
     }

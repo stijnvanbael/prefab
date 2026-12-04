@@ -25,8 +25,8 @@ class DeleteServiceWriter {
             method.addStatement(
                     """
                             $N.findById(id)
-                                    .filter(aggregate -> tenantContextProvider.currentTenantId() == null
-                                            || aggregate.$N().equals(tenantContextProvider.currentTenantId()))
+                                    .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
+                                            || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
                                     .orElseThrow(() -> new $T($S + id))""",
                     repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
         } else {
@@ -53,8 +53,8 @@ class DeleteServiceWriter {
             builder.addStatement(
                     """
                             var aggregate = $N.findById(id)
-                                    .filter(found -> tenantContextProvider.currentTenantId() == null
-                                            || found.$N().equals(tenantContextProvider.currentTenantId()))
+                                    .filter(found -> tenantContextProvider.currentTenantId().isEmpty()
+                                            || found.$N().equals(tenantContextProvider.currentTenantId().get()))
                                     .orElseThrow(() -> new $T($S + id))""",
                     repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
             builder.addStatement("aggregate.$N()", method.getSimpleName());

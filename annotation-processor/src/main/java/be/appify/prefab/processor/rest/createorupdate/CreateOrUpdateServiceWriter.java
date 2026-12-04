@@ -189,8 +189,8 @@ class CreateOrUpdateServiceWriter {
     private static CodeBlock tenantCheck(AggregateManifest manifest, String lookupVar) {
         return manifest.tenantIdField()
                 .map(tenant -> CodeBlock.of("""
-                        if (tenantContextProvider.currentTenantId() != null
-                                && !tenantContextProvider.currentTenantId().equals(aggregate.$N())) {
+                        if (tenantContextProvider.currentTenantId().isPresent()
+                                && !tenantContextProvider.currentTenantId().get().equals(aggregate.$N())) {
                             throw new $T($S + $N);
                         }
                         """, tenant.name(), NotFoundException.class, manifest.simpleName() + " with id ", lookupVar))
@@ -212,7 +212,7 @@ class CreateOrUpdateServiceWriter {
                 .map(tenant -> CodeBlock.of("aggregate = new $T($L);\n", manifest.type().asTypeName(),
                         manifest.fields().stream()
                                 .map(field -> field.name().equals(tenant.name())
-                                        ? CodeBlock.of("tenantContextProvider.currentTenantId()")
+                                        ? CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)")
                                         : CodeBlock.of("aggregate.$N()", field.name()))
                                 .collect(CodeBlock.joining(", "))))
                 .orElseGet(() -> CodeBlock.of(""));

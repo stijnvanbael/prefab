@@ -1,5 +1,6 @@
 package be.appify.prefab.apiboundary;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
@@ -81,10 +82,12 @@ final class BoundaryRules {
         return type.getAllInvolvedRawTypes().stream().map(raw -> new Exposed(where, raw));
     }
 
+    /** A public or protected member is part of the tier of its type unless it is explicitly marked internal. */
     private static boolean isVisible(JavaMember member) {
         var modifiers = member.getModifiers();
         return (modifiers.contains(JavaModifier.PUBLIC) || modifiers.contains(JavaModifier.PROTECTED))
-                && !modifiers.contains(JavaModifier.SYNTHETIC) && !modifiers.contains(JavaModifier.BRIDGE);
+                && !modifiers.contains(JavaModifier.SYNTHETIC) && !modifiers.contains(JavaModifier.BRIDGE)
+                && !member.isAnnotatedWith(PrefabInternal.class);
     }
 
     private record Exposed(String where, JavaClass type) {

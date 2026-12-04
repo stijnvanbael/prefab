@@ -69,10 +69,37 @@ release first.
   names and signatures, generated type names and packages, event topics and schemas.
 - The `PrefabPlugin` hooks, `order()` and `EXECUTION_ORDER`, the conflict rule below, `PrefabContext` event
   discovery methods and the read accessors of `ClassManifest`, `AggregateManifest`, `TypeManifest`,
-  `VariableManifest` and `PolymorphicAggregateManifest`. These are **provisional** until TASK-367 marks the plugin
-  API surface and adds binary-compatibility checks; until then they may change in a minor release with release
-  notes. The plugin API exposes `com.palantir.javapoet` types, so the javapoet major version is part of this
-  contract.
+  `VariableManifest` and `PolymorphicAggregateManifest`. These are **stable** since TASK-367, which marked them
+  `@PrefabApi` and added the binary-compatibility check (see "Plugin API surface" below). The plugin API exposes
+  `com.palantir.javapoet` types, so the javapoet major version is part of this contract.
+
+### Plugin API surface (TASK-367)
+
+The marker is `@PrefabApi` from `be.appify.prefab.core.api` (decision-020), applied per type because the processor's
+root package mixes API and internal types and packages are not moved before 1.0. A member of an API type that is not
+part of the contract carries `@PrefabInternal`. Besides the list above the surface contains the types that the
+documented hooks need and that the extension point guide tells plugin authors to use:
+
+- `PrefabContext`: `processingEnvironment()`, `roundEnvironment()`, `logError`, `logNote`, `guard()`, `frontends()` and
+  `requestParameterBuilder()`, next to the event discovery methods and `EventScope`. A plugin cannot do anything
+  without the javac environment and diagnostics. The remaining members (constructors, `plugins()`, `configuration()`,
+  `isPluginEnabledFor`, `getOutputTargetFor`, `withPluginOutputTarget`, `withOutputTarget`, `deferEventHandler`, ...)
+  are internal until a plugin author needs them and their shape is settled.
+- `AnnotationManifest` (exposed by the manifests), `DataType` (`dataTypeOf`), `RequestParameterBuilder`,
+  `ProcessingGuard`, `PrefabProcessingException`.
+- The frontend contract of decision-016: `FrontendPlugin`, `Frontends`, `FrontendSelection`, `FrontendPolicy`,
+  `ExposedOperations` and the operation model of package `operation`.
+
+Everything else public in the processor is internal, including the `format` package of decision-015, whose plugin hook
+stays outside the plugin API until that contract is frozen. Built-in plugin modules (`prefab-kafka`, `prefab-pubsub`,
+`prefab-sns-sqs`, `prefab-avro-processor`) are versioned with the processor and still use some internal types; the
+`api-boundary` architecture test lists each with its reason and fails when a new one appears or an old one is no
+longer needed.
+
+The build runs japicmp over the API tier against the newest earlier release and fails on a binary-incompatible
+change. An intended break is acknowledged with an `exclude` in the module's `japicmp-maven-plugin` configuration and a
+changelog entry with its upgrade recipe. The REST and Thymeleaf frontend modules are not covered yet (TASK-412, decision-020
+incubating tier). TASK-456 reuses the check for the runtime artifacts.
 
 ### Manifest naming decision (TASK-051)
 
@@ -82,7 +109,7 @@ Keep `ClassManifest` as the shared description of a Java class or record, rather
 It represents both directly annotated aggregate roots and concrete subtypes of a sealed aggregate; a subtype's
 aggregate role cannot be inferred solely from its own `@Aggregate` annotation.
 
-This split was implemented in TASK-051 before TASK-367 stabilizes the plugin API. The extension-point guide documents
+This split was implemented in TASK-051 before TASK-367 stabilized the plugin API. The extension-point guide documents
 the distinction; generated output remains unchanged.
 
 ### Internals
@@ -140,7 +167,7 @@ built-in plugins from service-file order to class-name order did not change any 
   same type. This is cosmetic.
 - TASK-227's per-plugin toggles are already implemented through `-Aprefab.plugin.<id>.enabled` and `@Generate`;
   only its "default values" part remains open.
-- Follow-ups: TASK-366 (Micrometer observations) and TASK-367 (mark and check the plugin API surface). Row-level
+- Follow-ups: TASK-366 (Micrometer observations); TASK-367 (mark and check the plugin API surface) is done. Row-level
   read authorization is already planned as TASK-322. TASK-180 (persistence/messaging provider SPIs) and TASK-127
   (exposure modules) remain the vehicles for backend and exposure extensibility; this decision adds no competing
   SPI.

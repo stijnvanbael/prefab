@@ -79,6 +79,7 @@
         <auto-service.version>1.1.1</auto-service.version>
         <javapoet.version>0.23.0</javapoet.version>
         <javalite.version>3.5-j11</javalite.version>
+        <japicmp.version>0.28.0</japicmp.version>
     </properties>
 
     <dependencyManagement>
@@ -246,6 +247,41 @@
                             </configuration>
                         </execution>
                     </executions>
+                </plugin>
+                <!--
+                    Binary compatibility of the API tier (decision-020, TASK-367). A module opts in by declaring this
+                    plugin. It compares the types marked @PrefabApi (and every member that is not marked @PrefabInternal)
+                    with the newest release before this version (japicmp resolves the range "(,project.version)" and
+                    ignores snapshots) and fails on a binary-incompatible change. A module that has no earlier
+                    release is not compared. An intended break is acknowledged with an
+                    <exclude> in the opting module; see "Binary compatibility" in the extension point guide.
+                -->
+                <plugin>
+                    <groupId>com.github.siom79.japicmp</groupId>
+                    <artifactId>japicmp-maven-plugin</artifactId>
+                    <version>${japicmp.version}</version>
+                    <executions>
+                        <execution>
+                            <id>api-binary-compatibility</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>cmp</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                    <configuration>
+                        <parameter>
+                            <onlyBinaryIncompatible>true</onlyBinaryIncompatible>
+                            <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                            <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+                            <includes>
+                                <include>@be.appify.prefab.core.api.PrefabApi</include>
+                            </includes>
+                            <excludes>
+                                <exclude>@be.appify.prefab.core.api.PrefabInternal</exclude>
+                            </excludes>
+                        </parameter>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>

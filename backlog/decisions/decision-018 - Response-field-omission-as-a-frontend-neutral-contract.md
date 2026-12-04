@@ -30,7 +30,7 @@ rediscover the rule, and the first one that forgot it would leak the field.
 2. **The omission is a manifest fact, not a REST concern.** `VariableManifest.omittedFromResponses()` and
    `ClassManifest.responseFields()` are the single place a frontend asks which fields it may expose. `fields()` keeps
    returning every field for persistence, events and domain logic. A frontend that lists `fields()` for output is a
-   bug. The accessors belong to the provisional plugin contract of decision-009.
+   bug. The accessors belong to the plugin contract of decision-009.
 3. **Rules that stop a client from observing or setting the value indirectly are shared, not per frontend.**
    They run in the processor for every aggregate (`OmittedFields`, `ViewWriter`) or in the generated service:
    - compile errors: `@Filter`, `@Autocomplete`, `@Id`, a default `@GetList` sort property and a `@ViewOf` component

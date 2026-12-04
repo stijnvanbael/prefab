@@ -47,3 +47,15 @@ every tool, so decide whether the comparison reads the markers from bytecode or 
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-367 added the check: `japicmp-maven-plugin` is configured in the parent `pom.xml` `pluginManagement` (includes
+`@PrefabApi`, excludes `@PrefabInternal`, fails on binary-incompatible changes, compares with the newest earlier release)
+and a module opts in by declaring the plugin; intended breaks are `<exclude>` entries in that module
+(`combine.children="append"`), documented in the extension point guide §8.13. Annotation filters see type and member
+annotations, not `package-info`, so runtime artifacts whose API is marked per package need per-type markers or an explicit
+include list here. The release baseline must carry the markers for the comparison to bite (the first release with TASK-454
+markers is the first useful baseline).
+<!-- SECTION:NOTES:END -->

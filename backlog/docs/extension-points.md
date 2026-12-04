@@ -21,7 +21,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Area | Declarative | Supported hooks | Escape hatch / gap |
 |---|---|---|---|
 | Plugin selection | `-Aprefab.plugin.<id>.enabled`, `@Generate(plugin, enabled, target)` ([feature guide](feature-guides.md)) | Custom `PrefabPlugin` (§8.1) | — |
-| Frontends (REST, MCP, GraphQL, Thymeleaf) | `frontends` on `@Aggregate`, operation annotations and `@ViewOf`; `-Aprefab.frontend.<id>.default=all\|explicit` ([annotation reference](annotation-reference.md#frontend-selection)) | `FrontendPlugin` and the operation model (§8.11) | Provisional until TASK-367 |
+| Frontends (REST, MCP, GraphQL, Thymeleaf) | `frontends` on `@Aggregate`, operation annotations and `@ViewOf`; `-Aprefab.frontend.<id>.default=all\|explicit` ([annotation reference](annotation-reference.md#frontend-selection)) | `FrontendPlugin` and the operation model (§8.11) | Plugin API, see §8.13 |
 | Thymeleaf shell and navigation | `prefab.thymeleaf.{title,home-path,landing,navigation.*}` ([configuration](configuration.md)) | A `NavigationContributor` bean adds links to the navigation and landing page; hand-written pages use the `prefab/fragments/layout` fragment ([feature guide](feature-guides.md#application-shell-and-navigation)) | Replace `prefab/fragments/{header,breadcrumbs,styles}` or `prefab/screens/landing` |
 | Thymeleaf theme | `prefab.thymeleaf.theme`, `prefab.thymeleaf.stylesheets` ([configuration](configuration.md)); the `--prefab-*` CSS tokens ([feature guide](feature-guides.md#themes)) | A jar with `META-INF/prefab/themes/<id>/{theme.properties,static/**,templates/prefab/**}`; static files are served at `/prefab/theme/**`, application files win over the theme's | Resolution: application, selected theme, Prefab defaults; one theme per application |
 | Thymeleaf page | `templates/prefab/screens/<fully.qualified.Type>/<kind>.html` | Copy the built-in starting point with `java -cp <path-to-prefab-thymeleaf.jar> be.appify.prefab.thymeleaf.TemplateEjector com.example.Product detail src/main/resources` | Application > selected theme > Prefab defaults; kinds: `list`, `detail`, `form`, `confirm` |
@@ -43,6 +43,9 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 
 All Prefab code generation is driven by `PrefabPlugin` implementations loaded via the Java `ServiceLoader`
 (see `META-INF/services/be.appify.prefab.processor.PrefabPlugin`).
+
+`PrefabPlugin` and the types a plugin uses are the plugin API, a stable contract with a compatibility promise and a
+build check (§8.13).
 
 To create a custom plugin:
 
@@ -482,7 +485,8 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
 
 * The class names `JsonFormat` and `AvroFormat` and the `SerializationFormat` / `SerializationFormatPlugin` interfaces are
   stable contracts ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md));
-  the plugin hook stays provisional until the plugin contract is frozen.
+  `SerializationFormatPlugin` and the `format` package are not part of the plugin API (§8.13) until the plugin
+  contract is frozen, so a format plugin outside Prefab must be built against the exact Prefab version it runs with.
 * Settings that only one format needs go on that format's own annotation, never on `@Event`.
 * Avro runtime support lives in `prefab-avro` (package `be.appify.prefab.avro.format`); add that module to application
   dependencies and keep `prefab-avro-processor` on the annotation-processor path (TASK-423).
@@ -491,7 +495,7 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
 
 ## 8.11 Frontends and the Operation Model
 
-*Provisional plugin API (decision-009, decision-016); checked by TASK-367 like the rest of it.*
+*Plugin API (decision-009, decision-016): stable and checked for binary compatibility, see §8.13.*
 
 A frontend is a module that generates adapters (HTTP controllers, MCP tools, GraphQL fields, screens) on top of the
 generated application layer. The generated `<Aggregate>Service` and `<View>Service` are the contract: a frontend never
@@ -584,7 +588,8 @@ screen contract changes; new fields otherwise keep using the shared default.
 
 ## 8.13 Compatibility Tiers
 
-Every public type of a published Prefab runtime artifact belongs to exactly one tier (decision-020). The tier is
+Every public type of a published Prefab runtime artifact and of the annotation processor belongs to exactly one tier
+(decision-020). The tier is
 marked in the code with an annotation from `be.appify.prefab.core.api`, so you and your tools can tell from the type
 itself whether you may depend on it. The Javadoc of each artifact shows the marker on its packages and types.
 
@@ -611,6 +616,69 @@ internal: do not depend on it, even if your IDE offers it. Package markers do no
   incubating.
 
 **What you can rely on.** Application code that compiles against API types only keeps compiling and working across
-minor releases. Binary-compatibility checking of the API tier is tracked in TASK-456, together with the check of the
-processor plugin API (TASK-367); until then the tiers are enforced for what a signature exposes, not yet for what a
-release removes. The processor plugin API (`PrefabPlugin`) is treated as incubating until TASK-367 marks it.
+minor releases. The build compares the API tier of the annotation processor with the previous release and fails on a
+binary-incompatible change (see "Binary compatibility" below). Binary-compatibility checking of the runtime artifacts is
+tracked in TASK-456, which reuses the same check; until then the tiers of the runtime artifacts are enforced for what a
+signature exposes, not yet for what a release removes.
+
+### The plugin API
+
+`prefab-annotation-processor` follows the same tiers. A `PrefabPlugin` is compiled against the types below; they are
+marked `@PrefabApi` and follow semantic versioning like the annotations (decision-009):
+
+| Area | API types and members |
+|---|---|
+| Hooks | `PrefabPlugin`: every hook, `order()`, `DEFAULT_ORDER` and `EXECUTION_ORDER`, and the member-conflict rule of "Plugin order and member conflicts" (§8.1) |
+| Context | `PrefabContext`: `processingEnvironment()`, `roundEnvironment()`, `logError`, `logNote`, `guard()`, `frontends()`, `requestParameterBuilder()`, the event discovery methods (`eventElements`, `eventElementsIncludingConsumedDependencies`, `eventElementsFromCurrentCompilation`, `streamStateElementsFromCurrentCompilation`, `avscElementsFromCurrentCompilation`, `isFromCurrentCompilation`) and `EventScope` |
+| Manifests | The read accessors of `ClassManifest`, `AggregateManifest`, `PolymorphicAggregateManifest`, `TypeManifest`, `VariableManifest` and `AnnotationManifest` |
+| Supporting types | `DataType` (§8.1 `dataTypeOf`), `RequestParameterBuilder`, `ProcessingGuard` and `PrefabProcessingException` (§8.8) |
+| Frontends | `FrontendPlugin`, `Frontends`, `FrontendSelection`, `FrontendPolicy`, `ExposedOperations` and the operation model in `be.appify.prefab.processor.operation` (§8.11) |
+
+Everything else that is `public` in the processor is internal and marked `@PrefabInternal`: the `*Writer` and
+`*Support` classes, `PrefabConfiguration`, `FileOutput`, the `format` package, the built-in plugins and the other
+members of `PrefabContext` (its constructors, `plugins()`, `configuration()`, `isPluginEnabledFor`,
+`getOutputTargetFor`, `withPluginOutputTarget`, `withOutputTarget`, `deferEventHandler` and similar). Packages are not
+moved yet; the marker, not the package, tells the tier. A type that is not in the table is not a contract: copy it into
+your plugin or ask for it to be promoted. Promoting a type to API is a compatible change; demoting one is not.
+
+**The compatibility promise.** Within a major version a plugin that implements the API hooks and calls only API
+members keeps compiling and running, without a rebuild, against every minor and patch release. Prefab adds hooks
+only as `default` methods with a no-op body, and never changes the meaning of an existing one. Two things are part of
+the promise that are easy to miss:
+
+- **JavaPoet.** The plugin API exposes `com.palantir.javapoet` types (`TypeSpec.Builder`, `ParameterSpec`,
+  `CodeBlock`, `TypeName`). The JavaPoet major version is therefore part of the contract: a minor release never changes
+  it, and a major release that does says so in the changelog. Use the JavaPoet that comes with
+  `prefab-annotation-processor` instead of declaring your own version.
+- **The javac API.** `ProcessingEnvironment` and the other `javax.lang.model` types in the API come from the JDK, not
+  from Prefab; the promise covers how Prefab hands them to a plugin, not the JDK types themselves.
+
+Internal types can change in any release, so a plugin that uses one has to pin the exact Prefab version
+(decision-009, "Limits"). Prefab's own plugin modules (`prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs`,
+`prefab-avro-processor`) are versioned together with the processor and still use a few internal types; the
+architecture test lists each of these exceptions with its reason.
+
+### Binary compatibility
+
+The build of `prefab-annotation-processor` runs `japicmp` in the `verify` phase. It compares every type marked
+`@PrefabApi`, and every member of it that is not marked `@PrefabInternal`, with the newest release before the current
+version, and fails on a binary-incompatible change: a removed type or member, a changed signature or return type, a
+narrowed visibility, a removed supertype and so on. A source-only change (a new default method, a new type) does not
+fail. Internal types never do. The first comparison that counts is the one against the first release that carries the
+markers; before that the baseline has nothing marked, so there is nothing to compare.
+
+When a break is intended (a major release, or a deprecation that finally ends):
+
+1. Make the change and list the entry under **Breaking Changes** in `CHANGELOG.md`, ending with `Recipe: <name>` or
+   `Not automated: <reason>`.
+2. Acknowledge it in `annotation-processor/pom.xml`, in the `excludes` of the `japicmp-maven-plugin`, with the member
+   or type that changed: `<exclude>be.appify.prefab.processor.PrefabPlugin#oldHook()</exclude>`
+   (`<exclude>be.appify.prefab.processor.OldType</exclude>` for a type). Remove the entry again in the next release.
+3. Never acknowledge a break to make the build pass. If the change is not intended, restore the member or add the new
+   one next to it and deprecate the old one.
+
+To skip the check on a machine without network access, use `-Djapicmp.skip=true`. CI never does.
+
+The comparison needs the previous release from Maven Central. `api-boundary` (`PluginApiBoundaryTest`) is the other
+half of the check: it fails when a public processor type has no tier, when an API signature exposes an internal type,
+and when a plugin module of Prefab starts to depend on one more internal type.

@@ -147,7 +147,7 @@ State formats are pluggable too, declared on the state type: `@StreamState(forma
 - `serialization` is deprecated and removed in a later major release; the cheat sheet and recipes switch to
   `format` in the same pull request as TASK-408 (living document rule).
 - `SerializationFormat`, `SerializationFormatPlugin`, `@StreamState` and the format class names become stable
-  contracts under ADR-009 (the plugin hook provisional until TASK-367).
+  contracts under ADR-009 (the plugin hook stays internal, outside the plugin API, until the plugin contract is frozen; TASK-367).
 - `TracedValueSerde` tells enveloped from legacy values by their first bytes. A format whose values could start with
   `0xFF 'P' 'T' 0x01` breaks that; TASK-410 moves trace origins out of the value bytes or rejects such formats.
 - TASK-180: a messaging provider consumes formats and never implements one.

@@ -62,7 +62,7 @@ kind. The shared processor may inspect only its path placeholders when deriving 
 only the REST frontend uses method/path values to generate transport routes. Other frontends put protocol-specific
 options on annotations in their own module (for example an MCP tool name), never in `prefab-core`.
 
-The model, the frontend hook and `Frontend` ids are added to the provisional plugin API of decision-009 and are
+The model, the frontend hook and `Frontend` ids are added to the plugin API of decision-009 (stable since TASK-367) and are
 checked by TASK-367 like the rest of it.
 
 ### 3. Exposure selection
@@ -182,7 +182,7 @@ variables, binary parts, views, streaming and polymorphic aggregates.
   to "frontend".
 - Frontend adapters enforce their operation `Access`; in-process service calls remain trusted. Validation and parent
   scoping become shared service responsibilities as TASK-425 and TASK-426 land.
-- The plugin API grows (model, frontend hook, ids); it stays provisional until TASK-367.
+- The plugin API grows (model, frontend hook, ids); TASK-367 marked it `@PrefabApi` and checks it for binary compatibility.
 - Each frontend owns its representation types, so a field added to an aggregate appears in every frontend without
   shared DTOs, and frontend-specific annotations stay out of the shared records.
 

@@ -127,9 +127,14 @@ public class MigrateRequestGroups extends org.openrewrite.Recipe {
             }
 
             private boolean implementsRoot(J.ClassDeclaration subtype, J.ClassDeclaration root) {
-                var rootName = root.getSimpleName();
                 return subtype.getImplements() != null && subtype.getImplements().stream()
-                        .anyMatch(implemented -> implemented.printTrimmed(getCursor()).endsWith(rootName));
+                        .anyMatch(implemented -> {
+                            if (implemented.getType() != null && root.getType() != null) {
+                                return TypeUtils.isOfClassType(implemented.getType(),
+                                        root.getType().getFullyQualifiedName());
+                            }
+                            return implemented.printTrimmed(getCursor()).equals(root.getSimpleName());
+                        });
             }
 
             private List<Operation> operations(J.ClassDeclaration subtype) {

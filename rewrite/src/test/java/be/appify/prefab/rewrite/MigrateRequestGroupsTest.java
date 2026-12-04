@@ -199,4 +199,42 @@ class MigrateRequestGroupsTest implements RewriteTest {
                 }
                 """));
     }
+
+    @Test
+    void doesNotTreatLongerInterfaceNamesAsRootSubtypes() {
+        rewriteRun(java("""
+                package example;
+                import be.appify.prefab.core.annotations.operation.Create;
+                interface MyShape {}
+                interface Shape {
+                    record Circle(double radius) implements Shape {
+                        @Create Circle(double radius, String label) {}
+                    }
+                    record Unrelated(double width) implements MyShape {
+                        @Create Unrelated(double width, String label) {}
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void doesNotTreatSameNamedForeignInterfaceAsRoot() {
+        rewriteRun(
+                java("""
+                        package other;
+                        public interface Shape {}
+                        """),
+                java("""
+                        package example;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        interface Shape {
+                            record Circle(double radius) implements Shape {
+                                @Create Circle(double radius, String label) {}
+                            }
+                            record Unrelated(double width) implements other.Shape {
+                                @Create Unrelated(double width, String label) {}
+                            }
+                        }
+                        """));
+    }
 }

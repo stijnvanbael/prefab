@@ -50,6 +50,14 @@ Note from the pre-1.0 API boundary scan (decision-020): TASK-448 moves the REST 
 
 ### Analysis
 
+Review follow-up (2026-12-04): move the misplaced changelog migration marker to its own breaking-change entry;
+avoid treating unrelated similarly named interfaces as polymorphic subtypes in the request-group migration.
+Check the REST multipart exception handler's auto-configuration ownership, adapter compatibility, rewrite readability,
+and line-ending-only review noise without changing unrelated behavior. Reply to each review thread with the outcome.
+The release marker is attached to the security-rule change. Request-group migration compares attributed root types
+instead of suffixes and has regressions for both longer and same-named foreign interfaces. The identity map in the
+operation-annotation migration is now a set. Both focused rewrite suites pass.
+
 Completion (2026-12-04): all acceptance criteria are met. CI run 47302434228 passed on commit `5a95e0a4`,
 including affected modules and the packaged no-REST application; the CI plan includes `api-boundary` and
 `benchmark`. The upload benchmark's reference acceptance checks and the targeted benchmark API-boundary scan

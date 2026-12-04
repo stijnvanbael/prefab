@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
@@ -21,24 +22,10 @@ public class MigrateOperationAnnotations extends org.openrewrite.Recipe {
     private static final String OLD_PACKAGE = "be.appify.prefab.core.annotations.rest.";
     private static final String NEW_PACKAGE = "be.appify.prefab.core.annotations.operation.";
     private static final String REST_ENDPOINT = "be.appify.prefab.core.annotations.rest.RestEndpoint";
-    private static final Map<String, String> OPERATION_TYPES = Map.ofEntries(
-            Map.entry("Autocomplete", "Autocomplete"),
-            Map.entry("AutocompleteQuery", "AutocompleteQuery"),
-            Map.entry("Create", "Create"),
-            Map.entry("Delete", "Delete"),
-            Map.entry("Download", "Download"),
-            Map.entry("Filter", "Filter"),
-            Map.entry("Filters", "Filters"),
-            Map.entry("GetById", "GetById"),
-            Map.entry("GetList", "GetList"),
-            Map.entry("MatchStrategy", "MatchStrategy"),
-            Map.entry("Parent", "Parent"),
-            Map.entry("ScanMode", "ScanMode"),
-            Map.entry("Security", "Security"),
-            Map.entry("SortOrder", "SortOrder"),
-            Map.entry("Streaming", "Streaming"),
-            Map.entry("Update", "Update"),
-            Map.entry("ViewOf", "ViewOf"));
+    private static final Set<String> OPERATION_TYPES = Set.of(
+            "Autocomplete", "AutocompleteQuery", "Create", "Delete", "Download", "Filter", "Filters",
+            "GetById", "GetList", "MatchStrategy", "Parent", "ScanMode", "Security", "SortOrder",
+            "Streaming", "Update", "ViewOf");
     private static final Map<String, String> ROUTE_ATTRIBUTES = Map.of(
             "Create", "method,path",
             "Delete", "method,path",
@@ -64,8 +51,8 @@ public class MigrateOperationAnnotations extends org.openrewrite.Recipe {
         return new JavaIsoVisitor<>() {
             @Override
             public J.CompilationUnit visitCompilationUnit(J.CompilationUnit unit, ExecutionContext ctx) {
-                OPERATION_TYPES.forEach((simpleName, newName) -> doAfterVisit(new ChangeType(
-                        OLD_PACKAGE + simpleName, NEW_PACKAGE + newName, true).getVisitor()));
+                OPERATION_TYPES.forEach(name -> doAfterVisit(new ChangeType(
+                        OLD_PACKAGE + name, NEW_PACKAGE + name, true).getVisitor()));
                 return super.visitCompilationUnit(unit, ctx);
             }
 
@@ -169,7 +156,7 @@ public class MigrateOperationAnnotations extends org.openrewrite.Recipe {
             }
 
             private String operationName(J.Annotation annotation) {
-                for (var name : OPERATION_TYPES.keySet()) {
+                for (var name : OPERATION_TYPES) {
                     if (TypeUtils.isOfClassType(annotation.getType(), OLD_PACKAGE + name)
                             || TypeUtils.isOfClassType(annotation.getType(), NEW_PACKAGE + name)) {
                         return name;

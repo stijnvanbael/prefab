@@ -48,11 +48,11 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 - Generated delete services now throw `NotFoundException` when the aggregate is absent instead of silently succeeding.
   Not automated: applications relying on idempotent deletion should handle `NotFoundException` at their application boundary.
 - Exposed polymorphic create or update variants sharing one REST endpoint must use the same security rule.
+  Not automated: selecting authorization rules or separate routes requires an application-specific decision.
 - Exposed bodyless polymorphic create or update variants cannot share a REST endpoint; assign distinct
   `@RestEndpoint` routes. Not automated: the desired routes depend on the application.
 - Exposed polymorphic updates with different names cannot share a REST endpoint. Not automated: the desired routes
   depend on the application.
-  Not automated: selecting authorization rules or separate routes requires an application-specific decision.
 - Shared create/update composition and polymorphic request unions are now declared explicitly, independent of REST
   routes. Compatible nested subtype routes are migrated where the relationship is unambiguous. Recipe:
   `be.appify.prefab.rewrite.MigrateCreateOrUpdate` and `be.appify.prefab.rewrite.MigrateRequestGroups`; unresolved,

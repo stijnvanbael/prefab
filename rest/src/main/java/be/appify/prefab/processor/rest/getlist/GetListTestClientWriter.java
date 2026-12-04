@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.GetList;
-import be.appify.prefab.core.spring.Page;
+import be.appify.prefab.core.spring.PrefabPage;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.rest.ControllerUtil;
@@ -29,7 +29,7 @@ class GetListTestClientWriter {
         var endpoint = RestEndpointSettings.resolve(operation.source(), GetList.class);
         var responseType = ClassName.get("%s.infrastructure.http".formatted(aggregate.packageName()),
                 "%sResponse".formatted(aggregate.simpleName()));
-        var pageType = ParameterizedTypeName.get(ClassName.get(Page.class), responseType);
+        var pageType = ParameterizedTypeName.get(ClassName.get(PrefabPage.class), responseType);
         var method = MethodSpec.methodBuilder("find" + aggregate.plural())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(pageType)
@@ -99,13 +99,13 @@ class GetListTestClientWriter {
     }
 
     private static ParameterizedTypeName returnType(ClassManifest manifest) {
-        return ParameterizedTypeName.get(ClassName.get(Page.class),
+        return ParameterizedTypeName.get(ClassName.get(PrefabPage.class),
                 ClassName.get(manifest.packageName() + ".infrastructure.http",
                         "%sResponse" .formatted(manifest.simpleName())));
     }
 
     private static ParameterizedTypeName polymorphicReturnType(PolymorphicAggregateManifest manifest) {
-        return ParameterizedTypeName.get(ClassName.get(Page.class),
+        return ParameterizedTypeName.get(ClassName.get(PrefabPage.class),
                 ControllerUtil.responseType(manifest));
     }
 

@@ -22,7 +22,8 @@ class UpgradePrefabRecipeTest {
                         MigrateOperationAnnotations.class.getName(),
                         MigrateCreateOrUpdate.class.getName(),
                         MigrateRequestGroups.class.getName(),
-                        MigrateServiceKeys.class.getName());
+                        MigrateServiceKeys.class.getName(),
+                        "be.appify.prefab.rewrite.RenamePage");
     }
 
     @Test
@@ -36,6 +37,7 @@ class UpgradePrefabRecipeTest {
     void migratesToClassesThatExistInThisRelease() throws ClassNotFoundException {
         Class.forName("be.appify.prefab.core.format.JsonFormat");
         Class.forName("be.appify.prefab.avro.format.AvroFormat");
+        Class.forName("be.appify.prefab.core.spring.PrefabPage");
     }
 
     private static Recipe load() {

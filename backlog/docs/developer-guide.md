@@ -36,7 +36,7 @@ request/response DTOs, event consumer, and database migration scripts at compile
 | [Module Dependency Matrix](modules.md)                | All modules, feature-to-module mapping, Maven snippets             |
 | [Upgrading Prefab](upgrading.md)                      | The OpenRewrite upgrade recipe, what it covers, changes without a recipe |
 | [Annotation Reference](annotation-reference.md)       | Every annotation with attributes, rules, and examples              |
-| [Built-in Types](built-in-types.md)                   | `Reference<T>`, `Binary`, `AuditInfo`, `Page<T>`, provider interfaces, exceptions |
+| [Built-in Types](built-in-types.md)                   | `Reference<T>`, `Binary`, `AuditInfo`, `PrefabPage<T>`, provider interfaces, exceptions |
 | [Generated Artefacts](generated-artefacts.md)         | Controller, service, repository, DTOs, consumers, migrations, test helpers, escape hatch, per-project agent context file, hand-written code checks, incremental build metadata |
 | [Database Migration Lifecycle](database-migrations.md) | Schema diffing, generated/manual migrations, Flyway and MongoDB lifecycle               |
 | [Feature Guides](feature-guides.md)                   | REST CRUD, aggregate-bound views, Thymeleaf screens, events, Avro, audit, multi-tenancy, SSE, testing (in-memory or containers) |

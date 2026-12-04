@@ -8,7 +8,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 /**
- * Custom implementation of Spring Data's Page interface.
+ * Prefab's implementation of Spring Data's {@link org.springframework.data.domain.Page}, returned by generated list
+ * endpoints and their test clients. It has its own name so that it is never confused with the Spring Data type it
+ * implements.
  *
  * @param content
  *         the content of the page
@@ -18,7 +20,7 @@ import org.springframework.data.domain.Sort;
  *         the type of the content
  */
 @PrefabApi
-public record Page<T>(
+public record PrefabPage<T>(
         List<T> content,
         PageInfo page
 ) implements org.springframework.data.domain.Page<T> {
@@ -93,8 +95,8 @@ public record Page<T>(
     }
 
     @Override
-    public <U> Page<U> map(Function<? super T, ? extends U> converter) {
-        return new Page<>(
+    public <U> PrefabPage<U> map(Function<? super T, ? extends U> converter) {
+        return new PrefabPage<>(
                 content.stream().map(e -> (U) converter.apply(e)).toList(),
                 page
         );

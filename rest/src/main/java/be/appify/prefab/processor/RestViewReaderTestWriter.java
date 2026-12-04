@@ -3,7 +3,7 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
-import be.appify.prefab.core.spring.Page;
+import be.appify.prefab.core.spring.PrefabPage;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
@@ -74,7 +74,7 @@ final class RestViewReaderTestWriter {
     private static MethodSpec viewGetListMethod(
             RestViewReaderWriter.ReadView model, RestEndpointSettings.Settings endpoint) {
         var view = model.view();
-        var returnType = ParameterizedTypeName.get(ClassName.get(Page.class), view.type().asTypeName());
+        var returnType = ParameterizedTypeName.get(ClassName.get(PrefabPage.class), view.type().asTypeName());
         return MethodSpec.methodBuilder("find" + view.plural())
                 .addModifiers(Modifier.PUBLIC)
                 .returns(returnType)

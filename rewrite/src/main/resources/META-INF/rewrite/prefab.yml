@@ -16,3 +16,15 @@ recipeList:
   - be.appify.prefab.rewrite.MigrateCreateOrUpdate
   - be.appify.prefab.rewrite.MigrateRequestGroups
   - be.appify.prefab.rewrite.MigrateServiceKeys
+  - be.appify.prefab.rewrite.RenamePage
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.RenamePage
+displayName: Rename `be.appify.prefab.core.spring.Page` to `PrefabPage`
+description: >-
+  Renames the return type of generated test-client list methods, so it is no longer confused with the Spring Data
+  `Page` it implements.
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: be.appify.prefab.core.spring.Page
+      newFullyQualifiedTypeName: be.appify.prefab.core.spring.PrefabPage

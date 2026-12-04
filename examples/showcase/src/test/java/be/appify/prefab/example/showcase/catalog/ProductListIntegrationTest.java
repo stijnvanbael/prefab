@@ -1,6 +1,6 @@
 package be.appify.prefab.example.showcase.catalog;
 
-import be.appify.prefab.core.spring.Page;
+import be.appify.prefab.core.spring.PrefabPage;
 import be.appify.prefab.example.showcase.capability.RequiresCapability;
 import be.appify.prefab.example.showcase.catalog.infrastructure.http.ProductResponse;
 import be.appify.prefab.test.IntegrationTest;
@@ -132,7 +132,7 @@ class ProductListIntegrationTest {
         assertThat(names(pressly)).containsExactly("French press");
     }
 
-    private static List<String> names(Page<ProductResponse> page) {
+    private static List<String> names(PrefabPage<ProductResponse> page) {
         return page.content().stream().map(ProductResponse::name).toList();
     }
 }

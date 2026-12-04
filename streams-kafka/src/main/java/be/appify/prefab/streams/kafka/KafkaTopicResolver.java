@@ -1,6 +1,6 @@
 package be.appify.prefab.streams.kafka;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.domain.EventType;
 
 /** Resolves event type to topic for streams source/sink operations. */

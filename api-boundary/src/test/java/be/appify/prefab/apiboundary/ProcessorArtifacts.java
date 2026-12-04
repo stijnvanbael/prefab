@@ -20,6 +20,13 @@ final class ProcessorArtifacts {
     /** Maven artifact ids of the built-in plugin modules that are separate from the processor. */
     static final List<String> PLUGIN_MODULES = List.of("kafka", "pubsub", "sns-sqs", "avro-processor");
 
+    /**
+     * The plugin modules that also hold the runtime of their platform (TASK-447). Only their processor plugin, in
+     * {@code be.appify.prefab.processor}, belongs to the processor side; the rest is covered by
+     * {@link RuntimeArtifacts}.
+     */
+    private static final List<String> MIXED_MODULES = List.of("kafka", "pubsub", "sns-sqs");
+
     private static volatile JavaClasses cachedProcessor;
     private static volatile JavaClasses cachedPluginModules;
     private static volatile JavaClasses cachedAll;
@@ -64,6 +71,10 @@ final class ProcessorArtifacts {
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .withImportOption(location -> location.asURI() != null
                         && ArtifactLocations.artifactOf(location.asURI()).filter(artifacts::contains).isPresent())
+                .withImportOption(location -> ArtifactLocations.artifactOf(location.asURI())
+                        .filter(MIXED_MODULES::contains)
+                        .map(artifact -> location.asURI().toString().contains("/be/appify/prefab/processor/"))
+                        .orElse(true))
                 .importPackages("be.appify.prefab");
     }
 }

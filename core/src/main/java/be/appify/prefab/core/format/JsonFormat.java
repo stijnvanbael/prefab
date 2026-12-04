@@ -4,15 +4,18 @@ import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.evolution.EventEvolutionModule;
 import java.nio.charset.StandardCharsets;
-import org.springframework.kafka.support.JacksonMapperUtils;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The JSON format, the default format of Prefab events.
  *
- * <p>Payloads are UTF-8 JSON documents. On Kafka they are written and read with Spring Kafka's JSON mapper, as before
- * the format contract existed; on the other transports and for Prefab Streams keys the application's mapper is used.
+ * <p>Payloads are UTF-8 JSON documents. On Kafka they are written and read with a mapper configured like Spring
+ * Kafka's JSON mapper, as before the format contract existed; on the other transports and for Prefab Streams keys the
+ * application's mapper is used.
  */
 @PrefabApi
 public class JsonFormat implements SerializationFormat {
@@ -31,8 +34,7 @@ public class JsonFormat implements SerializationFormat {
     }
 
     /**
-     * Constructs the format with Spring Kafka's mapper as application mapper. Needs Spring Kafka on the classpath, so
-     * use {@link #JsonFormat(JsonMapper)} outside Kafka applications.
+     * Constructs the format with the Kafka mapper as application mapper.
      */
     public JsonFormat() {
         this(KafkaMappers.READER);
@@ -72,13 +74,24 @@ public class JsonFormat implements SerializationFormat {
     }
 
     /**
-     * The mappers of the Kafka wire. Spring Kafka is an optional dependency of {@code prefab-core}, so these live in
-     * a holder class that is only loaded when a Kafka payload is encoded or decoded.
+     * The mappers of the Kafka wire. {@code prefab-core} has no dependency on Spring Kafka, so the mapper is built
+     * with the settings of Spring Kafka's {@code JacksonMapperUtils.enhancedJsonMapper()}: every module on the
+     * classpath, lenient on unknown properties, no default view inclusion and failing on empty beans. Only the MIME type
+     * module of Spring Kafka, which serves Kafka header mapping, is left out.
      */
     private static final class KafkaMappers {
-        static final JsonMapper WRITER = JacksonMapperUtils.enhancedJsonMapper();
-        static final JsonMapper READER = JacksonMapperUtils.enhancedJsonMapper().rebuild()
+        static final JsonMapper WRITER = enhancedJsonMapper();
+        static final JsonMapper READER = enhancedJsonMapper().rebuild()
                 .addModule(new EventEvolutionModule()).build();
+
+        private static JsonMapper enhancedJsonMapper() {
+            return JsonMapper.builder()
+                    .findAndAddModules(JsonFormat.class.getClassLoader())
+                    .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
+                    .enable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+                    .build();
+        }
 
         private KafkaMappers() {
         }

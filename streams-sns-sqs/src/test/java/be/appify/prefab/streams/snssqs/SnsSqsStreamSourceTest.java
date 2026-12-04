@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.sns.SqsMessageConsumer;
 import be.appify.prefab.core.sns.SqsMessageMetadata;
 import be.appify.prefab.core.sns.SqsSubscription;

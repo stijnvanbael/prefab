@@ -1,8 +1,8 @@
 package pubsub.single.infrastructure.event;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.EventRegistryCustomizer;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistryCustomizer;
 import org.springframework.stereotype.Component;
 import pubsub.single.UserCreated;
 

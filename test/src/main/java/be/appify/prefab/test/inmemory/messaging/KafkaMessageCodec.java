@@ -4,7 +4,7 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;

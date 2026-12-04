@@ -1,6 +1,6 @@
 package be.appify.prefab.test.inmemory.streams;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.StreamDefinition;
 import be.appify.prefab.streams.engine.InMemoryStreamStateRepository;

@@ -3,6 +3,7 @@ package be.appify.prefab.apiboundary;
 import com.tngtech.archunit.core.domain.JavaClass;
 import org.junit.jupiter.api.Test;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Applies the boundary rules of decision-020 to the published runtime artifacts. */
@@ -48,5 +49,39 @@ class ApiBoundaryTest {
                 .as("API, incubating and generated-code support signatures must not expose a type of a tier that "
                         + "their callers may not use")
                 .isEmpty();
+    }
+
+    @Test
+    void coreHoldsNoMessagingPlatformRuntime() {
+        var core = RuntimeArtifacts.classesOf("core");
+
+        assertThat(core).as("prefab-core classes").isNotEmpty();
+        noClasses().should().resideInAnyPackage("be.appify.prefab.core.kafka..", "be.appify.prefab.core.pubsub..",
+                        "be.appify.prefab.core.sns..")
+                .as("prefab-core has no Kafka, Pub/Sub or SNS/SQS runtime packages (TASK-447)")
+                .check(core);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage(
+                        "org.apache.kafka..", "org.springframework.kafka..", "org.springframework.boot.kafka..",
+                        "com.google.cloud.spring..", "com.google.cloud.pubsub..", "io.awspring..",
+                        "software.amazon.awssdk..")
+                .as("prefab-core does not use the client libraries of a messaging platform (decision-020, rule 3)")
+                .check(core);
+    }
+
+    @Test
+    void messagingPlatformRuntimesAreIndependentOfEachOther() {
+        var kafka = RuntimeArtifacts.classesOf("kafka");
+        var pubsub = RuntimeArtifacts.classesOf("pubsub");
+        var sns = RuntimeArtifacts.classesOf("sns-sqs");
+
+        assertThat(kafka).as("prefab-kafka classes").isNotEmpty();
+        assertThat(pubsub).as("prefab-pubsub classes").isNotEmpty();
+        assertThat(sns).as("prefab-sns-sqs classes").isNotEmpty();
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.pubsub..",
+                "be.appify.prefab.core.sns..").check(kafka);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.kafka..",
+                "be.appify.prefab.core.sns..").check(pubsub);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.kafka..",
+                "be.appify.prefab.core.pubsub..").check(sns);
     }
 }

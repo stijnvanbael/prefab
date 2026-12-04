@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class InMemoryAutoConfigurationFilterTest {
 
-    private static final String REGISTRY = "be.appify.prefab.core.kafka.PrefabRegistryConfiguration";
+    private static final String REGISTRY = "be.appify.prefab.core.messaging.PrefabRegistryConfiguration";
 
     static Stream<String> excludedClassNames() {
         return InMemoryAutoConfigurationFilter.EXCLUDED.stream();

@@ -3,7 +3,7 @@ package be.appify.prefab.streams.kafka;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;

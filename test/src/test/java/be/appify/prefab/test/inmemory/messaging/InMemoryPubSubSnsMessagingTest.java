@@ -8,7 +8,7 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.domain.TypedEvent;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubSubscriptions;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;
 import be.appify.prefab.core.sns.SqsSubscriptionRequest;

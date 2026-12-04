@@ -1,7 +1,7 @@
 package be.appify.prefab.core.format;
 
 import be.appify.prefab.core.api.PrefabApi;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import org.springframework.core.convert.ConversionService;
 
 /**

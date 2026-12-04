@@ -69,29 +69,6 @@
             <artifactId>jsr305</artifactId>
             <version>${jsr305.version}</version>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-kafka</artifactId>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.google.cloud</groupId>
-            <artifactId>spring-cloud-gcp-starter-pubsub</artifactId>
-            <version>${google-cloud.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.awspring.cloud</groupId>
-            <artifactId>spring-cloud-aws-starter-sns</artifactId>
-            <version>${spring-cloud-aws.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.awspring.cloud</groupId>
-            <artifactId>spring-cloud-aws-starter-sqs</artifactId>
-            <version>${spring-cloud-aws.version}</version>
-            <scope>provided</scope>
-        </dependency>
     </dependencies>
     <build>
         <plugins>
@@ -173,9 +150,8 @@
                         <include>be.appify.prefab.core.format.SerializationFormatProvider</include>
                         <include>be.appify.prefab.core.format.SerializationFormats</include>
                         <include>be.appify.prefab.core.format.Wire</include>
-                        <include>be.appify.prefab.core.kafka.EventRegistry</include>
-                        <include>be.appify.prefab.core.kafka.EventRegistryCustomizer</include>
-                        <include>be.appify.prefab.core.pubsub.PubSubConnectionDetails</include>
+                        <include>be.appify.prefab.core.messaging.EventRegistry</include>
+                        <include>be.appify.prefab.core.messaging.EventRegistryCustomizer</include>
                         <include>be.appify.prefab.core.spring.EnablePrefab</include>
                         <include>be.appify.prefab.core.spring.PrefabPage</include>
                         <include>be.appify.prefab.core.tenant.TenantContextProvider</include>

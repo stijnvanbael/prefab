@@ -1,6 +1,6 @@
 package kafka.single.infrastructure.kafka;
 
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import kafka.single.UserCreated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

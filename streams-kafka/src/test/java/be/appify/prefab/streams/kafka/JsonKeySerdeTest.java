@@ -4,8 +4,8 @@ import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.domain.Key;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormats;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.avro.format.SchemaRegistrySupport;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,7 +127,7 @@ class JsonKeySerdeTest {
                 eventRegistry,
                 SerializationFormats.of(new JsonFormat(mapper),
                         new AvroFormat(new DefaultConversionService(), eventRegistry)),
-                Map.of(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
+                Map.of(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
 
         var original = new AvroComplexKey(
                 new NestedValue("field-789"),

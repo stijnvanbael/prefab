@@ -1,8 +1,7 @@
 package be.appify.prefab.avro.format;
 
 import be.appify.prefab.core.format.JsonFormat;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.messaging.EventRegistry;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +22,7 @@ class AvroFormatSchemaRegistryTest {
                 .hasMessageContaining("orders")
                 .hasMessageContaining(OrderCreated.class.getName())
                 .hasMessageContaining("audit")
-                .hasMessageContaining(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED);
+                .hasMessageContaining(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED);
     }
 
     @Test
@@ -32,10 +31,10 @@ class AvroFormatSchemaRegistryTest {
         eventRegistry.register("orders", OrderCreated.class, AvroFormat.class);
 
         var properties = new AvroFormat(null, eventRegistry).clientProperties(
-                Map.of(KafkaSchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
+                Map.of(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, "true"));
 
         assertThat(properties).containsEntry(
-                KafkaSchemaRegistrySupport.SCHEMA_REGISTRY_URL,
+                SchemaRegistrySupport.SCHEMA_REGISTRY_URL,
                 "mock://schema-url");
     }
 

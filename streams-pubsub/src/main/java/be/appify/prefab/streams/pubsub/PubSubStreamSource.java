@@ -2,7 +2,7 @@ package be.appify.prefab.streams.pubsub;
 
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.Keyed;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.pubsub.PubSubDeserializer;
 import be.appify.prefab.core.pubsub.PubSubUtil;
 import be.appify.prefab.core.pubsub.SubscriptionRequest;

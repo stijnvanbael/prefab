@@ -3,7 +3,7 @@ package be.appify.prefab.test.kafka;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import be.appify.prefab.core.kafka.DynamicDeserializer;
-import be.appify.prefab.core.kafka.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.versioning.EventMigrator;
 import org.apache.kafka.clients.consumer.ConsumerConfig;

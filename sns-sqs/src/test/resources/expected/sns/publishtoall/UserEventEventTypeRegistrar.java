@@ -2,8 +2,8 @@ package sns.publishtoall.infrastructure.event;
 
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.annotations.PublishTo;
-import be.appify.prefab.core.kafka.EventRegistry;
-import be.appify.prefab.core.kafka.EventRegistryCustomizer;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.EventRegistryCustomizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import sns.publishtoall.UserEvent;

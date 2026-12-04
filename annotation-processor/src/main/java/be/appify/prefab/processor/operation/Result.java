@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.TypeName;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import java.util.Optional;
  * @param fields   the fields a frontend may send to a client: {@code ClassManifest.responseFields()} (so fields
  *                 omitted with {@code @Omit} never appear) followed by the {@code @Computed} values
  */
+@PrefabApi
 public record Result(ResultKind kind, Optional<TypeName> type, boolean optional, List<OperationField> fields) {
 
     /** Copies the fields so that the record stays immutable. */

@@ -134,6 +134,21 @@
                 </executions>
             </plugin>
             <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <configuration>
+                    <parameter>
+                        <excludes combine.children="append">
+                            <!--
+                                Acknowledged breaks of the plugin API. One entry per intended break, naming the
+                                release and the changelog entry, removed again once the release is the baseline:
+                                <exclude>be.appify.prefab.processor.PrefabPlugin#oldHook()</exclude>
+                            -->
+                        </excludes>
+                    </parameter>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>

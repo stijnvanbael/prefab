@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.GenerateOverrides;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -31,6 +32,7 @@ import javax.tools.Diagnostic;
  * <p>Validation is fail-fast: compilation errors are emitted via the Messager on the first
  * violation, and overlay safe defaults on recovery.
  */
+@PrefabInternal
 public class GenerateAnnotationValidator {
     private final ProcessingEnvironment processingEnvironment;
     private final Elements elementUtils;

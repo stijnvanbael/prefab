@@ -3,6 +3,7 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.TenantId;
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +18,7 @@ import org.springframework.data.annotation.Id;
  * <p>Shared class and record metadata remains available through the inherited {@link ClassManifest} accessors. This
  * type adds metadata whose meaning is specific to aggregates.</p>
  */
+@PrefabApi
 public final class AggregateManifest extends ClassManifest {
     private static final Map<TypeElement, AggregateManifest> manifestCache = new ConcurrentHashMap<>();
 

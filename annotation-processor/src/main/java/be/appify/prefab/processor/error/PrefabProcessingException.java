@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.error;
 
+import be.appify.prefab.core.api.PrefabApi;
 import javax.lang.model.element.Element;
 
 /**
@@ -12,6 +13,7 @@ import javax.lang.model.element.Element;
  * containing the violated rule, the cause and the suggested corrective action. Anything that is <em>not</em> a
  * {@code PrefabProcessingException} is treated as an unexpected internal failure.
  */
+@PrefabApi
 public class PrefabProcessingException extends RuntimeException {
     private final transient Element element;
     private final String annotation;

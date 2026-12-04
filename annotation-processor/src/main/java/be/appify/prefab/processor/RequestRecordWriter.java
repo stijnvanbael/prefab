@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Binary;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
@@ -13,6 +14,7 @@ import javax.lang.model.element.Modifier;
 import static org.apache.commons.text.WordUtils.capitalize;
 
 /** Builds shared application request records. */
+@PrefabInternal
 public final class RequestRecordWriter {
     private RequestRecordWriter() {
     }

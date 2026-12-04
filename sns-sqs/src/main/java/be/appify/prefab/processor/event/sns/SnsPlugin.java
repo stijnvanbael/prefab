@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.event.sns;
 
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
@@ -23,6 +24,7 @@ import java.util.List;
 /**
  * Prefab plugin to generate SNS publishers and SQS subscribers based on event annotations.
  */
+@PrefabInternal
 public class SnsPlugin implements PrefabPlugin {
     private EventTypeRegistrarWriter eventTypeRegistrarWriter;
     private SqsSubscriberWriter sqsSubscriberWriter;

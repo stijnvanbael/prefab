@@ -1,10 +1,12 @@
 package be.appify.prefab.apiboundary;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -56,6 +58,41 @@ class BoundaryRulesTest {
     }
 
     @Test
+    void signatureViolations_givenInternalMemberOfApiType_doesNotReportIt() {
+        var violations = BoundaryRules.signatureViolations(fixtures);
+
+        assertThat(violations).noneMatch(v -> v.contains("helperForPrefabModules"));
+    }
+
+    @Test
+    void pluginDependencies_givenInternalTypeAndInternalMember_reportsBoth() {
+        var rules = pluginDependencyRules(Map.of());
+
+        assertThat(rules.violations())
+                .hasSize(2)
+                .anyMatch(v -> v.contains("DependentPlugin depends on internal " + FIXTURE + ".InternalHelper"))
+                .anyMatch(v -> v.contains("DependentPlugin depends on internal " + FIXTURE
+                        + ".CleanApi.helperForPrefabModules()"));
+    }
+
+    @Test
+    void pluginDependencies_givenExceptionsForBoth_reportsNothingAndNoStaleException() {
+        var rules = pluginDependencyRules(Map.of(
+                FIXTURE + ".InternalHelper", "the fixture needs it",
+                FIXTURE + ".CleanApi#helperForPrefabModules", "the fixture needs it too"));
+
+        assertThat(rules.violations()).isEmpty();
+        assertThat(rules.staleExceptions()).isEmpty();
+    }
+
+    @Test
+    void pluginDependencies_givenExceptionNobodyUses_reportsItAsStale() {
+        var rules = pluginDependencyRules(Map.of(FIXTURE + ".SupportHelper", "left over"));
+
+        assertThat(rules.staleExceptions()).containsExactly(FIXTURE + ".SupportHelper");
+    }
+
+    @Test
     void referenceScan_givenImportOfInternalType_reportsIt(@TempDir Path directory) throws IOException {
         var source = directory.resolve("Example.java");
         Files.writeString(source, """
@@ -81,5 +118,13 @@ class BoundaryRulesTest {
         var violations = new ReferenceScan(fixtures).violations(Stream.of(doc), directory);
 
         assertThat(violations).containsExactly("recipe.md names `InternalHelper`, which is not application-facing");
+    }
+
+    private static PluginDependencyRules pluginDependencyRules(Map<String, String> exceptions) {
+        var module = fixtures.that(DescribedPredicate.describe("in the plugin module",
+                type -> type.getPackageName().equals(FIXTURE + ".pluginmodule")));
+        var processor = fixtures.that(DescribedPredicate.describe("not in the plugin module",
+                type -> !type.getPackageName().equals(FIXTURE + ".pluginmodule")));
+        return new PluginDependencyRules(processor, module, exceptions);
     }
 }

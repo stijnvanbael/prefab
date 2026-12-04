@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.AvscFiles;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.CompilerResources;
@@ -34,6 +35,7 @@ import java.util.Optional;
 /**
  * Prefab plugin to generate Kafka producers and consumers based on event annotations.
  */
+@PrefabInternal
 public class KafkaPlugin implements PrefabPlugin {
     private KafkaConsumerWriter kafkaConsumerWriter;
     private EventTypeRegistrarWriter eventTypeRegistrarWriter;

@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.dbmigration;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.FileSystemNotFoundException;
@@ -14,6 +15,7 @@ import javax.tools.StandardLocation;
  * Locates the Flyway {@code db/migration} directory that is visible to the annotation processor, so that generated and
  * hand-written migrations can be read.
  */
+@PrefabInternal
 public final class MigrationDirectory {
     private static final int MAX_VERSION_PROBE = 100;
     private static final List<String> CLASSPATH_PROBE_SUFFIXES = List.of("generated", "manual", "init", "baseline");

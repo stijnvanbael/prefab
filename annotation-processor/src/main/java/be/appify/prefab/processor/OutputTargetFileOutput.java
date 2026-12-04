@@ -1,6 +1,7 @@
 package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabInternal;
 import com.palantir.javapoet.TypeSpec;
 import java.util.EnumMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import javax.lang.model.element.TypeElement;
 /**
  * Delegates file writes to main or test output based on the effective output target.
  */
+@PrefabInternal
 public final class OutputTargetFileOutput implements FileOutput {
     private final PrefabContext context;
     private final OutputTarget defaultTarget;

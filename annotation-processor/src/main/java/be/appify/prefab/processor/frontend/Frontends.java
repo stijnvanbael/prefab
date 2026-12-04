@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.frontend;
 
 import be.appify.prefab.core.annotations.Frontend;
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -21,6 +22,7 @@ import java.util.TreeSet;
  * <p>A frontend's policy is {@link FrontendPlugin#defaultPolicy()}, unless the application overrides it with
  * {@code -Aprefab.frontend.<id>.default=all|explicit}.
  */
+@PrefabApi
 public final class Frontends {
     /** Prefix of the compiler option that overrides the default policy of a frontend. */
     public static final String OPTION_PREFIX = "prefab.frontend.";

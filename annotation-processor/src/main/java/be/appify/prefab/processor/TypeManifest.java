@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.CustomType;
@@ -35,6 +36,7 @@ import org.springframework.util.ClassUtils;
  *   <li>{@link TypeMembers} – field/method/enum-constant introspection</li>
  * </ul>
  */
+@PrefabApi
 public class TypeManifest {
     private static final Map<Class<?>, TypeManifest> manifestByClassCache = new ConcurrentHashMap<>();
     private static final Map<TypeMirror, TypeManifest> manifestByTypeMirrorCache = new ConcurrentHashMap<>();

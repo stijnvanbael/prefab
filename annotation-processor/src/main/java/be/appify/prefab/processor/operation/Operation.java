@@ -3,6 +3,7 @@ package be.appify.prefab.processor.operation;
 import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.core.annotations.operation.MatchStrategy;
 import be.appify.prefab.core.annotations.operation.ScanMode;
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import javax.lang.model.element.Element;
  * <p>Operations are immutable and frontend-neutral. They carry no HTTP method, path, tool name or field name; a
  * frontend that needs protocol-specific attributes reads them from the annotation on {@link #source()}.
  */
+@PrefabApi
 public sealed interface Operation {
 
     /**

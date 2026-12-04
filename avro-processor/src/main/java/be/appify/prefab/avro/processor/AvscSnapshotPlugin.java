@@ -1,6 +1,7 @@
 package be.appify.prefab.avro.processor;
 
 import be.appify.prefab.core.annotations.EventSnapshot;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.CompilerResources;
 import be.appify.prefab.processor.BuilderWriter;
@@ -30,6 +31,7 @@ import org.apache.avro.Schema;
  * {@code Old} type of a {@link be.appify.prefab.core.versioning.Migration}. Enums become strings and logical types are
  * represented by their underlying Avro type.
  */
+@PrefabInternal
 public class AvscSnapshotPlugin implements PrefabPlugin {
     private PrefabContext context;
     private final Set<String> processed = new HashSet<>();

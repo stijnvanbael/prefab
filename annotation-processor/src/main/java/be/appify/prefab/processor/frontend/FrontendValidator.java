@@ -10,6 +10,7 @@ import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Streaming;
 import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.annotations.operation.ViewOf;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +23,7 @@ import javax.tools.Diagnostic;
  * Rejects ids in {@code frontends = ...} that no frontend on the processor path declares, and invalid
  * {@code prefab.frontend.<id>.default} options. A typo or a missing dependency must never silently hide an operation.
  */
+@PrefabInternal
 public final class FrontendValidator {
 
     private record Declaration<A extends Annotation>(Class<A> type, Function<A, String[]> frontends) {

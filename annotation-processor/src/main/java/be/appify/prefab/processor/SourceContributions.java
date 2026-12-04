@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,6 +20,7 @@ import javax.lang.model.element.TypeElement;
  *
  * @param <T> immutable, JSON-serializable description of one contribution
  */
+@PrefabInternal
 public final class SourceContributions<T> {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Map<String, List<T>> current = new TreeMap<>();

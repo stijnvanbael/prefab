@@ -6,6 +6,8 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Events;
 import be.appify.prefab.core.annotations.OutputTarget;
+import be.appify.prefab.core.api.PrefabApi;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.processor.error.ErrorReporter;
 import be.appify.prefab.processor.error.ProcessingGuard;
@@ -31,6 +33,7 @@ import javax.tools.Diagnostic;
 /**
  * Context class providing access to processing environment, plugins, and utilities during annotation processing.
  */
+@PrefabApi
 public class PrefabContext {
     /**
      * Selects which event set a plugin wants to inspect.
@@ -72,6 +75,7 @@ public class PrefabContext {
      * @param roundEnvironment
      *         the round environment
      */
+    @PrefabInternal
     public PrefabContext(
             ProcessingEnvironment processingEnvironment,
             List<PrefabPlugin> plugins,
@@ -92,6 +96,7 @@ public class PrefabContext {
      * @param inheritedDeferredEventHandlers
      *         event handlers deferred from a previous processing round
      */
+    @PrefabInternal
     public PrefabContext(
             ProcessingEnvironment processingEnvironment,
             List<PrefabPlugin> plugins,
@@ -116,6 +121,7 @@ public class PrefabContext {
      * @param currentCompilationTypeNames
      *         all type names seen as root elements in this compilation
      */
+    @PrefabInternal
     public PrefabContext(
             ProcessingEnvironment processingEnvironment,
             List<PrefabPlugin> plugins,
@@ -167,6 +173,7 @@ public class PrefabContext {
      *
      * @return the error reporter
      */
+    @PrefabInternal
     public ErrorReporter errorReporter() {
         return errorReporter;
     }
@@ -190,6 +197,7 @@ public class PrefabContext {
      * @param <T>     the result type
      * @return the hook's result
      */
+    @PrefabInternal
     public <T> T callPlugin(PrefabPlugin plugin, Element element, Supplier<T> hook) {
         return guard.callOrAbort("plugin " + plugin.getClass().getName(), element, hook);
     }
@@ -226,6 +234,7 @@ public class PrefabContext {
      *
      * @return the list of Prefab plugins
      */
+    @PrefabInternal
     public List<PrefabPlugin> plugins() {
         return plugins;
     }
@@ -235,6 +244,7 @@ public class PrefabContext {
      *
      * @return the RequestParameterMapper
      */
+    @PrefabInternal
     public RequestParameterMapper requestParameterMapper() {
         return requestParameterMapper;
     }
@@ -244,6 +254,7 @@ public class PrefabContext {
      *
      * @return inherited deferred event handlers
      */
+    @PrefabInternal
     public Set<ExecutableElement> inheritedDeferredEventHandlers() {
         return inheritedDeferredEventHandlers;
     }
@@ -255,6 +266,7 @@ public class PrefabContext {
      * @param handler
      *         event handler method to defer
      */
+    @PrefabInternal
     public void deferEventHandler(ExecutableElement handler) {
         newlyDeferredEventHandlers.add(handler);
     }
@@ -265,6 +277,7 @@ public class PrefabContext {
      *
      * @return newly deferred event handlers
      */
+    @PrefabInternal
     public Set<ExecutableElement> newlyDeferredEventHandlers() {
         return Set.copyOf(newlyDeferredEventHandlers);
     }
@@ -427,6 +440,7 @@ public class PrefabContext {
      *         the aggregate type element
      * @return a registry of plugin overrides (empty if none are defined)
      */
+    @PrefabInternal
     public PluginOverrideRegistry pluginOverridesFor(TypeElement aggregateType) {
         String typeName = aggregateType.getQualifiedName().toString();
         return pluginOverridesByType.computeIfAbsent(
@@ -446,6 +460,7 @@ public class PrefabContext {
      *         the plugin class to check
      * @return true if the plugin should be enabled
      */
+    @PrefabInternal
     public boolean isPluginEnabledFor(TypeElement aggregateType, Class<?> pluginClass) {
         Optional<PluginOverride> override = pluginOverridesFor(aggregateType).getOverride(pluginClass);
         return override.map(PluginOverride::isEnabled).orElseGet(() -> configuration.isPluginEnabled(pluginClass));
@@ -462,6 +477,7 @@ public class PrefabContext {
      *         the plugin class to check
      * @return the output target (never null)
      */
+    @PrefabInternal
     public OutputTarget getOutputTargetFor(TypeElement aggregateType, Class<?> pluginClass) {
         return pluginOverridesFor(aggregateType).getOutputTarget(pluginClass);
     }
@@ -469,6 +485,7 @@ public class PrefabContext {
     /**
      * Returns processor-wide plugin configuration resolved from compiler options.
      */
+    @PrefabInternal
     public PrefabConfiguration configuration() {
         return configuration;
     }
@@ -476,6 +493,7 @@ public class PrefabContext {
     /**
      * Runs plugin generation code in a scope that exposes the plugin's resolved output target.
      */
+    @PrefabInternal
     public void withPluginOutputTarget(TypeElement aggregateType, Class<?> pluginClass, Runnable action) {
         withOutputTarget(getOutputTargetFor(aggregateType, pluginClass), action);
     }
@@ -483,6 +501,7 @@ public class PrefabContext {
     /**
      * Runs plugin generation code in a scope that exposes the plugin's resolved output target.
      */
+    @PrefabInternal
     public <T> T withPluginOutputTarget(TypeElement aggregateType, Class<?> pluginClass, Supplier<T> action) {
         return withOutputTarget(getOutputTargetFor(aggregateType, pluginClass), action);
     }
@@ -490,6 +509,7 @@ public class PrefabContext {
     /**
      * Runs generation code in an explicit output-target scope.
      */
+    @PrefabInternal
     public void withOutputTarget(OutputTarget target, Runnable action) {
         PluginOutputScope.run(this, target, action);
     }
@@ -497,6 +517,7 @@ public class PrefabContext {
     /**
      * Runs generation code in an explicit output-target scope.
      */
+    @PrefabInternal
     public <T> T withOutputTarget(OutputTarget target, Supplier<T> action) {
         return PluginOutputScope.call(this, target, action);
     }
@@ -524,6 +545,7 @@ public class PrefabContext {
      *
      * @return the builder setter prefix, never {@code null}
      */
+    @PrefabInternal
     public String builderSetterPrefix() {
         return processingEnvironment.getOptions().getOrDefault("prefab.builder.setterPrefix", "");
     }
@@ -537,6 +559,7 @@ public class PrefabContext {
      *
      * @return the default full-text language, never {@code null}
      */
+    @PrefabInternal
     public String fullTextLanguage() {
         var language = processingEnvironment.getOptions().get(FullTextLanguages.OPTION);
         return language == null || language.isBlank() ? FullTextLanguages.NEUTRAL : language.trim();

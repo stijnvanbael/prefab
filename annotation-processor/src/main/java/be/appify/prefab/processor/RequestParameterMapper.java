@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import com.palantir.javapoet.CodeBlock;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.List;
 /**
  * Mapper class for converting request parameters using plugins and default rules.
  */
+@PrefabInternal
 public class RequestParameterMapper {
     private final List<PrefabPlugin> plugins;
 

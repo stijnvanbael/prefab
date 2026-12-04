@@ -1,6 +1,9 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
+
 /** What an operation answers with. */
+@PrefabApi
 public enum ResultKind {
     /** The id of a created aggregate. */
     ID,

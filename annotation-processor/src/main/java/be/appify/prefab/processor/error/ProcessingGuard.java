@@ -1,5 +1,7 @@
 package be.appify.prefab.processor.error;
 
+import be.appify.prefab.core.api.PrefabApi;
+import be.appify.prefab.core.api.PrefabInternal;
 import java.util.function.Supplier;
 import javax.lang.model.element.Element;
 
@@ -16,6 +18,7 @@ import javax.lang.model.element.Element;
  * <p>Boundaries nest: a failure is reported by the innermost boundary only; outer boundaries see a
  * {@link ProcessingAbortedException} and stay silent.
  */
+@PrefabApi
 public final class ProcessingGuard {
     private final ErrorReporter reporter;
 
@@ -24,6 +27,7 @@ public final class ProcessingGuard {
      *
      * @param reporter the reporter used to emit diagnostics
      */
+    @PrefabInternal
     public ProcessingGuard(ErrorReporter reporter) {
         this.reporter = reporter;
     }

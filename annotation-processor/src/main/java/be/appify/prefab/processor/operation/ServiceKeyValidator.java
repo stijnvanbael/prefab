@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.Parent;
 import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.api.PrefabInternal;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.ExecutableElement;
@@ -15,6 +16,7 @@ import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 
 /** Validates service-key declarations independently of frontend selection. */
+@PrefabInternal
 public final class ServiceKeyValidator {
     private ServiceKeyValidator() {
     }

@@ -3,6 +3,7 @@ package be.appify.prefab.processor;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DbMigration;
 import be.appify.prefab.core.annotations.operation.Parent;
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.TypeName;
 import java.lang.annotation.Annotation;
 import java.util.List;
@@ -19,6 +20,7 @@ import javax.lang.model.element.TypeElement;
  * <p>A polymorphic aggregate is a sealed interface annotated with {@link Aggregate} whose permitted subtypes are
  * concrete records. All subtypes share the same table in the database, discriminated by a {@code type} column.</p>
  */
+@PrefabApi
 public class PolymorphicAggregateManifest {
 
     private final TypeManifest type;

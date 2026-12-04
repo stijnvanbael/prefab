@@ -2,6 +2,7 @@ package be.appify.prefab.avro.processor;
 
 import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.processor.ClassManifest;
@@ -31,6 +32,7 @@ import java.util.stream.Stream;
 /**
  * A plugin for generating Avro converters and schema factories for events annotated with {@link Event} with Avro serialization.
  */
+@PrefabInternal
 public class AvroPlugin implements SerializationFormatPlugin {
     private EventToGenericRecordConverterWriter toGenericRecordConverterWriter;
     private GenericRecordToEventConverterWriter toEventConverterWriter;

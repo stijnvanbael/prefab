@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.List;
 
 /**
@@ -9,6 +10,7 @@ import java.util.List;
  * @param method     the service method name
  * @param parameters the method's parameters in declaration order
  */
+@PrefabApi
 public record ServiceBinding(String service, String method, List<ServiceParameter> parameters) {
 
     /** Copies the parameters so that the record stays immutable. */

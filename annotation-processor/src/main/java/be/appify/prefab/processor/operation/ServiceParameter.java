@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.operation;
 
+import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.TypeName;
 
 /**
@@ -9,5 +10,6 @@ import com.palantir.javapoet.TypeName;
  * @param name the parameter name in the service method
  * @param type the parameter type
  */
+@PrefabApi
 public record ServiceParameter(ParameterRole role, String name, TypeName type) {
 }

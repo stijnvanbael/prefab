@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.Aggregate;
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import com.palantir.javapoet.ClassName;
@@ -28,6 +29,7 @@ import javax.lang.model.element.Element;
  * @param shape       the frontend-neutral structural description of the aggregate
  * @param source      the aggregate type element
  */
+@PrefabApi
 public record AggregateOperations(
         ClassName aggregate,
         String plural,

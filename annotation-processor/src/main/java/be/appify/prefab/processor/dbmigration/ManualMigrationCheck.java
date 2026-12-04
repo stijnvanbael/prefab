@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.dbmigration;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.processor.handwritten.HandWrittenCodePlugin;
@@ -25,6 +26,7 @@ import static be.appify.prefab.processor.CaseUtil.toSnakeCase;
  * contain the comment {@code -- prefab:manual} are the documented escape hatches and are not reported. Statements that
  * only change data ({@code INSERT}, {@code UPDATE}, {@code DELETE}) never trigger the check.
  */
+@PrefabInternal
 public final class ManualMigrationCheck {
     /** Comment that marks a migration as intentionally hand-written. */
     public static final String MANUAL_MARKER = "-- prefab:manual";

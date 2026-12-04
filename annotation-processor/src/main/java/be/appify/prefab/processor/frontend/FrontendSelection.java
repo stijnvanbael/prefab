@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.frontend;
 
 import be.appify.prefab.core.annotations.Exposure;
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.operation.Operation;
 import java.util.Set;
 
@@ -16,6 +17,7 @@ import java.util.Set;
  * @param frontend the id of the frontend that asks, such as {@code "rest"}
  * @param policy   what the frontend exposes when nothing is declared
  */
+@PrefabApi
 public record FrontendSelection(String frontend, FrontendPolicy policy) {
 
     /**

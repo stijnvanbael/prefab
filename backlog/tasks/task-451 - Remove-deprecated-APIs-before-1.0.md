@@ -79,3 +79,8 @@ Remove them, or record per item why it must survive into 1.x.
 - After rebasing onto TASK-456's runtime compatibility gate, the intentional removals are acknowledged in the core
   and test module filters. The capture publisher's superclass change requires a type-level exclusion until the
   release containing this change becomes the compatibility baseline.
+- CI found that the REST extraction tests still supplied a void asynchronous aggregate update. The shared fixture now
+  returns the unchanged aggregate, and all 138 REST module tests pass locally, including the three CI failures.
+- The frozen `benchmark/apps/shop` base still has a void aggregate update and cannot compile with the new contract.
+  The benchmark guide forbids editing a base in place; migrating it needs a new base and deliberate task baseline
+  updates, which remain outstanding.

@@ -19,8 +19,9 @@ class InMemoryAutoConfigurationFilterTest {
     @ParameterizedTest
     @MethodSource("excludedClassNames")
     void excludedClassExistsOnClasspath(String className) {
-        assertThat(className).satisfies(name -> assertThat(Class.forName(name, false, getClass().getClassLoader()))
-                .as("%s must exist so a rename fails the build", name).isNotNull());
+        var resource = className.replace('.', '/') + ".class";
+        assertThat(getClass().getClassLoader().getResource(resource))
+                .as("%s must exist so a rename fails the build", className).isNotNull();
     }
 
     @Test

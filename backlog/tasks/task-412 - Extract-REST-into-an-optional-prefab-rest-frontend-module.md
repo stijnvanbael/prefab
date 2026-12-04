@@ -61,6 +61,12 @@ Documentation and guidance bundle contract checks pass. Database-backed benchmar
 Removed unreachable null-aggregate controller dispatch while retaining third-party plugin contributions; regular,
 polymorphic, binary, service-key and plugin-contribution regression tests pass. Public manifest-based client writer
 overloads still have compatibility callers, so they cannot simply be deleted.
+Consolidation analysis: shared generation, operation metadata and REST routing independently reconstructed create
+groups and union decisions. Reuse one ordered frontend-neutral grouping rule while retaining the legacy plugin
+methods, and calculate union membership once per aggregate instead of rescanning every subtype for each constructor.
+CI follow-up: the in-memory filter's class-name check loaded Boot health auto-configurations and inadvertently
+required actuator classes removed from core by the REST extraction. Check the class resource instead: the test still
+detects renamed or missing excluded auto-configurations without resolving optional superclass dependencies.
 
 Service-key migration analysis: legacy ordinary and async creates and updates promoted matching route
 parameters into service arguments, but grouped polymorphic creates retained those fields in the union request.

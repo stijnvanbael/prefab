@@ -18,6 +18,7 @@ recipeList:
   - be.appify.prefab.rewrite.MigrateServiceKeys
   - be.appify.prefab.rewrite.RenamePage
   - be.appify.prefab.rewrite.MigrateStreamBackend
+  - be.appify.prefab.rewrite.MoveEventRegistry
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage
@@ -41,3 +42,25 @@ recipeList:
   - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
       existingFullyQualifiedConstantName: be.appify.prefab.streams.StreamBackend.KAFKA
       fullyQualifiedConstantName: be.appify.prefab.streams.kafka.KafkaStreamBackend.KAFKA
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.MoveEventRegistry
+displayName: Move the event registry from `core.kafka` to `core.messaging`
+description: >-
+  The event registry is shared by every messaging platform, so it no longer lives in a package named after Kafka.
+  `EventRegistry` and `EventRegistryCustomizer` (and the internal `PrefabRegistryConfiguration` and
+  `UnknownEventTypeException`) move from `be.appify.prefab.core.kafka` to `be.appify.prefab.core.messaging`; the
+  Kafka, Pub/Sub and SNS/SQS runtime keeps its package and moves to the platform artifact.
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: be.appify.prefab.core.kafka.EventRegistry
+      newFullyQualifiedTypeName: be.appify.prefab.core.messaging.EventRegistry
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: be.appify.prefab.core.kafka.EventRegistryCustomizer
+      newFullyQualifiedTypeName: be.appify.prefab.core.messaging.EventRegistryCustomizer
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: be.appify.prefab.core.kafka.PrefabRegistryConfiguration
+      newFullyQualifiedTypeName: be.appify.prefab.core.messaging.PrefabRegistryConfiguration
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: be.appify.prefab.core.kafka.UnknownEventTypeException
+      newFullyQualifiedTypeName: be.appify.prefab.core.messaging.UnknownEventTypeException

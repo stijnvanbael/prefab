@@ -64,7 +64,7 @@ TASK-454 marked the tiers of the types this task moves (`package-info.java` per 
 - Tests that touched several platforms (custom format, generic Avro transport, platform dispatch) moved to `prefab-test`. Per-platform tests moved with their runtime.
 - `api-boundary`: `RuntimeArtifacts` lists the three artifacts, `ProcessorArtifacts` only counts `be.appify.prefab.processor` of the mixed modules as processor types, and two ArchUnit tests keep the platform packages and client libraries out of `prefab-core`. `prefab-pubsub` got its own japicmp include for `PubSubConnectionDetails`.
 - Verified with focused tests of every touched module, the api-boundary tests, the rewrite module, the documentation tests and a full reactor install. Docker-based tests (3 in `prefab-test`, 1 in `streams-pubsub`) were left to CI.
-- Follow-up: TASK-459 removes stale `core.kafka.EventRegistry#...` excludes from `core/pom.xml`; they were left alone to avoid conflicts with the open TASK-451 pull request.
+- The `core.kafka.EventRegistry#...` excludes of the core japicmp configuration named a class that no longer exists under that name; they were removed once the TASK-451 pull request had merged.
 <!-- SECTION:NOTES:END -->
 
 ## Definition of Done

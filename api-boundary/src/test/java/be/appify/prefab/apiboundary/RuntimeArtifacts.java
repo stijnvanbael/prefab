@@ -1,5 +1,6 @@
 package be.appify.prefab.apiboundary;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaModifier;
@@ -40,6 +41,14 @@ final class RuntimeArtifacts {
             cached = result;
         }
         return result;
+    }
+
+    /** Returns the classes of one runtime artifact, given by its artifact id without the {@code prefab-} prefix. */
+    static JavaClasses classesOf(String artifact) {
+        return classes().that(DescribedPredicate.describe("in prefab-" + artifact, type -> type.getSource()
+                .flatMap(source -> ArtifactLocations.artifactOf(source.getUri()))
+                .filter(artifact::equals)
+                .isPresent()));
     }
 
     static boolean isPublicType(JavaClass type) {

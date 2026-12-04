@@ -210,6 +210,40 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <configuration>
+                    <parameter>
+                        <!--
+                            The API tier of this artifact by name (TASK-456): a package for a @PrefabApi package marker,
+                            a type for a @PrefabApi type marker. RuntimeApiCompatibilityTest (api-boundary) fails when
+                            this list and the markers disagree.
+                        -->
+                        <includes>
+                        <!-- @PrefabApi packages -->
+                        <include>be.appify.prefab.test.asserts</include>
+                        <!-- @PrefabApi types in other packages -->
+                        <include>be.appify.prefab.test.EventConsumer</include>
+                        <include>be.appify.prefab.test.IntegrationTest</include>
+                        <include>be.appify.prefab.test.TestEventConsumer</include>
+                        <include>be.appify.prefab.test.domain.CapturingDomainEventPublisher</include>
+                        <include>be.appify.prefab.test.domain.PublishedEventsExtension</include>
+                        <include>be.appify.prefab.test.inmemory.messaging.EncodedMessage</include>
+                        <include>be.appify.prefab.test.inmemory.messaging.HandlerFailure</include>
+                        <include>be.appify.prefab.test.inmemory.messaging.InMemoryEventBus</include>
+                        <include>be.appify.prefab.test.inmemory.messaging.MessageCodec</include>
+                        </includes>
+                        <excludes>
+                        <!--
+                            Acknowledged breaks of the API tier. One entry per intended break, naming the changelog entry, removed
+                            again once the release that contains it is the baseline:
+                            <exclude>be.appify.prefab.Type#removedMember()</exclude>
+                        -->
+                        </excludes>
+                    </parameter>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

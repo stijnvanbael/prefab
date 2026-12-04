@@ -79,3 +79,7 @@ Rules:
   cleanup), TASK-451 (remove deprecated APIs) and TASK-452 (nullable contracts). Each needs a `CHANGELOG.md` entry and
   upgrade guidance, and the OpenRewrite recipes of TASK-379 are the preferred migration aid for package moves.
 - TASK-454 applies the markers and adds an ArchUnit rule that keeps internal types out of API signatures.
+- TASK-456 extends the binary-compatibility check to the runtime artifacts with API types. They select their API tier
+  in the `japicmp-maven-plugin` configuration by package and type name, not by marker: japicmp applies a
+  `package-info` marker to all subpackages and lets an exclude win over a type marker, which contradicts the tier rule.
+  `RuntimeApiCompatibilityTest` keeps the name list and the markers in step, using japicmp's own filter classes.

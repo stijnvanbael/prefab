@@ -159,6 +159,13 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- RuntimeApiCompatibilityTest evaluates the japicmp-maven-plugin filters with japicmp's own filter classes. -->
+        <dependency>
+            <groupId>com.github.siom79.japicmp</groupId>
+            <artifactId>japicmp</artifactId>
+            <version>${japicmp.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>

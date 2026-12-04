@@ -142,6 +142,87 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <configuration>
+                    <parameter>
+                        <!--
+                            The API tier of this artifact by name (TASK-456): a package for a @PrefabApi package marker,
+                            a type for a @PrefabApi type marker. RuntimeApiCompatibilityTest (api-boundary) fails when
+                            this list and the markers disagree.
+                        -->
+                        <includes>
+                        <!-- @PrefabApi packages -->
+                        <include>be.appify.prefab.core.annotations</include>
+                        <include>be.appify.prefab.core.annotations.audit</include>
+                        <include>be.appify.prefab.core.annotations.operation</include>
+                        <include>be.appify.prefab.core.annotations.rest</include>
+                        <include>be.appify.prefab.core.annotations.validation</include>
+                        <include>be.appify.prefab.core.api</include>
+                        <include>be.appify.prefab.core.domain</include>
+                        <include>be.appify.prefab.core.problem</include>
+                        <include>be.appify.prefab.core.service</include>
+                        <include>be.appify.prefab.core.view</include>
+                        <!-- @PrefabApi types in other packages -->
+                        <include>be.appify.prefab.core.audit.AuditContextProvider</include>
+                        <include>be.appify.prefab.core.audit.AuditInfo</include>
+                        <include>be.appify.prefab.core.diagnostics.PrefabConfigurationException</include>
+                        <include>be.appify.prefab.core.format.JsonFormat</include>
+                        <include>be.appify.prefab.core.format.SerializationFormat</include>
+                        <include>be.appify.prefab.core.format.SerializationFormatProvider</include>
+                        <include>be.appify.prefab.core.format.SerializationFormats</include>
+                        <include>be.appify.prefab.core.format.Wire</include>
+                        <include>be.appify.prefab.core.kafka.EventRegistry</include>
+                        <include>be.appify.prefab.core.kafka.EventRegistryCustomizer</include>
+                        <include>be.appify.prefab.core.pubsub.PubSubConnectionDetails</include>
+                        <include>be.appify.prefab.core.spring.EnablePrefab</include>
+                        <include>be.appify.prefab.core.spring.PrefabPage</include>
+                        <include>be.appify.prefab.core.tenant.TenantContextProvider</include>
+                        <include>be.appify.prefab.core.versioning.EventVersion</include>
+                        <include>be.appify.prefab.core.versioning.Migration</include>
+                        </includes>
+                        <excludes>
+                        <!-- Not API although in an API package -->
+                        <exclude>be.appify.prefab.core.annotations.validation.ContentTypeValidator</exclude>
+                        <exclude>be.appify.prefab.core.annotations.validation.FileSizeValidator</exclude>
+                        <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
+                        <!--
+                            Acknowledged breaks of the API tier. One entry per intended break, naming the changelog entry, removed
+                            again once the release that contains it is the baseline.
+                        -->
+                        <!-- Changelog: "Frontend-neutral operation annotations move ..." (MigrateOperationAnnotations) -->
+                        <exclude>be.appify.prefab.core.annotations.rest.Autocomplete</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Create</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Delete</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Download</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Filter</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Filters</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.GetById</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.GetList</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.MatchStrategy</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Parent</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.ScanMode</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Security</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.SortOrder</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Streaming</exclude>
+                        <exclude>be.appify.prefab.core.annotations.rest.Update</exclude>
+                        <!-- Changelog: "EventRegistry no longer carries Avro or Event.Serialization methods ..." -->
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#fromAvro(be.appify.prefab.core.domain.EventType,org.apache.avro.generic.GenericRecord)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#hasSerialization(be.appify.prefab.core.annotations.Event$Serialization)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#readerSchemaFor(be.appify.prefab.core.domain.EventType)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#readerSchemaFor(java.lang.Class)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#register(java.lang.String,be.appify.prefab.core.domain.EventType,be.appify.prefab.core.annotations.Event$Serialization,java.util.function.Function)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#registerAvroConverters(be.appify.prefab.core.domain.EventType,java.util.function.Function,java.util.function.Function)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#registerReaderSchema(be.appify.prefab.core.domain.EventType,org.apache.avro.Schema)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#registerReaderSchema(java.lang.Class,org.apache.avro.Schema)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#serialization(java.lang.String)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#toAvro(be.appify.prefab.core.domain.TypedEvent)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#topicsWithSerialization(be.appify.prefab.core.annotations.Event$Serialization)</exclude>
+                        </excludes>
+                    </parameter>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

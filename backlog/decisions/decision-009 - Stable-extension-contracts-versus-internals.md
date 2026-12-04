@@ -99,7 +99,7 @@ longer needed.
 The build runs japicmp over the API tier against the newest earlier release and fails on a binary-incompatible
 change. An intended break is acknowledged with an `exclude` in the module's `japicmp-maven-plugin` configuration and a
 changelog entry with its upgrade recipe. The REST and Thymeleaf frontend modules are not covered yet (TASK-412, decision-020
-incubating tier). TASK-456 reuses the check for the runtime artifacts.
+incubating tier). TASK-456 extends the check to the API tier of the runtime artifacts (decision-020).
 
 ### Manifest naming decision (TASK-051)
 

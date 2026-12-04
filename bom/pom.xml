@@ -34,6 +34,16 @@
             </dependency>
             <dependency>
                 <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-starter-postgres</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-starter-mongodb</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-annotation-processor</artifactId>
                 <version>${project.version}</version>
             </dependency>

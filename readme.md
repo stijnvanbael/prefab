@@ -36,7 +36,7 @@ features.
 ## Quick start
 
 Use Java 21 or newer, Spring Boot 4.x, and Maven. Import the Prefab BOM so every Prefab artifact stays on one version
-(replace `RELEASE_VERSION` below), then add `prefab-core`, one persistence module, and the annotation processor; add
+(replace `RELEASE_VERSION` below), then add a persistence starter (`prefab-starter-postgres` or `prefab-starter-mongodb`, which bring `prefab-core`, `prefab-rest` and the persistence module) and the annotation processor; add
 messaging or other modules only when needed. The artifacts need no version of their own.
 
 ```xml
@@ -55,11 +55,7 @@ messaging or other modules only when needed. The artifacts need no version of th
 <dependencies>
     <dependency>
         <groupId>be.appify.prefab</groupId>
-        <artifactId>prefab-core</artifactId>
-    </dependency>
-    <dependency>
-        <groupId>be.appify.prefab</groupId>
-        <artifactId>prefab-postgres</artifactId>
+        <artifactId>prefab-starter-postgres</artifactId>
     </dependency>
     <dependency>
         <groupId>be.appify.prefab</groupId>
@@ -69,7 +65,7 @@ messaging or other modules only when needed. The artifacts need no version of th
 </dependencies>
 ```
 
-For MongoDB, use `prefab-mongodb` instead of `prefab-postgres`. Add `@EnablePrefab` to the Spring Boot application and
+For MongoDB, use `prefab-starter-mongodb` instead of `prefab-starter-postgres`. Add `@EnablePrefab` to the Spring Boot application and
 annotate an aggregate and its operations:
 
 In `Application.java`:

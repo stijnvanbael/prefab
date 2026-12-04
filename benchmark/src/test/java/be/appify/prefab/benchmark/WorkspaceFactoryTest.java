@@ -26,8 +26,8 @@ class WorkspaceFactoryTest {
         assertThat(pom).doesNotContain("@@")
                 .contains("<prefab.version>9.9.9</prefab.version>")
                 .contains("<artifactId>prefab-bom</artifactId>")
-                .contains("<artifactId>prefab-rest</artifactId>")
-                .contains("<artifactId>prefab-postgres</artifactId>");
+                .contains("<artifactId>prefab-starter-postgres</artifactId>")
+                .doesNotContain("<artifactId>prefab-core</artifactId>", "<artifactId>prefab-rest</artifactId>");
         assertThat(pom.split("\\$\\{prefab\\.version}", -1)).as("only the BOM import carries the version").hasSize(2);
         assertThat(workspace.resolve("src/main/java/com/example/catalog/Book.java")).exists();
         assertThat(workspace.resolve("src/main/java/com/example/Application.java")).exists();
@@ -45,7 +45,7 @@ class WorkspaceFactoryTest {
                 .create(task, ContextSetup.load(PATHS.contexts(), "none"), workspace, directory.resolve("git.log"));
 
         assertThat(Files.readString(workspace.resolve("pom.xml")))
-                .contains("<artifactId>prefab-postgres</artifactId>")
+                .contains("<artifactId>prefab-starter-postgres</artifactId>")
                 .contains("<artifactId>prefab-kafka</artifactId>")
                 .contains("<artifactId>prefab-security</artifactId>");
         assertThat(workspace.resolve("src/main/java/com/example/shop/catalog/Product.java")).exists();

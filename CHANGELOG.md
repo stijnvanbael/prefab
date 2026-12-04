@@ -92,6 +92,8 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### New Features
 
+- Add `prefab-starter-postgres` and `prefab-starter-mongodb`, dependency-only starters that bring `prefab-core`, `prefab-rest` and the persistence module (TASK-457). The BOM manages them, and the benchmark template and `modules.md` snippet use them. Processors and `prefab-test` still need their own `provided`/`test` declarations.
+
 - Add `@Decimal(precision, scale)` for `BigDecimal` fields: one declaration sets the database column, the Avro `decimal` logical type and the validation of generated requests, and a change generates a migration. Add `BigInteger` support (`DECIMAL (38, 0)` by default) in persistence, REST, JSON, Avro events, filters, mothers and assertions.
 - Add `prefab-bom`, a bill of materials that manages the version of every Prefab dependency artifact. Import it in `dependencyManagement` and declare Prefab artifacts without a version, so all of them stay on one version (generated code may call generated-code support types that change in any minor release). The benchmark template, readme and docs use it; `UpgradePrefab` raises the BOM import like any other Prefab version.
 - Mark the compatibility tier of every public type of the published runtime artifacts with `@PrefabApi`, `@GeneratedCodeSupport`, `@Incubating` or `@PrefabInternal` (package `be.appify.prefab.core.api`), and check the tiers with an architecture test. Application code should only use API and incubating types; `prefab-thymeleaf` is incubating and may change in any minor release.

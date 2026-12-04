@@ -10,6 +10,8 @@
 |------------------------|-------------------------------|--------------------|------------------------------------------------|
 | `bom`                  | `prefab-bom`                  | Recommended        | Bill of materials: imports the version of every Prefab artifact, see [Maven Dependency Snippet](#maven-dependency-snippet) |
 | `core`                 | `prefab-core`                 | **Always**         | Framework types, annotations, interfaces and the platform-neutral messaging registry (`core.messaging`); no Kafka, Pub/Sub or SNS/SQS runtime |
+| `starter-postgres`     | `prefab-starter-postgres`     | Recommended        | Starter without code: brings `prefab-core`, `prefab-rest` and `prefab-postgres` |
+| `starter-mongodb`      | `prefab-starter-mongodb`      | Recommended        | Starter without code: brings `prefab-core`, `prefab-rest` and `prefab-mongodb` |
 | `streams`              | `prefab-streams`              | Streams DSL        | Backend-neutral stream DSL and test API        |
 | `streams-engine`       | `prefab-streams-engine`       | Streams without Kafka | In-process streams engine and in-memory test harness; also runs the topologies of `@IntegrationTest` in memory |
 | `streams-postgres`     | `prefab-streams-postgres`     | Streams state on Postgres | Postgres state, inbox, outbox and relay lease for the in-process engine |
@@ -114,33 +116,22 @@ because generated code may call generated-code support types that change in any 
 </dependencyManagement>
 
 <dependencies>
-    <!-- Always required -->
+    <!-- Starter: prefab-core, prefab-rest and PostgreSQL persistence (prefab-starter-mongodb for MongoDB) -->
     <dependency>
         <groupId>be.appify.prefab</groupId>
-        <artifactId>prefab-core</artifactId>
+        <artifactId>prefab-starter-postgres</artifactId>
     </dependency>
+    <!-- Always required; a processor needs provided scope, so it cannot travel through a starter -->
     <dependency>
         <groupId>be.appify.prefab</groupId>
         <artifactId>prefab-annotation-processor</artifactId>
         <scope>provided</scope>
     </dependency>
 
-    <!-- Add for REST controllers and HTTP test clients -->
-    <dependency>
-        <groupId>be.appify.prefab</groupId>
-        <artifactId>prefab-rest</artifactId>
-    </dependency>
-
     <!-- Add for Avro serialization at compile time and runtime; pair with prefab-avro-processor on the processor path -->
     <dependency>
         <groupId>be.appify.prefab</groupId>
         <artifactId>prefab-avro</artifactId>
-    </dependency>
-
-    <!-- PostgreSQL persistence -->
-    <dependency>
-        <groupId>be.appify.prefab</groupId>
-        <artifactId>prefab-postgres</artifactId>
     </dependency>
 
     <!-- Kafka events -->
@@ -157,6 +148,13 @@ because generated code may call generated-code support types that change in any 
     </dependency>
 </dependencies>
 ```
+
+A starter groups dependencies and holds no code. `prefab-starter-postgres` and `prefab-starter-mongodb` bring
+`prefab-core`, `prefab-rest` and the persistence module. An application without HTTP endpoints declares `prefab-core`
+and the persistence module (`prefab-postgres`, `prefab-mongodb`) itself instead of a starter. Messaging modules
+(`prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs`) are single artifacts that bring `prefab-core` and need no starter.
+Processors need `provided` scope and `prefab-test` needs `test` scope, which a starter cannot carry, so declare those
+yourself.
 
 The BOM manages every Prefab dependency artifact. It does not manage the `prefab-maven-plugin` (declare the plugin with
 the same version) or `prefab-rewrite` (a recipe artifact, never a dependency). Without a BOM, give each artifact the

@@ -70,8 +70,8 @@ Add `prefab-openapi` separately to serve SpringDoc documentation and Swagger UI;
 ### Dependency scopes
 
 Import `prefab-bom` in `dependencyManagement` (see the [snippet](modules.md#maven-dependency-snippet)) so that every
-Prefab artifact has the same version, then add `prefab-core` and the modules the application needs (`prefab-postgres`,
-`prefab-kafka`, ...) as ordinary dependencies without a version. Add `prefab-annotation-processor` (and `prefab-avro-processor` for Avro) with `<scope>provided</scope>`:
+Prefab artifact has the same version, then add a persistence starter (`prefab-starter-postgres` or `prefab-starter-mongodb`, bringing `prefab-core`, `prefab-rest` and the
+persistence module) and the other modules the application needs (`prefab-kafka`, ...) as ordinary dependencies without a version. Add `prefab-annotation-processor` (and `prefab-avro-processor` for Avro) with `<scope>provided</scope>`:
 they only run at compile time, so they and their code generation libraries stay out of the runtime classpath. Messaging
 modules do not bring the processor along, and `compile-testing` is test-scoped in every Prefab module. See
 [Modules](modules.md#build-time-dependencies-stay-off-the-runtime-classpath).

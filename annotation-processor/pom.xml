@@ -138,7 +138,16 @@
                 <artifactId>japicmp-maven-plugin</artifactId>
                 <configuration>
                     <parameter>
-                        <excludes combine.children="append">
+                        <!--
+                            The plugin API is selected by its markers: every API type carries @PrefabApi itself, and no
+                            @PrefabInternal package of the processor contains an API type, so japicmp's package-info
+                            handling agrees with the tier rule here.
+                        -->
+                        <includes>
+                            <include>@be.appify.prefab.core.api.PrefabApi</include>
+                        </includes>
+                        <excludes>
+                            <exclude>@be.appify.prefab.core.api.PrefabInternal</exclude>
                             <!--
                                 Acknowledged breaks of the plugin API. One entry per intended break, naming the
                                 release and the changelog entry, removed again once the release is the baseline:

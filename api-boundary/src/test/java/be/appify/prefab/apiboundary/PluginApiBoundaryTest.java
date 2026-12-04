@@ -1,9 +1,11 @@
 package be.appify.prefab.apiboundary;
 
+import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.api.PrefabInternal;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMember;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -115,6 +117,25 @@ class PluginApiBoundaryTest {
         assertThat(unexpected).as("the processor has only API and internal types").isEmpty();
     }
 
+    /**
+     * The compatibility check selects the plugin API by its markers. japicmp sees a marker on the type or its directly
+     * enclosing type, and applies a {@code @PrefabInternal} package marker to all subpackages, so an API type marked
+     * any other way would silently drop out of the check (TASK-456).
+     */
+    @Test
+    void pluginApiTypesAreMarkedWhereTheCompatibilityCheckSeesThem() {
+        var unseen = ProcessorArtifacts.processor().stream()
+                .filter(RuntimeArtifacts::isPublicType)
+                .filter(type -> Tiers.of(type) == Tier.API)
+                .filter(type -> !markedApi(type) || inInternalPackage(type))
+                .map(JavaClass::getName)
+                .toList();
+
+        assertThat(unseen)
+                .as("mark the type itself with @PrefabApi, outside a package (or parent package) marked @PrefabInternal")
+                .isEmpty();
+    }
+
     @Test
     void pluginApiSignaturesExposeOnlyApiTypes() {
         assertThat(BoundaryRules.signatureViolations(ProcessorArtifacts.all()))
@@ -137,6 +158,20 @@ class PluginApiBoundaryTest {
         assertThat(rules().staleExceptions())
                 .as("exceptions that no built-in plugin module uses any more; remove them")
                 .isEmpty();
+    }
+
+    private static boolean markedApi(JavaClass type) {
+        return type.isAnnotatedWith(PrefabApi.class)
+                || type.getEnclosingClass().filter(enclosing -> enclosing.isAnnotatedWith(PrefabApi.class)).isPresent();
+    }
+
+    private static boolean inInternalPackage(JavaClass type) {
+        for (var current = Optional.of(type.getPackage()); current.isPresent(); current = current.get().getParent()) {
+            if (current.get().isAnnotatedWith(PrefabInternal.class)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static PluginDependencyRules rules() {

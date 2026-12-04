@@ -249,12 +249,15 @@
                     </executions>
                 </plugin>
                 <!--
-                    Binary compatibility of the API tier (decision-020, TASK-367). A module opts in by declaring this
-                    plugin. It compares the types marked @PrefabApi (and every member that is not marked @PrefabInternal)
-                    with the newest release before this version (japicmp resolves the range "(,project.version)" and
-                    ignores snapshots) and fails on a binary-incompatible change. A module that has no earlier
-                    release is not compared. An intended break is acknowledged with an
-                    <exclude> in the opting module; see "Binary compatibility" in the extension point guide.
+                    Binary compatibility of the API tier (decision-020, TASK-367, TASK-456). A module opts in by declaring
+                    this plugin with the filter that selects its API tier. It compares those types with the newest
+                    release before this version (japicmp resolves the range "(,project.version)" and ignores snapshots)
+                    and fails on a binary-incompatible change. A module that has no earlier release is not compared.
+                    The filter is the module's own, never inherited: the processor selects @PrefabApi by annotation, the
+                    runtime artifacts by package and type name, because japicmp applies an annotation found on a
+                    package-info to all subpackages and lets an exclude win over a type marker (RuntimeApiCompatibilityTest).
+                    A package include names exactly one package, as a package marker does. An intended break is
+                    acknowledged with an <exclude> in the module; see "Binary compatibility" in the extension point guide.
                 -->
                 <plugin>
                     <groupId>com.github.siom79.japicmp</groupId>
@@ -274,12 +277,7 @@
                             <onlyBinaryIncompatible>true</onlyBinaryIncompatible>
                             <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
                             <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
-                            <includes>
-                                <include>@be.appify.prefab.core.api.PrefabApi</include>
-                            </includes>
-                            <excludes>
-                                <exclude>@be.appify.prefab.core.api.PrefabInternal</exclude>
-                            </excludes>
+                            <includeExclusively>true</includeExclusively>
                         </parameter>
                     </configuration>
                 </plugin>

@@ -286,6 +286,7 @@ public sealed interface Operation {
     ) implements Operation {
 
         /** How the values of a stream are produced. */
+        @PrefabApi
         public enum StreamMode {
             /** An aggregate method returns a {@code Stream} or {@code Flux} that the frontend consumes. */
             PULL,
@@ -323,6 +324,7 @@ public sealed interface Operation {
         }
 
         /** How a view is read. */
+        @PrefabApi
         public enum ViewMode {
             /** One view by the id of its aggregate. */
             BY_ID,
@@ -341,6 +343,7 @@ public sealed interface Operation {
     record ViewCommand(Header header, ClassName commands, CommandKind kind) implements Operation {
 
         /** What a view command does to its aggregate. */
+        @PrefabApi
         public enum CommandKind {
             /** Creates an aggregate. */
             CREATE,

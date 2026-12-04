@@ -616,10 +616,8 @@ internal: do not depend on it, even if your IDE offers it. Package markers do no
   incubating.
 
 **What you can rely on.** Application code that compiles against API types only keeps compiling and working across
-minor releases. The build compares the API tier of the annotation processor with the previous release and fails on a
-binary-incompatible change (see "Binary compatibility" below). Binary-compatibility checking of the runtime artifacts is
-tracked in TASK-456, which reuses the same check; until then the tiers of the runtime artifacts are enforced for what a
-signature exposes, not yet for what a release removes.
+minor releases. The build compares the API tier of the runtime artifacts and of the annotation processor with the
+previous release and fails on a binary-incompatible change (see "Binary compatibility" below).
 
 ### The plugin API
 
@@ -660,25 +658,47 @@ architecture test lists each of these exceptions with its reason.
 
 ### Binary compatibility
 
-The build of `prefab-annotation-processor` runs `japicmp` in the `verify` phase. It compares every type marked
-`@PrefabApi`, and every member of it that is not marked `@PrefabInternal`, with the newest release before the current
-version, and fails on a binary-incompatible change: a removed type or member, a changed signature or return type, a
-narrowed visibility, a removed supertype and so on. A source-only change (a new default method, a new type) does not
-fail. Internal types never do. The first comparison that counts is the one against the first release that carries the
-markers; before that the baseline has nothing marked, so there is nothing to compare.
+The build runs `japicmp` in the `verify` phase of every module that has API types: `prefab-annotation-processor` and
+the runtime artifacts `prefab-core`, `prefab-test`, `prefab-streams`, `prefab-streams-engine`, `prefab-streams-kafka`,
+`prefab-security` and `prefab-avro`. It compares the API tier with the newest release before the current version, and
+fails on a binary-incompatible change: a removed type or member, a changed signature or return type, a narrowed
+visibility, a removed supertype and so on. A source-only change (a new default method, a new type) does not fail.
+Generated-code support, incubating and internal types never do. A module without an earlier release is not compared.
+
+Each module selects its API tier in its own `japicmp-maven-plugin` configuration:
+
+- **The processor** selects by marker: `<include>@be.appify.prefab.core.api.PrefabApi</include>` and
+  `<exclude>@be.appify.prefab.core.api.PrefabInternal</exclude>`, which also leaves out internal members of API types.
+  Every plugin API type carries `@PrefabApi` itself (or on its directly enclosing type), because that is all japicmp
+  looks at; `PluginApiBoundaryTest` checks it.
+- **The runtime artifacts** select by name, because most of their API is marked on the package. japicmp applies a
+  marker it finds on a `package-info` to all subpackages and lets an exclude win over a marker on the type, so marker
+  filters would drop, for example, `be.appify.prefab.test.asserts` (API) because `be.appify.prefab.test` is internal.
+  The configuration therefore lists an `<include>` for each `@PrefabApi` package (exactly that package:
+  `includeExclusively`), an `<include>` for each `@PrefabApi` type in another package, and an `<exclude>` for each type
+  of another tier in an API package (and `Type#member(...)` for a member marked `@PrefabInternal`).
+  `RuntimeApiCompatibilityTest` (`api-boundary`) evaluates that filter with japicmp's own filter classes and fails when
+  it compares a type that is not API, misses an API type, or when a module with API types has no check (and a module
+  without one has it: an empty filter compares everything). When you mark a package or type `@PrefabApi`, add it to the
+  module's list; the test names what is missing.
+
+The first comparison of the processor that counts is the one against the first release that carries the markers; the
+name-based filter of the runtime artifacts already compares the releases before that.
 
 When a break is intended (a major release, or a deprecation that finally ends):
 
 1. Make the change and list the entry under **Breaking Changes** in `CHANGELOG.md`, ending with `Recipe: <name>` or
    `Not automated: <reason>`.
-2. Acknowledge it in `annotation-processor/pom.xml`, in the `excludes` of the `japicmp-maven-plugin`, with the member
-   or type that changed: `<exclude>be.appify.prefab.processor.PrefabPlugin#oldHook()</exclude>`
-   (`<exclude>be.appify.prefab.processor.OldType</exclude>` for a type). Remove the entry again in the next release.
+2. Acknowledge it in the `excludes` of the module's `japicmp-maven-plugin` configuration, under "Acknowledged breaks",
+   with a comment naming the changelog entry and the member or type that changed:
+   `<exclude>be.appify.prefab.processor.PrefabPlugin#oldHook()</exclude>`
+   (`<exclude>be.appify.prefab.core.annotations.rest.Create</exclude>` for a type). Remove the entry again once the
+   release that contains the break is the baseline.
 3. Never acknowledge a break to make the build pass. If the change is not intended, restore the member or add the new
    one next to it and deprecate the old one.
 
 To skip the check on a machine without network access, use `-Djapicmp.skip=true`. CI never does.
 
-The comparison needs the previous release from Maven Central. `api-boundary` (`PluginApiBoundaryTest`) is the other
-half of the check: it fails when a public processor type has no tier, when an API signature exposes an internal type,
-and when a plugin module of Prefab starts to depend on one more internal type.
+The comparison needs the previous release from Maven Central. `api-boundary` is the other half of the check:
+`ApiBoundaryTest` and `PluginApiBoundaryTest` fail when a public type has no tier, when an API signature exposes a type
+its callers may not use, and when a plugin module of Prefab starts to depend on one more internal type.

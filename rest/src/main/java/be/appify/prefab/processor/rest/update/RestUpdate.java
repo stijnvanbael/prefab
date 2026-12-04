@@ -38,36 +38,14 @@ import static org.apache.commons.lang3.StringUtils.uncapitalize;
  */
 public final class RestUpdate {
     private final PrefabContext context;
-    private final Optional<UpdatePlugin> plugin;
     private final UpdateControllerWriter controller = new UpdateControllerWriter();
     private final UpdateTestClientWriter client = new UpdateTestClientWriter();
-
-    /**
-     * Creates the contributor using the shared update bindings.
-     */
-    public RestUpdate(PrefabContext context, UpdatePlugin plugin) {
-        this.context = context;
-        this.plugin = Optional.of(plugin);
-    }
 
     /**
      * Creates the contributor for regular operations selected from the frontend-neutral operation model.
      */
     public RestUpdate(PrefabContext context) {
         this.context = context;
-        this.plugin = Optional.empty();
-    }
-
-    /**
-     * Adds controller methods for selected regular updates.
-     */
-    public void writeController(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        selectedUpdates(manifest, exposed).forEach(update ->
-        {
-            if (hasValidPathBindings(manifest, update, true)) {
-                builder.addMethod(controller.updateMethod(manifest, update, context));
-            }
-        });
     }
 
     /** Adds regular update controller methods selected from the frontend-neutral operation model. */
@@ -84,18 +62,6 @@ public final class RestUpdate {
         });
     }
 
-    /**
-     * Adds test-client methods for selected regular updates.
-     */
-    public void writeClient(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        selectedUpdates(manifest, exposed).forEach(update ->
-        {
-            if (hasValidPathBindings(manifest, update, false)) {
-                client.updateMethods(manifest, update, context).forEach(builder::addMethod);
-            }
-        });
-    }
-
     /** Adds regular update test-client methods selected from the frontend-neutral operation model. */
     public void writeClient(
             AggregateManifest manifest,
@@ -108,16 +74,6 @@ public final class RestUpdate {
                 client.updateMethods(manifest, update, context).forEach(builder::addMethod);
             }
         });
-    }
-
-    /**
-     * Adds controller methods for selected polymorphic updates.
-     */
-    public void writeController(
-            PolymorphicAggregateManifest manifest, List<Operation> exposed,
-            TypeSpec.Builder builder
-    ) {
-        writeController(manifest, routes(manifest, exposed), builder);
     }
 
     /** Adds polymorphic update methods grouped from the frontend-neutral operation model. */
@@ -180,13 +136,6 @@ public final class RestUpdate {
         });
     }
 
-    /**
-     * Adds test-client methods for selected polymorphic updates.
-     */
-    public void writeClient(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        writeClient(manifest, routes(manifest, exposed), builder);
-    }
-
     /** Adds polymorphic update-client methods grouped from the frontend-neutral operation model. */
     public void writeClient(
             PolymorphicAggregateManifest manifest,
@@ -231,12 +180,6 @@ public final class RestUpdate {
                         manifest, entry.getKey(), entry.getValue(), context).forEach(builder::addMethod));
             }
         });
-    }
-
-    private List<UpdateManifest> selectedUpdates(AggregateManifest manifest, List<Operation> exposed) {
-        return legacyPlugin().updateMethodsOf(manifest).stream()
-                .filter(update -> isSelected(update, Optional.empty(), exposed))
-                .toList();
     }
 
     private List<UpdateManifest> selectedUpdates(
@@ -310,15 +253,6 @@ public final class RestUpdate {
             case Operation.AsyncUpdate selected -> selected.subtype().equals(subtype);
             default -> false;
         });
-    }
-
-    private Map<String, List<RouteEntry>> routes(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
-        var routes = new LinkedHashMap<String, List<RouteEntry>>();
-        legacyPlugin().groupSubtypesByRequest(manifest).forEach((name, entries) ->
-                selectedUpdates(entries, exposed).forEach(entry ->
-                        routes.computeIfAbsent(updateRoute(entry.getValue()), ignored -> new ArrayList<>())
-                                .add(new RouteEntry(name, entries, entry))));
-        return routes;
     }
 
     private Map<String, List<RouteEntry>> operationRoutes(
@@ -443,10 +377,5 @@ public final class RestUpdate {
 
     private static String capitalize(String value) {
         return value.isEmpty() ? value : Character.toUpperCase(value.charAt(0)) + value.substring(1);
-    }
-
-    private UpdatePlugin legacyPlugin() {
-        return plugin.orElseThrow(() -> new IllegalStateException(
-                "The legacy REST plugin is required for manifest-based update generation."));
     }
 }

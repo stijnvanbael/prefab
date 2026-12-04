@@ -395,6 +395,10 @@ frontends are absent, and the annotation reference documents the direct public u
 The multipart exception handler now lives in the REST package and is imported by REST auto-configuration only when
 Prefab core is present. Focused handler, auto-configuration and HTTP problem tests pass without containers.
 The create service writer's original CRLF line endings were restored to avoid unrelated review noise.
+The newly introduced REST create/update contributors now accept only the operation model; their unused plugin-backed
+manifest overloads and runtime mode guards were removed. The existing manifest-based test-client adapter remains.
+Migration annotations remain fully qualified: the new types can be absent from an old application's upgrade
+classpath, and the recipes use fully qualified syntax to recognize unattributed annotations on subsequent runs.
 The packaged no-REST PostgreSQL smoke check now runs as a Failsafe integration test during reactor `verify`, using
 Testcontainers rather than a job-level PostgreSQL service; REST CI selection includes the fixture, which is excluded
 from published artifacts. A REST service-key regression test confirms `parent` is not a reserved generated name.

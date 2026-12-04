@@ -32,45 +32,15 @@ import javax.lang.model.element.TypeElement;
  */
 public final class RestCreate {
     private final PrefabContext context;
-    private final Optional<CreatePlugin> plugin;
     private final CreateControllerWriter controller = new CreateControllerWriter();
     private final AsyncCreateControllerWriter asyncController = new AsyncCreateControllerWriter();
     private final CreateTestClientWriter client = new CreateTestClientWriter();
-
-    /**
-     * Creates the contributor using the shared create service bindings.
-     */
-    public RestCreate(PrefabContext context, CreatePlugin plugin) {
-        this.context = context;
-        this.plugin = Optional.of(plugin);
-    }
 
     /**
      * Creates the contributor for regular operations selected from the frontend-neutral operation model.
      */
     public RestCreate(PrefabContext context) {
         this.context = context;
-        this.plugin = Optional.empty();
-    }
-
-    /**
-     * Adds controller methods for selected regular and asynchronous creates.
-     */
-    public void writeController(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        var factories = legacyPlugin().asyncCreateFactoriesOf(manifest);
-        if (!factories.isEmpty()) {
-            var selected = factories.stream()
-                    .filter(factory -> isSelected(exposed, Operation.AsyncCreate.class, factory))
-                    .filter(factory -> hasValidPathBindings(manifest, factory, true))
-                    .toList();
-            validateNoDuplicateMappings(selected);
-            selected.forEach(factory -> builder.addMethod(asyncController.createMethod(manifest, factory, context)));
-        } else {
-            legacyPlugin().createConstructorOf(manifest)
-                    .filter(constructor -> isSelected(exposed, Operation.Create.class, constructor))
-                    .filter(constructor -> hasValidPathBindings(manifest, constructor, true))
-                    .ifPresent(constructor -> builder.addMethod(controller.createMethod(manifest, constructor, context)));
-        }
     }
 
     /** Adds regular create controller methods selected from the frontend-neutral operation model. */
@@ -105,25 +75,6 @@ public final class RestCreate {
                 .ifPresent(constructor -> builder.addMethod(controller.createMethod(manifest, constructor, context)));
     }
 
-    /**
-     * Adds test-client methods for selected regular and asynchronous creates.
-     */
-    public void writeClient(AggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        var factories = legacyPlugin().asyncCreateFactoriesOf(manifest);
-        if (!factories.isEmpty()) {
-            factories.stream()
-                    .filter(factory -> isSelected(exposed, Operation.AsyncCreate.class, factory))
-                    .filter(factory -> hasValidPathBindings(manifest, factory, false))
-                    .forEach(factory -> client.asyncCreateMethods(manifest, factory, context).forEach(builder::addMethod));
-        } else {
-            legacyPlugin().createConstructorOf(manifest)
-                    .filter(constructor -> isSelected(exposed, Operation.Create.class, constructor))
-                    .filter(constructor -> hasValidPathBindings(manifest, constructor, false))
-                    .ifPresent(constructor -> client.createMethods(manifest, constructor, context)
-                            .forEach(builder::addMethod));
-        }
-    }
-
     /** Adds regular create test-client methods selected from the frontend-neutral operation model. */
     public void writeClient(
             AggregateManifest manifest,
@@ -156,13 +107,6 @@ public final class RestCreate {
                         .forEach(builder::addMethod));
     }
 
-    /**
-     * Adds controller methods for selected polymorphic creates.
-     */
-    public void writeController(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        writeController(manifest, routes(manifest, exposed), exposed, builder);
-    }
-
     /** Adds polymorphic create methods grouped from the frontend-neutral operation model. */
     public void writeController(
             PolymorphicAggregateManifest manifest,
@@ -170,13 +114,12 @@ public final class RestCreate {
             List<Operation> exposed,
             TypeSpec.Builder builder
     ) {
-        writeController(manifest, operationRoutes(manifest, aggregate, exposed), exposed, builder);
+        writeController(manifest, operationRoutes(manifest, aggregate, exposed), builder);
     }
 
     private void writeController(
             PolymorphicAggregateManifest manifest,
             Map<String, List<RouteEntry>> routes,
-            List<Operation> exposed,
             TypeSpec.Builder builder
     ) {
         routes.values().forEach(route -> {
@@ -225,13 +168,6 @@ public final class RestCreate {
         });
     }
 
-    /**
-     * Adds test-client methods for selected polymorphic creates.
-     */
-    public void writeClient(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        writeClient(manifest, routes(manifest, exposed), exposed, builder);
-    }
-
     /** Adds polymorphic create-client methods grouped from the frontend-neutral operation model. */
     public void writeClient(
             PolymorphicAggregateManifest manifest,
@@ -239,13 +175,12 @@ public final class RestCreate {
             List<Operation> exposed,
             TypeSpec.Builder builder
     ) {
-        writeClient(manifest, operationRoutes(manifest, aggregate, exposed), exposed, builder);
+        writeClient(manifest, operationRoutes(manifest, aggregate, exposed), builder);
     }
 
     private void writeClient(
             PolymorphicAggregateManifest manifest,
             Map<String, List<RouteEntry>> routes,
-            List<Operation> exposed,
             TypeSpec.Builder builder
     ) {
         routes.values().forEach(route -> {
@@ -279,18 +214,6 @@ public final class RestCreate {
                         manifest, entry.getKey(), entry.getValue(), context).forEach(builder::addMethod));
             }
         });
-    }
-
-    private Map<String, List<RouteEntry>> routes(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
-        var routes = new LinkedHashMap<String, List<RouteEntry>>();
-        legacyPlugin().groupSubtypesByRequest(manifest).forEach((groupName, entries) -> entries.stream()
-                .filter(entry -> isSelected(exposed, Operation.Create.class, entry.getValue()))
-                .forEach(entry -> {
-                    var endpoint = RestEndpointSettings.resolve(entry.getValue(), Create.class);
-                    routes.computeIfAbsent(endpoint.method() + "|" + endpoint.path(), ignored -> new ArrayList<>())
-                            .add(new RouteEntry(groupName, entries, entry));
-                }));
-        return routes;
     }
 
     private Map<String, List<RouteEntry>> operationRoutes(
@@ -395,11 +318,6 @@ public final class RestCreate {
             ExecutableElement source
     ) {
         return exposed.stream().anyMatch(operation -> kind.isInstance(operation) && operation.source().equals(source));
-    }
-
-    private CreatePlugin legacyPlugin() {
-        return plugin.orElseThrow(() -> new IllegalStateException(
-                "The legacy REST plugin is required for manifest-based create generation."));
     }
 
     private void validateNoDuplicateMappings(List<ExecutableElement> factories) {

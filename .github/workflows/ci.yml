@@ -82,6 +82,7 @@ jobs:
           PREFAB_TEST_DB_USERNAME: prefab_test
           PREFAB_TEST_DB_PASSWORD: prefab_test
         run: |
+          mvn --batch-mode --no-transfer-progress install -pl postgres -am -DskipTests -Dgpg.skip=true
           mvn --batch-mode --no-transfer-progress -f rest/integration-tests/no-rest-application/pom.xml package
           java -jar rest/integration-tests/no-rest-application/target/no-rest-application-1.0-SNAPSHOT.jar
 

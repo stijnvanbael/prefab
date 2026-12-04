@@ -58,6 +58,9 @@ The Avro classpath and standalone fixture prerequisite fixes have been pushed. S
 its customizer is conditional, and focused tests cover absent and present SpringDoc as well as schema metadata.
 The REST-only benchmark classpath excludes SpringDoc; the polymorphic upload benchmark explicitly selects OpenAPI.
 Documentation and guidance bundle contract checks pass. Database-backed benchmark runtime remains CI-only.
+Removed unreachable null-aggregate controller dispatch while retaining third-party plugin contributions; regular,
+polymorphic, binary, service-key and plugin-contribution regression tests pass. Public manifest-based client writer
+overloads still have compatibility callers, so they cannot simply be deleted.
 
 Service-key migration analysis: legacy ordinary and async creates and updates promoted matching route
 parameters into service arguments, but grouped polymorphic creates retained those fields in the union request.

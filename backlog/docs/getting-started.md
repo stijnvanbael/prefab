@@ -63,6 +63,7 @@ REST is an optional frontend. Include `prefab-rest` as an application dependency
 classpath) to generate REST controllers, OpenAPI operation metadata, and HTTP test clients. Without it, Prefab still
 generates the application services and persistence layer but no REST controllers. Existing REST applications should
 add this module; their aggregate source and generated HTTP contract remain unchanged.
+Add `prefab-openapi` separately to serve SpringDoc documentation and Swagger UI; `prefab-rest` does not enable them.
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-412
 title: Extract REST into an optional prefab-rest frontend module
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-11-29 12:00'
 updated_date: '2026-12-02 09:00'
@@ -49,6 +49,15 @@ Note from the pre-1.0 API boundary scan (decision-020): TASK-448 moves the REST 
 1.0 scope (owner decision 2026-12-02): REST moves out of `prefab-core` in 1.0, together with TASK-448 and TASK-449.
 
 ### Analysis
+
+Review follow-up (2026-12-04): the Avro incremental test needs the REST frontend on its test classpath.
+The standalone no-REST CI fixture must install its PostgreSQL prerequisites even for REST-only changes.
+Keep SpringDoc opt-in, conditionally register its customizer, and verify startup without it. Review legacy
+writer dispatch and request grouping for removable duplication without breaking supported plugin callers.
+The Avro classpath and standalone fixture prerequisite fixes have been pushed. SpringDoc is now optional,
+its customizer is conditional, and focused tests cover absent and present SpringDoc as well as schema metadata.
+The REST-only benchmark classpath excludes SpringDoc; the polymorphic upload benchmark explicitly selects OpenAPI.
+Documentation and guidance bundle contract checks pass. Database-backed benchmark runtime remains CI-only.
 
 Service-key migration analysis: legacy ordinary and async creates and updates promoted matching route
 parameters into service arguments, but grouped polymorphic creates retained those fields in the union request.

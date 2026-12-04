@@ -1,5 +1,5 @@
 title: Create and replace polymorphic documents with an upload
 category: rest-crud
-modules: [postgres]
+modules: [postgres, openapi]
 notes: >
   Tests grouped polymorphic REST creates and updates with a binary variant and a JSON-only variant without a database or container.

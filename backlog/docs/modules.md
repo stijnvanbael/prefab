@@ -67,6 +67,8 @@ that change in any minor release.
 
 `prefab-thymeleaf` supplies its own Spring MVC web runtime and does not require `prefab-rest`; add the REST module
 only when the application also exposes REST endpoints. Core alone does not bring in a servlet container.
+REST does not enable SpringDoc or Swagger UI by itself. Add `prefab-openapi` when OpenAPI documentation is wanted;
+the REST frontend then supplies generated request descriptions and examples to SpringDoc.
 
 ---
 

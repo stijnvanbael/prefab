@@ -4,6 +4,7 @@ import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.customizers.PropertyCustomizer;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationConfigurationCustomizer;
 import tools.jackson.databind.json.JsonMapper;
@@ -11,6 +12,20 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PrefabRestAutoConfigurationTest {
+    @Test
+    void startsWithoutSpringDoc() {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("org.springdoc", "io.swagger"))
+                .withUserConfiguration(PrefabCoreConfiguration.class)
+                .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
+                .withConfiguration(AutoConfigurations.of(PrefabRestAutoConfiguration.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(PrefabProblemExceptionHandler.class);
+                    assertThat(context).doesNotHaveBean("prefabPropertyCustomizer");
+                });
+    }
+
     @Test
     void registersRestMappingsOnlyWhenPrefabCoreIsEnabled() {
         new ApplicationContextRunner()

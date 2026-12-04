@@ -5,6 +5,7 @@
 Annotate the record with `@Aggregate`, then add `@Create`, `@GetById`, `@GetList`, `@Update` and `@Delete` only for the operations this resource needs. Put create behavior in an annotated constructor and state changes in annotated methods that return the new record.
 
 Add `prefab-rest` alongside `prefab-core` and `prefab-annotation-processor`; REST generation is an opt-in frontend module.
+Add `prefab-openapi` separately if the application should serve OpenAPI and Swagger UI.
 Keep operation intent in `core.annotations.operation`; for a REST-only custom method or path, add
 `@RestEndpoint(operation = Update.class, method = "POST", path = "/approve")`.
 

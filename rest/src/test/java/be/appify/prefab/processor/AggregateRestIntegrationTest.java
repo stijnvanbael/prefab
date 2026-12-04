@@ -4,6 +4,8 @@ import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
+import be.appify.prefab.processor.operation.AggregateOperations;
+import be.appify.prefab.processor.operation.Operation;
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 
@@ -14,6 +16,7 @@ import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.lang.model.element.TypeElement;
 import javax.tools.StandardLocation;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -88,6 +91,54 @@ class AggregateRestIntegrationTest {
                 }
             }
             """;
+
+    @Test
+    void manifestAndOperationModelClientEntryPointsGenerateTheSameClients() throws Exception {
+        assertClientEntryPointsMatch("test.aggregate.Item", SOURCE, "test/aggregate/ItemClient.java");
+        assertClientEntryPointsMatch("test.polymorphic.Shape",
+                POLYMORPHIC_SOURCE.formatted("", "", "", "", ""), "test/polymorphic/ShapeClient.java");
+    }
+
+    private static void assertClientEntryPointsMatch(String name, String source, String clientPath) throws Exception {
+        var plugins = new ArrayList<PrefabPlugin>();
+        ServiceLoader.load(PrefabPlugin.class).forEach(plugins::add);
+        plugins.removeIf(plugin -> plugin instanceof RestFrontendPlugin);
+        plugins.add(new ManifestClientFrontend());
+
+        var normal = javac().withProcessors(new PrefabProcessor())
+                .compile(JavaFileObjects.forSourceString(name, source));
+        var manifest = javac().withProcessors(new PrefabProcessor(plugins))
+                .compile(JavaFileObjects.forSourceString(name, source));
+
+        assertThat(normal).succeeded();
+        assertThat(manifest).succeeded();
+        var normalClient = normal.generatedFile(StandardLocation.CLASS_OUTPUT, clientPath).orElseThrow();
+        var manifestClient = manifest.generatedFile(StandardLocation.CLASS_OUTPUT, clientPath).orElseThrow();
+        assertThat(manifestClient.getCharContent(false).toString())
+                .isEqualTo(normalClient.getCharContent(false).toString());
+    }
+
+    private static final class ManifestClientFrontend extends RestFrontendPlugin {
+        private PrefabContext context;
+
+        @Override
+        public void initContext(PrefabContext context) {
+            super.initContext(context);
+            this.context = context;
+        }
+
+        @Override
+        public void writeTestSupport(AggregateOperations aggregate, List<Operation> exposed) {
+            var source = (TypeElement) aggregate.source();
+            var writer = new TestClientWriter(context);
+            if (aggregate.isPolymorphic()) {
+                writer.writePolymorphicTestSupport(
+                        PolymorphicAggregateManifest.of(source, context.processingEnvironment()), exposed);
+            } else {
+                writer.writeTestSupport(AggregateManifest.from(source, context.processingEnvironment()), exposed);
+            }
+        }
+    }
 
     @Test
     void upsertUsesParentAndAdditionalKeysAcrossAllGeneratedSurfaces() throws Exception {

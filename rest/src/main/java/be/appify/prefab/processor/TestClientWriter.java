@@ -59,7 +59,7 @@ public class TestClientWriter {
 
     /** Generates test support for an aggregate. */
     public void writeTestSupport(AggregateManifest manifest, List<Operation> exposed) {
-        writeTestClient(manifest, exposed);
+        writeTestClient(manifest, exposed, AggregateOperations.of(manifest));
     }
 
     /** Generates test support from the frontend-neutral aggregate and operation descriptors. */
@@ -71,7 +71,7 @@ public class TestClientWriter {
 
     /** Generates test support for a polymorphic aggregate. */
     public void writePolymorphicTestSupport(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
-        writePolymorphicTestClient(manifest, exposed);
+        writePolymorphicTestClient(manifest, exposed, AggregateOperations.of(manifest));
     }
 
     /** Generates polymorphic test support from the frontend-neutral aggregate and operation descriptors. */
@@ -79,10 +79,6 @@ public class TestClientWriter {
         var source = (TypeElement) aggregate.source();
         var manifest = PolymorphicAggregateManifest.of(source, context.processingEnvironment());
         writePolymorphicTestClient(manifest, exposed, aggregate);
-    }
-
-    private void writeTestClient(AggregateManifest manifest, List<Operation> exposed) {
-        writeTestClient(manifest, exposed, null);
     }
 
     private void writeTestClient(
@@ -93,69 +89,36 @@ public class TestClientWriter {
         var className = "%sClient".formatted(manifest.simpleName());
         var type = buildClientType(manifest.packageName(), className);
         new PluginContributions(context)
-                .apply(manifest.type().asElement(), type, OutputTarget.MAIN, plugin -> {
-                    if (aggregate == null && plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        type.addMethod(new GetByIdTestClientWriter().getByIdMethod(manifest));
-                    }
-                    if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        new RestGetList(context).writeClient(manifest, type);
-                    }
-                    if (aggregate == null && plugin instanceof AutocompletePlugin) {
-                        new RestAutocomplete().writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof BinaryPlugin) {
-                        exposed.stream().filter(Operation.Download.class::isInstance)
-                                .map(Operation.Download.class::cast)
-                                .forEach(operation -> new RestBinary(context).writeClient(manifest, operation, type));
-                    }
-                    if (aggregate == null && plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
-                        new RestCreateOrUpdate(context, createOrUpdate).writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof CreatePlugin create) {
-                        new RestCreate(context, create).writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof UpdatePlugin update) {
-                        new RestUpdate(context, update).writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
-                        new RestDelete(context).writeClient(manifest, type);
-                    }
-                    plugin.writeTestClient(manifest, type);
-                });
-        if (aggregate != null) {
-            var source = (TypeElement) aggregate.source();
-            var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
-                    && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
-            if (createClientEnabled) {
-                context.guard().runOrAbort("REST create test client", source,
-                        () -> context.withPluginOutputTarget(source, CreatePlugin.class,
-                                () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
-            }
-            var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
-                    && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
-            if (updateClientEnabled) {
-                context.guard().runOrAbort("REST update test client", source,
-                        () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
-                                () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
-            }
-            var createOrUpdateClientEnabled = context.isPluginEnabledFor(source, CreateOrUpdatePlugin.class)
-                    && context.getOutputTargetFor(source, CreateOrUpdatePlugin.class) != OutputTarget.MAIN;
-            if (createOrUpdateClientEnabled) {
-                context.guard().runOrAbort("REST create-or-update test client", source,
-                        () -> context.withPluginOutputTarget(source, CreateOrUpdatePlugin.class,
-                                () -> new RestCreateOrUpdate(context)
-                                        .writeClient(manifest, aggregate, exposed, type)));
-            }
-            addModelReadMethods(aggregate, exposed, type);
-            addModelBinaryMethods(aggregate, exposed, type);
-            addModelAutocompleteMethods(aggregate, exposed, type);
+                .apply(manifest.type().asElement(), type, OutputTarget.MAIN,
+                        plugin -> plugin.writeTestClient(manifest, type));
+        var source = (TypeElement) aggregate.source();
+        var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
+                && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
+        if (createClientEnabled) {
+            context.guard().runOrAbort("REST create test client", source,
+                    () -> context.withPluginOutputTarget(source, CreatePlugin.class,
+                            () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
         }
+        var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
+                && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
+        if (updateClientEnabled) {
+            context.guard().runOrAbort("REST update test client", source,
+                    () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                            () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
+        }
+        var createOrUpdateClientEnabled = context.isPluginEnabledFor(source, CreateOrUpdatePlugin.class)
+                && context.getOutputTargetFor(source, CreateOrUpdatePlugin.class) != OutputTarget.MAIN;
+        if (createOrUpdateClientEnabled) {
+            context.guard().runOrAbort("REST create-or-update test client", source,
+                    () -> context.withPluginOutputTarget(source, CreateOrUpdatePlugin.class,
+                            () -> new RestCreateOrUpdate(context)
+                                    .writeClient(manifest, aggregate, exposed, type)));
+        }
+        addModelReadMethods(aggregate, exposed, type);
+        addModelBinaryMethods(aggregate, exposed, type);
+        addModelAutocompleteMethods(aggregate, exposed, type);
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
-    }
-
-    private void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, List<Operation> exposed) {
-        writePolymorphicTestClient(manifest, exposed, null);
     }
 
     private void writePolymorphicTestClient(
@@ -166,43 +129,25 @@ public class TestClientWriter {
         var className = "%sClient".formatted(manifest.simpleName());
         var type = buildClientType(manifest.packageName(), className);
         new PluginContributions(context)
-                .apply(manifest.type().asElement(), type, OutputTarget.MAIN, plugin -> {
-                    if (aggregate == null && plugin instanceof GetByIdPlugin && hasGetById(exposed)) {
-                        type.addMethod(new GetByIdTestClientWriter().getByIdMethodForPolymorphic(manifest));
-                    }
-                    if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
-                        new RestGetList(context).writeClient(manifest, type);
-                    }
-                    if (aggregate == null && plugin instanceof CreatePlugin create) {
-                        new RestCreate(context, create).writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof UpdatePlugin update) {
-                        new RestUpdate(context, update).writeClient(manifest, exposed, type);
-                    }
-                    if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
-                        new RestDelete(context).writeClient(manifest, type);
-                    }
-                    plugin.writePolymorphicTestClient(manifest, type);
-                });
-        if (aggregate != null) {
-            var source = (TypeElement) aggregate.source();
-            var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
-                    && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
-            if (createClientEnabled) {
-                context.guard().runOrAbort("REST polymorphic create test client", source,
-                        () -> context.withPluginOutputTarget(source, CreatePlugin.class,
-                                () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
-            }
-            var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
-                    && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
-            if (updateClientEnabled) {
-                context.guard().runOrAbort("REST polymorphic update test client", source,
-                        () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
-                                () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
-            }
-            addModelReadMethods(aggregate, exposed, type);
-            addModelBinaryMethods(aggregate, exposed, type);
+                .apply(manifest.type().asElement(), type, OutputTarget.MAIN,
+                        plugin -> plugin.writePolymorphicTestClient(manifest, type));
+        var source = (TypeElement) aggregate.source();
+        var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
+                && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
+        if (createClientEnabled) {
+            context.guard().runOrAbort("REST polymorphic create test client", source,
+                    () -> context.withPluginOutputTarget(source, CreatePlugin.class,
+                            () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
         }
+        var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
+                && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
+        if (updateClientEnabled) {
+            context.guard().runOrAbort("REST polymorphic update test client", source,
+                    () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                            () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
+        }
+        addModelReadMethods(aggregate, exposed, type);
+        addModelBinaryMethods(aggregate, exposed, type);
         fileWriter.setPreferredElement(manifest.type().asElement());
         fileWriter.writeFile(manifest.packageName(), className, type.build());
     }
@@ -276,18 +221,6 @@ public class TestClientWriter {
         if (autocompletePluginEnabled) {
             new RestAutocomplete().writeClient(aggregate, exposed, type);
         }
-    }
-
-    private static boolean hasGetById(List<Operation> exposed) {
-        return exposed.stream().anyMatch(Operation.GetById.class::isInstance);
-    }
-
-    private static boolean hasGetList(List<Operation> exposed) {
-        return exposed.stream().anyMatch(Operation.GetList.class::isInstance);
-    }
-
-    private static boolean hasDelete(List<Operation> exposed) {
-        return exposed.stream().anyMatch(Operation.Delete.class::isInstance);
     }
 
     TypeSpec.Builder buildClientType(String packageName, String className) {

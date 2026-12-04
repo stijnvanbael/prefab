@@ -62,6 +62,8 @@ Removed unreachable null-aggregate controller dispatch while retaining third-par
 polymorphic, binary, service-key and plugin-contribution regression tests pass. Public manifest-based client writer
 overloads remain available; their previously separate built-in dispatch can use the operation model while keeping
 third-party plugin contribution hooks. Verify both regular and polymorphic overloads against model-driven output.
+Both manifest-based client entry points now share model-driven dispatch; full generated-source comparisons,
+plugin contribution tests, REST integration and service-key tests, and Avro incremental compilation pass.
 Consolidation analysis: shared generation, operation metadata and REST routing independently reconstructed create
 groups and union decisions. Reuse one ordered frontend-neutral grouping rule while retaining the legacy plugin
 methods, and calculate union membership once per aggregate instead of rescanning every subtype for each constructor.

@@ -240,6 +240,9 @@
                             again once the release that contains it is the baseline:
                             <exclude>be.appify.prefab.Type#removedMember()</exclude>
                         -->
+                        <!-- Changelog: "Remove the remaining deprecated APIs before 1.0" (TASK-451).
+                             The superclass change is a type-level break; remove this exclusion at the next baseline. -->
+                        <exclude>be.appify.prefab.test.domain.CapturingDomainEventPublisher</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

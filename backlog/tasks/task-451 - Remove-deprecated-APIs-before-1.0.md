@@ -76,3 +76,6 @@ Remove them, or record per item why it must survive into 1.x.
   focused Maven reactor compiled that module successfully.
 - The annotation processor's binary compatibility check passed with the three intentionally removed Avro plugin hooks
   acknowledged in its compatibility configuration.
+- After rebasing onto TASK-456's runtime compatibility gate, the intentional removals are acknowledged in the core
+  and test module filters. The capture publisher's superclass change requires a type-level exclusion until the
+  release containing this change becomes the compatibility baseline.

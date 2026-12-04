@@ -9,6 +9,7 @@ import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.OperationField;
 import be.appify.prefab.processor.operation.ParameterRole;
+import be.appify.prefab.processor.operation.RequestGroups;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.PolymorphicRestRequestWriter;
@@ -116,7 +117,24 @@ public final class RestUpdate {
             PolymorphicAggregateManifest manifest, List<Operation> exposed,
             TypeSpec.Builder builder
     ) {
-        var routes = routes(manifest, exposed);
+        writeController(manifest, routes(manifest, exposed), builder);
+    }
+
+    /** Adds polymorphic update methods grouped from the frontend-neutral operation model. */
+    public void writeController(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        writeController(manifest, operationRoutes(manifest, aggregate, exposed), builder);
+    }
+
+    private void writeController(
+            PolymorphicAggregateManifest manifest,
+            Map<String, List<RouteEntry>> routes,
+            TypeSpec.Builder builder
+    ) {
         routes.values().forEach(route -> {
             if (!compatible(route, manifest, true)) {
                 return;
@@ -127,7 +145,7 @@ public final class RestUpdate {
                     manifest, entry.getValue(), true))) {
                 return;
             }
-            if (UpdatePlugin.isUnionGroup(entries)) {
+            if (isUnionGroup(entries)) {
                 var parts = PolymorphicUpdateParts.union(manifest, selected, context, true);
                 if (parts.isEmpty()) {
                     return;
@@ -166,7 +184,24 @@ public final class RestUpdate {
      * Adds test-client methods for selected polymorphic updates.
      */
     public void writeClient(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        var routes = routes(manifest, exposed);
+        writeClient(manifest, routes(manifest, exposed), builder);
+    }
+
+    /** Adds polymorphic update-client methods grouped from the frontend-neutral operation model. */
+    public void writeClient(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        writeClient(manifest, operationRoutes(manifest, aggregate, exposed), builder);
+    }
+
+    private void writeClient(
+            PolymorphicAggregateManifest manifest,
+            Map<String, List<RouteEntry>> routes,
+            TypeSpec.Builder builder
+    ) {
         routes.values().forEach(route -> {
             if (!compatible(route, manifest, false)) {
                 return;
@@ -177,7 +212,7 @@ public final class RestUpdate {
                     manifest, entry.getValue(), false))) {
                 return;
             }
-            if (UpdatePlugin.isUnionGroup(entries)) {
+            if (isUnionGroup(entries)) {
                 if (PolymorphicUpdateParts.union(manifest, selected, context, false).isEmpty()) {
                     return;
                 }
@@ -217,6 +252,14 @@ public final class RestUpdate {
     }
 
     private UpdateManifest updateManifest(AggregateManifest manifest, Operation operation) {
+        return updateManifest(manifest, operation, operation.service().method());
+    }
+
+    private UpdateManifest updateManifest(
+            AggregateManifest manifest,
+            Operation operation,
+            String operationName
+    ) {
         var element = (ExecutableElement) operation.source();
         var parameters = element.getParameters().stream()
                 .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment()))
@@ -237,7 +280,7 @@ public final class RestUpdate {
         var annotation = Objects.requireNonNull(element.getAnnotation(Update.class),
                 "The operation model must originate from an @Update method");
         return new UpdateManifest(
-                operation.service().method(),
+                operationName,
                 parameters,
                 requestParameters,
                 pathParameters,
@@ -276,6 +319,59 @@ public final class RestUpdate {
                         routes.computeIfAbsent(updateRoute(entry.getValue()), ignored -> new ArrayList<>())
                                 .add(new RouteEntry(name, entries, entry))));
         return routes;
+    }
+
+    private Map<String, List<RouteEntry>> operationRoutes(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed
+    ) {
+        var subtypesByName = manifest.subtypes().stream().collect(Collectors.toMap(
+                subtype -> ClassName.get(subtype.packageName(), subtype.simpleName()),
+                subtype -> subtype,
+                (first, ignored) -> first,
+                LinkedHashMap::new));
+        var groups = new LinkedHashMap<String, List<Map.Entry<AggregateManifest, UpdateManifest>>>();
+        aggregate.operations().stream()
+                .filter(operation -> operation instanceof Operation.Update
+                        || operation instanceof Operation.AsyncUpdate)
+                .forEach(operation -> {
+                    var subtypeName = switch (operation) {
+                        case Operation.Update update -> update.subtype().orElseThrow(() ->
+                                new IllegalStateException("A polymorphic update operation must declare its subtype."));
+                        case Operation.AsyncUpdate update -> update.subtype().orElseThrow(() ->
+                                new IllegalStateException("A polymorphic update operation must declare its subtype."));
+                        default -> throw new IllegalStateException(
+                                "Only update operations can be grouped for polymorphic REST routes.");
+                    };
+                    var subtype = subtypesByName.get(subtypeName);
+                    if (subtype == null) {
+                        throw new IllegalStateException(
+                                "No polymorphic subtype manifest exists for " + subtypeName + ".");
+                    }
+                    var operationName = switch (operation) {
+                        case Operation.Update update -> update.command();
+                        case Operation.AsyncUpdate update -> update.command();
+                        default -> throw new IllegalStateException(
+                                "Only update operations can be grouped for polymorphic REST routes.");
+                    };
+                    var update = updateManifest(subtype, operation, operationName);
+                    var groupName = RequestGroups.declared(update.element())
+                            .map(name -> "group:" + name + "|" + update.operationName())
+                            .orElseGet(() -> "operation:" + subtype.qualifiedName() + "|" + update.element());
+                    groups.computeIfAbsent(groupName, ignored -> new ArrayList<>())
+                            .add(Map.entry(subtype, update));
+                });
+        var routes = new LinkedHashMap<String, List<RouteEntry>>();
+        groups.forEach((name, entries) -> selectedUpdates(entries, exposed).forEach(entry ->
+                routes.computeIfAbsent(updateRoute(entry.getValue()), ignored -> new ArrayList<>())
+                        .add(new RouteEntry(name, entries, entry))));
+        return routes;
+    }
+
+    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, UpdateManifest>> entries) {
+        return entries.size() >= 2
+                && entries.stream().anyMatch(entry -> !entry.getValue().requestParameters().isEmpty());
     }
 
     private boolean compatible(List<RouteEntry> route, PolymorphicAggregateManifest manifest, boolean report) {

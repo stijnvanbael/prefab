@@ -151,9 +151,8 @@ final class OperationFactory {
                 false,
                 doc(type),
                 subtypeManifests.stream()
-                        .map(subtype -> shapeOf(subtype, subtype.responseFields().stream()
-                                .map(OperationFactory::field).toList()))
-                        .toList());
+                                        .map(subtype -> shapeOf(subtype, resultFields(subtype)))
+                                        .toList());
     }
 
     private AggregateShape shapeOf(
@@ -226,7 +225,19 @@ final class OperationFactory {
                 input,
                 Result.of(ResultKind.ID),
                 create.security(), ownerType, create.exposure(), create.frontends(), constructor);
-        return new Operation.Create(header, subtype, lookupKey);
+        var pairedUpdate = paired.map(update -> {
+            var updateHeader = update(owner, ownerType, update).header();
+            return new Operation.PairedUpdate(
+                    updateHeader.name(),
+                    updateHeader.service().parameters(),
+                    updateHeader.input(),
+                    updateHeader.access(),
+                    updateHeader.exposure(),
+                    updateHeader.frontends(),
+                    updateHeader.source()
+            );
+        });
+        return new Operation.Create(header, subtype, lookupKey, pairedUpdate);
     }
 
     private boolean usesCreateUnion(ExecutableElement constructor) {
@@ -546,13 +557,17 @@ final class OperationFactory {
     }
 
     private List<OperationField> resultFields() {
-        var fields = responseFields.stream().map(OperationFactory::field);
-        var computed = polymorphic == null
-                ? manifest.methodsWith(Computed.class).stream()
-                        .map(method -> new OperationField(method.getSimpleName().toString(),
-                                TypeManifest.of(method.getReturnType(), environment).asTypeName(),
-                                List.of(), Optional.empty(), Optional.empty()))
-                : Stream.<OperationField>empty();
+        return polymorphic == null
+                ? resultFields(manifest)
+                : responseFields.stream().map(OperationFactory::field).toList();
+    }
+
+    private List<OperationField> resultFields(AggregateManifest owner) {
+        var fields = owner.responseFields().stream().map(OperationFactory::field);
+        var computed = owner.methodsWith(Computed.class).stream()
+                .map(method -> new OperationField(method.getSimpleName().toString(),
+                        TypeManifest.of(method.getReturnType(), environment).asTypeName(),
+                        List.of(), Optional.empty(), Optional.empty()));
         return Stream.concat(fields, computed).toList();
     }
 

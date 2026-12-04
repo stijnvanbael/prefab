@@ -2,15 +2,16 @@
 
 **Budget:** 750 tokens. **Verified example:** [Invoice](../../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/invoicing/Invoice.java) and the selection rules exercised by [FrontendContractTest](../../../annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java).
 
-A frontend generates adapters for the operations it exposes. Add `prefab-rest` to the application and processor classpaths for HTTP. REST exposes every public operation by default. Without it, Prefab generates shared services but no HTTP controllers or REST runtime.
+A frontend generates adapters for exposed operations. Add `prefab-rest` to the application and processor classpaths for HTTP. REST exposes public operations by default; without it, Prefab generates shared services but no HTTP controllers or REST runtime.
 
 **Steps**
-1. Add `prefab-rest` when the application needs HTTP endpoints. List frontends on the aggregate with `@Aggregate(frontends = Frontend.REST)`, or on a single operation with `frontends = {Frontend.REST, Frontend.MCP}` on `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Download`, `@Streaming` or `@Autocomplete`.
-2. Use `Frontend` constants (`REST`, `MCP`, `GRAPHQL`, `THYMELEAF`); third-party frontends use their own id.
-3. Recompile and read `target/prefab/agent-context.md`: *Operations* shows which frontends expose each operation, and each frontend has its own section.
+1. Select REST on an aggregate with `@Aggregate(frontends = Frontend.REST)`, or per operation with `frontends = {Frontend.REST, Frontend.MCP}`.
+2. Use `Frontend` constants (`REST`, `MCP`, `GRAPHQL`, `THYMELEAF`); third-party frontends use their declared id.
+3. Recompile and inspect `target/prefab/agent-context.md` for the exposed operations and each frontend's section.
 
 **Rules**
 - An operation's own `frontends` replaces the aggregate's list; it does not add to it.
+- A paired create-or-update REST endpoint is generated only when both its `@Create` and `@Update` are exposed to REST.
 - With the matching module present and nothing declared, REST, GraphQL and Thymeleaf expose every public operation; MCP exposes only operations that select it.
 - `Exposure.INTERNAL` always wins: the operation keeps its service method but no frontend exposes it.
 - Polymorphic subtype operations inherit the root's exposure and frontend selection. A REST request for a hidden variant is rejected even when it shares a route with exposed variants.

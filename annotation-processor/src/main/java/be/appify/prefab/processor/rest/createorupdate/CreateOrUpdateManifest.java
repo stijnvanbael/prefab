@@ -1,6 +1,8 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
+import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.rest.update.UpdateManifest;
+import java.util.Optional;
 import javax.lang.model.element.ExecutableElement;
 
 /**
@@ -13,6 +15,15 @@ import javax.lang.model.element.ExecutableElement;
 public record CreateOrUpdateManifest(
         ExecutableElement createConstructor,
         UpdateManifest updateManifest,
-        String lookupVariable
+        String lookupVariable,
+        Optional<Operation.Create> operation
 ) {
+
+    public CreateOrUpdateManifest(
+            ExecutableElement createConstructor,
+            UpdateManifest updateManifest,
+            String lookupVariable
+    ) {
+        this(createConstructor, updateManifest, lookupVariable, Optional.empty());
+    }
 }

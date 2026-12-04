@@ -147,8 +147,47 @@ public sealed interface Operation {
      * @param subtype   the polymorphic subtype that is created; absent for a plain aggregate
      * @param lookupKey the key that identifies an existing aggregate when this create declares a paired update;
      *                  absent otherwise
+     * @param pairedUpdate the update half of an explicitly paired create-or-update operation; absent otherwise
      */
-    record Create(Header header, Optional<ClassName> subtype, Optional<String> lookupKey) implements Operation {
+    record Create(
+            Header header,
+            Optional<ClassName> subtype,
+            Optional<String> lookupKey,
+            Optional<PairedUpdate> pairedUpdate
+    ) implements Operation {
+
+        /** Preserves the constructor used before paired-update metadata was added. */
+        public Create(Header header, Optional<ClassName> subtype, Optional<String> lookupKey) {
+            this(header, subtype, lookupKey, Optional.empty());
+        }
+    }
+
+    /**
+     * The update metadata paired with a create, without claiming that a standalone update service method exists.
+     *
+     * @param command the aggregate method applied when the lookup finds an existing aggregate
+     * @param parameters the update-side service parameter roles and names
+     * @param input the fields supplied for the update side
+     * @param access the update-side access rule
+     * @param exposure the resolved update-side exposure
+     * @param frontends the update-side frontend selection
+     * @param source the annotated update method
+     */
+    record PairedUpdate(
+            String command,
+            List<ServiceParameter> parameters,
+            Input input,
+            Access access,
+            Exposure exposure,
+            Set<String> frontends,
+            Element source
+    ) {
+
+        /** Copies collections so the paired metadata remains immutable. */
+        public PairedUpdate {
+            parameters = List.copyOf(parameters);
+            frontends = Set.copyOf(frontends);
+        }
     }
 
     /**

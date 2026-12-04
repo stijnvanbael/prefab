@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.PublishesEvents;
 import be.appify.prefab.core.service.Reference;
@@ -28,14 +29,14 @@ public record Ticket(
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/{queue}")
     @Create
-    public static void open(String queue, @NotNull String subject) {
+    public static void open(@ServiceKey String queue, @NotNull String subject) {
         PublishesEvents.publishEvent(new TicketOpened(Reference.create(), queue, subject));
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(
             operation = Update.class, path = "/{status}/transition")
     @Update
-    public void transition(String status) {
+    public void transition(@ServiceKey String status) {
         publish(new TicketTransitioned(id, status));
     }
 

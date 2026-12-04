@@ -117,7 +117,7 @@ class HttpWriter {
                                 .map(Operation.Download.class::cast)
                                 .forEach(operation -> new RestBinary(context).writeController(manifest, operation, type));
                     }
-                    if (plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
+                    if (aggregate == null && plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
                         new RestCreateOrUpdate(context, createOrUpdate).writeController(manifest, exposed, type);
                     }
                     plugin.writeController(manifest, type);
@@ -133,6 +133,12 @@ class HttpWriter {
             context.guard().runOrAbort("REST update", source,
                     () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
                             () -> new RestUpdate(context).writeController(manifest, aggregate, exposed, type)));
+        }
+        if (isControllerOperationEnabled((TypeElement) aggregate.source(), CreateOrUpdatePlugin.class)) {
+            var source = (TypeElement) aggregate.source();
+            context.guard().runOrAbort("REST create-or-update", source,
+                    () -> context.withPluginOutputTarget(source, CreateOrUpdatePlugin.class,
+                            () -> new RestCreateOrUpdate(context).writeController(manifest, aggregate, exposed, type)));
         }
         fileWriter.writeFile(manifest.packageName(), "%sController".formatted(manifest.simpleName()), type.build());
     }
@@ -165,14 +171,26 @@ class HttpWriter {
         }
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> {
-                    if (plugin instanceof CreatePlugin create) {
+                    if (aggregate == null && plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeController(manifest, exposed, type);
                     }
-                    if (plugin instanceof UpdatePlugin update) {
+                    if (aggregate == null && plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeController(manifest, exposed, type);
                     }
                     plugin.writePolymorphicController(manifest, type);
                 });
+        if (aggregate != null && isControllerOperationEnabled((TypeElement) aggregate.source(), CreatePlugin.class)) {
+            var source = (TypeElement) aggregate.source();
+            context.guard().runOrAbort("REST polymorphic create", source,
+                    () -> context.withPluginOutputTarget(source, CreatePlugin.class,
+                            () -> new RestCreate(context).writeController(manifest, aggregate, exposed, type)));
+        }
+        if (aggregate != null && isControllerOperationEnabled((TypeElement) aggregate.source(), UpdatePlugin.class)) {
+            var source = (TypeElement) aggregate.source();
+            context.guard().runOrAbort("REST polymorphic update", source,
+                    () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                            () -> new RestUpdate(context).writeController(manifest, aggregate, exposed, type)));
+        }
 
         fileWriter.writeFile(manifest.packageName(), "%sController".formatted(manifest.simpleName()), type.build());
     }

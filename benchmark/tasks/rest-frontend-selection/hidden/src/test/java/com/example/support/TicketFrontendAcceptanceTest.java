@@ -62,4 +62,13 @@ class TicketFrontendAcceptanceTest {
         assertThat(((Optional<?>) result)).isPresent();
         api.get("/tickets/{id}", id).andExpect(jsonPath("$.priority").value("URGENT"));
     }
+
+    @Test
+    void pairedCreateRequiresItsUpdateToSelectRest() throws Exception {
+        var serviceType = Class.forName("com.example.support.application.TicketImportService");
+        assertThat(serviceType.getDeclaredMethods()).anyMatch(method -> method.getName().equals("create"));
+
+        new Api(mockMvc).put("/ticket-imports/{id}", "{}", "import-1")
+                .andExpect(status().isNotFound());
+    }
 }

@@ -341,7 +341,7 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 import be.appify.prefab.core.annotations.operation.Update;
 
                 class Product {
-                    @Create
+                    /*~~(Review legacy route-derived service keys manually: parent, polymorphic, or upsert binding)~~>*/@Create
                     @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
                     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
                     Product(String id) {}

@@ -229,6 +229,57 @@ class AggregateRestIntegrationTest {
     }
 
     @Test
+    void pairedCreateIsNotGeneratedForRestWhenUpdateSelectsAnotherFrontend() {
+        var source = """
+                package test.pairedfrontend;
+
+                import be.appify.prefab.core.annotations.Aggregate;
+                import be.appify.prefab.core.annotations.Frontend;
+                import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+                import be.appify.prefab.core.annotations.operation.GetById;
+                import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                import org.springframework.data.annotation.Id;
+
+                @Aggregate
+                @GetById(frontends = Frontend.REST)
+                public record Item(@Id String id, String name) {
+                    @Create
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    public Item {}
+
+                    @Update(frontends = Frontend.MCP)
+                    public Item rename(String name) { return new Item(id, name); }
+                }
+                """;
+        var plugins = new ArrayList<>(ServiceLoader.load(PrefabPlugin.class, PrefabProcessor.class.getClassLoader())
+                .stream()
+                .map(ServiceLoader.Provider::get)
+                .toList());
+        plugins.add(new FrontendPlugin() {
+            @Override
+            public String id() {
+                return Frontend.MCP;
+            }
+        });
+        var compilation = javac().withProcessors(new PrefabProcessor(plugins))
+                .compile(JavaFileObjects.forSourceString("test.pairedfrontend.Item", source));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation).generatedSourceFile("test.pairedfrontend.infrastructure.http.ItemController")
+                .contentsAsUtf8String()
+                .doesNotContain("service.create(");
+        assertThat(compilation).generatedSourceFile("test.pairedfrontend.infrastructure.http.ItemController")
+                .contentsAsUtf8String()
+                .doesNotContain("createOrUpdate(");
+        assertThat(compilation).generatedFile(StandardLocation.CLASS_OUTPUT, "test/pairedfrontend/ItemClient.java")
+                .contentsAsUtf8String()
+                .doesNotContain("createItem(");
+    }
+
+    @Test
     void readClientUsesOperationModelAndRestEndpointOverrides() {
         var source = """
                 package test.readclient;

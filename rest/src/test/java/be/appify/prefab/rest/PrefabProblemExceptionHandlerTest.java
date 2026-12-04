@@ -7,6 +7,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,36 +18,42 @@ class PrefabProblemExceptionHandlerTest {
     void mapsNotFoundExceptionsToNotFoundResponses() {
         var exception = new NotFoundException("Order with id 1");
 
-        assertThat(handler.canHandle(exception)).isTrue();
-        assertThat(handler.handle(exception).getHttpStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertMapped(exception, HttpStatus.NOT_FOUND, "NOT_FOUND", "[Order with id 1] was not found");
     }
 
     @Test
     void mapsConflictExceptionsToConflictResponses() {
         var exception = new ConflictException("Order already exists");
 
-        assertThat(handler.canHandle(exception)).isTrue();
-        assertThat(handler.handle(exception).getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+        assertMapped(exception, HttpStatus.CONFLICT, "CONFLICT", "Order already exists");
     }
 
     @Test
     void mapsBadRequestExceptionsToBadRequestResponses() {
         var exception = new BadRequestException("Invalid order");
 
-        assertThat(handler.canHandle(exception)).isTrue();
-        assertThat(handler.handle(exception).getHttpStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertMapped(exception, HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid order");
     }
 
     @Test
     void mapsConstraintViolationsToBadRequestResponses() {
         var exception = new ConstraintViolationException("Invalid order", Set.of());
 
-        assertThat(handler.canHandle(exception)).isTrue();
-        assertThat(handler.handle(exception).getHttpStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertMapped(exception, HttpStatus.BAD_REQUEST, "CONSTRAINT_VIOLATION", "Invalid order");
     }
 
     @Test
     void leavesUnknownExceptionsToTheDefaultHandling() {
         assertThat(handler.canHandle(new IllegalStateException("boom"))).isFalse();
+    }
+
+    private void assertMapped(Throwable exception, HttpStatus status, String code, String message) {
+        assertThat(handler.canHandle(exception)).isTrue();
+        var response = handler.handle(exception);
+        assertThat(response.getHttpStatus()).isEqualTo(status);
+        assertThat(response.getCode()).isEqualTo(code);
+        assertThat(response.getMessage()).isEqualTo(message);
+        assertThat(JsonMapper.builder().build().writeValueAsString(response))
+                .isEqualTo("{\"code\":\"%s\",\"message\":\"%s\"}".formatted(code, message));
     }
 }

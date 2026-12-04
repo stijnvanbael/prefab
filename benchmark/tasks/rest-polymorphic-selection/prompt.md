@@ -1,7 +1,7 @@
 The application has `prefab-rest` and security on its dependency and processor paths. `Shape` has two variants,
 `Circle` and `Rectangle`, whose create and resize operations share their respective REST endpoints.
-Each endpoint includes a `{region}` path placeholder; bind it to the shared service methods without adding it to the
-JSON request bodies.
+Each endpoint includes a `{region}` path placeholder. Declare `region` as a shared service key with `@ServiceKey`;
+REST binds it from the route without adding it to the JSON request bodies.
 
 - Select REST on the aggregate, but make its operations internal by default.
 - Expose the `Circle` create and resize operations through REST, restricted to the `ADMIN` role.

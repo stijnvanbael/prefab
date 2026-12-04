@@ -7,6 +7,7 @@ import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.RequestGroups;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.PolymorphicRestRequestWriter;
@@ -159,7 +160,25 @@ public final class RestCreate {
      * Adds controller methods for selected polymorphic creates.
      */
     public void writeController(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        var routes = routes(manifest, exposed);
+        writeController(manifest, routes(manifest, exposed), exposed, builder);
+    }
+
+    /** Adds polymorphic create methods grouped from the frontend-neutral operation model. */
+    public void writeController(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        writeController(manifest, operationRoutes(manifest, aggregate, exposed), exposed, builder);
+    }
+
+    private void writeController(
+            PolymorphicAggregateManifest manifest,
+            Map<String, List<RouteEntry>> routes,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
         routes.values().forEach(route -> {
             if (!compatible(route, manifest, true)) {
                 return;
@@ -170,7 +189,7 @@ public final class RestCreate {
                     manifest, entry.getValue(), true))) {
                 return;
             }
-            if (CreatePlugin.isUnionGroup(entries)) {
+            if (isUnionGroup(entries)) {
                 var parts = PolymorphicCreateParts.union(manifest, selected, context, true);
                 if (parts.isEmpty()) {
                     return;
@@ -210,7 +229,25 @@ public final class RestCreate {
      * Adds test-client methods for selected polymorphic creates.
      */
     public void writeClient(PolymorphicAggregateManifest manifest, List<Operation> exposed, TypeSpec.Builder builder) {
-        var routes = routes(manifest, exposed);
+        writeClient(manifest, routes(manifest, exposed), exposed, builder);
+    }
+
+    /** Adds polymorphic create-client methods grouped from the frontend-neutral operation model. */
+    public void writeClient(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
+        writeClient(manifest, operationRoutes(manifest, aggregate, exposed), exposed, builder);
+    }
+
+    private void writeClient(
+            PolymorphicAggregateManifest manifest,
+            Map<String, List<RouteEntry>> routes,
+            List<Operation> exposed,
+            TypeSpec.Builder builder
+    ) {
         routes.values().forEach(route -> {
             if (!compatible(route, manifest, false)) {
                 return;
@@ -221,7 +258,7 @@ public final class RestCreate {
                     manifest, entry.getValue(), false))) {
                 return;
             }
-            if (CreatePlugin.isUnionGroup(entries)) {
+            if (isUnionGroup(entries)) {
                 var parts = PolymorphicCreateParts.union(manifest, selected, context, false);
                 if (parts.isEmpty()) {
                     return;
@@ -254,6 +291,47 @@ public final class RestCreate {
                             .add(new RouteEntry(groupName, entries, entry));
                 }));
         return routes;
+    }
+
+    private Map<String, List<RouteEntry>> operationRoutes(
+            PolymorphicAggregateManifest manifest,
+            AggregateOperations aggregate,
+            List<Operation> exposed
+    ) {
+        var groups = new LinkedHashMap<String, List<Map.Entry<AggregateManifest, ExecutableElement>>>();
+        var operationsBySubtype = aggregate.operationsOf(Operation.Create.class).stream()
+                .filter(operation -> operation.lookupKey().isEmpty())
+                .filter(operation -> operation.subtype().isPresent())
+                .collect(Collectors.groupingBy(
+                        operation -> operation.subtype().orElseThrow(),
+                        LinkedHashMap::new,
+                        Collectors.toList()));
+        manifest.subtypes().forEach(subtype -> {
+            var subtypeName = ClassName.get(subtype.packageName(), subtype.simpleName());
+            var selected = operationsBySubtype.getOrDefault(subtypeName, List.of()).stream().findFirst();
+            if (selected.isEmpty()) {
+                return;
+            }
+            var constructor = (ExecutableElement) selected.orElseThrow().source();
+            var groupName = RequestGroups.declared(constructor)
+                    .map(name -> "group:" + name)
+                    .orElseGet(() -> "operation:" + subtype.qualifiedName());
+            groups.computeIfAbsent(groupName, ignored -> new ArrayList<>())
+                    .add(Map.entry(subtype, constructor));
+        });
+        var routes = new LinkedHashMap<String, List<RouteEntry>>();
+        groups.forEach((groupName, entries) -> entries.stream()
+                .filter(entry -> isSelected(exposed, Operation.Create.class, entry.getValue()))
+                .forEach(entry -> {
+                    var endpoint = RestEndpointSettings.resolve(entry.getValue(), Create.class);
+                    routes.computeIfAbsent(endpoint.method() + "|" + endpoint.path(), ignored -> new ArrayList<>())
+                            .add(new RouteEntry(groupName, entries, entry));
+                }));
+        return routes;
+    }
+
+    private static boolean isUnionGroup(List<Map.Entry<AggregateManifest, ExecutableElement>> entries) {
+        return entries.size() >= 2 && entries.stream().anyMatch(entry -> !entry.getValue().getParameters().isEmpty());
     }
 
     private boolean compatible(List<RouteEntry> route, PolymorphicAggregateManifest manifest, boolean report) {

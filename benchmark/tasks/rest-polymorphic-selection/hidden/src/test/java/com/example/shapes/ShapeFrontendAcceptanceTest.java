@@ -51,20 +51,20 @@ class ShapeFrontendAcceptanceTest {
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verifyNoInteractions(service);
         assertThat(serviceType.getMethod(
-                "createRectangle",
+                "createRectangle", String.class,
                 Class.forName("com.example.shapes.application.CreateShapeRequest$CreateRectangleRequest"))).isNotNull();
         assertThat(serviceType.getMethod(
                 "rectangleResize", String.class, String.class,
                 Class.forName("com.example.shapes.application.RectangleResizeRequest"))).isNotNull();
 
         var circleType = Class.forName("com.example.shapes.application.CreateShapeRequest$CreateCircleRequest");
-        var circle = circleType.getConstructor(String.class, double.class).newInstance("eu", 2.0);
+        var circle = circleType.getConstructor(double.class).newInstance(2.0);
         var restCircle = Class.forName("com.example.shapes.infrastructure.http.CreateRequest$CreateCircleRequest")
                 .getConstructor(double.class).newInstance(2.0);
-        var createCircle = serviceType.getMethod("createCircle", circleType);
-        when(createCircle.invoke(service, circle)).thenReturn("new-id");
+        var createCircle = serviceType.getMethod("createCircle", String.class, circleType);
+        when(createCircle.invoke(service, "eu", circle)).thenReturn("new-id");
         create.invoke(controller, "eu", restCircle);
-        createCircle.invoke(verify(service), circle);
+        createCircle.invoke(verify(service), "eu", circle);
 
         var unionUpdateType = Class.forName("com.example.shapes.infrastructure.http.ResizeRequest$CircleResizeRequest");
         var flatUpdateType = Class.forName("com.example.shapes.application.CircleResizeRequest");

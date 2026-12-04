@@ -108,7 +108,7 @@ public class TestClientWriter {
                                 .map(Operation.Download.class::cast)
                                 .forEach(operation -> new RestBinary(context).writeClient(manifest, operation, type));
                     }
-                    if (plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
+                    if (aggregate == null && plugin instanceof CreateOrUpdatePlugin createOrUpdate) {
                         new RestCreateOrUpdate(context, createOrUpdate).writeClient(manifest, exposed, type);
                     }
                     if (aggregate == null && plugin instanceof CreatePlugin create) {
@@ -138,6 +138,14 @@ public class TestClientWriter {
                         () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
                                 () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
             }
+            var createOrUpdateClientEnabled = context.isPluginEnabledFor(source, CreateOrUpdatePlugin.class)
+                    && context.getOutputTargetFor(source, CreateOrUpdatePlugin.class) != OutputTarget.MAIN;
+            if (createOrUpdateClientEnabled) {
+                context.guard().runOrAbort("REST create-or-update test client", source,
+                        () -> context.withPluginOutputTarget(source, CreateOrUpdatePlugin.class,
+                                () -> new RestCreateOrUpdate(context)
+                                        .writeClient(manifest, aggregate, exposed, type)));
+            }
             addModelReadMethods(aggregate, exposed, type);
             addModelBinaryMethods(aggregate, exposed, type);
             addModelAutocompleteMethods(aggregate, exposed, type);
@@ -165,10 +173,10 @@ public class TestClientWriter {
                     if (aggregate == null && plugin instanceof GetListPlugin && hasGetList(exposed)) {
                         new RestGetList(context).writeClient(manifest, type);
                     }
-                    if (plugin instanceof CreatePlugin create) {
+                    if (aggregate == null && plugin instanceof CreatePlugin create) {
                         new RestCreate(context, create).writeClient(manifest, exposed, type);
                     }
-                    if (plugin instanceof UpdatePlugin update) {
+                    if (aggregate == null && plugin instanceof UpdatePlugin update) {
                         new RestUpdate(context, update).writeClient(manifest, exposed, type);
                     }
                     if (aggregate == null && plugin instanceof DeletePlugin && hasDelete(exposed)) {
@@ -177,6 +185,21 @@ public class TestClientWriter {
                     plugin.writePolymorphicTestClient(manifest, type);
                 });
         if (aggregate != null) {
+            var source = (TypeElement) aggregate.source();
+            var createClientEnabled = context.isPluginEnabledFor(source, CreatePlugin.class)
+                    && context.getOutputTargetFor(source, CreatePlugin.class) != OutputTarget.MAIN;
+            if (createClientEnabled) {
+                context.guard().runOrAbort("REST polymorphic create test client", source,
+                        () -> context.withPluginOutputTarget(source, CreatePlugin.class,
+                                () -> new RestCreate(context).writeClient(manifest, aggregate, exposed, type)));
+            }
+            var updateClientEnabled = context.isPluginEnabledFor(source, UpdatePlugin.class)
+                    && context.getOutputTargetFor(source, UpdatePlugin.class) != OutputTarget.MAIN;
+            if (updateClientEnabled) {
+                context.guard().runOrAbort("REST polymorphic update test client", source,
+                        () -> context.withPluginOutputTarget(source, UpdatePlugin.class,
+                                () -> new RestUpdate(context).writeClient(manifest, aggregate, exposed, type)));
+            }
             addModelReadMethods(aggregate, exposed, type);
             addModelBinaryMethods(aggregate, exposed, type);
         }

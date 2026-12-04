@@ -69,6 +69,33 @@ class FrontendSelectionTest {
         assertThat(exposed).isEqualTo(expected);
     }
 
+    @Test
+    void pairedCreateRequiresBothOperationsToSelectTheFrontend() {
+        var createHeader = new Operation.Header(
+                "create",
+                "Create",
+                new ServiceBinding("S", "create", List.of()),
+                Input.none(),
+                new Result(ResultKind.NONE, Optional.empty(), false, List.of()),
+                new Access(true, "", ""),
+                Exposure.PUBLIC,
+                Set.of("rest"),
+                null);
+        var pairedUpdate = new Operation.PairedUpdate(
+                "rename",
+                List.of(),
+                Input.none(),
+                new Access(true, "", ""),
+                Exposure.PUBLIC,
+                Set.of("mcp"),
+                null);
+        var create = new Operation.Create(
+                createHeader, Optional.empty(), Optional.of("id"), Optional.of(pairedUpdate));
+
+        assertThat(new FrontendSelection("rest", FrontendPolicy.ALL_PUBLIC).exposes(create, Set.of()))
+                .isFalse();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"all", "ALL", " all ", "explicit", "Explicit"})
     void parsesTheDefaultPolicyOption(String value) {

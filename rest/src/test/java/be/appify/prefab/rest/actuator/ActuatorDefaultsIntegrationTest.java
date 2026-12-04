@@ -1,4 +1,4 @@
-package be.appify.prefab.core.actuator;
+package be.appify.prefab.rest.actuator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +28,7 @@ class ActuatorDefaultsIntegrationTest {
     private int port;
 
     @Test
-    @DisplayName("Prefab applications expose actuator health endpoint by default")
+    @DisplayName("Prefab REST applications expose actuator health endpoint by default")
     void shouldExposeHealthEndpointByDefault() throws IOException, InterruptedException {
         var response = sendGet("/actuator/health");
 
@@ -37,7 +37,7 @@ class ActuatorDefaultsIntegrationTest {
     }
 
     @Test
-    @DisplayName("Prefab applications expose actuator info endpoint by default")
+    @DisplayName("Prefab REST applications expose actuator info endpoint by default")
     void shouldExposeInfoEndpointByDefault() throws IOException, InterruptedException {
         var response = sendGet("/actuator");
 
@@ -59,4 +59,3 @@ class ActuatorDefaultsIntegrationTest {
     static class TestApplication {
     }
 }
-

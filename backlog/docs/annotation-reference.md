@@ -1441,7 +1441,8 @@ public void onUpdate(MessageEvent event) {
 **Package:** `be.appify.prefab.core.annotations`
 **Target:** `TYPE`
 
-Configures dead-lettering and retry behaviour for all `@EventHandler` methods on the annotated class.
+Configures dead-lettering and retry behaviour for all `@EventHandler` methods on the annotated class. Every attribute
+is honoured by Kafka, Pub/Sub and SNS/SQS, except `autoOffsetReset`, which only Kafka honours.
 
 | Attribute              | Type       | Default                                            | Description                                                                                                                                                                                                       |
 |------------------------|------------|----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1452,7 +1453,7 @@ Configures dead-lettering and retry behaviour for all `@EventHandler` methods on
 | `minimumBackoffMs`     | `String`   | `"${prefab.dlt.retries.minimum-backoff-ms:1000}"`  | Min retry delay (ms).                                                                                                                                                                                             |
 | `maximumBackoffMs`     | `String`   | `"${prefab.dlt.retries.maximum-backoff-ms:30000}"` | Max retry delay (ms).                                                                                                                                                                                             |
 | `backoffMultiplier`    | `String`   | `"${prefab.dlt.retries.backoff-multiplier:1.5}"`   | Exponential backoff multiplier.                                                                                                                                                                                   |
-| `autoOffsetReset`      | `String`   | `""`                                               | Kafka-only listener override for `auto.offset.reset`; supports literals and placeholders.                                                                                                                         |
+| `autoOffsetReset`      | `String`   | `""`                                               | **Kafka only** (ignored by Pub/Sub and SNS/SQS): listener override for `auto.offset.reset`; supports literals and placeholders.                                                                                                                         |
 | `consumeFromTopics`    | `String[]` | `{}`                                               | Restricts which topics this handler subscribes to. When non-empty, must be a subset of the topics declared on the `@Event`. When empty (default), the handler subscribes to **all** topics declared on the event. |
 
 ```java

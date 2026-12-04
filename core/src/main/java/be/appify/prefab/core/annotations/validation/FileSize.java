@@ -1,5 +1,6 @@
 package be.appify.prefab.core.annotations.validation;
 
+import be.appify.prefab.core.internal.validation.FileSizeValidator;
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 

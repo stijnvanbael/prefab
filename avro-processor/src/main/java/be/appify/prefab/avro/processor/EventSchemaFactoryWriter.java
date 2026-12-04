@@ -2,7 +2,6 @@ package be.appify.prefab.avro.processor;
 
 import be.appify.prefab.avro.SchemaSupport;
 import be.appify.prefab.core.annotations.Avsc;
-import be.appify.prefab.core.annotations.AvscFiles;
 import be.appify.prefab.core.annotations.Decimal;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.Doc;

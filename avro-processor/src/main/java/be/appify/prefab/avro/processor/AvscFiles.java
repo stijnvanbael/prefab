@@ -1,4 +1,6 @@
-package be.appify.prefab.core.annotations;
+package be.appify.prefab.avro.processor;
+
+import be.appify.prefab.core.annotations.Avsc;
 
 import java.util.ArrayList;
 import java.util.Arrays;

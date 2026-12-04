@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.event.kafka;
 
+import be.appify.prefab.processor.event.EventHandlerConfigs;
 import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.Event;
@@ -39,7 +40,7 @@ import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import static be.appify.prefab.core.annotations.EventHandlerConfig.Util.hasConsumeFromTopicsFilter;
+import static be.appify.prefab.processor.event.EventHandlerConfigs.hasConsumeFromTopicsFilter;
 import static be.appify.prefab.processor.event.ConsumerWriterSupport.concurrencyExpression;
 import static be.appify.prefab.processor.event.EventPlatformPluginSupport.isAvscGeneratedRecord;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -200,13 +201,13 @@ class KafkaConsumerWriter {
                                 + "-on-" + CaseUtil.toKebabCase(eventName))
                 .addMember("concurrency", "$S", concurrencyExpression(owner));
         var customConfig = eventHandlerConfig
-                .map(EventHandlerConfig.Util::hasCustomConfig)
+                .map(EventHandlerConfigs::hasCustomConfig)
                 .orElse(false);
         if (customConfig) {
             kafkaListener.addMember("errorHandler", "$S", "%sKafkaErrorHandler".formatted(uncapitalize(owner.simpleName())));
         }
         eventHandlerConfig
-                .filter(EventHandlerConfig.Util::hasCustomAutoOffsetReset)
+                .filter(EventHandlerConfigs::hasCustomAutoOffsetReset)
                 .ifPresent(config -> kafkaListener.addMember(
                         "properties",
                         "$S",

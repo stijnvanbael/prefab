@@ -1,7 +1,8 @@
 package be.appify.prefab.processor.event.kafka;
 
+import be.appify.prefab.processor.event.EventHandlerConfigs;
 import be.appify.prefab.core.annotations.Avsc;
-import be.appify.prefab.core.annotations.AvscFiles;
+import be.appify.prefab.avro.processor.AvscFiles;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.api.PrefabInternal;
@@ -77,7 +78,7 @@ public class KafkaPlugin implements PrefabPlugin {
 
     private static boolean hasCustomConfig(Map.Entry<TypeManifest, List<ExecutableElement>> entry) {
         return entry.getKey().inheritedAnnotationsOfType(EventHandlerConfig.class).stream()
-                .anyMatch(EventHandlerConfig.Util::hasCustomConfig);
+                .anyMatch(EventHandlerConfigs::hasCustomConfig);
     }
 
     private void writeConsumers() {

@@ -1,19 +1,10 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
-import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabProcessor;
-import be.appify.prefab.processor.TestClientWriter;
-import be.appify.prefab.processor.FileOutput;
-import com.palantir.javapoet.JavaFile;
-import com.palantir.javapoet.TypeSpec;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import javax.annotation.processing.SupportedAnnotationTypes;
-import javax.lang.model.element.TypeElement;
-import java.util.ArrayList;
-import java.util.List;
-
+import static be.appify.prefab.processor.test.ProcessorTestUtil.generatedSourceContaining;
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
@@ -110,16 +101,12 @@ class AutocompletePluginTest {
 
     @Test
     void autocompleteGeneratesTestClientMethods() {
-        var processor = new CapturingAutocompleteProcessor();
         var compilation = javac()
-                .withProcessors(processor)
+                .withProcessors(new PrefabProcessor())
                 .compile(sourceOf("rest/autocomplete/source/Product.java"));
 
         assertThat(compilation).succeeded();
-        var clientSource = processor.capturedSources.stream()
-                .filter(source -> source.contains("class ProductClient"))
-                .findFirst()
-                .orElse("");
+        var clientSource = generatedSourceContaining(compilation, "class ProductClient");
 
         Assertions.assertTrue(clientSource.contains("List<String> autocompleteByName(String query)"));
         Assertions.assertTrue(clientSource.contains("List<String> autocompleteByName(String query, Pageable pageable)"));
@@ -131,30 +118,4 @@ class AutocompletePluginTest {
         Assertions.assertTrue(clientSource.contains("queryParam(\"limit\", String.valueOf(pageable.getPageSize()))"));
     }
 
-    @SupportedAnnotationTypes({"be.appify.prefab.core.annotations.*"})
-    static class CapturingAutocompleteProcessor extends PrefabProcessor {
-        final List<String> capturedSources = new ArrayList<>();
-
-        @Override
-        protected TestClientWriter createTestClientWriter(PrefabContext context) {
-            return new TestClientWriter(context, new CapturingFileOutput(capturedSources));
-        }
-    }
-
-    static class CapturingFileOutput implements FileOutput {
-        private final List<String> capturedSources;
-
-        CapturingFileOutput(List<String> capturedSources) {
-            this.capturedSources = capturedSources;
-        }
-
-        @Override
-        public void setPreferredElement(TypeElement element) {
-        }
-
-        @Override
-        public void writeFile(String packagePrefix, String typeName, TypeSpec type) {
-            capturedSources.add(JavaFile.builder(packagePrefix, type).build().toString());
-        }
-    }
 }

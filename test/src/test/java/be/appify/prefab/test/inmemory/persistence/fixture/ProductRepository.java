@@ -1,8 +1,8 @@
 package be.appify.prefab.test.inmemory.persistence.fixture;
 
-import be.appify.prefab.core.annotations.rest.AutocompleteQuery;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.AutocompleteQuery;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jdbc.repository.query.Query;

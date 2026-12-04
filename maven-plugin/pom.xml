@@ -78,6 +78,7 @@
                         <include>backlog/docs/troubleshooting.md</include>
                         <include>backlog/docs/recipes/*.md</include>
                         <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java</include>
+                        <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java</include>
                         <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/ProductRepositoryMixin.java</include>
                         <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/Customer.java</include>
                         <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/CustomerRegistered.java</include>

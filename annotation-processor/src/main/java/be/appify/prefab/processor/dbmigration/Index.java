@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.dbmigration;
 
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
 import be.appify.prefab.core.util.IdentifierShortener;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.core.util.InitialsExpression;

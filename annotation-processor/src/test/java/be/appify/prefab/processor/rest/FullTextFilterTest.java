@@ -6,6 +6,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
+import static be.appify.prefab.processor.test.ProcessorTestUtil.generatedSourceContaining;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -94,14 +95,10 @@ class FullTextFilterTest {
 
     @Test
     void testClientExposesSearchParameter() throws Exception {
-        var processor = new RestWriterTest.CapturingTestClientProcessor();
-        var compilation = javac().withProcessors(processor)
+        var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(sourceOf("rest/fulltextfilter/source/Article.java"));
         assertThat(compilation).succeeded();
-        var client = processor.capturedSources.stream()
-                .filter(source -> source.contains("class ArticleClient"))
-                .findFirst()
-                .orElseThrow();
+        var client = generatedSourceContaining(compilation, "class ArticleClient");
 
         assertContains(client, "String query");
         assertContains(client, "request.queryParam(\"query\", query)");

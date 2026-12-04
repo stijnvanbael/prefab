@@ -1,8 +1,8 @@
 package be.appify.prefab.processor.operation;
 
 import be.appify.prefab.core.annotations.Exposure;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
 import java.util.Optional;
@@ -145,8 +145,8 @@ public sealed interface Operation {
      *
      * @param header    the shared state
      * @param subtype   the polymorphic subtype that is created; absent for a plain aggregate
-     * @param lookupKey the key that identifies an existing aggregate when this create is paired with an update on the
-     *                  same path (create-or-update); absent otherwise
+     * @param lookupKey the key that identifies an existing aggregate when this create declares a paired update;
+     *                  absent otherwise
      */
     record Create(Header header, Optional<ClassName> subtype, Optional<String> lookupKey) implements Operation {
     }

@@ -12,3 +12,6 @@ recipeList:
       version: '@project.version@'
   - be.appify.prefab.rewrite.MigrateEventSerialization
   - be.appify.prefab.rewrite.MigrateSseRegistry
+  - be.appify.prefab.rewrite.MigrateOperationAnnotations
+  - be.appify.prefab.rewrite.MigrateCreateOrUpdate
+  - be.appify.prefab.rewrite.MigrateRequestGroups

@@ -239,6 +239,7 @@ class UpdateServiceWriter {
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(ClassName.get(Optional.class), polymorphic.className()));
         method.addParameter(String.class, "id");
+        update.pathParameters().forEach(parameter -> method.addParameter(String.class, parameter.name()));
         if (!update.requestParameters().isEmpty()) {
             method.addParameter(ParameterSpec.builder(
                             ClassName.get("%s.application".formatted(polymorphic.packageName()),

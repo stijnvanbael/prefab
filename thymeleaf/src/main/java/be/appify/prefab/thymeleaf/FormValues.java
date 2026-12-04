@@ -1,6 +1,5 @@
 package be.appify.prefab.thymeleaf;
 
-import be.appify.prefab.core.binary.BinaryControllerUtil;
 import be.appify.prefab.core.domain.BinaryUpload;
 import be.appify.prefab.core.service.Reference;
 import jakarta.servlet.http.HttpServletRequest;
@@ -90,7 +89,7 @@ public final class FormValues {
     // A browser sends an empty part when no file was chosen
     private static Optional<BinaryUpload> upload(MultipartFile file) {
         return file.isEmpty() && (file.getOriginalFilename() == null || file.getOriginalFilename().isEmpty())
-                ? Optional.empty() : Optional.of(BinaryControllerUtil.toUpload(file));
+                ? Optional.empty() : Optional.of(ScreenBinary.upload(file));
     }
 
     /**

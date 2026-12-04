@@ -2,13 +2,10 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Event;
-import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.operation.AggregateOperations;
-import be.appify.prefab.processor.rest.ControllerUtil;
-import be.appify.prefab.processor.rest.RestEndpoints;
 import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -20,14 +17,14 @@ import com.palantir.javapoet.TypeName;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
-import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Generates fast integration checks for security and event serialization wiring.
+ * Generates event serialization checks and delegates frontend conformance checks.
  */
 public final class ConformanceTestPlugin implements PrefabPlugin {
     private static final ClassName INTEGRATION_TEST =
@@ -36,15 +33,8 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
             ClassName.get("org.springframework.test.context", "TestPropertySource");
     private static final ClassName ASSERTIONS = ClassName.get("org.assertj.core.api", "Assertions");
     private static final ClassName JUNIT_TEST = ClassName.get("org.junit.jupiter.api", "Test");
-    private static final ClassName MOCK_MVC = ClassName.get("org.springframework.test.web.servlet", "MockMvc");
-    private static final ClassName MOCK_MVC_REQUEST_BUILDERS =
-            ClassName.get("org.springframework.test.web.servlet.request", "MockMvcRequestBuilders");
     private static final ClassName MESSAGE_CODEC =
             ClassName.get("be.appify.prefab.test.inmemory.messaging", "MessageCodec");
-    private static final ClassName SECURITY_REQUEST_POST_PROCESSORS =
-            ClassName.get("org.springframework.security.test.web.servlet.request", "SecurityMockMvcRequestPostProcessors");
-    private static final ClassName SIMPLE_GRANTED_AUTHORITY =
-            ClassName.get("org.springframework.security.core.authority", "SimpleGrantedAuthority");
 
     private PrefabContext context;
     private TestJavaFileWriter writer;
@@ -58,89 +48,29 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
 
     @Override
     public void writeAdditionalFiles(List<AggregateManifest> manifests) {
+        writeAdditionalFiles(manifests, List.of());
+    }
+
+    @Override
+    public void writeAdditionalFiles(
+            List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
         if (context.processingEnvironment().getElementUtils().getTypeElement(INTEGRATION_TEST.canonicalName()) == null
                 && writer.getRootPath().isEmpty()) {
             return;
         }
-        manifests.stream()
-                .filter(manifest -> manifest.type().asElement().getAnnotation(Aggregate.class).conformanceTest())
-                .forEach(this::writeSecurityTest);
+        var frontends = context.frontends();
+        if (!frontends.plugins().isEmpty()) {
+            var operations = Stream.concat(
+                    manifests.stream().filter(manifest ->
+                                    manifest.type().asElement().getAnnotation(Aggregate.class).conformanceTest())
+                            .map(AggregateOperations::of),
+                    polymorphicManifests.stream().filter(manifest ->
+                                    manifest.type().asElement().getAnnotation(Aggregate.class).conformanceTest())
+                            .map(AggregateOperations::of)).toList();
+            frontends.plugins().forEach(frontend ->
+                    frontend.writeConformanceTests(frontends.exposedBy(frontend, operations)));
+        }
         context.eventElements().forEach(this::writeEventTests);
-    }
-
-    private void writeSecurityTest(AggregateManifest manifest) {
-        if (!ControllerUtil.SECURITY_INCLUDED || !writtenTests.add(manifest.qualifiedName() + ":security")) {
-            return;
-        }
-        var typeElement = (TypeElement) manifest.element();
-        var endpoints = RestEndpoints.of(AggregateOperations.of(manifest),
-                context.frontends().selection(Frontend.REST));
-        if (endpoints.isEmpty()) {
-            return;
-        }
-        var testName = manifest.simpleName() + "SecurityConformanceTest";
-        var type = TypeSpec.classBuilder(testName)
-                .addModifiers(Modifier.PUBLIC)
-                .addAnnotation(INTEGRATION_TEST)
-                .addAnnotation(inMemoryTestProperty())
-                .addField(FieldSpec.builder(MOCK_MVC, "mockMvc", Modifier.PRIVATE)
-                        .addAnnotation(Autowired.class)
-                        .build());
-        for (var index = 0; index < endpoints.size(); index++) {
-            type.addMethod(securityTest(endpoints.get(index), index));
-        }
-        type.addMethod(securityAssertionHelper());
-        writer.setPreferredElement(typeElement);
-        writer.writeFile(manifest.packageName(), testName, type.build());
-    }
-
-    private MethodSpec securityTest(RestEndpoints.Endpoint endpoint, int index) {
-        var testName = "checks" + capitalize(endpoint.name()) + "EndpointSecurity" + index;
-        var access = endpoint.operation().access();
-        return MethodSpec.methodBuilder(testName)
-                .addModifiers(Modifier.PUBLIC)
-                .addAnnotation(JUNIT_TEST)
-                .addException(Exception.class)
-                .addStatement("assertEndpointSecurity($S, $S, $L, $S, $S)",
-                        endpoint.method(), endpoint.path().replaceAll("\\{[^}]+}", "conformance-test-id"),
-                        !access.secured(), access.role(), access.authority())
-                .build();
-    }
-
-    private MethodSpec securityAssertionHelper() {
-        var method = MethodSpec.methodBuilder("assertEndpointSecurity")
-                .addModifiers(Modifier.PRIVATE)
-                .addParameter(String.class, "httpMethod")
-                .addParameter(String.class, "path")
-                .addParameter(boolean.class, "anonymousAllowed")
-                .addParameter(String.class, "role")
-                .addParameter(String.class, "authority")
-                .addException(Exception.class)
-                .addStatement("var request = $T.request($T.valueOf(httpMethod), path)",
-                        MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class)
-                .addStatement("var anonymousStatus = mockMvc.perform(request).andReturn().getResponse().getStatus()")
-                .beginControlFlow("if (anonymousAllowed)")
-                .addStatement("$T.assertThat(anonymousStatus).as($S, httpMethod, path).isNotIn(401, 403)",
-                        ASSERTIONS,
-                        "Anonymous request to %s %s was declared public; a competing SecurityFilterChain may be blocking it")
-                .nextControlFlow("else")
-                .addStatement("$T.assertThat(anonymousStatus).as($S, httpMethod, path).isIn(401, 403)",
-                        ASSERTIONS,
-                        "Anonymous request to secured endpoint %s %s should be rejected")
-                .endControlFlow()
-                .addStatement("var user = $T.user($S)", SECURITY_REQUEST_POST_PROCESSORS, "prefab-conformance");
-        method.beginControlFlow("if (!authority.isBlank())")
-                .addStatement("user.authorities(new $T(authority))", SIMPLE_GRANTED_AUTHORITY)
-                .nextControlFlow("else if (!role.isBlank())")
-                .addStatement("user.roles(role)")
-                .endControlFlow()
-                .addStatement("var authenticatedRequest = $T.request($T.valueOf(httpMethod), path).with(user)",
-                        MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class)
-                .addStatement("var authenticatedStatus = mockMvc.perform(authenticatedRequest).andReturn().getResponse().getStatus()")
-                .addStatement("$T.assertThat(authenticatedStatus).as($S, httpMethod, path).isNotIn(401, 403)",
-                        ASSERTIONS,
-                        "Authenticated request to %s %s should reach the generated endpoint; Prefab's SecurityFilterChain may have been replaced");
-        return method.build();
     }
 
     private void writeEventTests(TypeElement eventElement) {

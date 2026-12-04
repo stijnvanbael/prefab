@@ -1,7 +1,6 @@
 package be.appify.prefab.processor.rest.getlist;
 
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.SortOrder;
+import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
@@ -10,8 +9,6 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
-import be.appify.prefab.processor.VariableManifest;
-import be.appify.prefab.processor.rest.ExposureResolver;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
@@ -20,9 +17,7 @@ import com.palantir.javapoet.TypeSpec;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.lang.model.element.TypeElement;
 
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.declaredFiltersOf;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.filterPropertiesOf;
@@ -30,38 +25,12 @@ import static be.appify.prefab.processor.rest.getlist.GetListUtil.fullTextFilter
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.rangeFiltersOf;
 
 /**
- * Prefab plugin that generates getList controller, service, repository, and test client methods based on the @GetList
- * annotation.
+ * Prefab plugin that generates getList service and repository methods based on the @GetList annotation.
  */
 public class GetListPlugin extends RestOperationPlugin {
-    private final GetListControllerWriter controllerWriter = new GetListControllerWriter();
     private final GetListServiceWriter serviceWriter = new GetListServiceWriter();
     private final GetListQueryWriter queryWriter = new GetListQueryWriter();
     private final GetListRepositoryWriter repositoryWriter = new GetListRepositoryWriter();
-    private final GetListTestClientWriter testClientWriter = new GetListTestClientWriter();
-
-
-    @Override
-    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
-        getListAnnotation(manifest).ifPresent(getList -> {
-            if (ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends())
-                    && defaultSortIsValid(manifest, getList)) {
-                builder.addMethod(controllerWriter.getListMethod(manifest, getList));
-            }
-        });
-    }
-
-    private boolean defaultSortIsValid(ClassManifest manifest, GetList getList) {
-        var fieldNames = manifest.fields().stream().map(VariableManifest::name).collect(Collectors.toSet());
-        var unknown = Stream.of(getList.sorted())
-                .map(SortOrder::property)
-                .filter(field -> !fieldNames.contains(field))
-                .toList();
-        unknown.forEach(field -> context().logError(
-                "[@GetList] sorted: unknown property '%s' on %s".formatted(field, manifest.simpleName()),
-                manifest.element()));
-        return unknown.isEmpty();
-    }
 
     @Override
     public Set<TypeName> getServiceDependencies(AggregateManifest manifest) {
@@ -211,34 +180,9 @@ public class GetListPlugin extends RestOperationPlugin {
     }
 
     @Override
-    public void writePolymorphicController(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        manifest.annotationsOfType(GetList.class).stream().findFirst()
-                .filter(getList -> ExposureResolver.isExposed(
-                        context(), (TypeElement) manifest.type().asElement(), getList.exposure(), getList.frontends()))
-                .ifPresent(getList -> builder.addMethod(controllerWriter.getListMethod(manifest, getList)));
-    }
-
-    @Override
     public void writeRepository(AggregateManifest manifest, TypeSpec.Builder builder) {
         getListAnnotation(manifest)
                 .flatMap(getList -> repositoryWriter.getListMethod(manifest))
-                .ifPresent(builder::addMethod);
-    }
-
-    @Override
-    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
-        getListAnnotation(manifest)
-                .filter(getList -> ExposureResolver.isExposed(context(), (TypeElement) manifest.element(), getList.exposure(), getList.frontends()))
-                .map(getList -> testClientWriter.getListMethod(manifest))
-                .ifPresent(builder::addMethod);
-    }
-
-    @Override
-    public void writePolymorphicTestClient(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        manifest.annotationsOfType(GetList.class).stream().findFirst()
-                .filter(getList -> ExposureResolver.isExposed(
-                        context(), (TypeElement) manifest.type().asElement(), getList.exposure(), getList.frontends()))
-                .map(ignored -> testClientWriter.getListMethodForPolymorphic(manifest))
                 .ifPresent(builder::addMethod);
     }
 

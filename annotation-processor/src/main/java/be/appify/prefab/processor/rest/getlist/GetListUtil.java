@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.rest.getlist;
 
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.Filters;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.Filters;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.ClassManifest;

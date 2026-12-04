@@ -1,8 +1,8 @@
 package be.appify.prefab.processor.rest.aggregate;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;

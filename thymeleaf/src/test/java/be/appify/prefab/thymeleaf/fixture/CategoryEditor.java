@@ -1,8 +1,8 @@
 package be.appify.prefab.thymeleaf.fixture;
 
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.view.ViewCommands;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,7 +18,8 @@ public class CategoryEditor implements ViewCommands<Category> {
      * @param id      the category
      * @param request the new name
      */
-    @Update(path = "/rename", security = @Security(enabled = false))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/rename")
+    @Update(security = @Security(enabled = false))
     public void rename(String id, @Valid Rename request) {
     }
 

@@ -1,4 +1,5 @@
-Support tickets (`com.example.support.Ticket`) are an HTTP API: `POST /tickets`, `GET /tickets/{id}` and
+The application has `prefab-rest` on its dependency and annotation processor paths. Support tickets
+(`com.example.support.Ticket`) are an HTTP API: `POST /tickets`, `GET /tickets/{id}` and
 `DELETE /tickets/{id}` already exist.
 
 - Declare in the model that `Ticket` is exposed through the REST frontend, using Prefab's frontend selection (not a

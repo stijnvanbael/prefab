@@ -93,11 +93,11 @@ class FrontendSelectionTest {
     }
 
     @Test
-    void restIsAlwaysAKnownFrontendWithAnAllPublicDefault() {
+    void restIsAbsentWhenItsModuleIsNotOnTheProcessorPath() {
         var frontends = Frontends.of(List.of(), Map.of());
 
-        assertThat(frontends.ids()).containsExactly("rest");
-        assertThat(frontends.selection("rest").policy()).isEqualTo(FrontendPolicy.ALL_PUBLIC);
+        assertThat(frontends.ids()).isEmpty();
+        assertThat(frontends.selection("rest").policy()).isEqualTo(FrontendPolicy.EXPLICIT);
     }
 
     @Test
@@ -116,7 +116,7 @@ class FrontendSelectionTest {
         var frontends = Frontends.of(List.of(), Map.of());
 
         assertThat(frontends.unknownIdMessage("mcp")).contains("add the prefab-mcp module")
-                .contains("Available frontends: rest");
+                .contains("Available frontends: (none)");
         assertThat(frontends.unknownIdMessage("mpc")).contains("check the spelling");
     }
 }

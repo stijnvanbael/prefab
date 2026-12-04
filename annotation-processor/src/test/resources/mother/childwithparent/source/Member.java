@@ -2,10 +2,10 @@ package mother.childwithparent;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Parent;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Parent;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.service.Reference;
 import java.util.UUID;
 

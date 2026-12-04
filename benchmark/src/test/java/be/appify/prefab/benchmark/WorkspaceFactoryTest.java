@@ -25,6 +25,7 @@ class WorkspaceFactoryTest {
         var pom = Files.readString(workspace.resolve("pom.xml"));
         assertThat(pom).doesNotContain("@@")
                 .contains("<prefab.version>9.9.9</prefab.version>")
+                .contains("<artifactId>prefab-rest</artifactId>")
                 .contains("<artifactId>prefab-postgres</artifactId>");
         assertThat(workspace.resolve("src/main/java/com/example/catalog/Book.java")).exists();
         assertThat(workspace.resolve("src/main/java/com/example/Application.java")).exists();

@@ -2,9 +2,9 @@ package dbmigration.autocomplete_fuzzy;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DbMigration;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.annotation.Id;

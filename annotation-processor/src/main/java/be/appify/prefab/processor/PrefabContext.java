@@ -142,7 +142,7 @@ public class PrefabContext {
         this.currentCompilationTypeNames = Set.copyOf(currentCompilationTypeNames);
         this.generateAnnotationValidator = new GenerateAnnotationValidator(processingEnvironment);
         this.configuration = new PrefabConfiguration(processingEnvironment.getOptions());
-        requestParameterBuilder = new RequestParameterBuilder(plugins);
+        requestParameterBuilder = new RequestParameterBuilder(plugins, processingEnvironment);
         requestParameterMapper = new RequestParameterMapper(plugins);
     }
 

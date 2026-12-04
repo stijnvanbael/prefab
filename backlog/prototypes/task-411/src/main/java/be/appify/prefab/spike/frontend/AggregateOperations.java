@@ -1,12 +1,12 @@
 package be.appify.prefab.spike.frontend;
 
 import be.appify.prefab.core.annotations.Exposure;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
 import com.palantir.javapoet.ClassName;

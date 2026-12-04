@@ -1,9 +1,9 @@
 package be.appify.prefab.thymeleaf.fixture;
 
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import be.appify.prefab.core.service.Reference;
 import java.math.BigDecimal;
 

@@ -1,7 +1,9 @@
 package be.appify.prefab.processor.test;
 
 import com.google.testing.compile.JavaFileObjects;
+import com.google.testing.compile.Compilation;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,6 +37,20 @@ public class ProcessorTestUtil {
             throw new RuntimeException(e);
         }
         return JavaFileObjects.forResource(resource);
+    }
+
+    public static String generatedSourceContaining(Compilation compilation, String fragment) {
+        return compilation.generatedSourceFiles().stream()
+                .map(source -> {
+                    try {
+                        return source.getCharContent(true).toString();
+                    } catch (IOException e) {
+                        throw new UncheckedIOException("Could not read generated source " + source.getName(), e);
+                    }
+                })
+                .filter(source -> source.contains(fragment))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No generated source contains: " + fragment));
     }
 
     public static Path compileDependencyClasspath(JavaFileObject... sources) {

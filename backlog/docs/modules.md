@@ -17,6 +17,7 @@
 | `streams-sns-sqs`      | `prefab-streams-sns-sqs`      | Streams on SNS/SQS | SNS/SQS source and sink, backend `sns-sqs` and auto-configuration for the in-process engine |
 | `streams-kafka`        | `prefab-streams-kafka`        | Streams on Kafka   | Kafka Streams backend for the streams DSL      |
 | `annotation-processor` | `prefab-annotation-processor` | **Always**         | Compile-time code generator (APT)              |
+| `rest`                 | `prefab-rest`                  | REST endpoints     | Optional REST frontend: Spring MVC controllers, OpenAPI annotations and generated HTTP test clients |
 | `postgres`             | `prefab-postgres`             | PostgreSQL         | Spring Data JDBC + Flyway + PostgreSQL support |
 | `mongodb`              | `prefab-mongodb`              | MongoDB            | Spring Data MongoDB support                    |
 | `kafka`                | `prefab-kafka`                | Kafka events       | Kafka producer/consumer configuration          |
@@ -38,8 +39,8 @@
 
 | Feature                 | Minimum Required Modules                                          |
 |-------------------------|-------------------------------------------------------------------|
-| REST CRUD (PostgreSQL)  | `core`, `annotation-processor`, `postgres`                        |
-| REST CRUD (MongoDB)     | `core`, `annotation-processor`, `mongodb`                         |
+| REST CRUD (PostgreSQL)  | `core`, `annotation-processor`, `prefab-rest`, `postgres`          |
+| REST CRUD (MongoDB)     | `core`, `annotation-processor`, `prefab-rest`, `mongodb`           |
 | Kafka JSON events       | `core`, `annotation-processor`, `kafka`                           |
 | Kafka Avro events       | `core`, `annotation-processor`, `kafka`, `avro`, `avro-processor` |
 | Kafka AVSC-first events | `core`, `annotation-processor`, `kafka`, `avro`, `avro-processor` |
@@ -52,11 +53,14 @@
 | Audit trail             | `core` (no extra module needed)                                   |
 | Multi-tenancy           | `core` (no extra module needed)                                   |
 | Endpoint security       | `core`, `annotation-processor`, `security`                         |
-| Binary uploads          | `core`, `annotation-processor`, persistence module                |
+| Binary uploads          | `core`, `annotation-processor`, `prefab-rest`, persistence module |
 | OpenAPI documentation   | `core`, `annotation-processor`, `openapi`                         |
 | Browser screens (Thymeleaf) | `core`, `annotation-processor`, persistence module, `thymeleaf`   |
 | AsyncAPI documentation  | `core`, `annotation-processor`, `async-api`                       |
 | Integration testing     | `test` (in memory by default; Docker only with `containers = true`), plus the persistence and messaging modules of the application |
+
+`prefab-thymeleaf` supplies its own Spring MVC web runtime and does not require `prefab-rest`; add the REST module
+only when the application also exposes REST endpoints. Core alone does not bring in a servlet container.
 
 ---
 
@@ -91,6 +95,13 @@ Replace `LATEST_VERSION` with the current release version:
 <dependency>
     <groupId>be.appify.prefab</groupId>
     <artifactId>prefab-core</artifactId>
+    <version>LATEST_VERSION</version>
+</dependency>
+
+<!-- Add to generate REST controllers and HTTP test clients -->
+<dependency>
+    <groupId>be.appify.prefab</groupId>
+    <artifactId>prefab-rest</artifactId>
     <version>LATEST_VERSION</version>
 </dependency>
 <dependency>

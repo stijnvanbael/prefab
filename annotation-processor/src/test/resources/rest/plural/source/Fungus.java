@@ -2,8 +2,9 @@ package rest.plural;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetList;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.RequestGroup;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -25,6 +26,7 @@ public sealed interface Fungus permits Fungus.Mold, Fungus.Yeast {
 
     record Mold(@Id String id, @Version long version, double sporeCount) implements Fungus {
         @Create
+        @RequestGroup("create")
         public Mold(double sporeCount) {
             this(UUID.randomUUID().toString(), 0L, sporeCount);
         }
@@ -32,6 +34,7 @@ public sealed interface Fungus permits Fungus.Mold, Fungus.Yeast {
 
     record Yeast(@Id String id, @Version long version, String strain) implements Fungus {
         @Create
+        @RequestGroup("create")
         public Yeast(String strain) {
             this(UUID.randomUUID().toString(), 0L, strain);
         }

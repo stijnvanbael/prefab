@@ -1,6 +1,6 @@
 package be.appify.prefab.processor.operation;
 
-import be.appify.prefab.core.annotations.rest.Filter;
+import be.appify.prefab.core.annotations.operation.Filter;
 import com.palantir.javapoet.TypeName;
 
 /**

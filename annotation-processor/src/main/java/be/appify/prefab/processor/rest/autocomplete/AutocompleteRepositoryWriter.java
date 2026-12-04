@@ -1,10 +1,10 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.AutocompleteQuery;
-import be.appify.prefab.core.annotations.rest.Filter.Weight;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.AutocompleteQuery;
+import be.appify.prefab.core.annotations.operation.Filter.Weight;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import be.appify.prefab.core.util.InitialsExpression;
 import be.appify.prefab.core.util.TsVectorExpression;
 import be.appify.prefab.processor.ClassManifest;

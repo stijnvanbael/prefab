@@ -1,8 +1,8 @@
 package be.appify.prefab.test.inmemory.persistence;
 
-import be.appify.prefab.core.annotations.rest.AutocompleteQuery;
-import be.appify.prefab.core.annotations.rest.MatchStrategy;
-import be.appify.prefab.core.annotations.rest.ScanMode;
+import be.appify.prefab.core.annotations.operation.AutocompleteQuery;
+import be.appify.prefab.core.annotations.operation.MatchStrategy;
+import be.appify.prefab.core.annotations.operation.ScanMode;
 import be.appify.prefab.core.util.TypeaheadQuery;
 import java.util.List;
 import java.util.Locale;

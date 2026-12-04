@@ -1,21 +1,21 @@
 package be.appify.prefab.thymeleaf.fixture;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.CONTAINS;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.ENDS_WITH;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.GREATER_THAN;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.GREATER_THAN_OR_EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.LESS_THAN;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.LESS_THAN_OR_EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.MATCHES_REGEX;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.STARTS_WITH;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.CONTAINS;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.ENDS_WITH;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.GREATER_THAN;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.GREATER_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.LESS_THAN;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.LESS_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.MATCHES_REGEX;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.STARTS_WITH;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
 import be.appify.prefab.core.service.Reference;
 import java.time.LocalDate;
 import org.springframework.data.annotation.Id;

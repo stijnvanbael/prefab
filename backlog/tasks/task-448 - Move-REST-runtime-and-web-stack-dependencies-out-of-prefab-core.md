@@ -1,7 +1,7 @@
 ---
 id: TASK-448
 title: Move REST runtime and web-stack dependencies out of prefab-core
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-01 12:00'
 labels:
@@ -34,6 +34,14 @@ Move this runtime into `prefab-rest` (or the frontend-shared module TASK-412 set
 actuator dependencies match what core itself needs. `MessageLineageFilter` / `MessageLineageHttpConfiguration` stay
 conditional on the servlet API being present.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner-approved scope includes this task together with TASK-412, TASK-449, and prerequisite TASK-429. Keep web/actuator and REST error mapping dependencies in `prefab-rest`; preserve servlet-free startup without it. The binary upload, SSE, multipart exception/validator runtime and REST problem mapping have moved to `prefab-rest`; core's web and servlet references are provided-scope only. A filtered Maven dependency-tree check found no compile dependencies on the web starter, actuator, or error-handling starter. A generated service and core configuration start with the REST configuration package, web and servlet classes hidden and a mocked repository; a fully packaged servlet-free application and showcase compatibility still need end-to-end verification. Thymeleaf declares its own web starter and adapts screen uploads and downloads within that frontend, avoiding both an implicit REST dependency and an additional published module.
+
+The standalone fixture at `rest/integration-tests/no-rest-application` is a separate Maven application project, not a Maven source set. It is packaged without `prefab-rest` and uses the supported `prefab-postgres` module against PostgreSQL. H2 was previously used here, which was incompatible with Prefab's supported persistence backends; it has been removed. The fixture creates and reads a record through the generated service and asserts the packaged runtime has no Spring Web, servlet API, or REST auto-configuration. CI provides PostgreSQL and runs it after installing the current reactor prerequisites when the `rest` reactor module is selected. HTTP compatibility of the showcase still needs verification.
+<!-- SECTION:NOTES:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

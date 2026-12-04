@@ -1,7 +1,7 @@
 package com.example.payments;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import com.example.ordering.Order;

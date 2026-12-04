@@ -77,16 +77,9 @@ public final class Frontends {
         return OPTION_PREFIX + id + OPTION_SUFFIX;
     }
 
-    /**
-     * Returns the ids of the frontends on the processor path. REST is built into the annotation processor, so its id is
-     * always valid.
-     *
-     * @return the ids in alphabetical order
-     */
+    /** Returns the ids of the frontends on the processor path, in alphabetical order. */
     public Set<String> ids() {
-        var ids = new TreeSet<>(plugins.keySet());
-        ids.add(Frontend.REST);
-        return ids;
+        return new TreeSet<>(plugins.keySet());
     }
 
     /**
@@ -110,15 +103,15 @@ public final class Frontends {
     }
 
     /**
-     * Returns the selection rule for a frontend id. A frontend that is not on the processor path, such as REST in a
-     * compilation that runs a hand-picked set of plugins, applies {@link FrontendPolicy#ALL_PUBLIC}.
+     * Returns the selection rule for a frontend id. A frontend that is not on the processor path does not expose
+     * operations unless they explicitly select that frontend.
      *
      * @param id the frontend id
-     * @return the selection
+     * @return the selection; an absent frontend exposes only explicitly selected operations
      */
     public FrontendSelection selection(String id) {
         var fallback = Optional.ofNullable(plugins.get(id)).map(FrontendPlugin::defaultPolicy)
-                .orElse(FrontendPolicy.ALL_PUBLIC);
+                .orElse(FrontendPolicy.EXPLICIT);
         var override = Optional.ofNullable(options.get(optionName(id))).flatMap(FrontendPolicy::parse);
         return new FrontendSelection(id, override.orElse(fallback));
     }
@@ -168,7 +161,7 @@ public final class Frontends {
      * @return a message that names the module to add when the id belongs to a known frontend
      */
     public String unknownIdMessage(String id) {
-        var available = String.join(", ", ids());
+        var available = ids().isEmpty() ? "(none)" : String.join(", ", ids());
         var module = MODULES.get(id);
         var fix = module == null
                 ? "check the spelling of the id, or add the module that provides this frontend to the annotation"

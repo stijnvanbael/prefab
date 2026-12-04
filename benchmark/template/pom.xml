@@ -27,6 +27,11 @@
             <artifactId>prefab-core</artifactId>
             <version>${prefab.version}</version>
         </dependency>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-rest</artifactId>
+            <version>${prefab.version}</version>
+        </dependency>
 @@MODULE_DEPENDENCIES@@
         <dependency>
             <groupId>be.appify.prefab</groupId>

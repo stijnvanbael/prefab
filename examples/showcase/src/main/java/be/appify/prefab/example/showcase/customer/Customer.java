@@ -2,10 +2,10 @@ package be.appify.prefab.example.showcase.customer;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Omit;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Email;
@@ -63,7 +63,8 @@ public record Customer(
      *
      * @return the deactivated customer
      */
-    @Update(path = "/deactivation", method = "POST")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "POST", path = "/deactivation")
+    @Update
     public Customer deactivate() {
         if (!active) {
             return this;
@@ -78,7 +79,8 @@ public record Customer(
      * @param note the note, replacing the previous one
      * @return the customer with the note
      */
-    @Update(path = "/internal-note", method = "PUT")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "PUT", path = "/internal-note")
+    @Update
     public Customer annotate(@NotNull @Size(max = 500) String note) {
         return new Customer(id, version, firstName, lastName, email, active, note);
     }

@@ -2,7 +2,7 @@ package sns.multitopic;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Event;
-import be.appify.prefab.core.annotations.rest.Create;
+import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.domain.PublishesEvents;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;

@@ -3,25 +3,21 @@ package be.appify.prefab.processor.operation;
 import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.Exposure;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import be.appify.prefab.core.view.ViewCommands;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.rest.ExposureResolver;
-import be.appify.prefab.processor.rest.PathVariables;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import org.springframework.data.domain.Pageable;
+
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -31,7 +27,11 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
-import org.springframework.data.domain.Pageable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The operations of a view or of a {@code ViewCommands} type, derived like {@link AggregateOperations}.
@@ -173,20 +173,16 @@ public record ViewOperations(
         }
         var kind = create != null ? Operation.ViewCommand.CommandKind.CREATE
                 : update != null ? Operation.ViewCommand.CommandKind.UPDATE : Operation.ViewCommand.CommandKind.DELETE;
-        var path = create != null ? create.path() : update != null ? "/{id}" + update.path() : delete.path();
         var security = create != null ? create.security() : update != null ? update.security() : delete.security();
         var exposure = create != null ? create.exposure() : update != null ? update.exposure() : delete.exposure();
         var frontends = create != null ? create.frontends() : update != null ? update.frontends() : delete.frontends();
-        var pathVariables = new HashSet<>(PathVariables.extractFrom(path));
         var parameters = new ArrayList<ServiceParameter>();
         var body = new ArrayList<VariableManifest>();
         method.getParameters().forEach(parameter -> {
             var name = parameter.getSimpleName().toString();
             var typeName = TypeName.get(parameter.asType());
-            if (name.equals("id") && pathVariables.contains("id")) {
+            if (name.equals("id") && kind != Operation.ViewCommand.CommandKind.CREATE) {
                 parameters.add(new ServiceParameter(ParameterRole.ID, name, typeName));
-            } else if (pathVariables.contains(name)) {
-                parameters.add(new ServiceParameter(ParameterRole.KEY, name, typeName));
             } else {
                 parameters.add(new ServiceParameter(ParameterRole.REQUEST, name, typeName));
                 body.add(VariableManifest.of(parameter, environment));

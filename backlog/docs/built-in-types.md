@@ -245,13 +245,19 @@ public class MyCustomizer implements EventRegistryCustomizer {
 
 ---
 
-## Exception Types
+## Service Error Vocabulary
 
-| Class                 | HTTP Status | Package                         |
-|-----------------------|-------------|---------------------------------|
-| `BadRequestException` | 400         | `be.appify.prefab.core.problem` |
-| `NotFoundException`   | 404         | `be.appify.prefab.core.problem` |
-| `ConflictException`   | 409         | `be.appify.prefab.core.problem` |
+These errors are independent of any frontend. A lookup that may be absent returns `Optional.empty()`; an operation
+that requires an existing aggregate throws `NotFoundException` when it is absent. Generated delete services also
+throw `NotFoundException` instead of silently succeeding for a missing aggregate.
 
-Prefab's generated services throw `NotFoundException` when an aggregate is not found by ID.
+| Error | Meaning | Package |
+|---|---|---|
+| `NotFoundException` | Required aggregate or resource is absent | `be.appify.prefab.core.problem` |
+| `ConflictException` | State conflict, including an optimistic-lock failure | `be.appify.prefab.core.problem` |
+| `BadRequestException` | The requested operation or input is invalid | `be.appify.prefab.core.problem` |
+| `ConstraintViolationException` | Jakarta Bean Validation rejected input | `jakarta.validation` |
+| `AccessDeniedException` | The caller is not authorized | `org.springframework.security.access` |
 
+With `prefab-rest`, the REST frontend maps not-found to 404, conflict to 409, bad request and validation failures to
+400, and security failures to 403. Other frontends can map the same service vocabulary to their own protocols.

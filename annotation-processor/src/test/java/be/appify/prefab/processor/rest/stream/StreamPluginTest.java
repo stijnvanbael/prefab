@@ -87,6 +87,14 @@ class StreamPluginTest {
                 .generatedSourceFile("stream.push.infrastructure.http.ChatSessionController")
                 .contentsAsUtf8String()
                 .contains("SseEmitter stream");
+        assertThat(pushCompilation)
+                .generatedSourceFile("stream.push.infrastructure.http.ChatSessionController")
+                .contentsAsUtf8String()
+                .contains("method = RequestMethod.POST");
+        assertThat(pushCompilation)
+                .generatedSourceFile("stream.push.infrastructure.http.ChatSessionController")
+                .contentsAsUtf8String()
+                .contains("path = \"/{id}/tokens\"");
     }
 
     @Test
@@ -170,4 +178,3 @@ class StreamPluginTest {
                 .contains(".subscribe(");
     }
 }
-

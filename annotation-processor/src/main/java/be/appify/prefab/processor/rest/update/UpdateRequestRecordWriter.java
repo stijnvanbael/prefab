@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.writeRecord;
+import static be.appify.prefab.processor.RequestRecordWriter.writeRecord;
 import static org.apache.commons.text.WordUtils.capitalize;
 
 class UpdateRequestRecordWriter {
@@ -82,7 +82,7 @@ class UpdateRequestRecordWriter {
         var nestedName = "%s%sRequest".formatted(leafName, operationName);
         var recordParams = entry.getValue().requestParameters().stream()
                 .flatMap(p -> parameterBuilder.buildBodyParameter(p)
-                        .or(() -> parameterBuilder.buildMethodParameter(p))
+                        .or(() -> parameterBuilder.buildSharedMethodParameter(p))
                         .stream())
                 .toList();
         var builder = TypeSpec.recordBuilder(nestedName)

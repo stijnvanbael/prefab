@@ -3,12 +3,12 @@ package be.appify.prefab.thymeleaf.fixture;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.DisplayField;
 import be.appify.prefab.core.annotations.ScreenField;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.Valid;
@@ -67,7 +67,8 @@ public record Booking(
                 vegetarian);
     }
 
-    @Update(path = "/confirm", security = @Security(enabled = false))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/confirm")
+    @Update(security = @Security(enabled = false))
     public Booking confirm() {
         return this;
     }

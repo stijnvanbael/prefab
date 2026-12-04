@@ -4,10 +4,10 @@ import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.Multicast;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.service.Reference;
 import com.example.shop.catalog.Product;
 import com.example.shop.catalog.ProductDiscontinued;
@@ -17,7 +17,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * How many items of a product can still be sold. Placing an order reserves stock, cancelling it releases the stock.

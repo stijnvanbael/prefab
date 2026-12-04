@@ -4,12 +4,17 @@
 
 Annotate the record with `@Aggregate`, then add `@Create`, `@GetById`, `@GetList`, `@Update` and `@Delete` only for the operations this resource needs. Put create behavior in an annotated constructor and state changes in annotated methods that return the new record.
 
+Add `prefab-rest` alongside `prefab-core` and `prefab-annotation-processor`; REST generation is an opt-in frontend module.
+Keep operation intent in `core.annotations.operation`; for a REST-only custom method or path, add
+`@RestEndpoint(operation = Update.class, method = "POST", path = "/approve")`.
+
 **Rules**
 - Use `@Id Reference<Product>` and `@Version long version`; keep the aggregate immutable.
 - Put `@Create` on the constructor, never on the record type: a type-level `@Create` is a compile error on aggregates.
 - Use Jakarta validation on constructor and operation parameters.
+- A generated delete of a missing aggregate throws `NotFoundException`; it is not silently idempotent.
 - Run `mvn test` to compile the model, generate endpoints and test the generated client.
 
-**Common mistake:** writing a controller, DTO, repository or migration by hand. Add Prefab annotations to the aggregate instead; generated classes under `target/` are not source files.
+**Common mistake:** writing a controller, DTO, repository or migration by hand, or omitting `prefab-rest` and wondering why no HTTP route exists. Add the module and Prefab annotations to the aggregate instead; generated classes under `target/` are not source files.
 
 Details: [REST CRUD reference](../feature-guides.md#71-rest-crud-operations), [generated artefacts](../generated-artefacts.md).

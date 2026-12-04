@@ -7,7 +7,6 @@ import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.LinkedHashSet;
@@ -113,7 +112,7 @@ class ApplicationWriter {
      * Lets controllers of a child aggregate refuse access through the path of another parent.
      */
     private static MethodSpec belongsToParentMethod(VariableManifest parent, String repositoryName) {
-        return MethodSpec.methodBuilder(ControllerUtil.BELONGS_TO_PARENT)
+        return MethodSpec.methodBuilder(ParentBindings.BELONGS_TO_PARENT)
                 .addModifiers(Modifier.PUBLIC)
                 .returns(boolean.class)
                 .addParameter(String.class, "parentId")

@@ -25,6 +25,7 @@
         <module>streams-mongodb</module>
         <module>streams-sns-sqs</module>
         <module>annotation-processor</module>
+        <module>rest</module>
         <module>avro</module>
         <module>avro-processor</module>
         <module>test</module>
@@ -126,6 +127,11 @@
             <dependency>
                 <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-annotation-processor</artifactId>
+                <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-rest</artifactId>
                 <version>${prefab.version}</version>
             </dependency>
             <dependency>

@@ -2,16 +2,16 @@ package be.appify.prefab.example.showcase.catalog;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Text;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.SortOrder;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.audit.AuditInfo;
@@ -26,11 +26,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.FULL_TEXT;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.GREATER_THAN_OR_EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.LESS_THAN_OR_EQUAL;
-import static be.appify.prefab.core.annotations.rest.Filter.Weight.A;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.FULL_TEXT;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.GREATER_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.LESS_THAN_OR_EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Weight.A;
 
 /**
  * A product in the shop catalog.
@@ -115,7 +115,8 @@ public record Product(
      * @param price new unit price
      * @return the updated product
      */
-    @Update(path = "/price", security = @Security(role = "ADMIN"))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/price")
+    @Update(security = @Security(role = "ADMIN"))
     public Product reprice(@NotNull @Positive BigDecimal price) {
         return new Product(id, version, name, description, brand, category, price, image, audit);
     }
@@ -126,7 +127,8 @@ public record Product(
      * @param image a PNG or JPEG image of at most {@link #MAX_IMAGE_SIZE} bytes
      * @return the updated product
      */
-    @Update(path = "/image", security = @Security(role = "ADMIN"))
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/image")
+    @Update(security = @Security(role = "ADMIN"))
     public Product changeImage(
             @NotNull @ContentType({"image/png", "image/jpeg"}) @FileSize(max = MAX_IMAGE_SIZE) Binary image
     ) {

@@ -1,9 +1,10 @@
 package com.example.retail;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +27,8 @@ public record Sale(
         this(Reference.create(), 0L, cashRegister, amount, false);
     }
 
-    @Update(path = "/pay", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/pay", method = "POST")
     public Sale pay() {
         PAID.publish(new SalePaid(id, cashRegister, amount));
         return new Sale(id, version, cashRegister, amount, true);

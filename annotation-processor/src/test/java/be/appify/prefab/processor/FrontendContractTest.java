@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import static be.appify.prefab.processor.test.ProcessorTestUtil.sourceOf;
 import static com.google.testing.compile.CompilationSubject.assertThat;
 import static com.google.testing.compile.Compiler.javac;
 import static com.google.testing.compile.JavaFileObjects.forSourceString;
@@ -21,11 +22,11 @@ class FrontendContractTest {
             import be.appify.prefab.core.annotations.Aggregate;
             import be.appify.prefab.core.annotations.Exposure;
             import be.appify.prefab.core.annotations.Frontend;
-            import be.appify.prefab.core.annotations.rest.Create;
-            import be.appify.prefab.core.annotations.rest.Delete;
-            import be.appify.prefab.core.annotations.rest.GetById;
-            import be.appify.prefab.core.annotations.rest.GetList;
-            import be.appify.prefab.core.annotations.rest.Update;
+            import be.appify.prefab.core.annotations.operation.Create;
+            import be.appify.prefab.core.annotations.operation.Delete;
+            import be.appify.prefab.core.annotations.operation.GetById;
+            import be.appify.prefab.core.annotations.operation.GetList;
+            import be.appify.prefab.core.annotations.operation.Update;
             import java.util.UUID;
             import org.springframework.data.annotation.Id;
             import org.springframework.data.annotation.Version;
@@ -54,7 +55,9 @@ class FrontendContractTest {
                         return new Todo(id, version, title);
                     }
 
-                    @Update(path = "/audit", exposure = Exposure.INTERNAL)
+                    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                            operation = Update.class, path = "/audit")
+                    @Update(exposure = Exposure.INTERNAL)
                     public Todo audit(String title) {
                         return this;
                     }
@@ -86,13 +89,13 @@ class FrontendContractTest {
 
     @Test
     void anAggregateThatSelectsAnotherFrontendIsNoLongerExposedOverRest() throws IOException {
+
         var mcp = new CapturingFrontend("mcp", FrontendPolicy.EXPLICIT);
 
         var compilation = compile(mcp, List.of(), todo("(frontends = Frontend.MCP)", "", "", ""));
 
         assertThat(compilation).succeeded();
-        assertThat(controller(compilation)).doesNotContain("create(").doesNotContain("rename(")
-                .doesNotContain("getList(").doesNotContain("getById(").doesNotContain("delete(");
+        assertThat(compilation.generatedSourceFile("frontends.infrastructure.http.TodoController")).isEmpty();
         assertThat(mcp.exposedNames("Todo")).containsExactly("create", "getById", "getList", "rename", "delete");
         assertThat(mcp.testSupportNames("Todo")).isEqualTo(mcp.exposedNames("Todo"));
     }
@@ -164,6 +167,127 @@ class FrontendContractTest {
     }
 
     @Test
+    void withoutRestTheApplicationServiceStillGeneratesButNoController() throws IOException {
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest())
+                .compile(todo("", "", "", ""));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation.generatedSourceFile("frontends.infrastructure.http.TodoController")).isEmpty();
+        assertThat(compilation.generatedSourceFile("frontends.application.TodoService")).isPresent();
+    }
+
+    @Test
+    void withoutRestAsyncCreatesMayShareAnHttpMapping() {
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest())
+                .compile(sourceOf("rest/asyncduplicatemapping/source/Order.java"));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation.generatedSourceFile("rest.asyncduplicatemapping.infrastructure.http.OrderController"))
+                .isEmpty();
+        assertThat(compilation).generatedSourceFile("rest.asyncduplicatemapping.application.OrderService")
+                .contentsAsUtf8String().contains("placeOrder(");
+        assertThat(compilation).generatedSourceFile("rest.asyncduplicatemapping.application.OrderService")
+                .contentsAsUtf8String().contains("quickOrder(");
+    }
+
+    @Test
+    void internalAsyncCreateDoesNotConflictWithAnExposedHttpMapping() throws IOException {
+        var source = sourceOf("rest/asyncduplicatemapping/source/Order.java").getCharContent(true).toString()
+                .replaceAll("@Create\\s+public static void quickOrder",
+                        "@Create(exposure = be.appify.prefab.core.annotations.Exposure.INTERNAL)\n"
+                                + "    public static void quickOrder");
+        assertThat(source).contains("@Create(exposure = be.appify.prefab.core.annotations.Exposure.INTERNAL)");
+
+        var compilation = compile(new CapturingFrontend("mcp", FrontendPolicy.EXPLICIT), List.of(),
+                forSourceString("rest.asyncduplicatemapping.Order", source));
+
+        assertThat(compilation).succeeded();
+        var controller = compilation.generatedSourceFile("rest.asyncduplicatemapping.infrastructure.http.OrderController")
+                .orElseThrow().getCharContent(true).toString();
+        assertThat(controller).contains("placeOrder(").doesNotContain("quickOrder(");
+        assertThat(compilation).generatedSourceFile("rest.asyncduplicatemapping.application.OrderService")
+                .contentsAsUtf8String().contains("placeOrder(");
+        assertThat(compilation).generatedSourceFile("rest.asyncduplicatemapping.application.OrderService")
+                .contentsAsUtf8String().contains("quickOrder(");
+    }
+
+    @Test
+    void withoutRestViewsAndCommandsGenerateServicesButNoHttpAdapters() {
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
+                forSourceString("viewwithoutrest.Item", """
+                        package viewwithoutrest;
+                        import be.appify.prefab.core.annotations.Aggregate;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import org.springframework.data.annotation.Id;
+                        @Aggregate
+                        @GetById
+                        public record Item(@Id String id, String name) {
+                            @Create
+                            public Item(String name) { this("generated", name); }
+                        }
+                        """),
+                forSourceString("viewwithoutrest.ItemSummary", """
+                        package viewwithoutrest;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import be.appify.prefab.core.annotations.operation.ViewOf;
+                        @ViewOf(Item.class)
+                        @GetById
+                        public record ItemSummary(String name) {}
+                        """),
+                forSourceString("viewwithoutrest.ItemForm", """
+                        package viewwithoutrest;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.ViewOf;
+                        import be.appify.prefab.core.annotations.rest.RestEndpoint;
+                        import viewwithoutrest.application.CreateItemRequest;
+                        @ViewOf(Item.class)
+                        @Create
+                        @RestEndpoint(operation = Create.class, path = "/custom")
+                        public record ItemForm(String name) {
+                            public CreateItemRequest toRequest() { return new CreateItemRequest(name); }
+                        }
+                        """),
+                forSourceString("viewwithoutrest.ItemEditor", """
+                        package viewwithoutrest;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.Update;
+                        import be.appify.prefab.core.view.ViewCommands;
+                        import org.springframework.stereotype.Component;
+                        @Component
+                        public class ItemEditor implements ViewCommands<Item> {
+                            @Update
+                            public void rename(String id, String name) {}
+                            @Create
+                            public void create(String name, String description) {}
+                            @Create
+                            public void duplicateMapping(String name) {}
+                        }
+                        """));
+
+        assertThat(compilation).succeeded();
+        for (var type : List.of("ItemSummary", "ItemForm", "ItemEditor")) {
+            assertThat(compilation.generatedSourceFile("viewwithoutrest.application." + type + "Service")).isPresent();
+            assertThat(compilation.generatedSourceFile("viewwithoutrest.infrastructure.http." + type + "Controller"))
+                    .isEmpty();
+            assertThat(compilation.generatedFile(StandardLocation.CLASS_OUTPUT, "viewwithoutrest/" + type + "Client.java"))
+                    .isEmpty();
+        }
+        assertThat(compilation).generatedSourceFile("viewwithoutrest.application.ItemEditorService")
+                .contentsAsUtf8String().contains("create(String name, String description)");
+    }
+
+    @Test
+    void selectingRestWithoutItsModuleNamesTheMissingDependency() {
+        var compilation = javac().withProcessors(FrontendTestProcessors.withoutRest())
+                .compile(todo("(frontends = Frontend.REST)", "", "", ""));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("unknown frontend 'rest'");
+        assertThat(compilation).hadErrorContaining("add the prefab-rest module to the annotation processor path");
+    }
+
+    @Test
     void anIdThatNoFrontendDeclaresIsACompileErrorNamingTheModuleToAdd() {
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(todo("(frontends = {Frontend.REST, Frontend.MCP})", "", "", ""));
@@ -221,8 +345,8 @@ class FrontendContractTest {
 
             import be.appify.prefab.core.annotations.Aggregate;
             import be.appify.prefab.core.annotations.Frontend;
-            import be.appify.prefab.core.annotations.rest.Create;
-            import be.appify.prefab.core.annotations.rest.GetById;
+            import be.appify.prefab.core.annotations.operation.Create;
+            import be.appify.prefab.core.annotations.operation.GetById;
             import org.springframework.data.annotation.Id;
 
             @Aggregate
@@ -282,11 +406,11 @@ class FrontendContractTest {
                         package frontends;
 
                         import be.appify.prefab.core.annotations.Aggregate;
-                        import be.appify.prefab.core.annotations.rest.Autocomplete;
-                        import be.appify.prefab.core.annotations.rest.Create;
-                        import be.appify.prefab.core.annotations.rest.Download;
-                        import be.appify.prefab.core.annotations.rest.GetById;
-                        import be.appify.prefab.core.annotations.rest.Streaming;
+                        import be.appify.prefab.core.annotations.operation.Autocomplete;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.Download;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import be.appify.prefab.core.annotations.operation.Streaming;
                         import be.appify.prefab.core.domain.Binary;
                         import org.springframework.data.annotation.Id;
 
@@ -298,7 +422,9 @@ class FrontendContractTest {
                                 this(java.util.UUID.randomUUID().toString(), name, cover);
                             }
 
-                            @Streaming(path = "/updates", event = "update")
+                            @be.appify.prefab.core.annotations.rest.RestEndpoint(
+                                    operation = Streaming.class, path = "/updates")
+                            @Streaming(event = "update")
                             public java.util.stream.Stream<String> updates() {
                                 return java.util.stream.Stream.of("one");
                             }

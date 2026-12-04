@@ -1,15 +1,15 @@
 package be.appify.prefab.processor.frontend;
 
 import be.appify.prefab.core.annotations.Aggregate;
-import be.appify.prefab.core.annotations.rest.Autocomplete;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Delete;
-import be.appify.prefab.core.annotations.rest.Download;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Streaming;
-import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.core.annotations.rest.ViewOf;
+import be.appify.prefab.core.annotations.operation.Autocomplete;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
+import be.appify.prefab.core.annotations.operation.Download;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Streaming;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.operation.ViewOf;
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.List;

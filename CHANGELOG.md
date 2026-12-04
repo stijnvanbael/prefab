@@ -34,6 +34,28 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### Breaking Changes
 
+- REST generation is now provided by the optional `prefab-rest` module. Applications that generate REST endpoints must add
+  `prefab-rest` as an application dependency and keep it on the annotation-processor path; applications that omit it
+  generate application services without REST controllers. `prefab-core` no longer supplies the Spring MVC, actuator or
+  REST error-handling starter dependencies transitively; applications that use those APIs directly must declare them.
+  Aggregate sources and the generated REST contract are unchanged. Not automated: adding the frontend is an application
+  dependency choice; no source changes are required.
+- Frontend-neutral operation annotations move from `be.appify.prefab.core.annotations.rest` to
+  `be.appify.prefab.core.annotations.operation`. REST `method` and `path` attributes move to repeatable
+  `@RestEndpoint(operation = ..., method = ..., path = ...)` annotations in `core.annotations.rest`.
+  Recipe: `be.appify.prefab.rewrite.MigrateOperationAnnotations`
+- Generated delete services now throw `NotFoundException` when the aggregate is absent instead of silently succeeding.
+  Not automated: applications relying on idempotent deletion should handle `NotFoundException` at their application boundary.
+- Exposed polymorphic create or update variants sharing one REST endpoint must use the same security rule.
+- Exposed bodyless polymorphic create or update variants cannot share a REST endpoint; assign distinct
+  `@RestEndpoint` routes. Not automated: the desired routes depend on the application.
+- Exposed polymorphic updates with different names cannot share a REST endpoint. Not automated: the desired routes
+  depend on the application.
+  Not automated: selecting authorization rules or separate routes requires an application-specific decision.
+- Shared create/update composition and polymorphic request unions are now declared explicitly, independent of REST
+  routes. Compatible nested subtype routes are migrated where the relationship is unambiguous. Recipe:
+  `be.appify.prefab.rewrite.MigrateCreateOrUpdate` and `be.appify.prefab.rewrite.MigrateRequestGroups`; unresolved,
+  ambiguous, or external subtype declarations require manual migration.
 - Remove the unused `prefab-terraform` artifact and compile-time GCP generator. This owner-approved removal needs no migration or deprecation; no replacement provider is included. Not automated: there is no replacement to migrate to; remove the dependency.
 - Avro runtime support is now optional and lives in `prefab-avro`; applications using `AvroFormat` must add
   `prefab-avro` as a compile and runtime dependency and keep `prefab-avro-processor` on the annotation-processor path.

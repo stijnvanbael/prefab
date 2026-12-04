@@ -3,12 +3,13 @@ package com.example.shop.ordering;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.Multicast;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetById;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.Security;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetById;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Security;
+import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import com.example.shop.catalog.Product;
@@ -20,7 +21,7 @@ import java.math.BigDecimal;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
-import static be.appify.prefab.core.annotations.rest.Filter.Operator.EQUAL;
+import static be.appify.prefab.core.annotations.operation.Filter.Operator.EQUAL;
 
 /**
  * An order of a customer for a quantity of one product.
@@ -75,7 +76,8 @@ public record Order(
      *
      * @return the cancelled order
      */
-    @Update(path = "/cancellation", method = "POST")
+    @Update
+    @RestEndpoint(operation = Update.class, path = "/cancellation", method = "POST")
     public Order cancel() {
         if (status == OrderStatus.CANCELLED) {
             return this;

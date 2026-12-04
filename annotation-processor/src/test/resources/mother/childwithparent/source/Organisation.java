@@ -2,7 +2,7 @@ package mother.childwithparent;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.GetById;
+import be.appify.prefab.core.annotations.operation.GetById;
 import java.util.UUID;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
@@ -19,7 +19,7 @@ public record Organisation(
         @Version long version,
         String name) {
 
-    @be.appify.prefab.core.annotations.rest.Create
+    @be.appify.prefab.core.annotations.operation.Create
     public Organisation(String name) {
         this(UUID.randomUUID().toString(), 0L, name);
     }

@@ -1,15 +1,20 @@
 package be.appify.prefab.processor.assertion;
 
-import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.core.annotations.Avsc;
+import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.processor.SourceContributions;
-import be.appify.prefab.processor.ClassManifest;
+import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
+import be.appify.prefab.processor.SourceContributions;
 import be.appify.prefab.processor.assertion.AssertionWriter.AssertionEntry;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
+import be.appify.prefab.processor.frontend.Frontends;
+import be.appify.prefab.processor.operation.AggregateOperations;
+
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -18,8 +23,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.DeclaredType;
 
 /**
  * Plugin that generates AssertJ assertion classes for every response record, event type, and
@@ -43,7 +46,13 @@ public class AssertionPlugin implements PrefabPlugin {
     ) {
         var writer = new AssertionWriter(context, writtenTypes, entries);
 
-        manifests.forEach(writer::writeResponseAssert);
+        var frontends = Frontends.of(context);
+        frontends.plugins().stream()
+                .filter(plugin -> plugin.id().equals(Frontend.REST))
+                .findFirst()
+                .ifPresent(rest -> manifests.stream()
+                        .filter(manifest -> !frontends.exposedBy(rest, AggregateOperations.of(manifest)).isEmpty())
+                        .forEach(writer::writeResponseAssert));
 
         context.eventElements().forEach(element -> {
             var preferredElement = avscContractInterface(element);
@@ -69,15 +78,18 @@ public class AssertionPlugin implements PrefabPlugin {
         var owners = new TreeMap<String, Set<String>>();
         entries.merge(context).forEach((owner, values) -> values.stream().filter(entry -> entry.target() == target)
                 .forEach(entry -> {
-                    byPackage.computeIfAbsent(entry.packageName(), ignored ->
-                            new TreeSet<>(Comparator.comparing(AssertionEntry::assertName))).add(entry);
+                    byPackage.computeIfAbsent(
+                            entry.packageName(), ignored ->
+                                    new TreeSet<>(Comparator.comparing(AssertionEntry::assertName))).add(entry);
                     owners.computeIfAbsent(entry.packageName(), ignored -> new TreeSet<>()).add(owner);
                 }));
         var writer = new AssertionWriter(context, writtenTypes, entries);
-        context.withOutputTarget(target, () -> byPackage.forEach((pkg, methods) ->
-                writer.writeAssertionsClass(pkg, List.copyOf(methods), owners.get(pkg).stream()
-                        .map(context.processingEnvironment().getElementUtils()::getTypeElement)
-                        .filter(Objects::nonNull).toArray(TypeElement[]::new))));
+        context.withOutputTarget(
+                target, () -> byPackage.forEach((pkg, methods) ->
+                        writer.writeAssertionsClass(
+                                pkg, List.copyOf(methods), owners.get(pkg).stream()
+                                        .map(context.processingEnvironment().getElementUtils()::getTypeElement)
+                                        .filter(Objects::nonNull).toArray(TypeElement[]::new))));
     }
 
     private static TypeElement avscContractInterface(TypeElement element) {

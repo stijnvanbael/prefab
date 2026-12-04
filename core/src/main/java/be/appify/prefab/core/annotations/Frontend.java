@@ -3,7 +3,7 @@ package be.appify.prefab.core.annotations;
 /**
  * Ids of the frontends that can expose an aggregate or one of its operations, for use in the {@code frontends}
  * attribute of {@link Aggregate}, the operation annotations and
- * {@link be.appify.prefab.core.annotations.rest.ViewOf}.
+ * {@link be.appify.prefab.core.annotations.operation.ViewOf}.
  *
  * <p>A frontend is a module that generates an adapter (HTTP controllers, MCP tools, GraphQL fields, screens) on top of
  * the generated application layer. The ids below are the ones Prefab modules use; a third-party frontend declares its

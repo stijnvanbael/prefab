@@ -2,11 +2,11 @@ package rest.plural;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Generate;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Filter;
-import be.appify.prefab.core.annotations.rest.GetList;
-import be.appify.prefab.core.annotations.rest.HttpMethod;
-import be.appify.prefab.core.annotations.rest.Update;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+import be.appify.prefab.core.annotations.operation.Filter;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.Update;
 
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
@@ -24,12 +24,16 @@ public record Goose(
         @Version long version,
         @Filter String name
 ) {
-    @Create(method = HttpMethod.PUT, path = "/{id}")
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(
+            operation = Create.class, method = "PUT", path = "/{id}")
+    @Create
+    @CreateOrUpdate(update = "rename", lookupKey = "id")
     public Goose(String id, String name) {
         this(id, 0L, name);
     }
 
-    @Update(method = HttpMethod.PUT)
+    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Update.class, method = "PUT")
+    @Update
     public Goose rename(String name) {
         return new Goose(id, version, name);
     }

@@ -1,42 +1,33 @@
 package be.appify.prefab.processor.rest.createorupdate;
 
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.annotations.rest.Create;
-import be.appify.prefab.core.annotations.rest.Update;
-import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.core.annotations.AsyncCommit;
+import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
 import be.appify.prefab.processor.rest.PathVariables;
-import be.appify.prefab.processor.rest.ExposureResolver;
+import be.appify.prefab.processor.rest.RestEndpointSettings;
 import be.appify.prefab.processor.rest.create.CreateRequestRecordWriter;
+import be.appify.prefab.processor.rest.create.CreateServiceWriter;
 import be.appify.prefab.processor.rest.update.UpdateManifest;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.TypeSpec;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
-import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
 
 /**
- * Plugin that detects create-or-update pairs (a {@code @Create} constructor/factory sharing the same HTTP method and
- * URL as an {@code @Update} method) and generates a single combined endpoint for them.
- *
- * <p>Pairing rule: a {@code @Create} and {@code @Update} are paired when {@code @Create.method == @Update.method}
- * AND {@code @Create.path} starts with a single path variable segment that equals the implicit {@code /{id}} prefix
- * of the update endpoint, and the remainder of the path matches {@code @Update.path}.
+ * Generates shared service methods for explicitly declared create-or-update operations.
  */
 public class CreateOrUpdatePlugin implements PrefabPlugin {
-    private static final Pattern LEADING_PATH_VAR = Pattern.compile("^/\\{(\\w+)}(.*)$");
-
-    private final CreateOrUpdateControllerWriter controllerWriter = new CreateOrUpdateControllerWriter();
     private final CreateOrUpdateServiceWriter serviceWriter = new CreateOrUpdateServiceWriter();
-    private final CreateOrUpdateTestClientWriter testClientWriter = new CreateOrUpdateTestClientWriter();
     private final CreateRequestRecordWriter requestRecordWriter = new CreateRequestRecordWriter();
     private final java.util.Map<AggregateManifest, List<CreateOrUpdateManifest>> pairsCache =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -48,43 +39,10 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     @Override
-    public void writeController(AggregateManifest manifest, TypeSpec.Builder builder) {
-        createOrUpdatePairsOf(manifest).stream()
-                .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
-                        pair.createConstructor().getAnnotation(Create.class).exposure(),
-                        pair.createConstructor().getAnnotation(Create.class).frontends()))
-                .filter(pair -> manifest.methodsWith(Update.class).stream()
-                        .filter(method -> method.getSimpleName().contentEquals(pair.updateManifest().operationName()))
-                        .findFirst()
-                        .map(method -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
-                                method.getAnnotation(Update.class).exposure(),
-                                method.getAnnotation(Update.class).frontends()))
-                        .orElse(false))
-                .forEach(pair -> builder.addMethod(controllerWriter.createOrUpdateMethod(manifest, pair, context)));
-    }
-
-    @Override
     public void writeService(AggregateManifest manifest, TypeSpec.Builder builder) {
         createOrUpdatePairsOf(manifest).forEach(pair ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context,
                         serviceWriter.createOrUpdateMethod(manifest, pair, context), manifest.simpleName())));
-    }
-
-    @Override
-    public void writeTestClient(AggregateManifest manifest, TypeSpec.Builder builder) {
-        createOrUpdatePairsOf(manifest).stream()
-                .filter(pair -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
-                        pair.createConstructor().getAnnotation(Create.class).exposure(),
-                        pair.createConstructor().getAnnotation(Create.class).frontends()))
-                .filter(pair -> manifest.methodsWith(Update.class).stream()
-                        .filter(method -> method.getSimpleName().contentEquals(pair.updateManifest().operationName()))
-                        .findFirst()
-                        .map(method -> ExposureResolver.isExposed(context, (TypeElement) manifest.element(),
-                                method.getAnnotation(Update.class).exposure(),
-                                method.getAnnotation(Update.class).frontends()))
-                        .orElse(false))
-                .forEach(pair -> testClientWriter.createOrUpdateMethods(manifest, pair, context)
-                        .forEach(builder::addMethod));
     }
 
     @Override
@@ -93,8 +51,9 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
             var fileWriter = new OutputTargetFileOutput(context, "application", OutputTarget.MAIN);
             manifests.forEach(manifest ->
                     createOrUpdatePairsOf(manifest).forEach(pair -> {
-                        var create = pair.createConstructor().getAnnotation(Create.class);
-                        var pathVarNames = PathVariables.extractFrom(create.path());
+                        var endpoint = RestEndpointSettings.resolve(pair.createConstructor(), Create.class);
+                        var pathVarNames = new HashSet<>(PathVariables.extractFrom(endpoint.path()));
+                        pathVarNames.add(pair.lookupVariable());
                         var params = pair.createConstructor().getParameters().stream()
                                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                                 .toList();
@@ -108,48 +67,94 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
     }
 
     /**
-     * Returns all create-or-update pairs for the given manifest.
+     * Returns the current shared create-or-update bindings for the given manifest.
+     *
+     * @param manifest the aggregate
+     * @return its create-or-update bindings
      */
-    List<CreateOrUpdateManifest> createOrUpdatePairsOf(AggregateManifest manifest) {
+    public List<CreateOrUpdateManifest> createOrUpdatePairsOf(AggregateManifest manifest) {
         return pairsCache.computeIfAbsent(manifest, m -> buildPairs(m, context));
     }
 
     private List<CreateOrUpdateManifest> buildPairs(AggregateManifest manifest, PrefabContext context) {
-        var updateMethods = updateMethodsOf(manifest, context);
-        return manifest.constructorsWith(Create.class).stream()
-                .flatMap(ctor -> findPairedUpdate(ctor, updateMethods).stream()
-                        .map(pair -> new CreateOrUpdateManifest(ctor, pair.update(), pair.lookupVariable())))
+        manifest.constructorsWith(CreateOrUpdate.class).stream()
+                .filter(ctor -> ctor.getAnnotation(Create.class) == null)
+                .forEach(ctor -> context.logError("[@CreateOrUpdate] the constructor must also declare @Create.", ctor));
+        var pairedConstructors = manifest.constructorsWith(CreateOrUpdate.class).stream()
+                .filter(ctor -> ctor.getAnnotation(Create.class) != null)
                 .toList();
-    }
-
-    private List<UpdatePair> findPairedUpdate(ExecutableElement ctor, List<UpdateEntry> updateMethods) {
-        var create = ctor.getAnnotation(Create.class);
-        var matcher = LEADING_PATH_VAR.matcher(create.path());
-        if (!matcher.matches()) {
+        if (pairedConstructors.size() > 1) {
+            context.logError("[@CreateOrUpdate] only one create-or-update constructor is supported per aggregate.",
+                    pairedConstructors.get(1));
             return List.of();
         }
-        var lookupVariable = matcher.group(1);
-        var pathSuffix = matcher.group(2);
-        return updateMethods.stream()
-                .filter(entry -> entry.update().method().equals(create.method()))
-                .filter(entry -> entry.update().path().equals(pathSuffix))
-                .map(entry -> new UpdatePair(entry.update(), lookupVariable))
+        return manifest.constructorsWith(Create.class).stream()
+                .flatMap(ctor -> findPairedUpdate(manifest, ctor, context).stream())
                 .toList();
     }
 
-    private List<UpdateEntry> updateMethodsOf(AggregateManifest manifest, PrefabContext context) {
-        return manifest.methodsWith(Update.class).stream()
-                .map(method -> new UpdateEntry(method, buildUpdateManifest(method, manifest, context)))
-                .toList();
+    private Optional<CreateOrUpdateManifest> findPairedUpdate(
+            AggregateManifest manifest, ExecutableElement ctor, PrefabContext context) {
+        var binding = ctor.getAnnotation(CreateOrUpdate.class);
+        if (binding == null) {
+            return Optional.empty();
+        }
+        var update = CreateOrUpdateBinding.updateOf(manifest, ctor);
+        if (update.isEmpty()) {
+            context.logError("[@CreateOrUpdate] update must name exactly one @Update method.", ctor);
+            return Optional.empty();
+        }
+        if (manifest.isAsyncCommit() || ctor.getAnnotation(AsyncCommit.class) != null
+                || update.orElseThrow().getAnnotation(AsyncCommit.class) != null) {
+            context.logError("[@CreateOrUpdate] asynchronous create or update operations cannot be combined.", ctor);
+            return Optional.empty();
+        }
+        if (binding.lookupKey().isBlank() || ctor.getParameters().stream()
+                .noneMatch(parameter -> parameter.getSimpleName().contentEquals(binding.lookupKey()))) {
+            context.logError("[@CreateOrUpdate] lookupKey must name a create constructor parameter.", ctor);
+            return Optional.empty();
+        }
+        var parentName = CreateServiceWriter.parentFieldName(manifest);
+        if (parentName.isPresent() && ctor.getParameters().stream()
+                .noneMatch(parameter -> parameter.getSimpleName().contentEquals(parentName.orElseThrow()))) {
+            context.logError("[@CreateOrUpdate] the create constructor must accept the parent reference.", ctor);
+            return Optional.empty();
+        }
+        if (parentName.filter(binding.lookupKey()::equals).isPresent()) {
+            context.logError("[@CreateOrUpdate] lookupKey cannot be the parent reference.", ctor);
+            return Optional.empty();
+        }
+        var keyNames = new HashSet<>(CreateOrUpdateBinding.additionalKeys(ctor, update.orElseThrow(), parentName));
+        keyNames.add(binding.lookupKey());
+        if (parentName.map(name -> keyNames.contains(name + "Id")).orElse(false)) {
+            context.logError("[@CreateOrUpdate] a key cannot use the generated parent id parameter name.", ctor);
+            return Optional.empty();
+        }
+        var invalidKey = java.util.stream.Stream.concat(
+                        ctor.getParameters().stream(), update.orElseThrow().getParameters().stream())
+                .filter(parameter -> keyNames.contains(parameter.getSimpleName().toString()))
+                .map(parameter -> VariableManifest.of(parameter, context.processingEnvironment()))
+                .filter(parameter -> !parameter.type().is(String.class)
+                        && !(parameter.type().isSingleValueType()
+                        && parameter.type().fields().getFirst().type().is(String.class)))
+                .findFirst();
+        if (invalidKey.isPresent()) {
+            context.logError("[@CreateOrUpdate] lookup and path keys must be String or a single-String value type.",
+                    invalidKey.orElseThrow().element());
+            return Optional.empty();
+        }
+        return Optional.of(new CreateOrUpdateManifest(
+                ctor, buildUpdateManifest(update.orElseThrow(), manifest, context), binding.lookupKey()));
     }
 
     private UpdateManifest buildUpdateManifest(ExecutableElement method, AggregateManifest manifest,
             PrefabContext context) {
         var update = method.getAnnotationsByType(Update.class)[0];
+        var endpoint = RestEndpointSettings.resolve(method, Update.class);
         var allParams = method.getParameters().stream()
                 .map(p -> VariableManifest.of(p, context.processingEnvironment()))
                 .toList();
-        var pathVarNames = PathVariables.extractFrom(update.path());
+        var pathVarNames = PathVariables.extractFrom(endpoint.path());
         var parentField = manifest.parent();
         var parentFieldName = parentField.map(VariableManifest::name);
         var pathParameters = allParams.stream()
@@ -168,13 +173,10 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 List.of(),
                 method.getReturnType().toString().equals("void"),
                 false,
-                update.method(),
-                update.path(),
+                endpoint.method(),
+                endpoint.path(),
                 update.security(),
                 method);
     }
 
-    private record UpdateEntry(ExecutableElement method, UpdateManifest update) {}
-
-    private record UpdatePair(UpdateManifest update, String lookupVariable) {}
 }

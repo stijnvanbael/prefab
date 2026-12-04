@@ -29,6 +29,7 @@ class PluginApiBoundaryTest {
             // Shared by the messaging platform plugins; the provider SPI of TASK-180 replaces them.
             Map.entry(PROCESSOR + "event.ConsumerWriterSupport", "shared consumer code of the messaging plugins"),
             Map.entry(PROCESSOR + "event.EventBindings", "event topic and platform resolution"),
+            Map.entry(PROCESSOR + "event.EventHandlerConfigs", "evaluates @EventHandlerConfig settings"),
             Map.entry(PROCESSOR + "event.EventEvolutionSupport", "event schema evolution rules"),
             Map.entry(PROCESSOR + "event.EventPlatformPluginSupport", "derived messaging platform"),
             Map.entry(PROCESSOR + "event.EventTypeRegistrarWriter", "registers event types per platform"),

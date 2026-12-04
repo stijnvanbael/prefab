@@ -1,5 +1,6 @@
-package be.appify.prefab.core.annotations.validation;
+package be.appify.prefab.core.internal.validation;
 
+import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Binary;
 import jakarta.validation.ConstraintValidator;

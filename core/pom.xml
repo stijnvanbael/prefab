@@ -160,8 +160,6 @@
                         </includes>
                         <excludes>
                         <!-- Not API although in an API package -->
-                        <exclude>be.appify.prefab.core.annotations.validation.ContentTypeValidator</exclude>
-                        <exclude>be.appify.prefab.core.annotations.validation.FileSizeValidator</exclude>
                         <exclude>be.appify.prefab.core.domain.DomainEventDispatcher</exclude>
                         <exclude>be.appify.prefab.core.domain.DomainEventPublisher</exclude>
                         <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
@@ -188,6 +186,13 @@
                         <!-- Changelog: "Remove @Event.serialization and its Event.Serialization enum" (TASK-451). -->
                         <exclude>be.appify.prefab.core.annotations.Event#serialization()</exclude>
                         <exclude>be.appify.prefab.core.annotations.Event$Serialization</exclude>
+                        <!-- Changelog: "Processor logic and validators leave the annotation packages" (TASK-450). -->
+                        <exclude>be.appify.prefab.core.annotations.AvscFiles</exclude>
+                        <exclude>be.appify.prefab.core.annotations.AvscFiles$Definition</exclude>
+                        <exclude>be.appify.prefab.core.annotations.AvscFiles$Resolution</exclude>
+                        <exclude>be.appify.prefab.core.annotations.EventHandlerConfig$Util</exclude>
+                        <exclude>be.appify.prefab.core.annotations.validation.ContentTypeValidator</exclude>
+                        <exclude>be.appify.prefab.core.annotations.validation.FileSizeValidator</exclude>
                         <!-- Changelog: "Remove the remaining deprecated APIs before 1.0" (TASK-451). -->
                         <exclude>be.appify.prefab.core.domain.Key#parse(java.lang.String,java.lang.Class)</exclude>
                         <exclude>be.appify.prefab.core.domain.Key#register(java.lang.Class,java.util.function.Function)</exclude>

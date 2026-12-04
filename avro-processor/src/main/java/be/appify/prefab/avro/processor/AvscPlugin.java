@@ -2,7 +2,6 @@ package be.appify.prefab.avro.processor;
 
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.AvscInterface;
-import be.appify.prefab.core.annotations.AvscFiles;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.OutputTarget;

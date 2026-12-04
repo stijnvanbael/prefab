@@ -81,7 +81,7 @@ public @interface EventHandlerConfig {
     String backoffMultiplier() default "${prefab.dlt.retries.backoff-multiplier:1.5}";
 
     /**
-     * Kafka-only override for consumer {@code auto.offset.reset}. Accepts either a literal
+     * Kafka-only override for consumer {@code auto.offset.reset}; the SNS/SQS and Pub/Sub plugins ignore it. Accepts either a literal
      * value such as {@code earliest}/{@code latest} or a Spring property placeholder.
      * Leave empty to use framework defaults.
      *
@@ -98,73 +98,4 @@ public @interface EventHandlerConfig {
      * @return the topics this handler should consume from, or an empty array to consume from all event topics.
      */
     String[] consumeFromTopics() default {};
-
-    /**
-     * Utility interface providing helper methods to evaluate configuration properties
-     * defined in the {@link EventHandlerConfig}.
-     */
-    interface Util {
-
-        /**
-         * Determines whether the provided {@link EventHandlerConfig} has a custom configuration. A configuration
-         * is considered custom if dead lettering is disabled or the dead letter topic is not equal to the default topic.
-         *
-         * @param config The {@link EventHandlerConfig} instance to evaluate.
-         * @return {@code true} if the configuration is custom, {@code false} otherwise.
-         */
-        static boolean hasCustomConfig(EventHandlerConfig config) {
-            return config != null
-                    && (!config.deadLetteringEnabled() || !DEFAULT_DEAD_LETTER_TOPIC.equals(config.deadLetterTopic()));
-        }
-
-        /**
-         * Determines if the provided {@link EventHandlerConfig} has a custom dead letter topic.
-         * A configuration is considered to have a custom dead letter topic if dead lettering is enabled
-         * and the dead letter topic is not the default topic.
-         *
-         * @param config The {@link EventHandlerConfig} to evaluate.
-         * @return {@code true} if the dead letter topic is custom, {@code false} otherwise.
-         */
-        static boolean hasCustomDeadLetterTopic(EventHandlerConfig config) {
-            return config != null && config.deadLetteringEnabled() && !DEFAULT_DEAD_LETTER_TOPIC.equals(config.deadLetterTopic());
-        }
-
-        /**
-         * Determines whether the provided {@link EventHandlerConfig} has custom retry settings.
-         * A configuration is considered to have custom retries if any of the retry-related properties
-         * differ from their default values.
-         *
-         * @param config The {@link EventHandlerConfig} instance to evaluate.
-         * @return {@code true} if custom retry settings are present, {@code false} otherwise.
-         */
-        static boolean hasCustomRetries(EventHandlerConfig config) {
-            return config != null && (
-                    !DEFAULT_RETRY_LIMIT.equals(config.retryLimit())
-                    || !DEFAULT_MINIMUM_BACKOFF_MS.equals(config.minimumBackoffMs())
-                    || !DEFAULT_MAXIMUM_BACKOFF_MS.equals(config.maximumBackoffMs())
-                    || !DEFAULT_BACKOFF_MULTIPLIER.equals(config.backoffMultiplier()));
-        }
-
-        /**
-         * Determines whether the provided {@link EventHandlerConfig} explicitly overrides Kafka
-         * {@code auto.offset.reset}.
-         *
-         * @param config The {@link EventHandlerConfig} instance to evaluate.
-         * @return {@code true} if a non-empty override is provided, {@code false} otherwise.
-         */
-        static boolean hasCustomAutoOffsetReset(EventHandlerConfig config) {
-            return config != null && !config.autoOffsetReset().isBlank();
-        }
-
-        /**
-         * Determines whether the provided {@link EventHandlerConfig} restricts which topics are consumed.
-         * Returns {@code true} when the {@code consumeFromTopics} array is non-empty.
-         *
-         * @param config The {@link EventHandlerConfig} instance to evaluate.
-         * @return {@code true} if a topic filter is specified, {@code false} otherwise.
-         */
-        static boolean hasConsumeFromTopicsFilter(EventHandlerConfig config) {
-            return config != null && config.consumeFromTopics().length > 0;
-        }
-    }
 }

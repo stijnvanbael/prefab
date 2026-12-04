@@ -1,5 +1,6 @@
-package be.appify.prefab.core.annotations.validation;
+package be.appify.prefab.core.internal.validation;
 
+import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.domain.Binary;
 import java.io.File;
 import java.io.IOException;

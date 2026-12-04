@@ -1,4 +1,7 @@
-package be.appify.prefab.core.annotations;
+package be.appify.prefab.avro.processor;
+
+import be.appify.prefab.core.annotations.Avsc;
+import be.appify.prefab.core.api.PrefabInternal;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -7,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Utilities for normalising the schema declarations on {@link Avsc}. */
+@PrefabInternal
 public final class AvscFiles {
 
     private AvscFiles() {

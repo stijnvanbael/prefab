@@ -35,8 +35,8 @@ import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
 
-import static be.appify.prefab.core.annotations.EventHandlerConfig.Util.hasCustomDeadLetterTopic;
-import static be.appify.prefab.core.annotations.EventHandlerConfig.Util.hasCustomRetries;
+import static be.appify.prefab.processor.event.EventHandlerConfigs.hasCustomDeadLetterTopic;
+import static be.appify.prefab.processor.event.EventHandlerConfigs.hasCustomRetries;
 import static be.appify.prefab.processor.event.ConsumerWriterSupport.concurrencyExpression;
 import static be.appify.prefab.processor.event.TopicExpressions.isExpression;
 import static java.util.stream.Collectors.groupingBy;

@@ -1,10 +1,10 @@
 ---
 id: TASK-412
 title: Extract REST into an optional prefab-rest frontend module
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29 12:00'
-updated_date: '2026-12-02 09:00'
+updated_date: '2026-12-04 10:40'
 labels:
   - frontend
   - refactoring
@@ -49,6 +49,13 @@ Note from the pre-1.0 API boundary scan (decision-020): TASK-448 moves the REST 
 1.0 scope (owner decision 2026-12-02): REST moves out of `prefab-core` in 1.0, together with TASK-448 and TASK-449.
 
 ### Analysis
+
+Completion (2026-12-04): all acceptance criteria are met. CI run 47302434228 passed on commit `5a95e0a4`,
+including affected modules and the packaged no-REST application; the CI plan includes `api-boundary` and
+`benchmark`. The upload benchmark's reference acceptance checks and the targeted benchmark API-boundary scan
+also passed locally. PostgreSQL-backed verification was left to CI under the local container policy. Earlier
+progress notes below are chronological and their open items have been superseded by subsequent work.
+The separate Windows-only API-boundary scan failure is tracked in TASK-458.
 
 Review follow-up (2026-12-04): the Avro incremental test needs the REST frontend on its test classpath.
 The standalone no-REST CI fixture must install its PostgreSQL prerequisites even for REST-only changes.

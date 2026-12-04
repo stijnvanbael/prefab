@@ -17,6 +17,7 @@ recipeList:
   - be.appify.prefab.rewrite.MigrateRequestGroups
   - be.appify.prefab.rewrite.MigrateServiceKeys
   - be.appify.prefab.rewrite.RenamePage
+  - be.appify.prefab.rewrite.MigrateStreamBackend
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage
@@ -28,3 +29,15 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: be.appify.prefab.core.spring.Page
       newFullyQualifiedTypeName: be.appify.prefab.core.spring.PrefabPage
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.MigrateStreamBackend
+displayName: Use `KafkaStreamBackend.KAFKA` instead of `StreamBackend.KAFKA`
+description: >-
+  `StreamBackend` is a record that each backend module names, instead of an enum. The Kafka backend constant moves to
+  `KafkaStreamBackend` in `prefab-streams-kafka`. `StreamBackend.CUSTOM` has no replacement constant and is left for a
+  hand edit (`StreamBackend.named("...")`).
+recipeList:
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: be.appify.prefab.streams.StreamBackend.KAFKA
+      fullyQualifiedConstantName: be.appify.prefab.streams.kafka.KafkaStreamBackend.KAFKA

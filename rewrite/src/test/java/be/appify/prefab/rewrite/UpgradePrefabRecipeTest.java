@@ -23,7 +23,8 @@ class UpgradePrefabRecipeTest {
                         MigrateCreateOrUpdate.class.getName(),
                         MigrateRequestGroups.class.getName(),
                         MigrateServiceKeys.class.getName(),
-                        "be.appify.prefab.rewrite.RenamePage");
+                        "be.appify.prefab.rewrite.RenamePage",
+                        "be.appify.prefab.rewrite.MigrateStreamBackend");
     }
 
     @Test

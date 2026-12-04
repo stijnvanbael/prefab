@@ -60,7 +60,8 @@ The REST-only benchmark classpath excludes SpringDoc; the polymorphic upload ben
 Documentation and guidance bundle contract checks pass. Database-backed benchmark runtime remains CI-only.
 Removed unreachable null-aggregate controller dispatch while retaining third-party plugin contributions; regular,
 polymorphic, binary, service-key and plugin-contribution regression tests pass. Public manifest-based client writer
-overloads still have compatibility callers, so they cannot simply be deleted.
+overloads remain available; their previously separate built-in dispatch can use the operation model while keeping
+third-party plugin contribution hooks. Verify both regular and polymorphic overloads against model-driven output.
 Consolidation analysis: shared generation, operation metadata and REST routing independently reconstructed create
 groups and union decisions. Reuse one ordered frontend-neutral grouping rule while retaining the legacy plugin
 methods, and calculate union membership once per aggregate instead of rescanning every subtype for each constructor.
@@ -69,6 +70,10 @@ integration tests pass with the shared rule.
 CI follow-up: the in-memory filter's class-name check loaded Boot health auto-configurations and inadvertently
 required actuator classes removed from core by the REST extraction. Check the class resource instead: the test still
 detects renamed or missing excluded auto-configurations without resolving optional superclass dependencies.
+CI follow-up: the polymorphic upload benchmark imported internal runtime configuration and validator types.
+Start Prefab through its public `@EnablePrefab` annotation and Spring Boot auto-configuration instead, then use
+the configured validator and OpenAPI customizer. The benchmark retains its container-free upload, validation, and
+schema checks without teaching application authors to depend on internal types.
 
 Service-key migration analysis: legacy ordinary and async creates and updates promoted matching route
 parameters into service arguments, but grouped polymorphic creates retained those fields in the union request.

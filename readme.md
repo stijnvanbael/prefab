@@ -215,17 +215,17 @@ public record Project(
 @Component
 public class JwtTenantContextProvider implements TenantContextProvider {
     @Override
-    public String currentTenantId() {
+    public Optional<String> currentTenantId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication instanceof JwtAuthenticationToken jwt) {
-            return jwt.getToken().getClaimAsString("organisation_id");
+            return Optional.ofNullable(jwt.getToken().getClaimAsString("organisation_id"));
         }
-        return null;
+        return Optional.empty();
     }
 }
 ```
 
-The provider contract treats `null` as “disable tenant filtering”; make sure that behavior is appropriate for your
+The provider contract treats an empty `Optional` as “disable tenant filtering”; make sure that behavior is appropriate for your
 application and handle missing or invalid tenant claims according to your security policy. Likewise, declare
 operation-level authorization on the domain method rather than editing a generated controller:
 

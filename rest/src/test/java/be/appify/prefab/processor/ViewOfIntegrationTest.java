@@ -214,7 +214,7 @@ class ViewOfIntegrationTest {
         assertThat(compilation)
                 .generatedSourceFile("test.viewassembler.application.ItemSummaryService")
                 .contentsAsUtf8String()
-                .contains("ViewContext.of(principal, tenantContextProvider.currentTenantId())");
+                .contains("ViewContext.of(principal, tenantContextProvider.currentTenantId().orElse(null))");
         assertThat(compilation)
                 .generatedSourceFile("test.viewassembler.application.ItemSummaryService")
                 .contentsAsUtf8String()

@@ -3,6 +3,7 @@ package be.appify.prefab.core.diagnostics;
 import be.appify.prefab.core.domain.DomainEventPublisher;
 import be.appify.prefab.core.spring.EnablePrefab;
 import be.appify.prefab.core.tenant.TenantContextProvider;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -67,12 +68,12 @@ class StartupDiagnosticsTest {
     static class TwoTenantProviders {
         @Bean
         TenantContextProvider firstProvider() {
-            return () -> "a";
+            return () -> Optional.of("a");
         }
 
         @Bean
         TenantContextProvider secondProvider() {
-            return () -> "b";
+            return () -> Optional.of("b");
         }
 
         @Bean

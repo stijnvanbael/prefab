@@ -134,8 +134,8 @@ class UpdateServiceWriter {
     ) {
         method.addStatement("""
                         return $N.findById(id)
-                                .filter(aggregate -> tenantContextProvider.currentTenantId() == null
-                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId()))
+                                .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
+                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
                                 .map(aggregate -> {
                                     $L
                                     aggregate = new $T($L);
@@ -157,8 +157,8 @@ class UpdateServiceWriter {
     ) {
         method.addStatement("""
                         return $N.findById(id)
-                                .filter(aggregate -> tenantContextProvider.currentTenantId() == null
-                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId()))
+                                .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
+                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
                                 .map(aggregate -> {
                                     $L
                                     return $N.save(aggregate);

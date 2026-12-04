@@ -186,11 +186,11 @@ Strategy interface for resolving the current tenant ID.
 
 ```java
 public interface TenantContextProvider {
-    String currentTenantId();  // return null to disable tenant filtering
+    Optional<String> currentTenantId();  // return Optional.empty() to disable tenant filtering
 }
 ```
 
-**Default:** No-op bean that returns `null` (no tenant filtering).
+**Default:** No-op bean that returns `Optional.empty()` (no tenant filtering).
 
 **Override:**
 
@@ -198,12 +198,12 @@ public interface TenantContextProvider {
 @Component
 public class JwtTenantContextProvider implements TenantContextProvider {
     @Override
-    public String currentTenantId() {
+    public Optional<String> currentTenantId() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth instanceof JwtAuthenticationToken jwt) {
-            return jwt.getToken().getClaimAsString("organisation_id");
+            return Optional.ofNullable(jwt.getToken().getClaimAsString("organisation_id"));
         }
-        return null;
+        return Optional.empty();
     }
 }
 ```

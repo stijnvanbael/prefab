@@ -26,8 +26,8 @@ class GetByIdServiceWriter {
             var tf = tenantField.get();
             method.addStatement(
                     "return $NRepository.findById(id)"
-                            + ".filter(aggregate -> tenantContextProvider.currentTenantId() == null"
-                            + " || aggregate.$N().equals(tenantContextProvider.currentTenantId()))",
+                            + ".filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()"
+                            + " || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))",
                     uncapitalize(manifest.simpleName()),
                     tf.name());
         } else {

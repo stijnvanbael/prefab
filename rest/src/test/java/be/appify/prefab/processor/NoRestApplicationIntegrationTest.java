@@ -308,7 +308,7 @@ class NoRestApplicationIntegrationTest {
         var constructor = serviceType.getConstructors()[0];
         var arguments = java.util.Arrays.stream(constructor.getParameterTypes())
                 .map(type -> type.equals(repositoryType) ? repository
-                        : type.equals(TenantContextProvider.class) ? (TenantContextProvider) () -> "tenant-a"
+                        : type.equals(TenantContextProvider.class) ? (TenantContextProvider) () -> Optional.of("tenant-a")
                         : type.equals(AuditContextProvider.class) ? mock(AuditContextProvider.class)
                         : mock(type))
                 .toArray();

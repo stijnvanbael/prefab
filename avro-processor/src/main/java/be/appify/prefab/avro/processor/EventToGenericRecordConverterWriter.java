@@ -186,9 +186,9 @@ class EventToGenericRecordConverterWriter {
                 } else {
                     context.processingEnvironment().getMessager().printMessage(
                             Diagnostic.Kind.WARNING,
-                            ("Field '%s' of @CustomType '%s' is omitted from Avro serialization: no PrefabPlugin " +
-                            "provides a toAvroValueOf() implementation. Implement PrefabPlugin.toAvroValueOf() to " +
-                            "include this field in the Avro record.")
+                            ("Field '%s' of @CustomType '%s' is omitted from Avro serialization: no " +
+                            "serialization-format plugin provides a custom-type mapping. Implement " +
+                            "SerializationFormatPlugin.customType() to include this field in the Avro record.")
                                     .formatted(field.name(), field.type()),
                             field.element());
                 }
@@ -223,9 +223,9 @@ class EventToGenericRecordConverterWriter {
                     .orElseGet(() -> {
                         context.processingEnvironment().getMessager().printMessage(
                                 Diagnostic.Kind.WARNING,
-                                ("@CustomType '%s' has no Avro serialization: no PrefabPlugin provides a " +
-                                "toAvroValueOf() implementation. Implement PrefabPlugin.toAvroValueOf() to " +
-                                "support Avro serialization for this type.")
+                                ("@CustomType '%s' has no Avro serialization: no serialization-format plugin " +
+                                "provides a custom-type mapping. Implement SerializationFormatPlugin.customType() " +
+                                "to support Avro serialization for this type.")
                                         .formatted(type),
                                 type.asElement());
                         return CodeBlock.of("null");

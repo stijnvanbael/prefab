@@ -3,7 +3,7 @@ package kafka.multitopic;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.operation.Create;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import org.springframework.data.annotation.Id;
@@ -15,11 +15,13 @@ public record Sale(
         @Version long version,
         @NotNull Double total,
         @NotNull LocalDate date
-) implements PublishesEvents {
+) {
+    private static final EventPublisher<Created> CREATED = EventPublisher.bind(Created.class);
+
     @Create
     public Sale(@NotNull Double total) {
         this(java.util.UUID.randomUUID().toString(), 0L, total, LocalDate.now());
-        publish(new Created(id, total, date));
+        CREATED.publish(new Created(id, total, date));
     }
 
     @Event(topic = "${topic.sale.name}", platform = Event.Platform.KAFKA)

@@ -13,7 +13,6 @@ public record UpdateManifest(
         List<VariableManifest> pathParameters,
         List<VariableManifest> aggregateParameters,
         List<VariableManifest> parentEntityParameters,
-        boolean stateful,
         boolean asyncCommit,
         String method,
         String path,

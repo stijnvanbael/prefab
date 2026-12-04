@@ -122,9 +122,6 @@ class UpdateServiceWriter {
         var args = update.parameters().stream()
                 .map(p -> resolveParam(p, requestParamNames, aggregateParamNames, pathParamNames, context))
                 .collect(CodeBlock.joining(", "));
-        if (update.stateful()) {
-            return CodeBlock.of("aggregate.$N($L);\n", update.operationName(), args);
-        }
         return CodeBlock.of("aggregate = aggregate.$N($L);\n", update.operationName(), args);
     }
 

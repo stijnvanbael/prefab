@@ -33,25 +33,6 @@ class BoundEventPublisherCompilationTest {
     }
 
     @Test
-    void legacyPublicationProducesDeprecationWarning() {
-        var source = JavaFileObjects.forSourceString("example.Publication", """
-                package example;
-                import be.appify.prefab.core.domain.PublishesEvents;
-
-                class Publication implements PublishesEvents {
-                    void fire() {
-                        publish("legacy");
-                    }
-                }
-                """);
-
-        var compilation = javac().withOptions("-proc:none", "-Xlint:deprecation").compile(source);
-
-        assertThat(compilation).succeeded();
-        assertThat(compilation).hadWarningContaining("deprecated");
-    }
-
-    @Test
     void aggregateWithStaticBoundPublisherGeneratesWithoutPersistingHandle() {
         var source = JavaFileObjects.forSourceString("example.Order", """
                 package example;

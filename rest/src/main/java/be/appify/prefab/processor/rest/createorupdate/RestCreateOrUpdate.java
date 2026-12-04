@@ -29,7 +29,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeKind;
 
 /**
  * REST contributions for selected create-or-update pairs.
@@ -228,7 +227,6 @@ public final class RestCreateOrUpdate {
                 pathParameters,
                 aggregateParameters,
                 parentEntityParameters,
-                updateElement.getReturnType().getKind() != TypeKind.VOID,
                 manifest.isAsyncCommit() || updateElement.getAnnotation(AsyncCommit.class) != null,
                 endpoint.method(),
                 endpoint.path(),

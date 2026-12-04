@@ -35,8 +35,10 @@ public record Order(
     @be.appify.prefab.core.annotations.rest.RestEndpoint(
             operation = Update.class, path = "/lines", method = "POST")
     @Update
-    public void addLine(@NotNull Line line) {
-        lines.add(line);
+    public Order addLine(@NotNull Line line) {
+        var updatedLines = new ArrayList<>(lines);
+        updatedLines.add(line);
+        return new Order(id, version, updatedLines);
     }
 
     @Computed

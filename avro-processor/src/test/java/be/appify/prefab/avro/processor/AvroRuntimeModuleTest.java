@@ -19,7 +19,8 @@ class AvroRuntimeModuleTest {
 
     @Test
     void reportsTheMissingRuntimeModuleWhenTheProcessorIsPresent() throws URISyntaxException {
-        assertMissingRuntimeModule("@Event(topic = \"t\", serialization = Event.Serialization.AVRO)", "");
+        assertMissingRuntimeModule("@Event(topic = \"t\", format = AvroFormat.class)",
+                "import be.appify.prefab.avro.format.AvroFormat;");
     }
 
     @Test

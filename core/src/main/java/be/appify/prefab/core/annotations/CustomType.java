@@ -17,9 +17,8 @@ import java.lang.annotation.Target;
  *       single field to stay out of database persistence, prefer annotating that field with {@link Transient}
  *       instead. Otherwise register a {@code PrefabPlugin} that returns a {@code DataType} from its
  *       {@code dataTypeOf()} method.</li>
- *   <li><strong>Avro events</strong> – the field is omitted from the generated Avro schema and converters. To include
- *       it, register a {@code PrefabPlugin} that implements {@code avroSchemaOf()},
- *       {@code toAvroValueOf()}, and {@code fromAvroValueOf()}.</li>
+ *   <li><strong>Avro events</strong> – the field is omitted from the generated Avro schema and converters unless a
+ *       serialization-format plugin provides a custom-type mapping.</li>
  *   <li><strong>REST responses</strong> – the field is passed through unchanged; Jackson (or the configured
  *       serializer) handles serialization as normal.</li>
  * </ul>

@@ -153,6 +153,10 @@
                                 release and the changelog entry, removed again once the release is the baseline:
                                 <exclude>be.appify.prefab.processor.PrefabPlugin#oldHook()</exclude>
                             -->
+                            <!-- 0.13.3: TASK-451 removes deprecated Avro-specific PrefabPlugin hooks. -->
+                            <exclude>be.appify.prefab.processor.PrefabPlugin#avroSchemaOf(be.appify.prefab.processor.TypeManifest)</exclude>
+                            <exclude>be.appify.prefab.processor.PrefabPlugin#toAvroValueOf(be.appify.prefab.processor.TypeManifest,com.palantir.javapoet.CodeBlock)</exclude>
+                            <exclude>be.appify.prefab.processor.PrefabPlugin#fromAvroValueOf(be.appify.prefab.processor.TypeManifest,com.palantir.javapoet.CodeBlock)</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

@@ -229,7 +229,6 @@ public final class RestUpdate {
                 pathParameters,
                 List.of(),
                 List.of(),
-                element.getReturnType().toString().equals("void"),
                 operation instanceof Operation.AsyncUpdate,
                 endpoint.method(),
                 endpoint.path(),

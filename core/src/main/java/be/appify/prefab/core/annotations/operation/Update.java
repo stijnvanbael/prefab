@@ -10,10 +10,9 @@ import java.lang.annotation.Target;
 /**
  * Annotates a method exposed through the configured frontends for updating the aggregate root.
  *
- * <p>Return an updated aggregate instance instead of mutating the existing instance. The legacy
- * {@code void} update form is deprecated and scheduled for removal in the next major version;
- * the annotation processor warns when it is used. Mark existing legacy methods with
- * {@link Deprecated @Deprecated} and document their aggregate-returning replacement.
+ * <p>For methods on an aggregate, return an updated aggregate instance instead of mutating the existing
+ * instance. The annotation processor reports a compile error for a {@code void} or non-aggregate return
+ * type. Methods on {@code ViewCommands} are not subject to this return-type requirement.
  *
  * <p>For async commits, publish the event and return the current aggregate; the generated service
  * does not persist the return value.

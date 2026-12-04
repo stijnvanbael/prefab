@@ -41,8 +41,9 @@ class AvscIncrementalCompilationTest {
 
                 import be.appify.prefab.core.annotations.Avsc;
                 import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
 
-                @Event(topic = "shipping", serialization = Event.Serialization.AVRO)
+                @Event(topic = "shipping", format = AvroFormat.class)
                 @Avsc("avro/shipment-dispatched.avsc")
                 public interface ShipmentEvent {
                 }
@@ -125,8 +126,9 @@ class AvscIncrementalCompilationTest {
 
                 import be.appify.prefab.core.annotations.Avsc;
                 import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
 
-                @Event(topic = "orders.created", serialization = Event.Serialization.AVRO)
+                @Event(topic = "orders.created", format = AvroFormat.class)
                 @Avsc("avro/order-created.avsc")
                 public interface OrderEvent {
                 }

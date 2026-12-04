@@ -1,8 +1,9 @@
 package event.avro;
 
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.avro.format.AvroFormat;
 
-@Event(topic = "single-valued-nested", serialization = Event.Serialization.AVRO)
+@Event(topic = "single-valued-nested", format = AvroFormat.class)
 public record SingleValuedNestedEvent(
         String id,
         Outer outer) {

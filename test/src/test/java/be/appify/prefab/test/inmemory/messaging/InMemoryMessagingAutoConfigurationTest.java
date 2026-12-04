@@ -132,9 +132,13 @@ public class InMemoryMessagingAutoConfigurationTest {
 
     @Test
     void registersTheBusAsDispatcherInMemoryMode() {
-        runner.run(context -> {
+        runner.withBean(UserConsumer.class).run(context -> {
             assertThat(context).hasSingleBean(InMemoryEventBus.class);
-            assertThat(context.getBean(DomainEventDispatcher.class)).isSameAs(context.getBean(InMemoryEventBus.class));
+            var dispatcher = context.getBean(DomainEventDispatcher.class);
+            assertThat(dispatcher.canDispatch(UserCreated.class)).isTrue();
+            assertThat(dispatcher.canDispatch(CUSTOMERS)).isTrue();
+            dispatcher.dispatch(new UserCreated("1"));
+            assertThat(context.getBean(UserConsumer.class).received).contains("created:1", "audit:1");
         });
     }
 

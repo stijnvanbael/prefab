@@ -4,8 +4,9 @@ import be.appify.prefab.core.annotations.Default;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PreviousName;
 import java.util.List;
+import be.appify.prefab.avro.format.AvroFormat;
 
-@Event(topic = "evolved", serialization = Event.Serialization.AVRO)
+@Event(topic = "evolved", format = AvroFormat.class)
 @PreviousName({"LegacyEvolved", "legacy.OldEvolved", "Not.Valid$Name"})
 public record EvolvedEvent(
         @PreviousName({"fullName", "title"}) String name,

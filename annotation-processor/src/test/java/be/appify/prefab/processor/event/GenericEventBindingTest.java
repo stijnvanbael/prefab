@@ -120,21 +120,6 @@ class GenericEventBindingTest {
         assertThat(compilation).hadErrorContaining("Duplicate @Event binding");
     }
 
-    @Test
-    void rejectsGenericAvroInterfacesRatherThanGeneratingErasedConverters() {
-        var source = JavaFileObjects.forSourceString("example.Changed", """
-                package example;
-                import be.appify.prefab.core.annotations.Event;
-                @Event(topic = "changes", typeArguments = String.class, serialization = Event.Serialization.AVRO)
-                public interface Changed<T> {}
-                """);
-
-        var compilation = javac().withProcessors(new PrefabProcessor()).compile(source);
-
-        assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining("Generic Avro bindings require code-first records");
-    }
-
     @ParameterizedTest
     @CsvSource({"Changed", "Changed<?>", "Changed<Long>", "Changed<T>"})
     void rejectsHandlersWithoutADeclaredConcreteBinding(String parameter) {

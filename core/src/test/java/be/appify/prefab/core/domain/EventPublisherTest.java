@@ -99,7 +99,7 @@ class EventPublisherTest {
         private final List<Object> events = new ArrayList<>();
 
         @Override
-        public void publish(Object event) {
+        public void dispatch(Object event) {
             events.add(event);
         }
     }

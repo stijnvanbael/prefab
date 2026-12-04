@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.AvroSchema;
 import be.appify.prefab.core.annotations.Decimal;
 import be.appify.prefab.core.annotations.Doc;
 import be.appify.prefab.core.annotations.Event;
+import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.annotations.Example;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.BuilderWriter;
@@ -556,7 +557,7 @@ class AvscEventWriter {
                     .collect(joining(", "));
             builder.addMember("topic", "{$L}", topicsBlock);
         }
-        builder.addMember("serialization", "$T.$L", ClassName.get(Event.Serialization.class), "AVRO");
+        builder.addMember("format", "$T.class", ClassName.get(AvroFormat.class));
         if (platform != null && platform != Event.Platform.DERIVED) {
             builder.addMember("platform", "$T.$L", ClassName.get(Event.Platform.class), platform.name());
         }

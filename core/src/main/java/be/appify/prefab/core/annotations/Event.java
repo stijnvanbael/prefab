@@ -50,27 +50,15 @@ public @interface Event {
      * <p>The format of an event is resolved in this order:
      * <ol>
      *   <li>an explicit {@code format};</li>
-     *   <li>an explicit {@link #serialization()} ({@code JSON} is {@code JsonFormat}, {@code AVRO} is
-     *       {@code AvroFormat});</li>
      *   <li>the compiler option {@code -Aprefab.events.format=<fully qualified class name>}, which sets the default
      *       of a module;</li>
      *   <li>{@code JsonFormat}.</li>
      * </ol>
-     * Setting both {@code format} and {@code serialization} is a compile error, and so is a format whose module has no
-     * matching processor plugin on the annotation processor path.
+     * A format whose module has no matching processor plugin on the annotation processor path is a compile error.
      *
      * @return the format class, {@code SerializationFormat.Unspecified} to resolve it as described above
      */
     Class<? extends SerializationFormat> format() default SerializationFormat.Unspecified.class;
-
-    /**
-     * The serialization format used for the event.
-     *
-     * @return The serialization format used for the event.
-     * @deprecated use {@link #format()}; the constants map to {@code JsonFormat} and {@code AvroFormat}
-     */
-    @Deprecated
-    Serialization serialization() default Serialization.JSON;
 
     /**
      * The semantic version of the event contract. Producers stamp it in the {@code prefab-event-version} header.
@@ -133,17 +121,4 @@ public @interface Event {
         },
     }
 
-    /**
-     * The built-in serialization formats.
-     *
-     * @deprecated use {@link Event#format()}
-     */
-    @Deprecated
-    enum Serialization {
-        /** JSON serialization format. */
-        JSON,
-
-        /** AVRO serialization format. */
-        AVRO
-    }
 }

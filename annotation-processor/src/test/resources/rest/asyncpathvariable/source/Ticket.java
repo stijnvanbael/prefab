@@ -7,7 +7,7 @@ import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.ServiceKey;
 import be.appify.prefab.core.annotations.operation.Update;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
@@ -25,19 +25,23 @@ public record Ticket(
         String queue,
         String subject,
         String status
-) implements PublishesEvents {
+) {
+    private static final EventPublisher<TicketOpened> OPENED = EventPublisher.bind(TicketOpened.class);
+    private static final EventPublisher<TicketTransitioned> TRANSITIONED =
+            EventPublisher.bind(TicketTransitioned.class);
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/{queue}")
     @Create
     public static void open(@ServiceKey String queue, @NotNull String subject) {
-        PublishesEvents.publishEvent(new TicketOpened(Reference.create(), queue, subject));
+        OPENED.publish(new TicketOpened(Reference.create(), queue, subject));
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(
             operation = Update.class, path = "/{status}/transition")
     @Update
-    public void transition(@ServiceKey String status) {
-        publish(new TicketTransitioned(id, status));
+    public Ticket transition(@ServiceKey String status) {
+        TRANSITIONED.publish(new TicketTransitioned(id, status));
+        return new Ticket(id, queue, subject, status);
     }
 
     @Event(topic = "tickets")

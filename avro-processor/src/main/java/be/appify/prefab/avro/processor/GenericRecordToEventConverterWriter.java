@@ -5,7 +5,6 @@ import be.appify.prefab.avro.SchemaSupport;
 import be.appify.prefab.core.annotations.Avsc;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.OutputTarget;
-import be.appify.prefab.core.util.Streams;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
@@ -291,9 +290,9 @@ class GenericRecordToEventConverterWriter {
                         context.processingEnvironment().getMessager().printMessage(
                                 Diagnostic.Kind.WARNING,
                                 ("Field '%s' of @CustomType '%s' is omitted from Avro deserialization: no " +
-                                "PrefabPlugin provides a fromAvroValueOf() implementation. The field will be null " +
-                                "after deserialization. Implement PrefabPlugin.fromAvroValueOf() to restore the " +
-                                "value.")
+                                "serialization-format plugin provides a custom-type mapping. The field will be " +
+                                "null after deserialization. Implement SerializationFormatPlugin.customType() " +
+                                "to restore the value.")
                                         .formatted(fieldName, type),
                                 type.asElement());
                         return CodeBlock.of("null");
@@ -376,9 +375,9 @@ class GenericRecordToEventConverterWriter {
                     .orElseGet(() -> {
                         context.processingEnvironment().getMessager().printMessage(
                                 Diagnostic.Kind.WARNING,
-                                ("@CustomType '%s' has no Avro deserialization: no PrefabPlugin provides a " +
-                                "fromAvroValueOf() implementation. The value will be null after deserialization. " +
-                                "Implement PrefabPlugin.fromAvroValueOf() to restore the value.")
+                                ("@CustomType '%s' has no Avro deserialization: no serialization-format plugin " +
+                                "provides a custom-type mapping. The value will be null after deserialization. " +
+                                "Implement SerializationFormatPlugin.customType() to restore the value.")
                                         .formatted(type),
                                 type.asElement());
                         return CodeBlock.of("null");

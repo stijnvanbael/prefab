@@ -4,6 +4,8 @@ import be.appify.prefab.core.kafka.DynamicDeserializer;
 import be.appify.prefab.core.kafka.DynamicSerializer;
 import be.appify.prefab.core.kafka.EventRegistry;
 import be.appify.prefab.core.kafka.KafkaSchemaRegistrySupport;
+import be.appify.prefab.core.domain.DomainEventDispatcher;
+import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.kafka.PrefabRegistryConfiguration;
 import be.appify.prefab.core.format.SerializationFormats;
@@ -67,6 +69,26 @@ public class InMemoryMessagingAutoConfiguration {
         var outsideTransaction = transactionManager.getIfAvailable() instanceof PlatformTransactionManager manager
                 ? notSupported(manager) : TransactionOperations.withoutTransaction();
         return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction, messageLineage);
+    }
+
+    @Bean
+    DomainEventDispatcher inMemoryEventDispatcher(InMemoryEventBus bus) {
+        return new DomainEventDispatcher() {
+            @Override
+            public boolean canDispatch(Class<?> eventType) {
+                return bus.canDispatch(eventType);
+            }
+
+            @Override
+            public boolean canDispatch(EventType<?> eventType) {
+                return bus.canDispatch(eventType);
+            }
+
+            @Override
+            public void dispatch(Object event, String... topicOverrides) {
+                bus.dispatch(event, topicOverrides);
+            }
+        };
     }
 
     private static TransactionOperations notSupported(PlatformTransactionManager manager) {

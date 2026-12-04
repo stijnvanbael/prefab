@@ -76,12 +76,15 @@ public record Invoice(
 
     /**
      * Pays the invoice. Nothing is saved here; the invoice changes when it handles {@link InvoicePaid}.
+     *
+     * @return the unchanged invoice
      */
     @Update
     @AsyncCommit
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "POST", path = "/payment")
-    public void pay() {
+    public Invoice pay() {
         PAID.publish(new InvoicePaid(id, amount));
+        return this;
     }
 
     /**

@@ -77,9 +77,10 @@ Generated endpoints:
 - `PUT    /products/{id}/description` — update description
 - `DELETE /products/{id}`        — delete
 
-Return a new aggregate from every `@Update` instead of mutating the existing instance. Legacy `void`
-updates produce a compiler warning and are scheduled for removal in the next major version. For
-`@AsyncCommit`, publish the event and return `this`; the service does not persist the return value.
+Return a new aggregate from every aggregate `@Update` instead of mutating the existing instance.
+Void and non-aggregate return types are compile-time errors for aggregate updates; `ViewCommands`
+methods are not subject to this requirement. For `@AsyncCommit`, publish the event and return `this`;
+the service does not persist the return value.
 See the [`@Update` reference](annotation-reference.md#update) for migration details.
 
 To get a stable order (and stable paging), declare a default sort order on `@GetList`:
@@ -118,11 +119,8 @@ annotations such as `@PreDestroy`. No package-wide `@NullMarked` checking is ena
 Bind an `EventPublisher<E>` once in a `static final` aggregate field, then call its
 `publish(event)` method from constructors or update methods. For non-generic events,
 use `EventPublisher.bind(OrderCreated.class)`. A bound handle does not require the
-aggregate to implement `PublishesEvents`.
-
-The legacy `PublishesEvents.publish(...)`, `PublishesEvents.publishEvent(...)` and
-direct `DomainEventPublisher.publish(...)` entry points are deprecated since 0.12.2.
-They remain available during migration; deprecation does not prohibit compilation.
+aggregate to implement a publishing interface. The old `PublishesEvents` interface and direct
+publication methods have been removed.
 
 When an event subtype extends or implements a supertype annotated with `@Event`, Prefab generates a publisher for the
 annotated supertype only. It does not generate one publisher class per concrete subtype.
@@ -420,12 +418,13 @@ public record Customer(
         @Id Reference<Customer> id,
         @Version long version,
         String name
-) implements PublishesEvents {
+) {
+    private static final EventPublisher<Created> CREATED = EventPublisher.bind(Created.class);
 
     @Create
     public Customer(String name) {
         this(Reference.create(), 0L, name);
-        publish(new Created(id, name));
+        CREATED.publish(new Created(id, name));
     }
 
     @Event(topic = "customer", format = AvroFormat.class)
@@ -698,7 +697,7 @@ service layer does not depend on Spring MVC. Call the service from your own code
 Use when you need at-least-once delivery semantics for aggregate creation via an event broker.
 
 The `@Create @AsyncCommit` static factory method must have a **`void` return type** and publish
-the event explicitly using `PublishesEvents.publishEvent(event)`. If a non-void return type is used,
+the event through a bound `EventPublisher`. If a non-void return type is used,
 the annotation processor emits a compile-time error — the generated service discards any return value,
 so the event would never be published.
 
@@ -712,10 +711,12 @@ public record Order(
         String customerId,
         String status
 ) {
+    private static final EventPublisher<OrderPlaced> PLACED = EventPublisher.bind(OrderPlaced.class);
+
     // REST call publishes event and returns 202 Accepted
     @Create
     public static void create(@NotNull String customerId) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId));
     }
 
     // Aggregate is persisted when event arrives
@@ -913,16 +914,15 @@ cancelled without affecting the others.
 Aggregate roots publish through bound `EventPublisher` handles inside constructors or update
 methods. In a plain JUnit 5 unit test there is no Spring context: install the
 `PublishedEventsExtension` below to provide a capturing publisher. A bound handle throws
-when no publisher is registered; only the deprecated `PublishesEvents` helper retains its
-legacy no-op behavior. `prefab-test` provides two classes to make unit-testing event publishing
-easy and safe.
+when no publisher is registered. `prefab-test` provides two classes to make unit-testing event
+publishing easy and safe.
 
 ### `CapturingDomainEventPublisher`
 
 **Package:** `be.appify.prefab.test.domain`
 
-A `DomainEventPublisher` implementation that records every published event in an in-memory list
-instead of forwarding it to a message broker.
+An event capture handle that records published events in an in-memory list instead of forwarding
+them to a message broker.
 
 | Method                        | Description                                                                       |
 |-------------------------------|-----------------------------------------------------------------------------------|
@@ -1694,12 +1694,11 @@ so JSON, Avro and a format of your own work the same way, on the Kafka backend a
 | Internal repartition and join topics | The format of the value type's topic, JSON otherwise | As before |
 
 Key types need no `parse(String)` / `toString()` plumbing: record keys are mapped by Jackson (or Avro) automatically.
-The legacy `Key.register(Class, Function)` method is deprecated: remove the static initializer and the custom
-`parse()` / `toString()`, and let the framework-managed key serdes do the work.
+Keep key types as records and let the framework-managed key serdes do the work.
 
 ```java
 public record OrderKey(Reference<Order> orderId, Instant timestamp) implements Key<OrderKey> {
-    // No parse(String), toString() or Key.register() required
+    // No parse(String) or toString() required
 }
 ```
 

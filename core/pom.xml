@@ -186,6 +186,8 @@
                         <!-- Not API although in an API package -->
                         <exclude>be.appify.prefab.core.annotations.validation.ContentTypeValidator</exclude>
                         <exclude>be.appify.prefab.core.annotations.validation.FileSizeValidator</exclude>
+                        <exclude>be.appify.prefab.core.domain.DomainEventDispatcher</exclude>
+                        <exclude>be.appify.prefab.core.domain.DomainEventPublisher</exclude>
                         <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
                         <!--
                             Acknowledged breaks of the API tier. One entry per intended break, naming the changelog entry, removed
@@ -219,6 +221,18 @@
                         <exclude>be.appify.prefab.core.kafka.EventRegistry#serialization(java.lang.String)</exclude>
                         <exclude>be.appify.prefab.core.kafka.EventRegistry#toAvro(be.appify.prefab.core.domain.TypedEvent)</exclude>
                         <exclude>be.appify.prefab.core.kafka.EventRegistry#topicsWithSerialization(be.appify.prefab.core.annotations.Event$Serialization)</exclude>
+                        <!-- Changelog: "Remove @Event.serialization and its Event.Serialization enum" (TASK-451). -->
+                        <exclude>be.appify.prefab.core.annotations.Event#serialization()</exclude>
+                        <exclude>be.appify.prefab.core.annotations.Event$Serialization</exclude>
+                        <!-- Changelog: "Remove the remaining deprecated APIs before 1.0" (TASK-451). -->
+                        <exclude>be.appify.prefab.core.domain.Key#parse(java.lang.String,java.lang.Class)</exclude>
+                        <exclude>be.appify.prefab.core.domain.Key#register(java.lang.Class,java.util.function.Function)</exclude>
+                        <exclude>be.appify.prefab.core.domain.Key#KEY_TYPES</exclude>
+                        <exclude>be.appify.prefab.core.domain.PublishesEvents</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#register(java.lang.String,be.appify.prefab.core.domain.EventType,be.appify.prefab.core.annotations.Event$Serialization)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#register(java.lang.String,java.lang.Class,be.appify.prefab.core.annotations.Event$Serialization)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#register(java.lang.String,java.lang.Class,be.appify.prefab.core.annotations.Event$Serialization,java.util.function.Function)</exclude>
+                        <exclude>be.appify.prefab.core.kafka.EventRegistry#register(java.lang.String,be.appify.prefab.core.annotations.Event$Serialization)</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

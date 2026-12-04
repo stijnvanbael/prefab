@@ -72,7 +72,7 @@ The service contains all business logic:
 - Delegates to `OrderRepository` for persistence
 - Calls audit/tenant population helpers
 - Executes `@EventHandler` logic
-- Publishes domain events via `DomainEventPublisher`
+- Invokes aggregate methods, which can publish domain events through bound `EventPublisher` handles
 - Throws `NotFoundException` for missing aggregates
 - Throws `ConflictException` on optimistic lock failures (`@Version` mismatch)
 

@@ -7,7 +7,7 @@ import be.appify.prefab.processor.mother.MotherPlugin;
 
 @Generate(plugin = MotherPlugin.class, enabled = false)
 @Generate(plugin = AssertionPlugin.class, enabled = false)
-@Event(topic = "orders", serialization = Event.Serialization.JSON)
+@Event(topic = "orders")
 public record OrderCreated(
         String orderId,
         String customerId

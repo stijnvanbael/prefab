@@ -281,9 +281,6 @@ class CreateOrUpdateServiceWriter {
                 })
                 .collect(CodeBlock.joining(", "));
 
-        if (update.stateful()) {
-            return CodeBlock.of("aggregate.$N($L);\n", update.operationName(), args);
-        }
         return CodeBlock.of("aggregate = aggregate.$N($L);\n", update.operationName(), args);
     }
 

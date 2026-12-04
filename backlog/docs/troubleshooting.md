@@ -287,8 +287,9 @@ generated one, keep the `__generated` suffix; if the DDL cannot be expressed in 
 permanently cached a `null` publisher for the JVM process lifetime (static singleton poisoning),
 causing all subsequent event publishes in integration tests to be silently dropped.
 
-**Fix (Prefab ≥ 0.7.7):** The static poisoning bug is fixed. `DomainEventPublisher` now uses a
-resettable `volatile` field. If you still observe missing events in integration tests, verify that:
+**Fix:** Bind an `EventPublisher` for each event type. A bound handle resolves the active publisher
+on each call and throws if none is registered rather than silently dropping the event. If events
+are still missing in integration tests, verify that:
 
 1. Your unit tests use `@ExtendWith(PublishedEventsExtension.class)` so the publisher is reset
    after each test method.

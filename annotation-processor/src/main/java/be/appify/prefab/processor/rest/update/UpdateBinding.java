@@ -14,7 +14,6 @@ import javax.lang.model.element.ExecutableElement;
  * @param pathParameters explicitly declared service keys
  * @param aggregateParameters parameters referring to aggregates
  * @param parentEntityParameters parent parameters requiring entity lookup
- * @param stateful whether the operation mutates its aggregate
  * @param asyncCommit whether the operation uses asynchronous commit
  * @param security operation security metadata
  * @param element declaring method
@@ -26,7 +25,6 @@ public record UpdateBinding(
         List<VariableManifest> pathParameters,
         List<VariableManifest> aggregateParameters,
         List<VariableManifest> parentEntityParameters,
-        boolean stateful,
         boolean asyncCommit,
         Security security,
         ExecutableElement element) {

@@ -15,8 +15,9 @@ class GenericAvroBindingTest {
                 JavaFileObjects.forSourceString("generic.Changed", """
                         package generic;
                         import be.appify.prefab.core.annotations.Event;
-                        @Event(topic = "first", serialization = Event.Serialization.AVRO, typeArguments = a.Payload.class)
-                        @Event(topic = "second", serialization = Event.Serialization.AVRO, typeArguments = b.Payload.class)
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        @Event(topic = "first", format = AvroFormat.class, typeArguments = a.Payload.class)
+                        @Event(topic = "second", format = AvroFormat.class, typeArguments = b.Payload.class)
                         public record Changed<T>(T payload) {}
                         """),
                 JavaFileObjects.forSourceString("a.Payload", """
@@ -39,8 +40,9 @@ class GenericAvroBindingTest {
                 JavaFileObjects.forSourceString("generic.Changed", """
                         package generic;
                         import be.appify.prefab.core.annotations.Event;
-                        @Event(topic = "strings", serialization = Event.Serialization.AVRO, typeArguments = String.class)
-                        @Event(topic = "numbers", serialization = Event.Serialization.AVRO, typeArguments = Integer.class)
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        @Event(topic = "strings", format = AvroFormat.class, typeArguments = String.class)
+                        @Event(topic = "numbers", format = AvroFormat.class, typeArguments = Integer.class)
                         public record Changed<T>(T payload) {}
                         """));
         assertThat(compilation).succeeded();
@@ -60,5 +62,21 @@ class GenericAvroBindingTest {
                     .contains("format.registerConverters(type, writer::convert, reader::convert)")
                     .contains("new EventType<Changed<").doesNotContain("Changed.class");
         }
+    }
+
+    @Test
+    void rejectsGenericAvroInterfacesRatherThanGeneratingErasedConverters() {
+        var source = JavaFileObjects.forSourceString("example.Changed", """
+                package example;
+                import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
+                @Event(topic = "changes", format = AvroFormat.class, typeArguments = String.class)
+                public interface Changed<T> {}
+                """);
+
+        var compilation = javac().withProcessors(new PrefabProcessor()).compile(source);
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("Generic Avro bindings require code-first records");
     }
 }

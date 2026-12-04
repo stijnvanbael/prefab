@@ -80,8 +80,8 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
             var endpoint = RestEndpointSettings.resolve(update.element(), Update.class);
             return new CreateOrUpdateManifest(pair.createConstructor(), new UpdateManifest(
                     update.operationName(), update.parameters(), update.requestParameters(), update.pathParameters(),
-                    update.aggregateParameters(), update.parentEntityParameters(), update.stateful(),
-                    update.asyncCommit(), endpoint.method(), endpoint.path(), update.security(), update.element()),
+                    update.aggregateParameters(), update.parentEntityParameters(), update.asyncCommit(),
+                    endpoint.method(), endpoint.path(), update.security(), update.element()),
                     pair.lookupVariable());
         }).toList();
     }
@@ -167,7 +167,6 @@ public class CreateOrUpdatePlugin implements PrefabPlugin {
                 pathParameters,
                 List.of(),
                 List.of(),
-                method.getReturnType().toString().equals("void"),
                 false,
                 update.security(),
                 method);

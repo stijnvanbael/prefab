@@ -31,8 +31,9 @@ class MalformedAvscDiagnosticsTest {
                         import be.appify.prefab.core.annotations.Avsc;
                         import be.appify.prefab.core.annotations.AvscFile;
                         import be.appify.prefab.core.annotations.Event;
+                        import be.appify.prefab.avro.format.AvroFormat;
 
-                        @Event(topic = "broken", serialization = Event.Serialization.AVRO)
+                        @Event(topic = "broken", format = AvroFormat.class)
                         @Avsc(files = @AvscFile(path = "bad/Broken.avsc", keyProperty = "name"))
                         public interface BrokenAvsc {
                         }

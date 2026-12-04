@@ -35,8 +35,7 @@ public class SpringDomainEventPublisher extends DomainEventPublisher {
     }
 
     @Override
-    @Deprecated(since = "0.12.2")
-    public void publish(Object event) {
+    public void dispatch(Object event) {
         var matched = dispatchers.stream()
                 .filter(d -> event instanceof TypedEvent<?> typed
                         ? d.canDispatch(typed.type()) : d.canDispatch(event.getClass()))

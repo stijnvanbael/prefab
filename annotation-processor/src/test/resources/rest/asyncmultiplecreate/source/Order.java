@@ -5,7 +5,7 @@ import be.appify.prefab.core.annotations.AsyncCommit;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.Generate;
 import be.appify.prefab.core.annotations.operation.Create;
-import be.appify.prefab.core.domain.PublishesEvents;
+import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.dbmigration.DbMigrationPlugin;
@@ -23,15 +23,17 @@ public record Order(
         String customerId,
         String status
 ) {
+    private static final EventPublisher<OrderPlaced> PLACED = EventPublisher.bind(OrderPlaced.class);
+
     @Create
     public static void placeOrder(@NotNull String customerId) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId));
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/quick")
     @Create
     public static void quickOrder(@NotNull String customerId, @NotNull String vipCode) {
-        PublishesEvents.publishEvent(new OrderPlaced(Reference.create(), customerId + ":" + vipCode));
+        PLACED.publish(new OrderPlaced(Reference.create(), customerId + ":" + vipCode));
     }
 
     @Event(topic = "orders")

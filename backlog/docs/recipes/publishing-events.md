@@ -7,13 +7,13 @@ Declare a record with `@Event(topic = "...")`. Bind one publisher handle as a `s
 **Rules**
 - Include the aggregate reference in the event when consumers need to correlate it.
 - Put `@PartitioningKey` on the stable key used to order related events.
-- Choose another format with `format = AvroFormat.class` (JSON is the default; `serialization = ...` is deprecated).
+- Choose another format with `format = AvroFormat.class` (JSON is the default).
   Avro requires `prefab-avro` as an application dependency and `prefab-avro-processor` with `provided` scope;
   `prefab-core` does not include the Avro runtime.
 - For code-first Avro events, the schema namespace defaults to the Java package; use `@AvroSchema(namespace = "...")` to override it.
 - Test the event payload and the state transition that caused publication.
 - To carry message causes as transport metadata, set `prefab.lineage.enabled=true`; see [message lineage](../feature-guides.md#message-lineage).
 
-**Common mistake:** using deprecated `PublishesEvents` or publishing directly through `DomainEventPublisher`. Use `EventPublisher.bind(Event.class)` and its `publish` method.
+**Common mistake:** implementing a publishing interface or publishing directly through infrastructure. Bind an `EventPublisher` with `EventPublisher.bind(Event.class)` and use its `publish` method.
 
 Details: [event publishing](../feature-guides.md#72-event-publishing), [event reference](../annotation-reference.md#event).

@@ -1,6 +1,5 @@
-title: Upgrade a deprecated event serialization setting
-category: upgrade
+title: Set an event serialization format explicitly
+category: implementation
 modules: [postgres, kafka]
 notes: >
-  Mirrors the MigrateEventSerialization step of the prefab-rewrite recipe: an application written against the previous
-  Prefab release uses the deprecated serialization attribute of @Event.
+  Uses the current @Event format class attribute to make the JSON serialization choice explicit.

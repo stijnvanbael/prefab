@@ -1,6 +1,9 @@
 package be.appify.prefab.core.domain;
 
+import be.appify.prefab.core.api.PrefabInternal;
+
 /** Publisher for domain events. */
+@PrefabInternal
 public abstract class DomainEventPublisher {
 
     private static volatile DomainEventPublisher instance;
@@ -36,12 +39,9 @@ public abstract class DomainEventPublisher {
     }
 
     /**
-     * Publishes a domain event.
+     * Dispatches an event received through a bound {@link EventPublisher}.
      *
-     * @param event the event to publish
-     * @deprecated Application code should bind an {@link EventPublisher}. Infrastructure
-     * implementations continue to override this publication hook.
+     * @param event the event to dispatch
      */
-    @Deprecated(since = "0.12.2")
-    public abstract void publish(Object event);
+    public abstract void dispatch(Object event);
 }

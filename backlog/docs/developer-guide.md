@@ -50,6 +50,6 @@ Generated records can be copied and modified with `toBuilder()`; see
 [Generated Artefacts: Copying generated records](generated-artefacts.md#copying-generated-records)
 for builder options and copy semantics.
 
-For aggregate updates, prefer returning a new aggregate instance. The legacy `@Update void` form is
-deprecated and scheduled for removal in the next major version; see the
+For aggregate updates, return a new aggregate instance. The legacy `@Update void` form is
+rejected at compile time; see the
 [`@Update` reference](annotation-reference.md#update) for migration and async-commit guidance.

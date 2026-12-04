@@ -33,7 +33,7 @@ class UpdateRestExtractionTest {
                 @Update(frontends = Frontend.REST)
                 @AsyncCommit
                 @RestEndpoint(operation = Update.class, path = "/notify")
-                public void notifyChange() {}
+                public Item notifyChange() { return this; }
 
                 @Update
                 @RestEndpoint(operation = Update.class, path = "/hide")

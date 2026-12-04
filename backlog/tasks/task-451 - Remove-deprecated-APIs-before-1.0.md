@@ -1,7 +1,7 @@
 ---
 id: TASK-451
 title: Remove deprecated APIs before 1.0
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-01 12:00'
 labels:
@@ -50,3 +50,37 @@ Remove them, or record per item why it must survive into 1.x.
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+- Initial review confirms TASK-451 spans deprecated public APIs in `core`, `test`, `postgres` and `annotation-processor`,
+  plus the generated `void`-returning `@Update` compatibility path.
+- The task also requires migrating in-repository callers and updating the API reference, agent cheat sheet, affected
+  recipes/benchmark task, and changelog with replacements.
+- Removed the legacy event serialization enum, registry overloads, Avro extension hooks, key helpers, PostgreSQL
+  environment postprocessor, and mutable update generation; migrated callers and guides.
+- `PrefabPersistentEntity.getIdColumn()` must remain deprecated: Spring Data Relational 4.2 declares it as an abstract
+  method on the implemented `RelationalPersistentEntity` interface. Remove the override only when that upstream
+  contract allows it; callers should use `AggregatePath.getTableInfo().getIdColumnInfos()` instead.
+- The bound `EventPublisher` still uses `DomainEventPublisher` and `DomainEventDispatcher` as internal infrastructure
+  bridges. They are marked `@PrefabInternal`, and their former direct publication entry points have been removed.
+  The public capture handle now uses composition through `PublishedEventsExtension` rather than exposing the
+  internal bridge as a superclass. The public in-memory event bus likewise uses an auto-configured dispatcher adapter.
+- Focused event publisher, generic binding, custom Avro mapping, update validation, in-memory messaging and runtime
+  and plugin API boundary tests passed. The showcase compiles and its invoice payment unit test confirms the async
+  update publishes an event and returns the unchanged invoice.
+- Guidance bundle, recipe documentation, benchmark workspace and OpenRewrite migration tests passed. The
+  event-format benchmark's standalone assertion rejects the unmodified starter and accepts the reference solution.
+- Container-dependent showcase and benchmark integration tests were skipped under the local container policy. The IDE
+  project build also failed because its `security` module could not resolve the existing `core.api` package; the
+  focused Maven reactor compiled that module successfully.
+- The annotation processor's binary compatibility check passed with the three intentionally removed Avro plugin hooks
+  acknowledged in its compatibility configuration.
+- After rebasing onto TASK-456's runtime compatibility gate, the intentional removals are acknowledged in the core
+  and test module filters. The capture publisher's superclass change requires a type-level exclusion until the
+  release containing this change becomes the compatibility baseline.
+- CI found that the REST extraction tests still supplied a void asynchronous aggregate update. The shared fixture now
+  returns the unchanged aggregate, and all 138 REST module tests pass locally, including the three CI failures.
+- The frozen `benchmark/apps/shop` base still has a void aggregate update and cannot compile with the new contract.
+  The benchmark guide forbids editing a base in place; migrating it needs a new base and deliberate task baseline
+  updates, which remain outstanding.

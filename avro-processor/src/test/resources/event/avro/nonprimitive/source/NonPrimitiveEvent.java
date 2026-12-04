@@ -6,8 +6,9 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import be.appify.prefab.avro.format.AvroFormat;
 
-@Event(topic = "non-primitive", serialization = Event.Serialization.AVRO)
+@Event(topic = "non-primitive", format = AvroFormat.class)
 public record NonPrimitiveEvent(
         Status status,
         Instant timestamp,

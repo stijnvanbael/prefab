@@ -1,9 +1,8 @@
-package be.appify.prefab.core.spring;
+package be.appify.prefab.rest;
 
 import io.github.wimdeblauwe.errorhandlingspringbootstarter.ApiErrorResponse;
 import io.github.wimdeblauwe.errorhandlingspringbootstarter.ApiExceptionHandler;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -13,7 +12,6 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  * Without it, the error handling starter treats these exceptions as unexpected and answers {@code 500}.
  * An upload that exceeds the servlet container's size limit keeps its own status (413).
  */
-@Component
 class MultipartExceptionHandler implements ApiExceptionHandler {
     private static final String CODE = "INVALID_MULTIPART_REQUEST";
 

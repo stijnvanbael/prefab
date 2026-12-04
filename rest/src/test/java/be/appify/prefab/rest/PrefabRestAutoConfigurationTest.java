@@ -22,6 +22,7 @@ class PrefabRestAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(PrefabProblemExceptionHandler.class);
+                    assertThat(context).hasSingleBean(MultipartExceptionHandler.class);
                     assertThat(context).doesNotHaveBean("prefabPropertyCustomizer");
                 });
     }
@@ -34,6 +35,7 @@ class PrefabRestAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(PrefabRestAutoConfiguration.class))
                 .run(context -> {
                     assertThat(context).hasSingleBean(PrefabProblemExceptionHandler.class);
+                    assertThat(context).hasSingleBean(MultipartExceptionHandler.class);
                     assertThat(context).hasSingleBean(ValidationConfigurationCustomizer.class);
                     assertThat(context).hasSingleBean(PropertyCustomizer.class);
                 });
@@ -42,8 +44,20 @@ class PrefabRestAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(PrefabRestAutoConfiguration.class))
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(PrefabProblemExceptionHandler.class);
+                    assertThat(context).doesNotHaveBean(MultipartExceptionHandler.class);
                     assertThat(context).doesNotHaveBean(ValidationConfigurationCustomizer.class);
                     assertThat(context).doesNotHaveBean(PropertyCustomizer.class);
+                });
+    }
+
+    @Test
+    void coreAloneDoesNotRegisterMultipartExceptionHandler() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PrefabCoreConfiguration.class)
+                .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(MultipartExceptionHandler.class);
                 });
     }
 }

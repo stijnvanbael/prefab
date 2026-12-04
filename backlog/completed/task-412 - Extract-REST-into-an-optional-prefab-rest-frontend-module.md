@@ -392,6 +392,9 @@ An upsert integration test also verifies that supported single-String value wrap
 
 PR review follow-up (2026-12-04): create-or-update structure is now validated in the shared processor even when
 frontends are absent, and the annotation reference documents the direct public update and constructor constraints.
+The multipart exception handler now lives in the REST package and is imported by REST auto-configuration only when
+Prefab core is present. Focused handler, auto-configuration and HTTP problem tests pass without containers.
+The create service writer's original CRLF line endings were restored to avoid unrelated review noise.
 The packaged no-REST PostgreSQL smoke check now runs as a Failsafe integration test during reactor `verify`, using
 Testcontainers rather than a job-level PostgreSQL service; REST CI selection includes the fixture, which is excluded
 from published artifacts. A REST service-key regression test confirms `parent` is not a reserved generated name.

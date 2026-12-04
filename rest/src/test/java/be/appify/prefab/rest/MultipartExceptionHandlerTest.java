@@ -1,4 +1,4 @@
-package be.appify.prefab.core.spring;
+package be.appify.prefab.rest;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

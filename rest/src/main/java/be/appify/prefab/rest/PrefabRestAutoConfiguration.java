@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Import;
  */
 @AutoConfiguration
 @ConditionalOnBean(PrefabCoreConfiguration.class)
-@Import({MultipartConstraintConfiguration.class, PrefabProblemExceptionHandler.class, PrefabOpenApiConfiguration.class})
+@Import({MultipartConstraintConfiguration.class, MultipartExceptionHandler.class,
+        PrefabProblemExceptionHandler.class, PrefabOpenApiConfiguration.class})
 public class PrefabRestAutoConfiguration {
 }

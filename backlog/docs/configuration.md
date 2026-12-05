@@ -57,12 +57,26 @@ dead-letter: an event that can never succeed is redelivered for as long as the c
 
 ## Annotation Processor Options
 
+These are Java annotation-processor options, not application properties: they change the code Prefab generates.
+Pass them as `-A<option>=<value>` compiler arguments.
+
 | Option | Default | Description |
 |--------|---------|-------------|
-| `prefab.observations.enabled` | `false` | Generates Micrometer observations around aggregate service operations and event-consumer invocations |
+| `prefab.builder.setterPrefix` | empty | Prefix of the setters of generated builders: `with` produces `withName(...)` instead of `name(...)` ([copying generated records](generated-artefacts.md#copying-generated-records)) |
+| `prefab.diagnostics.stacktrace` | `false` | `true` appends the full stack trace of an unexpected internal processor failure to its diagnostic ([compiler diagnostics](extension-points.md#88-compiler-diagnostics-and-failure-handling)) |
+| `prefab.events.baselineDir` | `src/main/resources` | Directory that holds the event contract baselines, instead of `prefab/event-baseline/` on the resources ([compatibility and baselines](annotation-reference.md#compatibility-and-baselines)) |
+| `prefab.events.compatibility` | `BACKWARD` | Compatibility mode of every `@Event` that does not set one: `BACKWARD`, `FORWARD`, `FULL` or `NONE` ([compatibility and baselines](annotation-reference.md#compatibility-and-baselines)) |
+| `prefab.events.format` | `JsonFormat` | Fully qualified class name of the serialization format of every `@Event` in the module that does not set one ([event formats](annotation-reference.md#event)) |
+| `prefab.frontend.<id>.default` | `all` (built-in frontends) | Default policy of a frontend (`rest`, `mcp`, `graphql`, `thymeleaf` or a third-party id): `all` exposes every public operation, `explicit` only the operations that select it ([frontend selection](annotation-reference.md#frontend-selection)) |
+| `prefab.fullText.language` | `simple` | Default language of full-text `@Filter`s at compile time, used in the generated PostgreSQL index; set the same value as the `prefab.full-text.language` application property ([`@Filter`](annotation-reference.md#filter)) |
+| `prefab.handwritten.severity` | per check | `error` or `warning` reports every finding of the hand-written code checks with that severity ([hand-written code checks](generated-artefacts.md#613-hand-written-code-checks)) |
+| `prefab.observations.enabled` | `false` | Generates Micrometer observations around aggregate service operations and event-consumer invocations (below) |
+| `prefab.plugin.<id>.enabled` | `true` | `false` turns a processor plugin off for the whole project; `@Generate` on an aggregate overrides it ([`@Generate`](annotation-reference.md#generate)) |
 
-This is a Java annotation-processor option, not an application property. Enable it in the application's compiler
-configuration:
+Listing every option the annotation processor supports is a rule: `ProcessorOptionsReferenceTest` fails when one is
+missing from this table.
+
+Enable observations in the application's compiler configuration:
 
 ```xml
 <plugin>

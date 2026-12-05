@@ -72,11 +72,11 @@ public class PubSubUtil implements PubSubSubscriptions {
     public PubSubUtil(
             @Value("${spring.cloud.gcp.project-id}") String projectId,
             @Value("${spring.application.name}") String applicationName,
-            @Value("${prefab.dlt.name:}") String deadLetterTopicName,
+            @Value("${prefab.dlt.topic.name:}") String deadLetterTopicName,
             @Value("${prefab.dlt.retries.limit:5}") Integer maxRetries,
             @Value("${prefab.dlt.retries.minimum-backoff-ms:1000}") Integer minimumBackoff,
             @Value("${prefab.dlt.retries.maximum-backoff-ms:30000}") Integer maximumBackoff,
-            @Value("${prefab.dlt.retries.multiplier:1.5}") Float backoffMultiplier,
+            @Value("${prefab.dlt.retries.backoff-multiplier:1.5}") Float backoffMultiplier,
             PubSubAdmin pubSubAdmin,
             PubSubSubscriberTemplate subscriberTemplate,
             PubSubDeserializer deserializer,
@@ -97,6 +97,14 @@ public class PubSubUtil implements PubSubSubscriptions {
                 .maxDelay(java.time.Duration.ofMillis(maximumBackoff))
                 .multiplier(backoffMultiplier)
                 .build());
+    }
+
+    RetryTemplate retryTemplate() {
+        return retryTemplate;
+    }
+
+    String deadLetterTopicName() {
+        return deadLetterTopicName;
     }
 
     /**

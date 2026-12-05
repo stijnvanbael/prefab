@@ -19,6 +19,7 @@ recipeList:
   - be.appify.prefab.rewrite.RenamePage
   - be.appify.prefab.rewrite.MigrateStreamBackend
   - be.appify.prefab.rewrite.MoveEventRegistry
+  - be.appify.prefab.rewrite.MigrateDeadLetterProperties
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage
@@ -64,3 +65,39 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: be.appify.prefab.core.kafka.UnknownEventTypeException
       newFullyQualifiedTypeName: be.appify.prefab.core.messaging.UnknownEventTypeException
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.MigrateDeadLetterProperties
+displayName: Use the documented `prefab.dlt.*` property names
+description: >-
+  Every messaging platform reads the dead-letter and retry properties under one set of names. Renames the
+  aliases that only Pub/Sub, SNS/SQS or the Kafka default error handler read in `application.properties` and
+  `application.yml`: `prefab.dlt.name` becomes `prefab.dlt.topic.name`, `prefab.dlt.retries.multiplier` becomes
+  `prefab.dlt.retries.backoff-multiplier`, `prefab.dlt.retries.initial-interval-ms` becomes
+  `prefab.dlt.retries.minimum-backoff-ms` and `prefab.dlt.retries.max-interval-ms` becomes
+  `prefab.dlt.retries.maximum-backoff-ms`.
+recipeList:
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.name
+      newPropertyKey: prefab.dlt.topic.name
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.multiplier
+      newPropertyKey: prefab.dlt.retries.backoff-multiplier
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.initial-interval-ms
+      newPropertyKey: prefab.dlt.retries.minimum-backoff-ms
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.max-interval-ms
+      newPropertyKey: prefab.dlt.retries.maximum-backoff-ms
+  - org.openrewrite.yaml.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.name
+      newPropertyKey: prefab.dlt.topic.name
+  - org.openrewrite.yaml.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.multiplier
+      newPropertyKey: prefab.dlt.retries.backoff-multiplier
+  - org.openrewrite.yaml.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.initial-interval-ms
+      newPropertyKey: prefab.dlt.retries.minimum-backoff-ms
+  - org.openrewrite.yaml.ChangePropertyKey:
+      oldPropertyKey: prefab.dlt.retries.max-interval-ms
+      newPropertyKey: prefab.dlt.retries.maximum-backoff-ms

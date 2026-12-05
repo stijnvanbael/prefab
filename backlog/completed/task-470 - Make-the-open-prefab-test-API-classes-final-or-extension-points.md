@@ -1,7 +1,7 @@
 ---
 id: TASK-470
 title: Make the open prefab-test API classes final or extension points
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05T14:32:45Z'
 labels:
@@ -30,7 +30,16 @@ For each class decide: final (breaking for the three released ones; acknowledge 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each of the four classes is final or a documented extension point
-- [ ] #2 `OPEN_CLASSES_PENDING` in `ApiBoundaryTest` is empty and removed
-- [ ] #3 Every binary-incompatible change has a changelog entry with `Not automated` and a japicmp exclude, and `upgrading.md` lists it
+- [x] #1 Each of the four classes is final or a documented extension point
+- [x] #2 `OPEN_CLASSES_PENDING` in `ApiBoundaryTest` is empty and removed
+- [x] #3 Every binary-incompatible change has a changelog entry with `Not automated` and a japicmp exclude, and `upgrading.md` lists it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision: all four classes are `final`. Nothing subclasses them, they were never designed as extension points, and
+tests can compose them. Added japicmp excludes for `EventConsumer` and `PublishedEventsExtension` (`CapturingDomainEventPublisher`
+was already excluded; `InMemoryEventBus` is not in the baseline). Changelog entry with `Not automated`, row in `upgrading.md`,
+and `OPEN_CLASSES_PENDING` removed so `concreteApiClassesAreFinal` now asserts no open classes. `ApiBoundaryTest` passes.
+<!-- SECTION:NOTES:END -->

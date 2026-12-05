@@ -35,7 +35,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * recorded failures with {@link #drainFailures()}.
  */
 @PrefabApi
-public class InMemoryEventBus {
+public final class InMemoryEventBus {
     private static final Logger log = LoggerFactory.getLogger(InMemoryEventBus.class);
     // ScopedValue is unavailable because the project compiles for release 21; the queue is removed again when the
     // outermost delivery ends.

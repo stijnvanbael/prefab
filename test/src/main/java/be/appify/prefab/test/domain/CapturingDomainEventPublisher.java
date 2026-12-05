@@ -13,7 +13,7 @@ import java.util.List;
  * this publisher around each test method.
  */
 @PrefabApi
-public class CapturingDomainEventPublisher {
+public final class CapturingDomainEventPublisher {
 
     private final List<Object> capturedEvents = new ArrayList<>();
 

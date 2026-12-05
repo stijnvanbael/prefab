@@ -51,6 +51,9 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Breaking Changes
 
+- `EventConsumer`, `CapturingDomainEventPublisher` and `PublishedEventsExtension` in `prefab-test` are now `final`
+  (`InMemoryEventBus`, new in this release, is final too); they were never designed for subclassing. Not automated:
+  a subclass needs an application-specific replacement, so compose the class (hold it in a field) instead of extending it.
 - `Binary` holds its content as `BinaryContent` instead of a `java.io.File`: `binary.data()` returns `BinaryContent` (`size()`, `openStream()`, `bytes()`), and `Binary.of(name, contentType, bytes)` and `Binary.of(name, contentType, path)` replace the constructor that took a file. Uploads and database reads keep the content in memory, so Prefab no longer writes temporary files (each read of a `Binary` used to leave one behind). The JSON form of a `Binary`, for example in a generated response, is `{name, contentType, size}` instead of carrying a server file path in `data`. The database columns and MongoDB fields are unchanged. Recipe: `be.appify.prefab.rewrite.MigrateBinaryContent`
 - `TenantContextProvider.currentTenantId()` returns `Optional<String>` instead of a nullable `String`; return `Optional.empty()` to disable tenant filtering. `core.util.Objects` (`mapIfNotNull`, unused) is removed. Generated services use the new contract. Not automated: implementations are application-specific; change the return type and wrap the tenant in `Optional.ofNullable`.
 - Remove `@Event.serialization` and its `Event.Serialization` enum; use `@Event(format = JsonFormat.class)` or `@Event(format = AvroFormat.class)`. Recipe: `be.appify.prefab.rewrite.MigrateEventSerialization`

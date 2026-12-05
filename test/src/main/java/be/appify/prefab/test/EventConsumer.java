@@ -32,7 +32,7 @@ import java.util.List;
  * @param <T>      the type of events
  */
 @PrefabApi
-public class EventConsumer<T> {
+public final class EventConsumer<T> {
     private List<T> messages;
 
     public EventConsumer() {

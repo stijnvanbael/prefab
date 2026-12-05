@@ -1,7 +1,7 @@
 ---
 id: TASK-469
 title: Check the record, enum and no-new-migration promises of the compatibility policy
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05 14:00'
 labels:

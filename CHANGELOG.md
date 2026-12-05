@@ -30,6 +30,21 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
   deprecation is listed under **Deprecations** with its replacement.
 - **PATCH** versions contain backwards-compatible bug fixes and internal changes.
 
+The [Compatibility Policy](backlog/docs/compatibility.md) states what these rules cover beyond annotated API types:
+
+- **Records:** a minor release may add a component and keeps the previous constructor. Record deconstruction patterns
+  over Prefab records are not covered.
+- **Enums:** a minor release may add constants. Exhaustive `switch`es without `default` over Prefab enums are not
+  covered.
+- **Platform baseline:** 1.x stays on Java 21 or newer, Spring Boot 4.x, Jackson 3 and the Spring Data of Spring
+  Boot 4.x. A minor release does not raise a major version of these or of JavaPoet.
+- **Wire and storage contracts:** message header names, event type identity on the wire, the polymorphic
+  discriminator, stream state encoding and generated table, column and index names do not change in a minor release,
+  so an unchanged model generates no new migration after a minor upgrade.
+- **Build tooling and configuration:** the `prefab-maven-plugin` goal `install-agent-guidance` and its `prefab.agent.*`
+  properties, the recipe `be.appify.prefab.rewrite.UpgradePrefab`, `-Aprefab.*` processor options and `prefab.*`
+  configuration properties are stable.
+
 ## [Unreleased]
 
 ### Breaking Changes
@@ -95,6 +110,7 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
 
 ### New Features
 
+- Complete the 1.x compatibility policy (TASK-461): the versioning policy and the new [Compatibility Policy](backlog/docs/compatibility.md) state the rules for records, enums, the platform baseline, wire and storage contracts and build tooling. `BuildToolingContractTest` pins the `install-agent-guidance` goal and its `prefab.agent.*` properties.
 - Add `prefab-starter-postgres` and `prefab-starter-mongodb`, dependency-only starters that bring `prefab-core`, `prefab-rest` and the persistence module (TASK-457). The BOM manages them, and the benchmark template and `modules.md` snippet use them. Processors and `prefab-test` still need their own `provided`/`test` declarations.
 
 - Add `@Decimal(precision, scale)` for `BigDecimal` fields: one declaration sets the database column, the Avro `decimal` logical type and the validation of generated requests, and a change generates a migration. Add `BigInteger` support (`DECIMAL (38, 0)` by default) in persistence, REST, JSON, Avro events, filters, mothers and assertions.

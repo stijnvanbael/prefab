@@ -82,11 +82,11 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
      */
     public SqsUtil(
             @Value("${spring.application.name}") String applicationName,
-            @Value("${prefab.dlt.name:}") String deadLetterQueueName,
+            @Value("${prefab.dlt.topic.name:}") String deadLetterQueueName,
             @Value("${prefab.dlt.retries.limit:5}") Integer maxRetries,
             @Value("${prefab.dlt.retries.minimum-backoff-ms:1000}") Integer minimumBackoff,
             @Value("${prefab.dlt.retries.maximum-backoff-ms:30000}") Integer maximumBackoff,
-            @Value("${prefab.dlt.retries.multiplier:1.5}") Double backoffMultiplier,
+            @Value("${prefab.dlt.retries.backoff-multiplier:1.5}") Double backoffMultiplier,
             SnsClient snsClient,
             SqsAsyncClient sqsClient,
             SqsDeserializer sqsDeserializer,
@@ -105,6 +105,14 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                 .maxDelay(java.time.Duration.ofMillis(maximumBackoff))
                 .multiplier(backoffMultiplier)
                 .build());
+    }
+
+    RetryTemplate retryTemplate() {
+        return retryTemplate;
+    }
+
+    String deadLetterQueueName() {
+        return deadLetterQueueName;
     }
 
     /**

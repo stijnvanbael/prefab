@@ -25,7 +25,8 @@ class UpgradePrefabRecipeTest {
                         MigrateServiceKeys.class.getName(),
                         "be.appify.prefab.rewrite.RenamePage",
                         "be.appify.prefab.rewrite.MigrateStreamBackend",
-                        "be.appify.prefab.rewrite.MoveEventRegistry");
+                        "be.appify.prefab.rewrite.MoveEventRegistry",
+                        "be.appify.prefab.rewrite.MigrateDeadLetterProperties");
     }
 
     @Test

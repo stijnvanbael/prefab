@@ -9,11 +9,27 @@
 | Property                                | Default | Description                                                    |
 |-----------------------------------------|---------|----------------------------------------------------------------|
 | `prefab.lineage.enabled`                | `false` | Enables [message lineage](feature-guides.md#message-lineage) for requests and events |
-| `prefab.dlt.topic.name`                 | —       | Dead-letter topic name (required if dead-lettering is enabled) |
+| `prefab.dlt.topic.name`                 | `<spring.application.name>.dlt` | Dead-letter topic (queue on SNS/SQS) for all event handlers; `@EventHandlerConfig(deadLetterTopic = ...)` overrides it per handler. Read by Kafka, Pub/Sub and SNS/SQS alike |
 | `prefab.dlt.retries.limit`              | `5`     | Default max retries before dead-lettering                      |
 | `prefab.dlt.retries.minimum-backoff-ms` | `1000`  | Default minimum retry backoff (ms)                             |
 | `prefab.dlt.retries.maximum-backoff-ms` | `30000` | Default maximum retry backoff (ms)                             |
 | `prefab.dlt.retries.backoff-multiplier` | `1.5`   | Default exponential backoff multiplier                         |
+| `prefab.dlt.non-retryable-exceptions`   | —       | Kafka: comma-separated fully qualified exception class names that are dead-lettered without retries, in addition to the built-in ones (`$` for nested classes). An unknown class fails the startup |
+| `prefab.full-text.language`             | `simple` | Application-wide default language of full-text `@Filter`s; the name of a built-in PostgreSQL text search configuration (`english`, `french`, …). Also available as the annotation processor option `-Aprefab.fullText.language` |
+| `prefab.streams.processing-guarantee`   | `at_least_once` | Kafka Streams: `at_least_once` or `exactly_once_v2` ([exactly-once processing](feature-guides.md#exactly-once-processing-and-event-deduplication)) |
+| `prefab.streams.tracing.enabled`        | `false` | Prefab Streams: carry message and correlation IDs through topologies (all streams backends) |
+| `prefab.streams.tracing.max-correlation-ids` | `100` | Prefab Streams: maximum number of correlation IDs kept per message |
+| `prefab.streams.inbox-retention`        | `7d`    | Prefab Streams on Pub/Sub and SNS/SQS: how long processed message IDs are remembered for deduplication |
+| `prefab.streams.state.initialize-schema` | `always` | Prefab Streams on Postgres and MongoDB: `always` creates the state tables or collections on start, `never` leaves them to the application |
+| `prefab.streams.sns-sqs.visibility-timeout` | `2m` | Prefab Streams on SNS/SQS: visibility timeout of the source queues; between 1 second and 12 hours |
+| `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
+| `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
+| `prefab.openapi.version`                | `1.0.0` | `prefab-openapi`: API version of the generated OpenAPI document |
+| `prefab.flyway.auto-clean-on-mismatch`  | `false` | `prefab-test`: `true` drops the schema and migrates again when the last applied migration changed ([database migrations](database-migrations.md)) |
+| `prefab.mock-schema-registry.enabled`   | `false` | Kafka with Avro, tests only: use Confluent's in-memory schema registry; set it as `spring.kafka.properties.prefab.mock-schema-registry.enabled` ([Kafka configuration](#kafka-configuration)) |
+| `prefab.test.containers`                | `false` | `prefab-test`: run `@IntegrationTest` on Testcontainers instead of in memory ([test infrastructure mode](#test-infrastructure-mode)) |
+| `prefab.test.<postgres,mongodb,kafka,localstack,pubsub,schema-registry>.container-name`, `prefab.test.kafka.network-name`, `prefab.test.schema-registry.enabled` | — | `prefab-test`: names of the test containers and the Kafka network ([test container configuration](#test-container-configuration)) |
+| `prefab.streams.test.backend`           | —       | System property (`-Dprefab.streams.test.backend=in-process`): backend a `TopologyTestExtension` uses when several are on the classpath |
 | `prefab.thymeleaf.title`                | `Application` | Thymeleaf frontend: the name in the header, a link to the landing page |
 | `prefab.thymeleaf.home-path`            | `/ui`   | Thymeleaf frontend: the landing page and the first breadcrumb  |
 | `prefab.thymeleaf.theme`                | `default` | Thymeleaf frontend: id of the theme; unknown or duplicate ids fail the startup ([themes](feature-guides.md#themes)) |
@@ -23,6 +39,10 @@
 | `prefab.thymeleaf.navigation.items.<key>.{group,order,label,hidden}` | — | Thymeleaf frontend: group, position (default 100), link text or visibility of one entry; `<key>` is the last segment of its path (`products`) or the key of a `NavigationEntry` |
 | `management.endpoints.web.exposure.include` | `health,info` | Exposes baseline actuator web endpoints for generated applications |
 | `management.endpoint.health.probes.enabled` | `true` | Enables liveness/readiness health probes |
+
+The `prefab.dlt.*` properties have one name on every messaging platform, with or without `@EventHandlerConfig`.
+Listing every `prefab.*` property that a runtime artifact reads is a rule: `ConfigurationReferenceTest` fails when one
+is missing from this page.
 
 Prefab includes Spring Boot Actuator by default through `prefab-core`.
 If you need to expose more or fewer endpoints, override these with your own application properties.
@@ -223,6 +243,7 @@ Each container name can be customized via a `prefab.test.*` property. If not set
 | Property                               | Default | Description |
 |----------------------------------------|---------|-------------|
 | `prefab.test.postgres.container-name` | `postgres_<appName>` | Override Postgres container name |
+| `prefab.test.mongodb.container-name` | `mongodb_<appName>` | Override MongoDB container name |
 | `prefab.test.kafka.container-name` | `kafka_<appName>` | Override Kafka container name |
 | `prefab.test.kafka.network-name` | `kafka_<appName>` | Override the reusable Kafka Docker network name |
 | `prefab.test.schema-registry.container-name` | `schema_registry_<appName>` | Override Schema Registry container name |

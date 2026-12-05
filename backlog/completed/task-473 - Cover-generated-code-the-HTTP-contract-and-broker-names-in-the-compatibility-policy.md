@@ -1,7 +1,7 @@
 ---
 id: TASK-473
 title: Cover generated code, the HTTP contract and broker names in the compatibility policy
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05 16:30'
 labels:
@@ -45,16 +45,35 @@ reviewed by hand.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `compatibility.md` states which names and signatures of generated code are stable in 1.x and what a minor release may add
-- [ ] #2 `compatibility.md` states the HTTP contract of generated controllers (paths, methods, status codes, JSON shapes)
-- [ ] #3 `compatibility.md` lists the broker resource names and the rule that derives them
-- [ ] #4 The platform baseline table lists every third-party library whose types appear in an API signature
-- [ ] #5 "What the build checks" names a check or says "reviewed by hand" for each new contract
+- [x] #1 `compatibility.md` states which names and signatures of generated code are stable in 1.x and what a minor release may add
+- [x] #2 `compatibility.md` states the HTTP contract of generated controllers (paths, methods, status codes, JSON shapes)
+- [x] #3 `compatibility.md` lists the broker resource names and the rule that derives them
+- [x] #4 The platform baseline table lists every third-party library whose types appear in an API signature
+- [x] #5 "What the build checks" names a check or says "reviewed by hand" for each new contract
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- `compatibility.md` gained three sections: "Generated code" (stable class names and public methods, what a minor release may
+  add), "HTTP contract" (paths, methods, status codes, JSON of requests, pages, `Binary` and errors) and "Broker resource
+  names" (inside "Wire and storage contracts"). The platform baseline table now lists Avro, Spring Security, JUnit Jupiter,
+  AssertJ and Kafka Streams.
+- Finding: the JSON of a `PrefabPage` also carries the properties Jackson derives from the Spring Data `Page` interface
+  (`first`, `pageable`, `sort`, ...). Only `content` and `page` are promised. `PrefabPageJsonTest` pins them.
+- Checks named in "What the build checks": the `expected` source snapshots (generated names, controller paths, broker
+  names), `PrefabProblemHttpIntegrationTest`, `BinaryJsonTest`, `PrefabPageJsonTest`. Reviewed by hand and listed as such:
+  generic-event, Streams and dead-letter resource names, and the meaning of values.
+- TASK-472 is not done yet: Pub/Sub subscriptions and SQS queues still lack the application name. The broker names table
+  lists the inputs and carries a "Status before 1.0" note. TASK-472 must update the Pub/Sub and SQS rows and delete the
+  note when it ships.
+- Internal documentation and one test only: no change to public behaviour, so no cheat sheet, recipe, benchmark or
+  changelog entry.
+<!-- SECTION:NOTES:END -->

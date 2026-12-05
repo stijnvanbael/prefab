@@ -1,7 +1,7 @@
 title: Find and fix a bug from a support report in an existing shop
 category: brownfield-bugfix
 tier: brownfield
-base: shop
+base: shop-2
 timeoutMinutes: 40
 maxTurns: 150
 notes: >

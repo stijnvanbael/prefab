@@ -167,7 +167,7 @@ agent did not write. That is where small models drift, fall back to plain Spring
 |---|---|---|---|
 | `quick` (default) | 34 | A tiny starter and a prompt that names the contract | Whether the model knows the Prefab way for one intent; regressions |
 | `feature` | 8 | An empty project and a user story with acceptance criteria, in product language | Designing several aggregates, events and handlers, often with security or tenancy |
-| `brownfield` | 6 | The `shop` application (`benchmark/apps/shop`) plus a starter, and a change request or bug report | Reading existing code, then adding a feature, changing a contract, evolving a schema that holds data, fixing a failing test or a reported bug |
+| `brownfield` | 6 | The `shop-2` application (`benchmark/apps/shop-2`) plus a starter, and a change request or bug report | Reading existing code, then adding a feature, changing a contract, evolving a schema that holds data, fixing a failing test or a reported bug |
 
 `run` without `--tasks` runs every tier. Use `--tasks quick` for the regression run (it is what the
 [schedule](#running-on-a-schedule) runs) and `--tasks feature,brownfield` to compare documentation setups. Feature and
@@ -330,7 +330,7 @@ benchmark/tasks/events-multicast/
 title: Update many aggregates from one event
 category: events-handling      # used for per-category pass rates and --tasks selection
 tier: quick                    # quick (default), feature or brownfield
-base: shop                     # brownfield tasks only: the application in benchmark/apps the starter is overlaid on
+base: shop-2                   # brownfield tasks only: the application in benchmark/apps the starter is overlaid on
 modules: [postgres, kafka]     # postgres, mongodb, kafka, avro, avro-processor, streams, streams-engine, security, openapi, thymeleaf
 timeoutMinutes: 30             # default 30
 maxTurns: 100                  # default 100
@@ -376,21 +376,22 @@ that no hidden test leaks into a starting project or a base application.
 A brownfield task changes an application the agent did not write. Base applications live in `benchmark/apps/<name>/`:
 
 ```
-benchmark/apps/shop/
+benchmark/apps/shop-2/
 ├── app.yml         # description (and where the snapshot came from) and the Prefab modules it needs
 └── project/        # overlaid on benchmark/template before the task's starter
 ```
 
-`shop` is a snapshot of the core of the showcase (TASK-337): catalog, customers, ordering, invoicing and inventory on
+`shop-2` is a snapshot of the core of the showcase (TASK-337): catalog, customers, ordering, invoicing and inventory on
 Postgres, Kafka and Spring Security, renamed to `com.example.shop`, with its own integration tests (including the
 `Shop` test helper) and its released schema committed as `src/main/resources/db/migration/V1__generated.sql`. It is a
 copy, not a link: a brownfield task must start from the same code in every run, or runs months apart are no longer
 comparable. Do not change a base application in place; add a new one (for example `shop-2027`) and move tasks to it
-deliberately, re-recording their baselines.
+deliberately, re-recording their baselines. `shop-2` is `shop` with `Invoice.pay()` returning the invoice, because
+the void aggregate `@Update` form was removed (TASK-451); recorded brownfield baselines on `shop` are not comparable.
 
 To add a task:
 
-1. Set `tier: brownfield` and `base: shop` in `task.yml`. The base application's modules are added to the task's own.
+1. Set `tier: brownfield` and `base: shop-2` in `task.yml`. The base application's modules are added to the task's own.
 2. Put only what the task changes in `starter/`: an injected bug, a colleague's half-finished change, a failing test.
    Files there replace the base application's files with the same path.
 3. Write the prompt as the request a developer would get: a bug report, a change request with compatibility

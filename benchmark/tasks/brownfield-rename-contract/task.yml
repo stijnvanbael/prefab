@@ -1,7 +1,7 @@
 title: Rename a field of a released API and schema, keeping old clients and existing data
 category: brownfield-contract
 tier: brownfield
-base: shop
+base: shop-2
 timeoutMinutes: 40
 maxTurns: 150
 notes: >

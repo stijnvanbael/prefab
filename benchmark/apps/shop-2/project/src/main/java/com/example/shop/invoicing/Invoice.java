@@ -72,13 +72,16 @@ public record Invoice(
     }
 
     /**
-     * Pays the invoice. Nothing is saved here; the invoice changes when it handles {@link InvoicePaid}.
+     * Pays the invoice. Nothing is changed here; the invoice changes when it handles {@link InvoicePaid}.
+     *
+     * @return this invoice, unchanged
      */
     @Update
     @RestEndpoint(operation = Update.class, path = "/payment", method = "POST")
     @AsyncCommit
-    public void pay() {
+    public Invoice pay() {
         PAID.publish(new InvoicePaid(id, amount));
+        return this;
     }
 
     /**

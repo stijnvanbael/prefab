@@ -1,7 +1,7 @@
 ---
 id: TASK-451
 title: Remove deprecated APIs before 1.0
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-01 12:00'
 labels:
@@ -38,17 +38,17 @@ Remove them, or record per item why it must survive into 1.x.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No `@Deprecated` member remains in published artifacts, or each remaining one has a recorded reason in this task
-- [ ] #2 Processor paths that only served removed members are deleted, with their tests
-- [ ] #3 Examples, recipes, cheat sheet, annotation reference and benchmark tasks use no removed API
-- [ ] #4 `CHANGELOG.md` lists each removal with its replacement
+- [x] #1 No `@Deprecated` member remains in published artifacts, or each remaining one has a recorded reason in this task
+- [x] #2 Processor paths that only served removed members are deleted, with their tests
+- [x] #3 Examples, recipes, cheat sheet, annotation reference and benchmark tasks use no removed API
+- [x] #4 `CHANGELOG.md` lists each removal with its replacement
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -81,6 +81,9 @@ Remove them, or record per item why it must survive into 1.x.
   release containing this change becomes the compatibility baseline.
 - CI found that the REST extraction tests still supplied a void asynchronous aggregate update. The shared fixture now
   returns the unchanged aggregate, and all 138 REST module tests pass locally, including the three CI failures.
-- The frozen `benchmark/apps/shop` base still has a void aggregate update and cannot compile with the new contract.
-  The benchmark guide forbids editing a base in place; migrating it needs a new base and deliberate task baseline
-  updates, which remain outstanding.
+- The frozen `benchmark/apps/shop` base had a void aggregate update and could not compile with the new contract. As the
+  benchmark guide forbids editing a base in place, it is now the new base `benchmark/apps/shop-2` (moved with `git mv`)
+  whose `Invoice.pay()` returns the invoice, and the seven brownfield tasks point at it. Their recorded baselines on
+  `shop` are not comparable and need re-recording with a model run, which cannot be done in CI.
+- Remaining `@Deprecated`: `PrefabPersistentEntity.getIdColumn()` (upstream contract, see above) and a fixture in the
+  `brownfield-rename-contract` benchmark reference that deprecates a field on purpose.

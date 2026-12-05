@@ -1,5 +1,6 @@
 description: >
   A web shop (catalog, customers, ordering, invoicing, inventory) on Postgres, Kafka and Spring Security. A snapshot of
   the core of examples/showcase (TASK-337), taken on 2026-11-25, renamed to com.example.shop, without its Avro and
-  Streams slices, its capability test framework and its hand-written order-history controller.
+  Streams slices, its capability test framework and its hand-written order-history controller. `shop-2` replaces `shop`, whose void aggregate `@Update` no longer compiles
+  (TASK-451).
 modules: [postgres, kafka, security]

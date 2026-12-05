@@ -1,5 +1,6 @@
 package be.appify.prefab.sns;
 
+import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.messaging.EventRegistry;
@@ -56,6 +57,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(SqsUtil.class);
     private static final Duration WORKER_IDLE_TIMEOUT = Duration.ofSeconds(30);
 
+    private final String applicationName;
     private final String deadLetterQueueName;
     private final Integer maxRetries;
     private final SnsClient snsClient;
@@ -92,6 +94,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             SqsDeserializer sqsDeserializer,
             EventRegistry eventRegistry
     ) {
+        this.applicationName = applicationName;
         this.deadLetterQueueName = !isEmpty(deadLetterQueueName) ? deadLetterQueueName : applicationName + ".dlt";
         this.maxRetries = maxRetries;
         this.snsClient = snsClient;
@@ -162,7 +165,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     public <T> SqsSubscription subscribe(SqsSubscriptionRequest<T> request) {
         var fifo = isFifoSubscription(request);
         var topicArn = ensureTopicExists(request.topic(), fifo);
-        var queueUrl = ensureQueueExists(request.queueName(), fifo);
+        var queueUrl = ensureQueueExists(queueName(request), fifo);
         var queueArn = getQueueArn(queueUrl);
         request.visibilityTimeout().ifPresent(timeout -> setVisibilityTimeout(queueUrl, timeout));
 
@@ -249,6 +252,16 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
      */
     public Optional<String> keyFor(Object event) {
         return eventRegistry.keyFor(event);
+    }
+
+    /**
+     * The name of the SQS queue a request is served by: the request's name qualified with the application name.
+     *
+     * @param request subscription request
+     * @return the queue name in the AWS account
+     */
+    String queueName(SqsSubscriptionRequest<?> request) {
+        return EventSubscriptionNames.qualify(applicationName, request.queueName());
     }
 
     private String ensureQueueExists(String queueName, boolean fifo) {

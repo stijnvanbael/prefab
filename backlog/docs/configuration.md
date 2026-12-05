@@ -128,10 +128,26 @@ Configure via `spring.cloud.gcp.pubsub.*` (standard Spring Cloud GCP properties)
 ### Subscription names
 
 Generated subscribers create one subscription per topic, named
-`{handler-class}-on-{event-type}-{topic}`, with the class names in kebab case and the topic as is, e.g. `user-exporter-on-user-created-user` for
-`UserExporter` handling `UserCreated` from topic `user`. A Pub/Sub subscription is bound to a single topic,
+`{application}-{handler-class}-on-{event-type}-{topic}`, with the application name as `spring.application.name`, the
+class names in kebab case and the topic as is, e.g. `shop-user-exporter-on-user-created-user` for `UserExporter`
+handling `UserCreated` from topic `user` in application `shop`. A Pub/Sub subscription is bound to a single topic,
 so the topic is part of the name. This also holds for topics that are `${...}` placeholders or `#{...}`
-SpEL expressions resolving to several topics: every resolved topic gets its own subscription.
+SpEL expressions resolving to several topics: every resolved topic gets its own subscription. The application name
+keeps two services in one GCP project from sharing a subscription: without it they would be competing consumers
+and each would see only part of the messages. Generic events (`@Event(typeArguments = ...)`) use
+`{application}-prefab-{digest}`, a deterministic SHA-256 digest of handler, event type and topic.
+
+The naming rule is the same on every platform, as far as the broker allows it:
+
+| Platform | Name |
+|----------|------|
+| Kafka consumer group | `{application}.{handler}-on-{event}` |
+| Pub/Sub subscription | `{application}-{handler}-on-{event}-{topic}` |
+| SNS/SQS queue | `{application}-{handler}-on-{event}` |
+
+SQS does not allow a dot in a queue name, so the application is separated by a hyphen there and on Pub/Sub. An SQS
+queue name is at most 80 characters: when `{application}-{name}` is longer, the name becomes
+`prefab-{digest}` of the application and the name.
 
 ### Message processing
 
@@ -154,6 +170,11 @@ it interrupts any handler that is retrying a message, waits until it is done and
 Polling is never stopped, because cancelling a pending long poll does not cancel it on the broker and the abandoned
 request would still swallow the next message. Queues and their topic subscriptions are kept, and production retry,
 redelivery and dead-letter behavior is unchanged. (`SnsTestCleaner.resetSubscriptions()` in `prefab-test` performs the reset.)
+
+**Migrating from 0.13.x and earlier:** subscriptions used to be named `{handler-class}-on-{event-type}-{topic}`,
+without the application name. After upgrading, the new subscriptions are created on startup and only receive
+messages published after they exist. Follow the same steps as below (run both versions, drain, delete the old
+subscriptions), and for SNS/SQS the same with the old `{handler-class}-on-{event-type}` queues. Not automated: broker resources.
 
 **Migrating from 0.11.9 and earlier:** subscriptions used to be named `{handler-class}-on-{event-type}`,
 without the topic. After upgrading, the new subscriptions are created on startup. They only receive messages

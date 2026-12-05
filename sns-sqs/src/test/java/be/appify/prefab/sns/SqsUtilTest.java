@@ -1,5 +1,6 @@
 package be.appify.prefab.sns;
 
+import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
@@ -25,6 +26,7 @@ import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -294,6 +296,22 @@ class SqsUtilTest {
                         MessageSystemAttributeName.SENT_TIMESTAMP, sentTimestamp,
                         MessageSystemAttributeName.MESSAGE_GROUP_ID, groupId))
                 .build();
+    }
+
+    @Test
+    void queueNameContainsApplicationName() {
+        var request = new SqsSubscriptionRequest<>("topic", "order-projection-on-order-created", UnmappedEvent.class,
+                event -> { });
+
+        assertThat(sqsUtil(new EventRegistry()).queueName(request)).isEqualTo("app-order-projection-on-order-created");
+    }
+
+    @Test
+    void genericQueueNameStaysWithinSqsLimitAndContainsApplication() {
+        var generic = EventSubscriptionNames.name("example.Handler", "example.Changed<java.lang.String>", "topic");
+        var request = new SqsSubscriptionRequest<>("topic", generic, UnmappedEvent.class, event -> { });
+
+        assertThat(sqsUtil(new EventRegistry()).queueName(request)).hasSizeLessThanOrEqualTo(80).isNotEqualTo(generic);
     }
 
     private static MessageAttributeValue stringAttribute(String value) {

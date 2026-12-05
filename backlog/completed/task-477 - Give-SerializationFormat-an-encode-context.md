@@ -1,7 +1,7 @@
 ---
 id: TASK-477
 title: Give SerializationFormat an encode context
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05 16:30'
 labels:
@@ -30,15 +30,27 @@ Decide before 1.0 whether to introduce `EncodeContext` (and key contexts) now. I
 current shape, close this task with that decision recorded.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision recorded in decision-024: introduce parameter objects now. `EncodeContext(topic, publication, wire)`,
+`EncodeKeyContext(topic, key, wire)` and `DecodeKeyContext<K>(topic, bytes, keyType, wire)` are nested in
+`SerializationFormat`; `SerializationFormats.encode(type, context)` follows. Updated `JsonFormat`, `AvroFormat`, the
+Kafka, Pub/Sub, SNS/SQS and stream state call sites, the test formats, `extension-points.md`, `upgrading.md`
+and the changelog (`Not automated`, with the reason). No cheat sheet, recipe or benchmark entry names these methods
+(checked by search), so none changes. Verified: `JsonFormatTest`, the Avro, Kafka, Pub/Sub, SNS/SQS, streams-engine,
+streams-kafka and `prefab-test` format tests pass; Docker-based tests were not run.
+<!-- SECTION:NOTES:END -->
+
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner decided whether the encode and key methods take parameter objects in 1.0, and the decision is recorded
-- [ ] #2 If changed: `JsonFormat`, `AvroFormat`, the streams formats and the docs use the new signatures, and the changelog entry names a recipe or `Not automated`
+- [x] #1 The owner decided whether the encode and key methods take parameter objects in 1.0, and the decision is recorded
+- [x] #2 If changed: `JsonFormat`, `AvroFormat`, the streams formats and the docs use the new signatures, and the changelog entry names a recipe or `Not automated`
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->

@@ -56,7 +56,8 @@ public class PubSubSerializer {
             case null -> new SerializationFormat.Encoded(null, Map.of());
             case String string -> SerializationFormat.Encoded.of(string.getBytes(StandardCharsets.UTF_8));
             case byte[] bytes -> SerializationFormat.Encoded.of(bytes);
-            default -> formats.encode(eventRegistry.format(topic), topic, data, Wire.pubSub());
+            default -> formats.encode(eventRegistry.format(topic),
+                    new SerializationFormat.EncodeContext(topic, data, Wire.pubSub()));
         };
     }
 }

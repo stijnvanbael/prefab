@@ -47,7 +47,7 @@ class AvroFormatStateTest {
     void roundTripsStateOnTheStateWireWithTheReaderSchemaOfTheType() {
         format.registerReaderSchema(Total.class, SCHEMA);
 
-        var encoded = format.encode("state", new Total("a", 7), Wire.state());
+        var encoded = format.encode(new SerializationFormat.EncodeContext("state", new Total("a", 7), Wire.state()));
 
         assertThat(format.decode(context(encoded.payload()))).isEqualTo(new Total("a", 7));
         assertThat(format.decodeTree(context(encoded.payload())).get("total").asLong()).isEqualTo(7);
@@ -55,7 +55,7 @@ class AvroFormatStateTest {
 
     @Test
     void failsClearlyWhenNoReaderSchemaIsRegistered() {
-        var encoded = format.encode("state", new Total("a", 7), Wire.state());
+        var encoded = format.encode(new SerializationFormat.EncodeContext("state", new Total("a", 7), Wire.state()));
 
         assertThatThrownBy(() -> format.decode(context(encoded.payload())))
                 .isInstanceOf(IllegalArgumentException.class)

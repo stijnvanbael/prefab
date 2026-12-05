@@ -2,7 +2,6 @@ package be.appify.prefab.streams.testformat;
 
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.SerializationFormat;
-import be.appify.prefab.core.format.Wire;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
@@ -36,8 +35,8 @@ public final class TextRecordFormat implements SerializationFormat {
     }
 
     @Override
-    public Encoded encode(String topic, Object publication, Wire wire) {
-        var value = publication instanceof TypedEvent<?> typed ? typed.value() : publication;
+    public Encoded encode(EncodeContext context) {
+        var value = context.publication() instanceof TypedEvent<?> typed ? typed.value() : context.publication();
         var text = new StringBuilder();
         for (var component : components(value.getClass())) {
             text.append(component.getName()).append('=').append(read(component, value)).append('\n');
@@ -68,13 +67,13 @@ public final class TextRecordFormat implements SerializationFormat {
     }
 
     @Override
-    public byte[] encodeKey(String topic, Object key, Wire wire) {
-        return key.toString().getBytes(StandardCharsets.UTF_8);
+    public byte[] encodeKey(EncodeKeyContext context) {
+        return context.key().toString().getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
-    public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
-        return keyType.cast(new String(bytes, StandardCharsets.UTF_8));
+    public <K> K decodeKey(DecodeKeyContext<K> context) {
+        return context.keyType().cast(new String(context.bytes(), StandardCharsets.UTF_8));
     }
 
     private static Object bind(Class<?> type, byte[] payload) {

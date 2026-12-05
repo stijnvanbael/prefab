@@ -2,6 +2,9 @@ package be.appify.prefab.core.format;
 
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
+import be.appify.prefab.core.format.SerializationFormat.DecodeKeyContext;
+import be.appify.prefab.core.format.SerializationFormat.EncodeContext;
+import be.appify.prefab.core.format.SerializationFormat.EncodeKeyContext;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +38,7 @@ class JsonFormatTest {
     @EnumSource(Wire.Transport.class)
     void roundTripsOnEveryTransport(Wire.Transport transport) {
         var wire = wire(transport);
-        var encoded = format.encode("topic", new Greeting("hello"), wire);
+        var encoded = format.encode(new EncodeContext("topic", new Greeting("hello"), wire));
 
         var decoded = format.decode(context(encoded.payload(), SerializationFormat.Target.of(Greeting.class), wire));
 
@@ -49,7 +52,7 @@ class JsonFormatTest {
         var type = new EventType<Box<String>>() {
         };
 
-        var encoded = format.encode("topic", new TypedEvent<>(type, new Box<>("x")), Wire.pubSub());
+        var encoded = format.encode(new EncodeContext("topic", new TypedEvent<>(type, new Box<>("x")), Wire.pubSub()));
 
         assertThat(new String(encoded.payload(), StandardCharsets.UTF_8)).isEqualTo("{\"value\":\"x\"}");
     }
@@ -76,9 +79,9 @@ class JsonFormatTest {
 
     @Test
     void roundTripsKeys() {
-        var bytes = format.encodeKey("topic", new Greeting("key"), Wire.kafka(Map.of()));
+        var bytes = format.encodeKey(new EncodeKeyContext("topic", new Greeting("key"), Wire.kafka(Map.of())));
 
-        assertThat(format.decodeKey("topic", bytes, Greeting.class, Wire.kafka(Map.of())))
+        assertThat(format.decodeKey(new DecodeKeyContext<>("topic", bytes, Greeting.class, Wire.kafka(Map.of()))))
                 .isEqualTo(new Greeting("key"));
     }
 

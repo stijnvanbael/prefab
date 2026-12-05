@@ -50,12 +50,10 @@ public interface SerializationFormat {
     /**
      * Encodes a publication.
      *
-     * @param topic       the destination topic
-     * @param publication the event, or a {@link be.appify.prefab.core.domain.TypedEvent} for a generic binding
-     * @param wire        the transport the payload travels on
+     * @param context the publication and what the transport knows about it
      * @return the payload and format metadata entries
      */
-    Encoded encode(String topic, Object publication, Wire wire);
+    Encoded encode(EncodeContext context);
 
     /**
      * Reads a payload. The result gives access to the value and, for event migrations, to the payload as a tree.
@@ -88,24 +86,19 @@ public interface SerializationFormat {
     /**
      * Encodes a Prefab Streams key.
      *
-     * @param topic the topic the key belongs to
-     * @param key   the key
-     * @param wire  the transport the key travels on
+     * @param context the key and what the transport knows about it
      * @return the bytes
      */
-    byte[] encodeKey(String topic, Object key, Wire wire);
+    byte[] encodeKey(EncodeKeyContext context);
 
     /**
      * Decodes a Prefab Streams key.
      *
-     * @param topic   the topic the key belongs to
-     * @param bytes   the bytes
-     * @param keyType the type of the key
-     * @param wire    the transport the key travels on
+     * @param context the bytes and what the transport knows about them
      * @param <K>     the key type
      * @return the key
      */
-    <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire);
+    <K> K decodeKey(DecodeKeyContext<K> context);
 
     /**
      * An encoded value.
@@ -128,6 +121,39 @@ public interface SerializationFormat {
         public static Encoded of(byte[] payload) {
             return new Encoded(payload, Map.of());
         }
+    }
+
+    /**
+     * What a transport knows about a publication it wants encoded. Like {@link DecodeContext}, a context is created
+     * by transports and read by formats, so that it can gain components in a minor release.
+     *
+     * @param topic       the destination topic
+     * @param publication the event, or a {@link be.appify.prefab.core.domain.TypedEvent} for a generic binding
+     * @param wire        the transport the payload travels on
+     */
+    record EncodeContext(String topic, Object publication, Wire wire) {
+    }
+
+    /**
+     * What a Prefab Streams transport knows about a key it wants encoded.
+     *
+     * @param topic the topic the key belongs to
+     * @param key   the key
+     * @param wire  the transport the key travels on
+     */
+    record EncodeKeyContext(String topic, Object key, Wire wire) {
+    }
+
+    /**
+     * What a Prefab Streams transport knows about a key it wants decoded.
+     *
+     * @param topic   the topic the key belongs to
+     * @param bytes   the bytes
+     * @param keyType the type of the key
+     * @param wire    the transport the key travels on
+     * @param <K>     the key type
+     */
+    record DecodeKeyContext<K>(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
     }
 
     /**
@@ -257,7 +283,7 @@ public interface SerializationFormat {
         }
 
         @Override
-        public Encoded encode(String topic, Object publication, Wire wire) {
+        public Encoded encode(EncodeContext context) {
             throw unsupported();
         }
 
@@ -267,12 +293,12 @@ public interface SerializationFormat {
         }
 
         @Override
-        public byte[] encodeKey(String topic, Object key, Wire wire) {
+        public byte[] encodeKey(EncodeKeyContext context) {
             throw unsupported();
         }
 
         @Override
-        public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
+        public <K> K decodeKey(DecodeKeyContext<K> context) {
             throw unsupported();
         }
 

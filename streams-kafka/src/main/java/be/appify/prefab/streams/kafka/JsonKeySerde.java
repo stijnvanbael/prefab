@@ -86,7 +86,7 @@ public class JsonKeySerde<K> implements Serde<K> {
                 return null;
             }
             try {
-                return formats.of(topic).encodeKey(topic, data, wire);
+                return formats.of(topic).encodeKey(new SerializationFormat.EncodeKeyContext(topic, data, wire));
             } catch (Exception e) {
                 throw new IllegalStateException(
                         "Failed to serialize key of type " + data.getClass().getName() + " for topic " + topic,
@@ -112,7 +112,7 @@ public class JsonKeySerde<K> implements Serde<K> {
                 return null;
             }
             try {
-                return formats.of(topic).decodeKey(topic, data, keyType, wire);
+                return formats.of(topic).decodeKey(new SerializationFormat.DecodeKeyContext<>(topic, data, keyType, wire));
             } catch (Exception e) {
                 throw new IllegalStateException(
                         "Failed to deserialize key of type " + keyType.getName() + " from topic " + topic,

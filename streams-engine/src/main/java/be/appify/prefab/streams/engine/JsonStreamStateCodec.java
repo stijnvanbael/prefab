@@ -114,7 +114,7 @@ public final class JsonStreamStateCodec implements StreamStateCodec {
 
     private JsonNode formatted(Object value, Class<? extends SerializationFormat> format) {
         var type = value.getClass();
-        var encoded = formats.get(format).encode(type.getName(), value, Wire.state());
+        var encoded = formats.get(format).encode(new SerializationFormat.EncodeContext(type.getName(), value, Wire.state()));
         ObjectNode node = mapper.createObjectNode();
         node.put(TYPE, type.getName());
         node.put(ENCODING, FORMAT_ENCODING);

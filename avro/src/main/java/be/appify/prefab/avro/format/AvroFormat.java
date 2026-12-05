@@ -194,10 +194,10 @@ public final class AvroFormat implements SerializationFormat {
     }
 
     @Override
-    public Encoded encode(String topic, Object publication, Wire wire) {
-        var record = toRecord(publication);
-        if (wire.transport() == Wire.Transport.KAFKA) {
-            return Encoded.of(kafkaCodec(wire).serializer(false).serialize(topic, record));
+    public Encoded encode(EncodeContext context) {
+        var record = toRecord(context.publication());
+        if (context.wire().transport() == Wire.Transport.KAFKA) {
+            return Encoded.of(kafkaCodec(context.wire()).serializer(false).serialize(context.topic(), record));
         }
         return Encoded.of(writeBinary(record));
     }
@@ -211,16 +211,17 @@ public final class AvroFormat implements SerializationFormat {
     }
 
     @Override
-    public byte[] encodeKey(String topic, Object key, Wire wire) {
-        requireKafka(wire);
-        return kafkaCodec(wire).serializer(true).serialize(topic, toKeyRecord(key));
+    public byte[] encodeKey(EncodeKeyContext context) {
+        requireKafka(context.wire());
+        return kafkaCodec(context.wire()).serializer(true).serialize(context.topic(), toKeyRecord(context.key()));
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
-        requireKafka(wire);
-        var record = kafkaCodec(wire).deserializer(true).deserialize(topic, bytes);
+    public <K> K decodeKey(DecodeKeyContext<K> context) {
+        requireKafka(context.wire());
+        var keyType = context.keyType();
+        var record = kafkaCodec(context.wire()).deserializer(true).deserialize(context.topic(), context.bytes());
         if (record == null) {
             return null;
         }

@@ -1,7 +1,6 @@
 package be.appify.prefab.processor.format;
 
 import be.appify.prefab.core.format.SerializationFormat;
-import be.appify.prefab.core.format.Wire;
 
 /** Test-only formats and plugins, registered in {@code META-INF/services}. They are never used at runtime. */
 public final class StateTestFormats {
@@ -49,7 +48,7 @@ public final class StateTestFormats {
         }
 
         @Override
-        public Encoded encode(String topic, Object publication, Wire wire) {
+        public Encoded encode(EncodeContext context) {
             throw new UnsupportedOperationException();
         }
 
@@ -59,12 +58,12 @@ public final class StateTestFormats {
         }
 
         @Override
-        public byte[] encodeKey(String topic, Object key, Wire wire) {
+        public byte[] encodeKey(EncodeKeyContext context) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
+        public <K> K decodeKey(DecodeKeyContext<K> context) {
             throw new UnsupportedOperationException();
         }
     }

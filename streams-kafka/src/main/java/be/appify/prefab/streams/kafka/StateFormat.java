@@ -52,7 +52,7 @@ final class StateFormat<V> {
                 return null;
             }
             register(topic);
-            return format().encode(topic, value, wire).payload();
+            return format().encode(new SerializationFormat.EncodeContext(topic, value, wire)).payload();
         };
         Deserializer<V> deserializer = (topic, bytes) -> {
             if (bytes == null) {

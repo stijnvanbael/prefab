@@ -51,9 +51,9 @@ public final class JsonFormat implements SerializationFormat {
     }
 
     @Override
-    public Encoded encode(String topic, Object publication, Wire wire) {
-        var value = publication instanceof TypedEvent<?> typed ? typed.value() : publication;
-        var mapper = wire.transport() == Wire.Transport.KAFKA ? KafkaMappers.WRITER : applicationMapper;
+    public Encoded encode(EncodeContext context) {
+        var value = context.publication() instanceof TypedEvent<?> typed ? typed.value() : context.publication();
+        var mapper = context.wire().transport() == Wire.Transport.KAFKA ? KafkaMappers.WRITER : applicationMapper;
         return Encoded.of(mapper.writeValueAsBytes(value));
     }
 
@@ -64,13 +64,13 @@ public final class JsonFormat implements SerializationFormat {
     }
 
     @Override
-    public byte[] encodeKey(String topic, Object key, Wire wire) {
-        return applicationMapper.writeValueAsBytes(key);
+    public byte[] encodeKey(EncodeKeyContext context) {
+        return applicationMapper.writeValueAsBytes(context.key());
     }
 
     @Override
-    public <K> K decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire) {
-        return applicationMapper.readValue(bytes, keyType);
+    public <K> K decodeKey(DecodeKeyContext<K> context) {
+        return applicationMapper.readValue(context.bytes(), context.keyType());
     }
 
     /**

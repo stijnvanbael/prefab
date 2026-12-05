@@ -51,5 +51,8 @@ Added after the second pre-1.0 compatibility scan (2026-12-05):
 Found in the same scan and compatible to deliver in 1.x: TASK-478 (processor option names), TASK-479 (durations for
 time settings).
 
+Release: TASK-481 (release candidate, upgrade trial, acknowledged breaks, then 1.0), added after the final 1.0
+assessment of 2026-12-05.
+
 Recommended release approach: ship every breaking change in one last 0.x release (or `1.0.0-rc.1`), so applications
 migrate once, then release 1.0 without further breaks.

@@ -157,9 +157,9 @@ contract: it does not change within a major version, and a name never depends on
 | Resource | Derived from | Rule |
 |----------|--------------|------|
 | Kafka consumer group | Application name, handler class, event type | [Kafka configuration](configuration.md) |
-| Pub/Sub subscription | Handler class, event type, topic (one subscription per topic) | [Subscription names](configuration.md#subscription-names) |
-| SQS queue of a handler | Handler class, event type | [SNS/SQS configuration](configuration.md) |
-| Subscription or queue of a generic event | A deterministic hash of the handler's qualified name, the canonical event type and the resolved topic | [Generated Artefacts, 6.5](generated-artefacts.md#65-event-consumer) |
+| Pub/Sub subscription | Application name, handler class, event type, topic (one subscription per topic) | [Subscription names](configuration.md#subscription-names) |
+| SQS queue of a handler | Application name, handler class, event type | [Subscription names](configuration.md#subscription-names) |
+| Subscription or queue of a generic event | Application name and a deterministic digest of the handler's qualified name, the canonical event type and the resolved topic | [Subscription names](configuration.md#subscription-names) |
 | SQS queue of a Prefab Streams `from(..)` | Application name and source name | [Streams feature guide](feature-guides.md) |
 | Dead-letter topic or queue | `prefab.dlt.topic.name`, default `<spring.application.name>.dlt`, or `@EventHandlerConfig(deadLetterTopic)` | [Configuration](configuration.md) |
 
@@ -169,10 +169,11 @@ reads from a new group, subscription or queue, and the old one keeps its unackno
 Like the event identity above, that is a breaking change of your own application's contract, so drain the old resource
 first or keep the old class name.
 
-> **Status before 1.0.** The Kafka consumer group contains the application name, but the Pub/Sub subscription and the
-> SQS queue do not yet, so two applications with the same handler and event share one resource. TASK-472 adds it before
-> the last breaking 0.x release, and updates this table and the configuration reference. From then on the table is
-> frozen for the 1.x series.
+The application name is `spring.application.name`. Kafka separates it from the rest of the group name with a dot;
+Pub/Sub and SQS use a hyphen, because an SQS queue name cannot contain a dot. Changing `spring.application.name`
+therefore also changes every name in the table, like renaming a handler class. A Pub/Sub subscription or SQS
+queue name longer than 80 characters (the SQS limit) becomes `prefab-` followed by a SHA-256 digest of the application
+name and the name; that digest is part of the rule too.
 
 **Payload format.** A format's encoding (`JsonFormat`, `AvroFormat`) does not change incompatibly. Fields added by a
 minor release are optional for consumers.

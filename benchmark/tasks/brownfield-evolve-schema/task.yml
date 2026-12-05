@@ -1,7 +1,7 @@
 title: Add a required field to an aggregate whose table already holds data
 category: brownfield-schema
 tier: brownfield
-base: shop
+base: shop-2
 timeoutMinutes: 40
 maxTurns: 150
 notes: >

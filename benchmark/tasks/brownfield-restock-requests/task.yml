@@ -1,7 +1,7 @@
 title: Restock products automatically when their stock runs low in an existing shop
 category: brownfield-feature
 tier: brownfield
-base: shop
+base: shop-2
 timeoutMinutes: 45
 maxTurns: 150
 notes: >

@@ -52,6 +52,54 @@ Tiers").
   release may add abstract methods, so a test double or decorator that implements it can stop compiling. Call it, or wrap
   it in a type of your own that holds a reference.
 
+## Generated code
+
+Application code calls generated classes, and the [escape hatch](generated-artefacts.md#611-overriding-a-generated-class-escape-hatch)
+replaces one by its qualified name. So the *name* of a generated class is a contract, and a rename silently disables an
+override. For an aggregate `Order` in package `com.example.order`:
+
+| Generated class | Stable in 1.x |
+|-----------------|---------------|
+| `OrderService`, `OrderRepository` | The class name and package, and the public methods that exist in a release |
+| `CreateOrderRequest`, `Update{Method}OrderRequest`, `OrderResponse` and their nested records | The class names, the component names and types, `builder()` and `toBuilder()` |
+| `OrderController`, `OrderEventConsumer`, `OrderPubSubSubscriber`, `OrderSqsConsumer` | The class name and package. Their behaviour is the [HTTP contract](#http-contract) and the [broker resource names](#wire-and-storage-contracts) |
+| `OrderClient`, `OrderMother`, `OrderResponseAssert`, `{EventName}Assert`, `Assertions` (test sources) | The class names and the public methods that exist in a release |
+
+- **A minor release may add** generated classes, public methods, builder setters and overloads. It does not add a
+  component to a generated record for a model that has not changed.
+- **Never in a minor release:** renaming, moving or removing a generated class from the table, or removing, renaming or
+  changing the signature of one of its public methods. A removed or renamed generated type is a breaking change even
+  when only generated code used it.
+- **Not covered:** the body of a method, private and package-private members, field names, the order of members, and the
+  exact source text. Do not depend on the [version marker](generated-artefacts.md#617-generated-code-version-marker) or
+  on classes that the table does not list.
+
+## HTTP contract
+
+The REST endpoints of generated controllers are called by clients that Prefab never sees: browsers, other services and
+generated test clients. For `Order`, [Generated Artefacts, 6.1](generated-artefacts.md#61-rest-controller-prefab-rest)
+lists the operations. These are stable:
+
+- **Paths and methods:** `POST /orders`, `PUT /orders/{id}`, `DELETE /orders/{id}`, `GET /orders/{id}`, `GET /orders`
+  and `GET /orders/{id}/{field}`, the path variable names, and the query parameter names of `@Filter` fields and of
+  Spring Data paging (`page`, `size`, `sort`).
+- **Status codes:** `201 Created` with a `Location` header for create, `200 OK` for update, get and list, `204 No Content`
+  for delete, and the error statuses below.
+- **JSON of requests and responses:** a property has the name of the record component and the JSON type of the component
+  type. A `Reference<T>` is the target ID as a string.
+- **Page:** a list answers `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`. The other
+  properties that Jackson derives from the Spring Data `Page` interface are not part of the contract: read `content` and
+  `page`.
+- **`Binary`:** `{"name", "contentType", "size"}`, never the content. A multipart request sends the file as the part
+  named after the parameter.
+- **Errors:** `{"code", "message"}` with `NOT_FOUND` (404), `CONFLICT` (409), `BAD_REQUEST` (400) and
+  `CONSTRAINT_VIOLATION` (400). Errors that Prefab does not map itself, such as malformed JSON, come from Spring and the
+  error handling library and are not covered.
+
+A minor release may add endpoints, optional query parameters and response properties, so a client must ignore properties
+it does not know. It never changes a path, a method or a status code, never renames or removes a property, and never
+changes the JSON type of one. Changing the *meaning* of a value is a breaking change as well.
+
 ## Platform baseline
 
 1.x stays on the platform below. A minor release does not raise any of these; raising one needs a new major version
@@ -64,13 +112,18 @@ and is announced in the changelog.
 | Jackson | 3.x (`tools.jackson`) | `JsonFormat(JsonMapper)`, `SerializationFormat.decodeTree` |
 | Spring Data | The version managed by Spring Boot 4.x (`Page`) | `PrefabPage implements Page` |
 | JavaPoet | `com.palantir.javapoet` | The plugin API ([extension points §8.13](extension-points.md#813-compatibility-tiers)) |
+| Apache Avro | 1.x (`org.apache.avro`), the version the Prefab BOM sets | `AvroFormat`, and the `Schema` and `GenericRecord` types it reads and writes |
+| Spring Security | The version managed by Spring Boot 4.x | `HttpSecurityCustomizer` (`HttpSecurity`) |
+| JUnit Jupiter | The version managed by Spring Boot 4.x | `PublishedEventsExtension` and `TopologyTestExtension` are JUnit extensions |
+| AssertJ | The version managed by Spring Boot 4.x | `EventConsumerAssert`, the generated `*Assert` classes |
+| Kafka Streams | The version managed by Spring Boot 4.x (`org.apache.kafka:kafka-streams`) | `KafkaStreamBreakoutAdapter` (`KStream`) |
 
 A minor release may move to a newer *minor or patch* version of these libraries within the same major version (for
 example Spring Boot 4.2 to 4.3), because the BOM and the Spring Boot parent manage them. It may also add support for a
 newer Java version. Use the Prefab BOM so all artifacts and the platform libraries stay aligned.
 
-The major version of any other third-party library whose types appear in an API signature is part of the contract in
-the same way: a minor release does not change it.
+The major version of any other third-party library whose types appear in an API signature, and that the table does not
+list, is part of the contract in the same way: a minor release does not change it.
 
 ## Wire and storage contracts
 
@@ -96,6 +149,30 @@ arguments for a generic event): the Kafka `__TypeId__` header, the Pub/Sub `type
 attribute of SNS/SQS. Renaming or moving an event class changes that
 identity, so it is a breaking change of your own application's contract; Prefab never changes how the identity is
 derived from the class within a major version.
+
+**Broker resource names.** A generated consumer creates or joins a broker resource whose name is derived by a fixed
+rule, and the broker keeps the unacknowledged messages and the read position under that name. The rule is part of the
+contract: it does not change within a major version, and a name never depends on anything that is not in the table.
+
+| Resource | Derived from | Rule |
+|----------|--------------|------|
+| Kafka consumer group | Application name, handler class, event type | [Kafka configuration](configuration.md) |
+| Pub/Sub subscription | Handler class, event type, topic (one subscription per topic) | [Subscription names](configuration.md#subscription-names) |
+| SQS queue of a handler | Handler class, event type | [SNS/SQS configuration](configuration.md) |
+| Subscription or queue of a generic event | A deterministic hash of the handler's qualified name, the canonical event type and the resolved topic | [Generated Artefacts, 6.5](generated-artefacts.md#65-event-consumer) |
+| SQS queue of a Prefab Streams `from(..)` | Application name and source name | [Streams feature guide](feature-guides.md) |
+| Dead-letter topic or queue | `prefab.dlt.topic.name`, default `<spring.application.name>.dlt`, or `@EventHandlerConfig(deadLetterTopic)` | [Configuration](configuration.md) |
+
+The handler and event are named by their *simple* class name in kebab case, except for generic events, where the hash
+also covers the package. Renaming or moving a handler or event class therefore changes the name: the application then
+reads from a new group, subscription or queue, and the old one keeps its unacknowledged messages and keeps filling.
+Like the event identity above, that is a breaking change of your own application's contract, so drain the old resource
+first or keep the old class name.
+
+> **Status before 1.0.** The Kafka consumer group contains the application name, but the Pub/Sub subscription and the
+> SQS queue do not yet, so two applications with the same handler and event share one resource. TASK-472 adds it before
+> the last breaking 0.x release, and updates this table and the configuration reference. From then on the table is
+> frozen for the 1.x series.
 
 **Payload format.** A format's encoding (`JsonFormat`, `AvroFormat`) does not change incompatibly. Fields added by a
 minor release are optional for consumers.
@@ -139,6 +216,11 @@ a recipe may be removed once the release that needed it is no longer upgradable-
 | Record components and constructors | The same `japicmp` check: a record's constructors and accessors are members, so a removed, renamed or retyped component, or a new component without the previous canonical constructor, removes a member and fails the build. `CompatibilityPromiseTest` in `api-boundary` pins that japicmp reports each of these, and accepts a new component next to the previous constructor |
 | Enum constants | The same `japicmp` check: a removed or renamed constant removes a field and fails the build, while a new constant is accepted (`CompatibilityPromiseTest`) |
 | No new migration for an unchanged model | `FrozenMigrationTest` in `annotation-processor`: the processor must generate exactly the frozen migration of the previous release for the `Catalog` test model, and nothing more when that migration is already on the classpath |
+| Generated class names and public signatures | The expected-source snapshots of the processor modules (for example `RestWriterTest` and the `expected` directories of `annotation-processor`, `kafka`, `pubsub` and `sns-sqs`) fail on any change of generated source. A rename or removal of a type or public method in the table is a break; the changed `expected` file is the signal, as with `frozen/V1__generated.sql`. The snapshots cannot tell a break from an addition, so a reviewer decides |
+| HTTP paths, methods and status codes | The same snapshots of the generated controller |
+| HTTP error responses | `PrefabProblemHttpIntegrationTest` in `rest`: the status, `code` and `message` of each Prefab error |
+| JSON of `Binary` and of a page | `BinaryJsonTest` and `PrefabPageJsonTest` in `core` |
+| Broker resource names of handlers | The snapshots of the generated Kafka consumer (group ID), Pub/Sub subscriber and SQS consumer in `kafka`, `pubsub` and `sns-sqs`, and `PubSubSpelTopicTest` for topic placeholders |
 | `prefab.*` properties | `ConfigurationReferenceTest` fails when a property that a runtime artifact reads is not documented |
 | Maven plugin goal and properties | `BuildToolingContractTest` in `prefab-maven-plugin` fails when the goal, its properties or its default targets change |
 | `UpgradePrefab` recipe name | `UpgradePrefabRecipeTest` in `prefab-rewrite` fails when the recipe is renamed or removed |
@@ -151,6 +233,10 @@ entry under **Breaking Changes**, like any other break:
 - That a constant or component keeps its *meaning*: japicmp sees names and types, not behaviour.
 - That a record or enum is compared at all: `japicmp` checks the types that the module's filter selects, and
   `RuntimeApiCompatibilityTest` keeps that filter in line with the API tier.
+- That the names of broker resources for generic events, for Prefab Streams sources and for dead-letter resources stay
+  as the table says: no test pins them. Change one only with a changelog entry under **Breaking Changes**.
+- That the other generated public methods and JSON properties keep their meaning: the snapshots show a change in
+  signature or name, not in behaviour.
 - That the generation rules also stay stable for models the frozen `Catalog` does not cover. `FrozenMigrationTest`
   freezes one model. A rule change that it does not exercise is reviewed by hand, so extend the model and the frozen
   file when you add a generation rule.

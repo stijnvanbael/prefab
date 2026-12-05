@@ -274,6 +274,10 @@
                         <!-- Changelog: "Remove the remaining deprecated APIs before 1.0" (TASK-451).
                              The superclass change is a type-level break; remove this exclusion at the next baseline. -->
                         <exclude>be.appify.prefab.test.domain.CapturingDomainEventPublisher</exclude>
+                        <!-- Changelog: "Make the open prefab-test classes final" (TASK-470). CLASS_NOW_FINAL;
+                             remove these exclusions at the next baseline. -->
+                        <exclude>be.appify.prefab.test.EventConsumer</exclude>
+                        <exclude>be.appify.prefab.test.domain.PublishedEventsExtension</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

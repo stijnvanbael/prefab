@@ -29,7 +29,7 @@ import org.junit.jupiter.api.extension.ParameterResolver;
  * }</pre>
  */
 @PrefabApi
-public class PublishedEventsExtension implements BeforeEachCallback, AfterEachCallback, ParameterResolver {
+public final class PublishedEventsExtension implements BeforeEachCallback, AfterEachCallback, ParameterResolver {
 
     private static final ExtensionContext.Namespace NAMESPACE =
             ExtensionContext.Namespace.create(PublishedEventsExtension.class);

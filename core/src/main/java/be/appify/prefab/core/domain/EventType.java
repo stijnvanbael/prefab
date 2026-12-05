@@ -4,6 +4,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Objects;
+import be.appify.prefab.core.api.Implementable;
 
 /**
  * Captures a concrete event type, including its generic arguments.
@@ -13,6 +14,7 @@ import java.util.Objects;
  *
  * @param <E> the event type
  */
+@Implementable
 public abstract class EventType<E> {
     /** Transport metadata key carrying the canonical concrete event identity. */
     public static final String HEADER = "prefab-event-type";

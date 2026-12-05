@@ -1,5 +1,7 @@
 package be.appify.prefab.core.format;
 
+import be.appify.prefab.core.api.CallOnly;
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import java.util.Map;
@@ -16,6 +18,7 @@ import tools.jackson.databind.JsonNode;
  * binding identity as transport metadata; schema identity is the responsibility of the format.
  */
 @PrefabApi
+@Implementable
 public interface SerializationFormat {
 
     /** The header or attribute in which transports stamp {@link #contentType()}. */
@@ -156,6 +159,7 @@ public interface SerializationFormat {
      * A format whose payload identifies its own type (an Avro schema name) may decode into another class, as long as
      * it is assignable to {@link #type()}.
      */
+    @CallOnly
     sealed interface Target {
 
         /**
@@ -207,6 +211,7 @@ public interface SerializationFormat {
     }
 
     /** A payload that has been read, but not necessarily bound yet. */
+    @Implementable
     interface Payload {
 
         /**

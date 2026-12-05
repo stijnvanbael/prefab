@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.Map;
  * The bus asks each codec whether it claims an event type; further platforms plug in by contributing a codec bean.
  */
 @PrefabApi
+@CallOnly
 public interface MessageCodec {
 
     /**

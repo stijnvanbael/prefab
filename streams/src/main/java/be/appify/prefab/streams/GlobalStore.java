@@ -1,5 +1,7 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.CallOnly;
+
 /**
  * A read-only state store that is fully replicated to every application instance.
  *
@@ -10,5 +12,6 @@ package be.appify.prefab.streams;
  * @param <K> the key type
  * @param <V> the value type
  */
+@CallOnly
 public interface GlobalStore<K, V> extends ReadableStore<K, V>, TopologyElement {
 }

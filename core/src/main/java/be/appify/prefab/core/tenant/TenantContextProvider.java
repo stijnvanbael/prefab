@@ -1,5 +1,6 @@
 package be.appify.prefab.core.tenant;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import java.util.Optional;
 
@@ -30,6 +31,7 @@ import java.util.Optional;
  * }</pre>
  */
 @PrefabApi
+@Implementable
 public interface TenantContextProvider {
 
     /**

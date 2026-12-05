@@ -31,6 +31,20 @@ class ApiBoundaryTest {
     }
 
     @Test
+    void everyApiInterfaceAndAbstractClassIsClassified() {
+        assertThat(BoundaryRules.unclassifiedExtensionTypes(RuntimeArtifacts.classes()))
+                .as("API interfaces and abstract classes without exactly one of @Implementable (applications may "
+                        + "implement it; minor releases add only default methods) and @CallOnly (only Prefab "
+                        + "implements it; minor releases may add abstract methods)")
+                .isEmpty();
+    }
+
+    @Test
+    void classificationMarkersSitOnlyOnApiInterfacesAndAbstractClasses() {
+        assertThat(BoundaryRules.misplacedClassifications(RuntimeArtifacts.classes())).isEmpty();
+    }
+
+    @Test
     void thymeleafFrontendIsIncubating() {
         var notIncubating = RuntimeArtifacts.classes().stream()
                 .filter(RuntimeArtifacts::isPublicType)

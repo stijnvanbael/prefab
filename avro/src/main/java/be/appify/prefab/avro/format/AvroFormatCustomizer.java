@@ -1,5 +1,6 @@
 package be.appify.prefab.avro.format;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 
 /**
@@ -8,6 +9,7 @@ import be.appify.prefab.core.api.PrefabApi;
  */
 @FunctionalInterface
 @PrefabApi
+@Implementable
 public interface AvroFormatCustomizer {
 
     /**

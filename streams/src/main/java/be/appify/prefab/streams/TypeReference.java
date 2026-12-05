@@ -1,9 +1,11 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.domain.EventType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 
+@Implementable
 public abstract class TypeReference<T> {
     protected final Type type;
 

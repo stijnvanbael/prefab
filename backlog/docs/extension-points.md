@@ -606,9 +606,26 @@ generated screens, templates and theme contract. Prefab Streams and all other ru
 package (`package-info.java`). A type in a package named `internal` is internal. A public type without any marker is
 internal: do not depend on it, even if your IDE offers it. Package markers do not apply to subpackages.
 
+**Implementable and call-only types.** An API interface or abstract class says whether you may implement or extend it.
+Each carries exactly one of two markers from `be.appify.prefab.core.api`:
+
+| Marker | Meaning | What a minor release may add to it |
+|--------|---------|------------------------------------|
+| `@Implementable` | An SPI, customizer or callback you implement (`TenantContextProvider`, `AuditContextProvider`, `Migration`, `EventRegistryCustomizer`, `HttpSecurityCustomizer`, `SerializationFormat`, `StreamProcessor`, `PrefabPlugin`, `FrontendPlugin`, ...) | Only `default` methods (and static methods), so your implementation keeps compiling |
+| `@CallOnly` | Prefab implements it and you call it (`Store`, `ReadableStore`, `GlobalStore`, `PrefabStream`, `PrefabGroupedStream`, `PrefabStreams`, `StreamProcessorContext`, `TopologyTestHarness`, `TopologySession`, `BinaryUpload`, `Operation`, ...) | Abstract methods as well |
+
+Do not implement or extend a `@CallOnly` type, not even in a test double or a decorator: the next minor release may add an
+abstract method and your class stops compiling. Inject or call the real thing (the in-memory test support of
+`prefab-test` and the `TopologyTestHarness` exist for tests), or wrap it in your own type that holds a reference to it.
+A marker interface that you add to your own class (`Key`, `Keyed`, `ViewCommands`) is `@Implementable`.
+The Javadoc of an API type shows the marker. A public API interface or abstract class without one of the two is a build
+failure, so the answer is always on the type itself.
+
 **What the build enforces.** An architecture test over all runtime artifacts fails when
 
 - a public type has no tier (by package or by type),
+- an API interface or abstract class is not classified as `@Implementable` or `@CallOnly`, or either marker sits on
+  anything else,
 - an API or incubating signature (a public or protected member, a supertype, a thrown type) exposes a type that
   application code may not use, or a generated-code support signature exposes an internal type, and
 - an example application, a benchmark task, a recipe or the agent cheat sheet refers to a type that is neither API nor

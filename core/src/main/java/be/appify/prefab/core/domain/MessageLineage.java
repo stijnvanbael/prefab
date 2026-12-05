@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.MDC;
+import be.appify.prefab.core.api.Implementable;
 
 /**
  * Provides the current message lineage and scopes it around request or event handling.
@@ -210,6 +211,7 @@ public final class MessageLineage {
 
     /** Operation that can throw a checked exception. */
     @FunctionalInterface
+    @Implementable
     public interface CheckedRunnable<E extends Exception> {
         /** Runs the operation. */
         void run() throws E;

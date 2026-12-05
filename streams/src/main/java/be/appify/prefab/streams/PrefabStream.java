@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
@@ -11,6 +12,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+@CallOnly
 public interface PrefabStream<K, V extends Keyed<K>> {
 
     PrefabStream<K, V> filter(Predicate<V> predicate);

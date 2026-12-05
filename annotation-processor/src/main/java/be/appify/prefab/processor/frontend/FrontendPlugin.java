@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.frontend;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
@@ -24,6 +25,7 @@ import javax.lang.model.element.TypeElement;
  * compile error, so a typo or a missing dependency never silently hides an operation.
  */
 @PrefabApi
+@Implementable
 public interface FrontendPlugin extends PrefabPlugin {
 
     /**

@@ -2,6 +2,7 @@ package be.appify.prefab.streams.testing;
 
 import java.util.List;
 import java.util.Optional;
+import be.appify.prefab.core.api.CallOnly;
 
 /**
  * Reads the records a topology under test has written to an output topic.
@@ -9,6 +10,7 @@ import java.util.Optional;
  * @param <K> the key type
  * @param <V> the value type
  */
+@CallOnly
 public interface TopologyOutput<K, V> {
 
     /**

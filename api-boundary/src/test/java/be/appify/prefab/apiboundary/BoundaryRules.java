@@ -1,5 +1,7 @@
 package be.appify.prefab.apiboundary;
 
+import be.appify.prefab.core.api.CallOnly;
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabInternal;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -23,6 +25,37 @@ final class BoundaryRules {
                 .map(JavaClass::getName)
                 .sorted()
                 .toList();
+    }
+
+    /**
+     * Returns the API interfaces and abstract classes that are not classified as either {@code @Implementable} or
+     * {@code @CallOnly}, and those that carry both markers. The classification decides what a minor release may add to
+     * the type, so it has to be explicit (TASK-460).
+     */
+    static List<String> unclassifiedExtensionTypes(JavaClasses classes) {
+        return classes.stream()
+                .filter(RuntimeArtifacts::isPublicType)
+                .filter(BoundaryRules::isExtensionType)
+                .filter(type -> Tiers.of(type) == Tier.API)
+                .filter(type -> type.isAnnotatedWith(Implementable.class) == type.isAnnotatedWith(CallOnly.class))
+                .map(JavaClass::getName)
+                .sorted()
+                .toList();
+    }
+
+    /** Returns the types that carry a classification marker without being an API interface or abstract class. */
+    static List<String> misplacedClassifications(JavaClasses classes) {
+        return classes.stream()
+                .filter(type -> type.isAnnotatedWith(Implementable.class) || type.isAnnotatedWith(CallOnly.class))
+                .filter(type -> !isExtensionType(type) || Tiers.of(type) != Tier.API)
+                .map(JavaClass::getName)
+                .sorted()
+                .toList();
+    }
+
+    private static boolean isExtensionType(JavaClass type) {
+        return !type.isAnnotation() && !type.isEnum() && !type.isRecord()
+                && (type.isInterface() || type.getModifiers().contains(JavaModifier.ABSTRACT));
     }
 
     /**

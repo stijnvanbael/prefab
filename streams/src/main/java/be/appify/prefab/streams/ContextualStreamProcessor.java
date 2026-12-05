@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.domain.Keyed;
 
 import java.time.Duration;
@@ -7,6 +8,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.function.Consumer;
 
+@Implementable
 public abstract class ContextualStreamProcessor<KI, VI extends Keyed<KI>, KO, VO extends Keyed<KO>>
         implements StreamProcessor<KI, VI, KO, VO> {
     private final ThreadLocal<StreamProcessorContext<KO, VO>> context = new ThreadLocal<>();

@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.domain.Keyed;
 
 import be.appify.prefab.streams.tracing.TracingConfig;
@@ -7,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.function.Consumer;
 
+@CallOnly
 public interface StreamProcessorContext<K, V extends Keyed<K>> {
     void forward(StreamRecord<K, V> value);
 

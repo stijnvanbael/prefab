@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.domain.Keyed;
 
 /**
@@ -12,6 +13,7 @@ import be.appify.prefab.core.domain.Keyed;
  * @param <NATIVE_IN> backend-native input stream type
  * @param <NATIVE_OUT> backend-native output stream type
  */
+@Implementable
 public interface StreamBreakoutAdapter<
         KI,
         VI extends Keyed<KI>,

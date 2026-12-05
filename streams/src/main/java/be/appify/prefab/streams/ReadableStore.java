@@ -1,6 +1,7 @@
 package be.appify.prefab.streams;
 
 import java.util.Optional;
+import be.appify.prefab.core.api.CallOnly;
 
 /**
  * Read access to a state store that can be bound to a {@link StreamProcessor}.
@@ -8,6 +9,7 @@ import java.util.Optional;
  * @param <K> the key type
  * @param <V> the value type
  */
+@CallOnly
 public interface ReadableStore<K, V> {
     /**
      * Looks up the value stored for a key.

@@ -1,5 +1,7 @@
 package be.appify.prefab.core.view;
 
+import be.appify.prefab.core.api.Implementable;
+
 /**
  * Marks a Spring component as the command adapter for an aggregate's frontend view.
  *
@@ -9,5 +11,6 @@ package be.appify.prefab.core.view;
  *
  * @param <A> aggregate handled by these commands
  */
+@Implementable
 public interface ViewCommands<A> {
 }

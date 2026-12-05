@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.domain.Keyed;
 
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Implementable
 public abstract class StatefulStreamProcessor<KI, VI extends Keyed<KI>, KO, VO extends Keyed<KO>>
         extends ContextualStreamProcessor<KI, VI, KO, VO> {
     private Map<TypeReference<?>, Store<?, ?>> stores;

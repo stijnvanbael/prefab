@@ -200,6 +200,9 @@
                         <exclude>be.appify.prefab.core.domain.Key#register(java.lang.Class,java.util.function.Function)</exclude>
                         <exclude>be.appify.prefab.core.domain.Key#KEY_TYPES</exclude>
                         <exclude>be.appify.prefab.core.domain.PublishesEvents</exclude>
+                        <!-- Changelog: "Binary holds BinaryContent instead of a java.io.File" (MigrateBinaryContent). -->
+                        <exclude>be.appify.prefab.core.domain.Binary#Binary(java.lang.String,java.lang.String,java.io.File)</exclude>
+                        <exclude>be.appify.prefab.core.domain.Binary#data()</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

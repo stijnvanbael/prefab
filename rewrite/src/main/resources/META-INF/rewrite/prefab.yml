@@ -111,8 +111,7 @@ description: >-
   `be.appify.prefab.core` belongs to `prefab-core` alone. The packages of the platform and security artifacts follow
   the artifact: `be.appify.prefab.core.kafka` becomes `be.appify.prefab.kafka`, `core.pubsub` becomes `pubsub`,
   `core.sns` becomes `sns` and `core.security` becomes `security` (with `security.diagnostics`). This moves the API
-  types `PubSubConnectionDetails` and `HttpSecurityCustomizer` and everything else an application imported from
-  these packages. Run it after `MoveEventRegistry`, which takes the event registry out of `core.kafka` first.
+  type `HttpSecurityCustomizer` and everything else an application imported from these packages. Run it after `MoveEventRegistry`, which takes the event registry out of `core.kafka` first.
 recipeList:
   - org.openrewrite.java.ChangePackage:
       oldPackageName: be.appify.prefab.core.kafka

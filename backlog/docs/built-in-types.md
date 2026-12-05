@@ -147,16 +147,25 @@ public record AuditInfo(
 **Package:** `be.appify.prefab.core.spring`
 
 The return type of the generated `@GetList` test client methods. Implements `org.springframework.data.domain.Page<T>`;
-the separate name keeps it from being confused with that interface (it was called `Page` in earlier releases).
+the separate name keeps it from being confused with that interface (it was called `Page` in earlier releases). Its
+shape is the JSON that generated list endpoints return (Spring Data's `PagedModel`): the content and a `page` object.
 
 ```java
 public record PrefabPage<T>(
         List<T> content,
-        PageInfo page
-) { }
+        PageMetadata page
+) implements Page<T> {
 
-record PageInfo(int size, int number, long totalElements, int totalPages) { }
+    public record PageMetadata(int size, int number, long totalElements, int totalPages) { }
+}
 ```
+
+Construct one with `new PrefabPage<>(content, new PrefabPage.PageMetadata(size, number, totalElements, totalPages))`,
+for example for a test double. `getTotalPages()` is the `totalPages` of the metadata, and `getPageable()`,
+`nextPageable()` and `previousPageable()` are page requests for the current and neighbouring pages (unpaged when
+there is no such page, or when the result was unpaged and has size 0). The JSON carries no sort, so `getSort()` is
+`Sort.unsorted()` and so is the sort of the derived page requests: to page through a sorted list, call `next()` on the
+`Pageable` you requested the page with.
 
 **Query parameters accepted by generated list endpoints:**
 

@@ -68,6 +68,28 @@ class ProductListIntegrationTest {
     }
 
     @Test
+    void findProducts_givenFirstPage_leadsToTheNextPage() throws Exception {
+        var firstPage = products.findProducts(PageRequest.of(0, 3), null, null, null, null, null);
+
+        var nextPage = products.findProducts(firstPage.nextPageable(), null, null, null, null, null);
+
+        assertThat(firstPage.hasNext()).isTrue();
+        assertThat(names(nextPage)).containsExactly("Tea kettle");
+        assertThat(nextPage.isLast()).isTrue();
+        assertThat(nextPage.nextPageable().isUnpaged()).isTrue();
+    }
+
+    @Test
+    void findProducts_withoutMatches_returnsAnEmptyLastPage() throws Exception {
+        var none = products.findProducts(PageRequest.of(0, 3), null, "Nobody", null, null, null);
+
+        assertThat(none.hasContent()).isFalse();
+        assertThat(none.getTotalPages()).isZero();
+        assertThat(none.isLast()).isTrue();
+        assertThat(none.nextPageable().isUnpaged()).isTrue();
+    }
+
+    @Test
     void findProducts_givenBrand_returnsOnlyProductsOfThatBrand() throws Exception {
         assertThat(names(products.findProducts(Pageable.unpaged(), null, "Pressly", null, null, null)))
                 .containsExactly("French press", "Tea kettle");

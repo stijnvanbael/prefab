@@ -48,6 +48,12 @@ class BoundaryRulesTest {
     }
 
     @Test
+    void annotationsWithoutTargetOrRetention_givenIncompleteAnnotations_reportsThemButNotCompleteOnes() {
+        assertThat(BoundaryRules.annotationsWithoutTargetOrRetention(fixtures))
+                .containsExactly(FIXTURE + ".NoRetentionAnnotation", FIXTURE + ".NoTargetAnnotation");
+    }
+
+    @Test
     void signatureViolations_givenApiTypeLeakingNonApiTypes_reportsEachLeak() {
         var violations = BoundaryRules.signatureViolations(fixtures);
 

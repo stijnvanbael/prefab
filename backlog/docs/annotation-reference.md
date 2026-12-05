@@ -469,7 +469,7 @@ public record Order(...) {
 
 **Target:** `TYPE`
 
-Exposes a paginated list endpoint. Combine with `@Filter` on fields to enable filtering.
+Exposes a paginated list endpoint. Combine with `@Filter` on fields to enable filtering. `@SortOrder` (like `@Security`) is only valid as a value of an operation annotation attribute; placing it on a class, field or method is a compile error.
 
 | Attribute     | Type          | Default     | Description                                                                                          |
 |---------------|---------------|-------------|------------------------------------------------------------------------------------------------------|

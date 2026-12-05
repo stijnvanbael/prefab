@@ -55,6 +55,14 @@ class ApiBoundaryTest {
     }
 
     @Test
+    void everyApiAnnotationDeclaresTargetAndRetention() {
+        assertThat(BoundaryRules.annotationsWithoutTargetOrRetention(RuntimeArtifacts.classes()))
+                .as("application-facing annotations without an explicit @Target or @Retention; an annotation that "
+                        + "only configures another one declares @Target({})")
+                .isEmpty();
+    }
+
+    @Test
     void thymeleafFrontendIsIncubating() {
         var notIncubating = RuntimeArtifacts.classes().stream()
                 .filter(RuntimeArtifacts::isPublicType)

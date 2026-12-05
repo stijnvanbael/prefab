@@ -102,6 +102,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private boolean eventFilesWritten = false;
     private boolean frontendOptionsValidated = false;
     private final ViewWriter viewWriter = new ViewWriter();
+    private final GeneratedCodeMarker generatedCodeMarker = new GeneratedCodeMarker();
 
     // Plugin list is stable for the lifetime of the processor; detect once and reuse across rounds.
     private List<PrefabPlugin> cachedPlugins;
@@ -139,6 +140,7 @@ public class PrefabProcessor extends AbstractProcessor {
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment environment) {
         var guard = new ProcessingGuard(new ErrorReporter(processingEnv));
+        guard.run("the Prefab generated-code marker", null, () -> generatedCodeMarker.writeOnce(processingEnv.getFiler()));
         guard.run(PROCESSOR_COMPONENT, null, () -> processRound(environment));
         return true;
     }

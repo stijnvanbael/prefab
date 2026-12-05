@@ -4,3 +4,5 @@ org.springframework.boot.diagnostics.FailureAnalyzer=\
   be.appify.prefab.core.diagnostics.TenantContextProviderFailureAnalyzer,\
   be.appify.prefab.core.diagnostics.MissingPropertyFailureAnalyzer,\
   be.appify.prefab.core.diagnostics.UnknownClassFailureAnalyzer
+org.springframework.context.ApplicationContextInitializer=\
+  be.appify.prefab.core.diagnostics.GeneratedCodeVersionCheck

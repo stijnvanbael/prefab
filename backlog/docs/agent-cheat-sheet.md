@@ -164,7 +164,8 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 - Do **not** upgrade Prefab by editing versions and fixing errors by hand. Run the `prefab-rewrite` recipe first.
 - Do **not** import a type marked `@GeneratedCodeSupport` or `@PrefabInternal`, or one in an `internal` package, even when
   the IDE offers it; only `@PrefabApi` and `@Incubating` types are meant for application code. Generated code uses the
-  rest, so keep every Prefab artifact on one version (the BOM).
+  rest, so keep every Prefab artifact on one version (the BOM); the application refuses to start next to code generated
+  by another version.
 - Do **not** implement or extend a type marked `@CallOnly` (`Store`, `PrefabStream`, `PrefabStreams`, `BinaryUpload`,
   `TopologyTestHarness`, ...), not even as a test double or decorator: Prefab may add abstract methods in a minor release.
   Implement only `@Implementable` types (`TenantContextProvider`, `AuditContextProvider`, `StreamProcessor`, ...).

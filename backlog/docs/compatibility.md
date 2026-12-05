@@ -40,6 +40,18 @@ An enum marked `@PrefabApi` (`Exposure`, `PublishTo`, `Compatibility`, `ResultKi
 The same rule applies to a sealed API interface: a minor release may add a permitted subtype, so an exhaustive pattern
 `switch` over it is not covered either.
 
+## Interfaces and abstract classes
+
+Every API interface and abstract class is marked `@Implementable` or `@CallOnly` (see the extension point guide, "Compatibility
+Tiers").
+
+- **`@Implementable`** (`TenantContextProvider`, `Migration`, `StreamProcessor`, `PrefabPlugin`, ...): your code may
+  implement or extend it. A minor release adds only `default` methods (and static methods) to it, so your
+  implementation keeps compiling.
+- **`@CallOnly`** (`Store`, `PrefabStream`, `TopologyTestHarness`, `BinaryUpload`, ...): only Prefab implements it. A minor
+  release may add abstract methods, so a test double or decorator that implements it can stop compiling. Call it, or wrap
+  it in a type of your own that holds a reference.
+
 ## Platform baseline
 
 1.x stays on the platform below. A minor release does not raise any of these; raising one needs a new major version

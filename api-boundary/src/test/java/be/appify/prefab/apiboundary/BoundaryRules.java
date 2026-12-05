@@ -53,6 +53,25 @@ final class BoundaryRules {
                 .toList();
     }
 
+    /**
+     * Returns the concrete API classes that application code could subclass: not final and constructible from outside.
+     * A subclass would turn every later change to the class into a possible break, so a concrete API class is final
+     * unless it is an exception, which applications may extend (TASK-465).
+     */
+    static List<String> openConcreteClasses(JavaClasses classes) {
+        return classes.stream()
+                .filter(RuntimeArtifacts::isPublicType)
+                .filter(type -> Tiers.of(type) == Tier.API)
+                .filter(type -> !type.isInterface() && !type.isAnnotation() && !type.isEnum() && !type.isRecord())
+                .filter(type -> !type.getModifiers().contains(JavaModifier.ABSTRACT)
+                        && !type.getModifiers().contains(JavaModifier.FINAL))
+                .filter(type -> !type.isAssignableTo(Throwable.class))
+                .filter(type -> type.getConstructors().stream().anyMatch(BoundaryRules::isVisible))
+                .map(JavaClass::getName)
+                .sorted()
+                .toList();
+    }
+
     private static boolean isExtensionType(JavaClass type) {
         return !type.isAnnotation() && !type.isEnum() && !type.isRecord()
                 && (type.isInterface() || type.getModifiers().contains(JavaModifier.ABSTRACT));

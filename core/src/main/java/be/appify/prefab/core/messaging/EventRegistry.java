@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
  * {@code EventRegistry} via constructor injection is guaranteed to see a fully-populated registry.
  */
 @PrefabApi
-public class EventRegistry {
+public final class EventRegistry {
     private final Map<EventType<?>, Set<String>> concreteTopics = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> concreteTopicAliases = new ConcurrentHashMap<>();
     private final Map<String, EventType<?>> concreteTypes = new ConcurrentHashMap<>();

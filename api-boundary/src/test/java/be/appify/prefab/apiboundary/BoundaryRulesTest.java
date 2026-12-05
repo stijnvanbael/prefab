@@ -42,6 +42,12 @@ class BoundaryRulesTest {
     }
 
     @Test
+    void openConcreteClasses_givenSubclassableApiClasses_reportsThemButNotFinalAbstractExceptionOrNonConstructible() {
+        assertThat(BoundaryRules.openConcreteClasses(fixtures))
+                .containsExactly(FIXTURE + ".CleanApi", FIXTURE + ".LeakyApi");
+    }
+
+    @Test
     void signatureViolations_givenApiTypeLeakingNonApiTypes_reportsEachLeak() {
         var violations = BoundaryRules.signatureViolations(fixtures);
 

@@ -1,7 +1,9 @@
 package be.appify.prefab.apiboundary;
 
+import be.appify.prefab.core.annotations.ScreenField;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -9,6 +11,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Applies the boundary rules of decision-020 to the published runtime artifacts. */
 class ApiBoundaryTest {
+    /**
+     * Released open classes whose fix is a breaking change that TASK-470 decides on. An entry that is no longer open
+     * fails {@link #concreteApiClassesAreFinal()}, so the list only shrinks.
+     */
+    private static final Set<String> OPEN_CLASSES_PENDING = Set.of(
+            "be.appify.prefab.test.EventConsumer",
+            "be.appify.prefab.test.domain.CapturingDomainEventPublisher",
+            "be.appify.prefab.test.domain.PublishedEventsExtension",
+            "be.appify.prefab.test.inmemory.messaging.InMemoryEventBus");
 
     @Test
     void importsAllRuntimeArtifacts() {
@@ -46,11 +57,22 @@ class ApiBoundaryTest {
     }
 
     @Test
+    void concreteApiClassesAreFinal() {
+        var open = BoundaryRules.openConcreteClasses(RuntimeArtifacts.classes());
+
+        assertThat(open).as("concrete API classes that applications could subclass; make them final, or abstract and "
+                        + "@Implementable when subclassing is an intended extension point")
+                .containsAll(OPEN_CLASSES_PENDING)
+                .hasSameElementsAs(OPEN_CLASSES_PENDING);
+    }
+
+    @Test
     void thymeleafFrontendIsIncubating() {
         var notIncubating = RuntimeArtifacts.classes().stream()
                 .filter(RuntimeArtifacts::isPublicType)
                 .filter(type -> type.getPackageName().startsWith("be.appify.prefab.thymeleaf")
-                        || type.getPackageName().startsWith("be.appify.prefab.processor.thymeleaf"))
+                        || type.getPackageName().startsWith("be.appify.prefab.processor.thymeleaf")
+                        || type.isEquivalentTo(ScreenField.class))
                 .filter(type -> Tiers.of(type) != Tier.INCUBATING)
                 .map(JavaClass::getName)
                 .toList();

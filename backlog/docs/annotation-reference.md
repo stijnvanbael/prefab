@@ -974,6 +974,7 @@ public record Product(/* ... */) {}
 **Target:** `FIELD`, `RECORD_COMPONENT`
 **Package:** `be.appify.prefab.core.annotations`
 **Retention:** `RUNTIME`
+**Tier:** incubating, like the Thymeleaf frontend whose screens it configures: it may change in any minor release
 
 Changes only the generated list/detail presentation of an aggregate or view; it does not change response records,
 OpenAPI or persistence. Explicitly ordered fields appear first in ascending order, followed by unspecified fields in

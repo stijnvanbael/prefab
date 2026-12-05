@@ -60,14 +60,18 @@ Rules:
 2. Annotation packages contain only annotations, their enums and constants. Processor logic and constraint validators
    live elsewhere.
 3. `prefab-core` contains no messaging-platform, Avro or REST runtime. Each lives in the artifact that names it.
-4. A runtime artifact never brings the annotation processor, a processor plugin or a test library onto an
-   application's runtime classpath.
+4. A runtime artifact never brings the annotation processor, its libraries (JavaPoet, JSqlParser, ...) or a test
+   library onto an application's runtime classpath. A runtime artifact may contain the processor plugin of its own
+   module (`prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs`, `prefab-rest`, `prefab-thymeleaf`): its processor
+   dependency is `provided`, so the plugin classes are inert at runtime and run only on the compile classpath
+   (TASK-446).
 5. Public API methods never return `null`; absent values are `Optional`.
 6. Deprecated members are removed before 1.0 instead of being carried through 1.x.
 7. The processor plugin API (`PrefabPlugin` and the manifest types, decision-009) is API in 1.0; TASK-051 and TASK-367
    settle and mark it before the release.
-8. For 1.0 the incubating tier applies to the Thymeleaf frontend only (`prefab-thymeleaf`, its processor plugin and the
-   generated screens, templates and theme contract). Prefab Streams and all other modules are API.
+8. For 1.0 the incubating tier applies to the Thymeleaf frontend only (`prefab-thymeleaf`, its processor plugin, the
+   generated screens, templates and theme contract, and `@ScreenField`, which configures those screens). Prefab Streams
+   and all other modules are API.
 
 ## 1.0 scope (owner decision, 2026-12-02)
 

@@ -1,5 +1,6 @@
 package be.appify.prefab.core.annotations;
 
+import be.appify.prefab.core.api.Incubating;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -10,7 +11,10 @@ import java.lang.annotation.Target;
  *
  * <p>Fields with an explicit order are shown first in ascending order. Fields without an order follow in record
  * component order. A hidden field is omitted from list and detail screens, but remains part of the REST contract.</p>
+ *
+ * <p>Incubating, like the Thymeleaf frontend whose screens it configures: it may change in a minor release.</p>
  */
+@Incubating
 @Target({ElementType.FIELD, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ScreenField {

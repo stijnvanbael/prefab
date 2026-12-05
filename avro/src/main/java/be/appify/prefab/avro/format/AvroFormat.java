@@ -52,7 +52,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The runtime is supplied by {@code prefab-avro}; its package remains stable for source compatibility.
  */
 @PrefabApi
-public class AvroFormat implements SerializationFormat {
+public final class AvroFormat implements SerializationFormat {
     /** The media type of the format. */
     public static final String CONTENT_TYPE = "avro/binary";
 

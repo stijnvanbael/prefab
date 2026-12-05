@@ -17,7 +17,9 @@ import java.util.function.UnaryOperator;
  * that its format needs for the events that resolve to it in {@link #writeAdditionalFiles}, and nothing else:
  * transports and other plugins never branch on a format.
  *
- * <p>The hook is provisional until the plugin contract is frozen (decision-009).
+ * <p>The {@code format} package is internal ({@code @PrefabInternal}), not part of the plugin API: an external format
+ * plugin must be built against the exact Prefab version it runs with. Promoting the package to the plugin API later is
+ * a compatible addition.
  */
 public interface SerializationFormatPlugin extends PrefabPlugin {
 

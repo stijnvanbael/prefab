@@ -27,5 +27,15 @@ Scope:
 - Safety and correctness: TASK-445, TASK-403.
 - Release: TASK-024 (at least the BOM).
 
+Added after the pre-1.0 API audit (2026-12-05), when the tasks above were done:
+
+- Configuration contract: TASK-459 (dead-letter and retry properties differ per platform).
+- API shape: TASK-460 (implementable versus call-only interfaces), TASK-462 (Streams API tier), TASK-463 (`Binary`
+  content), TASK-464 (packages of `prefab-pubsub` and `prefab-security`), TASK-465 (remaining tier corrections).
+- Policy: TASK-461 (records, enums, platform baseline, wire and storage contracts, build tooling).
+
+Found in the same audit and compatible to deliver in 1.x: TASK-466 (version mismatch check), TASK-467 (split packages
+of `prefab-rest`).
+
 Recommended release approach: ship every breaking change in one last 0.x release (or `1.0.0-rc.1`), so applications
 migrate once, then release 1.0 without further breaks.

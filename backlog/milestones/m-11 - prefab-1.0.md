@@ -37,5 +37,19 @@ Added after the pre-1.0 API audit (2026-12-05), when the tasks above were done:
 Found in the same audit and compatible to deliver in 1.x: TASK-466 (version mismatch check), TASK-467 (split packages
 of `prefab-rest`).
 
+Added while completing the audit tasks: TASK-469 (checks for the record, enum and no-new-migration promises), TASK-470
+(open `prefab-test` API classes).
+
+Added after the second pre-1.0 compatibility scan (2026-12-05):
+
+- Storage contract: TASK-472 (Pub/Sub subscriptions and SQS queues are not named after the application).
+- Policy: TASK-473 (generated code, HTTP contract, broker names, platform baseline libraries).
+- API shape: TASK-474 (`@Security` and `@SortOrder` without `@Target`), TASK-475 (`PrefabPage`,
+  `PubSubConnectionDetails`), TASK-477 (encode context of `SerializationFormat`, owner decision).
+- Build tooling: TASK-476 (document and check the annotation processor options).
+
+Found in the same scan and compatible to deliver in 1.x: TASK-478 (processor option names), TASK-479 (durations for
+time settings).
+
 Recommended release approach: ship every breaking change in one last 0.x release (or `1.0.0-rc.1`), so applications
 migrate once, then release 1.0 without further breaks.

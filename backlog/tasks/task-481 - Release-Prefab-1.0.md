@@ -1,0 +1,63 @@
+---
+id: TASK-481
+title: Release Prefab 1.0
+status: To Do
+assignee: []
+created_date: '2026-12-05 21:30'
+labels:
+  - release
+milestone: m-11
+dependencies: []
+priority: high
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Every other task of milestone m-11 is done (last: TASK-477, #348). The final 1.0 assessment of 2026-12-05 found the
+goals of the milestone met; what remains is the release itself and three release-process gaps it found.
+
+**Release plan** (milestone m-11, "Recommended release approach"): ship every breaking change in one last release, so
+applications migrate once, then release 1.0 without further breaks.
+
+1. Release `1.0.0-rc.1` with `release.sh` from `main` (now `0.13.3-SNAPSHOT`, with 37 breaking changes under
+   Unreleased, so a patch number is not an option). Rename the Unreleased section of `CHANGELOG.md` to the release;
+   `release.sh` refuses a breaking entry without `Recipe:` or `Not automated:`.
+2. Upgrade a real application from `0.13.2` with `UpgradePrefab` of the release candidate, following
+   `upgrading.md` only: at least the showcase variants and one benchmark brownfield project. Every compile error or
+   behaviour change left after the recipe must be covered by a `Not automated` row; fix the recipe or the guide
+   where it is not.
+3. Release `1.0.0` from the candidate with no breaking change against it.
+
+**Acknowledged breaks.** The modules' `japicmp-maven-plugin` configurations hold 55 `<exclude>` entries under
+"Acknowledged breaks" (core 35, annotation-processor 6, streams 6, test 4, avro, security, streams-engine and
+streams-kafka 1 each). The extension point guide says to remove each entry once the release containing the break is
+the baseline, but nothing enforces it. Left in place after 1.0 they would hide a later break of the same type or
+member, which defeats the binary compatibility check for 1.x. Remove them all once `1.0.0-rc.1` is the baseline, and
+add a check (in `release.sh` or `api-boundary`) so an acknowledged break cannot outlive the release that baselines it,
+for example by requiring every exclude to name the version that introduced it and failing when that version is
+released.
+
+**TASK-275** (Avro payloads on Pub/Sub and SNS/SQS without writer-schema identity) is 1.x work, but its fix must not
+become a breaking change of the payload format: record in that task that the new encoding must be distinguishable
+from today's bare datum and that consumers keep reading the bare datum throughout 1.x.
+
+**Afterwards:** stop the 6-hourly 1.0 readiness check (scheduled task "Prefab 1.0 readiness check"), mark the
+milestone done, and announce the compatibility policy (`backlog/docs/compatibility.md`) with the release notes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `1.0.0-rc.1` is published to Maven Central with a changelog section that passes `release.sh`
+- [ ] #2 An application on `0.13.2` upgrades to the release candidate with `UpgradePrefab` plus the `Not automated` rows of `upgrading.md` alone, and gaps found are fixed in the recipe or the guide
+- [ ] #3 No acknowledged japicmp break remains once `1.0.0-rc.1` is the baseline, and a check fails when an acknowledged break outlives the release that baselines it
+- [ ] #4 TASK-275 states that its encoding is distinguishable from the bare datum and that bare payloads stay readable in 1.x
+- [ ] #5 `1.0.0` is published with no breaking change against `1.0.0-rc.1`
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 All acceptance criteria are tested
+- [ ] #2 The build is green
+- [ ] #3 Code is clean (refactored)
+<!-- DOD:END -->

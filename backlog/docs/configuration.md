@@ -159,9 +159,9 @@ The naming rule is the same on every platform, as far as the broker allows it:
 | Pub/Sub subscription | `{application}-{handler}-on-{event}-{topic}` |
 | SNS/SQS queue | `{application}-{handler}-on-{event}` |
 
-SQS does not allow a dot in a queue name, so the application is separated by a hyphen there and on Pub/Sub. An SQS
-queue name is at most 80 characters: when `{application}-{name}` is longer, the name becomes
-`prefab-{digest}` of the application and the name.
+SQS does not allow a dot in a queue name, so the application is separated by a hyphen there and on Pub/Sub. A Pub/Sub
+subscription or SQS queue name is at most 80 characters (the SQS limit, applied to both): when
+`{application}-{name}` is longer, the name becomes `prefab-{digest}` of the application and the name.
 
 ### Message processing
 

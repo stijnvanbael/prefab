@@ -1,6 +1,6 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsUtil;
 import java.util.concurrent.ExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

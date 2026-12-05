@@ -1,6 +1,6 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsUtil;
 import javax.annotation.PreDestroy;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;

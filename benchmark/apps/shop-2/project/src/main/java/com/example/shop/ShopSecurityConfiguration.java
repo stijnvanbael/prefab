@@ -1,6 +1,6 @@
 package com.example.shop;
 
-import be.appify.prefab.core.security.HttpSecurityCustomizer;
+import be.appify.prefab.security.HttpSecurityCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;

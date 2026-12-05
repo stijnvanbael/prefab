@@ -1,7 +1,7 @@
 package be.appify.prefab.processor.sns;
 
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsSubscriptions;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsSubscriptions;
 import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.processor.PrefabProcessor;
 import com.google.testing.compile.Compilation;

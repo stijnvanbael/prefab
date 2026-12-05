@@ -47,7 +47,7 @@ final class AgentContextRenderer {
                     "events are published and consumed through AWS SNS topics and SQS queues",
                     List.of("spring.cloud.aws.region.static", "spring.cloud.aws.credentials.access-key",
                             "spring.cloud.aws.credentials.secret-key")),
-            new Capability("Spring Security", "be.appify.prefab.core.security.WebSecurityConfiguration",
+            new Capability("Spring Security", "be.appify.prefab.security.WebSecurityConfiguration",
                     "`@Security` on endpoints is enforced; generated test clients support `as(...)` overrides",
                     List.of()),
             new Capability("OpenAPI", "be.appify.prefab.openapi.OpenApiAutoConfiguration",

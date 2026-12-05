@@ -1,7 +1,7 @@
 package pubsub.customdlt.infrastructure.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubSubscriptions;
-import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import be.appify.prefab.pubsub.PubSubSubscriptions;
+import be.appify.prefab.pubsub.SubscriptionRequest;
 import com.google.pubsub.v1.DeadLetterPolicy;
 import java.time.Duration;
 import java.util.concurrent.Executors;

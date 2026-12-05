@@ -235,7 +235,7 @@ public Product(@NotBlank String name, @NotNull BigDecimal price) {
 This authorization pattern is used in the
 [Product example](examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java).
 Provide an [`AuditContextProvider`](backlog/docs/built-in-types.md#auditcontextprovider) bean to populate audit
-identities and an [`HttpSecurityCustomizer`](security/src/main/java/be/appify/prefab/core/security/HttpSecurityCustomizer.java)
+identities and an [`HttpSecurityCustomizer`](security/src/main/java/be/appify/prefab/security/HttpSecurityCustomizer.java)
 bean to extend Prefab's default Spring Security chain. See the guides for [audit](backlog/docs/feature-guides.md#75-audit-trail),
 [multi-tenancy](backlog/docs/feature-guides.md#76-multi-tenancy), and [security annotations](backlog/docs/annotation-reference.md#security).
 

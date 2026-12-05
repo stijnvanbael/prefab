@@ -1,7 +1,7 @@
 package pubsub.multitopic.infrastructure.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubSubscriptions;
-import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import be.appify.prefab.pubsub.PubSubSubscriptions;
+import be.appify.prefab.pubsub.SubscriptionRequest;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

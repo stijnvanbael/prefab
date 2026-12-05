@@ -1,9 +1,9 @@
 package be.appify.prefab.streams.kafka;
 
-import be.appify.prefab.core.kafka.DynamicDeserializer;
-import be.appify.prefab.core.kafka.DynamicSerializer;
+import be.appify.prefab.kafka.DynamicDeserializer;
+import be.appify.prefab.kafka.DynamicSerializer;
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.kafka.KafkaConfiguration;
+import be.appify.prefab.kafka.KafkaConfiguration;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.StreamDefinition;

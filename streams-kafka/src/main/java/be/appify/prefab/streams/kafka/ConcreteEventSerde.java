@@ -2,8 +2,8 @@ package be.appify.prefab.streams.kafka;
 
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
-import be.appify.prefab.core.kafka.DynamicDeserializer;
-import be.appify.prefab.core.kafka.DynamicSerializer;
+import be.appify.prefab.kafka.DynamicDeserializer;
+import be.appify.prefab.kafka.DynamicSerializer;
 import java.nio.charset.StandardCharsets;
 import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.header.internals.RecordHeaders;

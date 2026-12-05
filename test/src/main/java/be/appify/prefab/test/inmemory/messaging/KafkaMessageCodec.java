@@ -2,8 +2,8 @@ package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
-import be.appify.prefab.core.kafka.DynamicDeserializer;
-import be.appify.prefab.core.kafka.DynamicSerializer;
+import be.appify.prefab.kafka.DynamicDeserializer;
+import be.appify.prefab.kafka.DynamicSerializer;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import java.nio.charset.StandardCharsets;

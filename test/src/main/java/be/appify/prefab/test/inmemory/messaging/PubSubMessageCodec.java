@@ -4,8 +4,8 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
-import be.appify.prefab.core.pubsub.PubSubDeserializer;
-import be.appify.prefab.core.pubsub.PubSubMessageEncoder;
+import be.appify.prefab.pubsub.PubSubDeserializer;
+import be.appify.prefab.pubsub.PubSubMessageEncoder;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import com.google.protobuf.ByteString;
 

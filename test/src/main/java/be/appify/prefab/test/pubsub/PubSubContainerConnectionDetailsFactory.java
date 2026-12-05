@@ -1,6 +1,6 @@
 package be.appify.prefab.test.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubConnectionDetails;
+import be.appify.prefab.pubsub.PubSubConnectionDetails;
 import org.springframework.boot.testcontainers.service.connection.ContainerConnectionDetailsFactory;
 import org.springframework.boot.testcontainers.service.connection.ContainerConnectionSource;
 import org.testcontainers.gcloud.PubSubEmulatorContainer;

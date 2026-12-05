@@ -1,7 +1,7 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.TestEventConsumer;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
@@ -35,7 +35,7 @@ public class TestSqsSubscriberExecutionListener extends AbstractTestExecutionLis
 
     // prefab-sns-sqs is optional for prefab-test: without it there is nothing to subscribe to.
     private static boolean isRuntimeAvailable() {
-        return ClassUtils.isPresent("be.appify.prefab.core.sns.SqsUtil",
+        return ClassUtils.isPresent("be.appify.prefab.sns.SqsUtil",
                 TestSqsSubscriberExecutionListener.class.getClassLoader());
     }
 

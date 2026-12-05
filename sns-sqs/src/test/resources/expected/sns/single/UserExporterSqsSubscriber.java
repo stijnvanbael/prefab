@@ -1,7 +1,7 @@
 package sns.single.infrastructure.sns;
 
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsSubscriptions;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsSubscriptions;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;

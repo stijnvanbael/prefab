@@ -1,6 +1,6 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsUtil;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;

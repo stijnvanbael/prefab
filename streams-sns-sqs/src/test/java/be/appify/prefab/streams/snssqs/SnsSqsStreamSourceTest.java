@@ -8,11 +8,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.sns.SqsMessageConsumer;
-import be.appify.prefab.core.sns.SqsMessageMetadata;
-import be.appify.prefab.core.sns.SqsSubscription;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsMessageConsumer;
+import be.appify.prefab.sns.SqsMessageMetadata;
+import be.appify.prefab.sns.SqsSubscription;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.streams.engine.StreamMessage;
 import be.appify.prefab.streams.engine.StreamSource.SourceBinding;
 import be.appify.prefab.streams.snssqs.StreamFixtures.Sale;

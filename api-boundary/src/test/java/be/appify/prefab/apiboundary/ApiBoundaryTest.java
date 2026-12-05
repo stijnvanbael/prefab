@@ -1,5 +1,6 @@
 package be.appify.prefab.apiboundary;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ class ApiBoundaryTest {
                 .contains("be.appify.prefab.core.annotations", "be.appify.prefab.rest", "be.appify.prefab.test", "be.appify.prefab.streams",
                         "be.appify.prefab.thymeleaf", "be.appify.prefab.postgres.spring", "be.appify.prefab.avro.format",
                         "be.appify.prefab.mongodb.spring", "be.appify.prefab.openapi", "be.appify.prefab.asyncapi",
-                        "be.appify.prefab.core.security", "be.appify.prefab.streams.kafka")
+                        "be.appify.prefab.security", "be.appify.prefab.streams.kafka")
                 .noneMatch(name -> name.startsWith("be.appify.prefab.processor.")
                         && !name.startsWith("be.appify.prefab.processor.thymeleaf"));
     }
@@ -70,8 +71,8 @@ class ApiBoundaryTest {
         var core = RuntimeArtifacts.classesOf("core");
 
         assertThat(core).as("prefab-core classes").isNotEmpty();
-        noClasses().should().resideInAnyPackage("be.appify.prefab.core.kafka..", "be.appify.prefab.core.pubsub..",
-                        "be.appify.prefab.core.sns..")
+        noClasses().should().resideInAnyPackage("be.appify.prefab.kafka..", "be.appify.prefab.pubsub..",
+                        "be.appify.prefab.sns..")
                 .as("prefab-core has no Kafka, Pub/Sub or SNS/SQS runtime packages (TASK-447)")
                 .check(core);
         noClasses().should().dependOnClassesThat().resideInAnyPackage(
@@ -91,11 +92,26 @@ class ApiBoundaryTest {
         assertThat(kafka).as("prefab-kafka classes").isNotEmpty();
         assertThat(pubsub).as("prefab-pubsub classes").isNotEmpty();
         assertThat(sns).as("prefab-sns-sqs classes").isNotEmpty();
-        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.pubsub..",
-                "be.appify.prefab.core.sns..").check(kafka);
-        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.kafka..",
-                "be.appify.prefab.core.sns..").check(pubsub);
-        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.core.kafka..",
-                "be.appify.prefab.core.pubsub..").check(sns);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.pubsub..",
+                "be.appify.prefab.sns..").check(kafka);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.kafka..",
+                "be.appify.prefab.sns..").check(pubsub);
+        noClasses().should().dependOnClassesThat().resideInAnyPackage("be.appify.prefab.kafka..",
+                "be.appify.prefab.pubsub..").check(sns);
+    }
+
+    @Test
+    void onlyCoreOwnsTheCorePackages() {
+        // prefab-rest still holds core.annotations, core.binary and core.stream until TASK-467 moves them
+        var outsideCore = RuntimeArtifacts.classes().that(DescribedPredicate.describe("not in prefab-core or prefab-rest",
+                type -> type.getSource()
+                        .flatMap(source -> ArtifactLocations.artifactOf(source.getUri()))
+                        .filter(artifact -> !artifact.equals("core") && !artifact.equals("rest"))
+                        .isPresent()));
+
+        assertThat(outsideCore).as("classes of the other runtime artifacts").isNotEmpty();
+        noClasses().should().resideInAPackage("be.appify.prefab.core..")
+                .as("only prefab-core owns be.appify.prefab.core packages (TASK-464)")
+                .check(outsideCore);
     }
 }

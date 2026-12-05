@@ -31,7 +31,7 @@ public class PubSubTestExecutionListener extends AbstractTestExecutionListener {
 
     @Override
     public void prepareTestInstance(TestContext testContext) {
-        if (!ClassUtils.isPresent("be.appify.prefab.core.pubsub.PubSubUtil",
+        if (!ClassUtils.isPresent("be.appify.prefab.pubsub.PubSubUtil",
                 PubSubTestExecutionListener.class.getClassLoader())
                 || !TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;

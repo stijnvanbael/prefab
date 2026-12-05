@@ -9,8 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.StreamDefinition;
 import be.appify.prefab.streams.engine.InMemoryStreamStateRepository;
@@ -83,7 +83,7 @@ class SnsSqsStreamsConfigurationTest {
     private ApplicationContextRunner withAws(ApplicationContextRunner base) {
         return base.withBean(SqsUtil.class, aws::sqsUtil)
                 .withBean(io.awspring.cloud.sns.core.SnsTemplate.class, aws::snsTemplate)
-                .withBean(be.appify.prefab.core.sns.SnsSerializer.class, aws::serializer)
+                .withBean(be.appify.prefab.sns.SnsSerializer.class, aws::serializer)
                 .withBean(EventRegistry.class, DeclaredTopology::registry);
     }
 

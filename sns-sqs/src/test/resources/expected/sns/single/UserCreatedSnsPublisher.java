@@ -1,7 +1,7 @@
 package sns.single.infrastructure.sns;
 
-import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsSerializer;
+import be.appify.prefab.sns.SqsUtil;
 import io.awspring.cloud.sns.core.SnsTemplate;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;

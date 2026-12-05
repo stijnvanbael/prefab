@@ -13,8 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsSerializer;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.streams.engine.StreamMessage;
 import be.appify.prefab.streams.snssqs.StreamFixtures.CategoryTotal;
 import be.appify.prefab.streams.snssqs.StreamFixtures.Sale;

@@ -1,6 +1,6 @@
 package sns.single.infrastructure.sns;
 
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SqsUtil;
 import org.springframework.stereotype.Component;
 import sns.single.UserCreated;
 

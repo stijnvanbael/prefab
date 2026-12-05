@@ -7,11 +7,11 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.sns.SqsMessageMetadata;
-import be.appify.prefab.core.sns.SqsSubscription;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsSerializer;
+import be.appify.prefab.sns.SqsMessageMetadata;
+import be.appify.prefab.sns.SqsSubscription;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsUtil;
 import io.awspring.cloud.sns.core.SnsNotification;
 import io.awspring.cloud.sns.core.SnsTemplate;
 import java.time.Duration;

@@ -1,7 +1,7 @@
 package pubsub.multiple.infrastructure.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubSerializer;
-import be.appify.prefab.core.pubsub.PubSubUtil;
+import be.appify.prefab.pubsub.PubSubSerializer;
+import be.appify.prefab.pubsub.PubSubUtil;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
 import com.google.protobuf.ByteString;
 import com.google.pubsub.v1.PubsubMessage;

@@ -1,6 +1,6 @@
 package be.appify.prefab.test.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubUtil;
+import be.appify.prefab.pubsub.PubSubUtil;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.TestEventConsumer;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
@@ -34,7 +34,7 @@ public class TestSubscriberExecutionListener extends AbstractTestExecutionListen
 
     // prefab-pubsub is optional for prefab-test: without it there is nothing to subscribe to.
     private static boolean isRuntimeAvailable() {
-        return ClassUtils.isPresent("be.appify.prefab.core.pubsub.PubSubUtil",
+        return ClassUtils.isPresent("be.appify.prefab.pubsub.PubSubUtil",
                 TestSubscriberExecutionListener.class.getClassLoader());
     }
 

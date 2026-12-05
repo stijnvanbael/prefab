@@ -1,12 +1,12 @@
 package be.appify.prefab.mongodb.spring;
 
-import be.appify.prefab.core.binary.ByteArrayToFileConverter;
-import be.appify.prefab.core.binary.FileToByteArrayConverter;
+import be.appify.prefab.core.binary.BinaryContentToByteArrayConverter;
+import be.appify.prefab.core.binary.ByteArrayToBinaryContentConverter;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
-import be.appify.prefab.mongodb.spring.data.mongodb.BsonBinaryToFileConverter;
+import be.appify.prefab.mongodb.spring.data.mongodb.BsonBinaryToBinaryContentConverter;
 import be.appify.prefab.mongodb.spring.data.mongodb.MongoFullTextQueryExecutor;
 import be.appify.prefab.mongodb.spring.data.mongodb.MongoRangeQueryExecutor;
 import be.appify.prefab.mongodb.spring.data.mongodb.PrefabMongoMappingContext;
@@ -65,10 +65,10 @@ public class PrefabMongoConfiguration {
         return MongoCustomConversions.create(adapter -> {
             adapter.registerConverter(new ReferenceToStringConverter());
             adapter.registerConverter(new StringToReferenceConverter());
-            // The content of a Binary is stored as BSON binary data, not as the temporary file holding it
-            adapter.registerConverter(new FileToByteArrayConverter());
-            adapter.registerConverter(new ByteArrayToFileConverter());
-            adapter.registerConverter(new BsonBinaryToFileConverter());
+            // The content of a Binary is stored as BSON binary data and read back into memory
+            adapter.registerConverter(new BinaryContentToByteArrayConverter());
+            adapter.registerConverter(new ByteArrayToBinaryContentConverter());
+            adapter.registerConverter(new BsonBinaryToBinaryContentConverter());
         });
     }
 

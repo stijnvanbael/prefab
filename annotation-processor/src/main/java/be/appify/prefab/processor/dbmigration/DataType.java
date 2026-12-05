@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.dbmigration;
 
+import be.appify.prefab.core.domain.BinaryContent;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.core.annotations.Text;
@@ -7,7 +8,6 @@ import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.TypeManifest;
 import jakarta.validation.constraints.Size;
 
-import java.io.File;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Duration;
@@ -118,7 +118,7 @@ public interface DataType {
             return Primitive.TIMESTAMP;
         } else if (type.is(LocalDate.class)) {
             return Primitive.DATE;
-        } else if (type.is(byte[].class) || type.is(File.class)) {
+        } else if (type.is(byte[].class) || type.is(BinaryContent.class)) {
             return Primitive.BYTEA;
         } else if (type.is(List.class)) {
             return new Array(typeOf(type.parameters().getFirst(), annotations));

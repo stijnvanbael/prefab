@@ -1319,10 +1319,10 @@ public final class InProcessPrefabStreams implements PrefabStreams {
         }
 
         @Override
-        public Class<V> knownValueType() {
+        public Optional<Class<V>> knownValueType() {
             @SuppressWarnings("unchecked")
             var known = (Class<V>) valueType;
-            return known;
+            return Optional.ofNullable(known);
         }
 
         @Override

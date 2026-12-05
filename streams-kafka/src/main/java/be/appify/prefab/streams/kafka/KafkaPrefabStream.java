@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -655,8 +656,8 @@ public class KafkaPrefabStream<K, V extends Keyed<K>> implements PrefabStream<K,
 
     @Override
     @SuppressWarnings("unchecked")
-    public Class<V> knownValueType() {
-        return valueType.isUnknown() ? null : (Class<V>) valueType.knownRuntimeType();
+    public Optional<Class<V>> knownValueType() {
+        return valueType.isUnknown() ? Optional.empty() : Optional.of((Class<V>) valueType.knownRuntimeType());
     }
 
     private Class<?> inputTypeOrNull() {

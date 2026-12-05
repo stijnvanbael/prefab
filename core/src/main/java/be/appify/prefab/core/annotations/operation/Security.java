@@ -2,8 +2,13 @@ package be.appify.prefab.core.annotations.operation;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-/** Defines security requirements for an operation. */
+/**
+ * Defines security requirements for an operation. Only used as the value of the {@code security} attribute of an
+ * operation annotation, such as {@code @Create(security = @Security(role = "ADMIN"))}.
+ */
+@Target({})
 @Retention(RetentionPolicy.SOURCE)
 public @interface Security {
     /**

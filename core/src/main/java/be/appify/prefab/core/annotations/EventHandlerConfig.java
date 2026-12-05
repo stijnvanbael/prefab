@@ -1,12 +1,15 @@
 package be.appify.prefab.core.annotations;
 
 import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
  * Annotate a class with one or more {@link EventHandler} methods to customize the behavior of the event handlers.
  */
 @Target(ElementType.TYPE)
+@Retention(RetentionPolicy.CLASS)
 public @interface EventHandlerConfig {
     /** Default dead letter topic name. */
     String DEFAULT_DEAD_LETTER_TOPIC = "${prefab.dlt.topic.name}";

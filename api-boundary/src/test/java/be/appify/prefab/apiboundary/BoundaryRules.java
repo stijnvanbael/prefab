@@ -9,6 +9,8 @@ import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMember;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.Target;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -67,6 +69,23 @@ final class BoundaryRules {
                         && !type.getModifiers().contains(JavaModifier.FINAL))
                 .filter(type -> !type.isAssignableTo(Throwable.class))
                 .filter(type -> type.getConstructors().stream().anyMatch(BoundaryRules::isVisible))
+                .map(JavaClass::getName)
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Returns the application-facing annotation types that lack an explicit {@code @Target} or {@code @Retention}.
+     * Without {@code @Target} an annotation compiles on any declaration, where Prefab ignores it, and adding one later
+     * breaks code that compiles today. Use {@code @Target({})} for an annotation that only configures another one
+     * (TASK-474).
+     */
+    static List<String> annotationsWithoutTargetOrRetention(JavaClasses classes) {
+        return classes.stream()
+                .filter(RuntimeArtifacts::isPublicType)
+                .filter(JavaClass::isAnnotation)
+                .filter(type -> Tiers.of(type) != Tier.INTERNAL)
+                .filter(type -> !type.isAnnotatedWith(Target.class) || !type.isAnnotatedWith(Retention.class))
                 .map(JavaClass::getName)
                 .sorted()
                 .toList();

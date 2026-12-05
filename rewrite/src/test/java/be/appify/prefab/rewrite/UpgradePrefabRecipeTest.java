@@ -7,6 +7,7 @@ import org.openrewrite.Recipe;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class UpgradePrefabRecipeTest {
+    /** Stable name: applications put it in scripts and CI (compatibility policy, "Build tooling and configuration"). */
     private static final String RECIPE = "be.appify.prefab.rewrite.UpgradePrefab";
 
     @Test

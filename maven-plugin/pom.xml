@@ -68,6 +68,7 @@
                         <include>backlog/docs/getting-started.md</include>
                         <include>backlog/docs/modules.md</include>
                         <include>backlog/docs/upgrading.md</include>
+                        <include>backlog/docs/compatibility.md</include>
                         <include>backlog/docs/annotation-reference.md</include>
                         <include>backlog/docs/built-in-types.md</include>
                         <include>backlog/docs/generated-artefacts.md</include>

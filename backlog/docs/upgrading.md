@@ -3,7 +3,7 @@
 **Part of the [Prefab Developer Guide](developer-guide.md).** Upgrade one minor version at a time and **run the
 OpenRewrite recipe first**. It is deterministic and reviewable, and it fixes the mechanical part of every breaking
 change and deprecation, so what is left for you (or an agent) is small. Do not follow the changelog by hand
-before the recipe has run.
+before the recipe has run. What a minor release may and may not change is in the [Compatibility Policy](compatibility.md).
 
 ## Run the recipe
 

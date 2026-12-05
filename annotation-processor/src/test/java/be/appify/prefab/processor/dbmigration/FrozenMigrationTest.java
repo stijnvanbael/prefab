@@ -49,7 +49,7 @@ class FrozenMigrationTest {
         assertThat(compilation.status()).isEqualTo(Compilation.Status.SUCCESS);
         assertThat(compilation.generatedFiles().stream()
                 .map(JavaFileObject::getName)
-                .filter(name -> name.contains("db/migration/")))
+                .filter(name -> name.endsWith(".sql")))
                 .as("migrations generated next to the frozen one")
                 .isEmpty();
     }

@@ -127,7 +127,7 @@ class CompatibilityPromiseTest {
         var compiler = ToolProvider.getSystemJavaCompiler();
         try (StandardJavaFileManager files = compiler.getStandardFileManager(null, null, null)) {
             Iterable<? extends JavaFileObject> units = files.getJavaFileObjects(source);
-            var succeeded = compiler.getTask(null, files, null, List.of("-d", output.toString()), null, units).call();
+            var succeeded = compiler.getTask(null, files, null, List.of("-proc:none", "-d", output.toString()), null, units).call();
             assertThat(succeeded).as("the sample type %s compiles", source).isTrue();
         }
     }

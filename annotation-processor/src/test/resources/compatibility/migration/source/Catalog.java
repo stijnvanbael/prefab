@@ -9,6 +9,7 @@ import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.assertion.AssertionPlugin;
 import be.appify.prefab.processor.mother.MotherPlugin;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -28,7 +29,7 @@ public record Catalog(
         @Version long version,
         @Filter @NotNull String name,
         @Indexed(unique = true) @NotNull String sku,
-        String description,
+        @Nullable String description,
         int stock,
         boolean active,
         @NotNull BigDecimal price,

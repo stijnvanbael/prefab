@@ -149,8 +149,8 @@ entry under **Breaking Changes**, like any other break:
 
 - The platform baseline.
 - That a constant or component keeps its *meaning*: japicmp sees names and types, not behaviour.
-- That a type is only changed in the way its tier allows: `japicmp` compares the types the module's filter selects, so a
-  type that is not marked as API is not compared.
+- That a record or enum is compared at all: `japicmp` checks the types that the module's filter selects, and
+  `RuntimeApiCompatibilityTest` keeps that filter in line with the API tier.
 - That the generation rules also stay stable for models the frozen `Catalog` does not cover. `FrozenMigrationTest`
   freezes one model. A rule change that it does not exercise is reviewed by hand, so extend the model and the frozen
   file when you add a generation rule.

@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import java.util.function.Function;
@@ -7,6 +8,7 @@ import java.util.function.Function;
 /**
  * Entry point for the Prefab streams DSL.
  */
+@CallOnly
 public interface PrefabStreams {
     <K, V extends Keyed<K>> PrefabStream<K, V> from(Class<V> type);
 

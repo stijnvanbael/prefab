@@ -5,12 +5,14 @@ import org.assertj.core.api.ListAssert;
 import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.function.Consumer;
+import be.appify.prefab.core.api.CallOnly;
 
 /**
  * Asserts events received by the consumer.
  *
  * @param <V> the type of events
  */
+@CallOnly
 public interface EventConsumerWhereStep<V> {
     /**
      * Applies the given assertion on the list of received events.

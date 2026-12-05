@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.testing;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.domain.Keyed;
 import java.time.Instant;
 
@@ -9,6 +10,7 @@ import java.time.Instant;
  * @param <K> the key type
  * @param <V> the value type
  */
+@CallOnly
 public interface TopologyInput<K, V extends Keyed<K>> {
 
     /**

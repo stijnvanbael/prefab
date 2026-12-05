@@ -359,6 +359,11 @@ OpenAPI, AsyncAPI, Thymeleaf, Avro) has one tier, defined in decision-020 and ex
 - A new package gets a `package-info.java` with its tier. New internal code goes into an `internal` package.
 - Verify callers before choosing a tier: a type that generated code calls is `@GeneratedCodeSupport`, not
   `@PrefabInternal`. Adding to the API tier is a promise; when in doubt choose the narrower tier.
+- Classify every API interface and abstract class with `@Implementable` (applications may implement or extend it: SPIs,
+  customizers, functional callbacks) or `@CallOnly` (only Prefab implements it; applications call it). The two decide
+  what a minor release may add: `default` methods only to an implementable type, abstract methods too to a call-only
+  type. When in doubt choose `@Implementable`, the stricter promise. `ApiBoundaryTest` and `PluginApiBoundaryTest`
+  fail for an unclassified type and for a marker on anything else.
 - A signature of an API type must not expose a non-API type. Fix that by marking the exposed type API or by changing the
   signature, not by weakening the rule.
 - Run `mvn test -pl api-boundary -am` (after `mvn install -DskipTests` for the modules it checks) to check the

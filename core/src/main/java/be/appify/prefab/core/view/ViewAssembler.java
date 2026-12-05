@@ -1,6 +1,7 @@
 package be.appify.prefab.core.view;
 
 import java.util.List;
+import be.appify.prefab.core.api.Implementable;
 
 /**
  * Maps one already-scoped page of aggregates to a page of frontend views.
@@ -8,6 +9,7 @@ import java.util.List;
  * @param <A> aggregate source type
  * @param <V> view type
  */
+@Implementable
 public interface ViewAssembler<A, V> {
     /**
      * Maps a batch of aggregate rows to views.

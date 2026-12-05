@@ -1,5 +1,6 @@
 package be.appify.prefab.core.security;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
@@ -12,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
  */
 @FunctionalInterface
 @PrefabApi
+@Implementable
 public interface HttpSecurityCustomizer {
 
     /**

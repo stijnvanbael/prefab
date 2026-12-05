@@ -3,6 +3,7 @@ package be.appify.prefab.core.domain;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import be.appify.prefab.core.api.CallOnly;
 
 /**
  * A file offered to the application by a frontend, before it is stored as a {@link Binary}.
@@ -11,6 +12,7 @@ import java.io.InputStream;
  * called by any frontend (REST multipart, a GraphQL upload, a form post or a test) without a web framework type
  * on its signature. The frontend adapts its own representation, for example Spring's {@code MultipartFile}.
  */
+@CallOnly
 public interface BinaryUpload {
 
     /**

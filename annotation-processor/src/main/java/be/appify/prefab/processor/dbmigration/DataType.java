@@ -1,7 +1,8 @@
 package be.appify.prefab.processor.dbmigration;
 
-import be.appify.prefab.core.domain.BinaryContent;
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.api.PrefabApi;
+import be.appify.prefab.core.domain.BinaryContent;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.core.annotations.Text;
 import be.appify.prefab.processor.AnnotationManifest;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 @PrefabApi
+@CallOnly
 public interface DataType {
     /** Precision of a {@code BigDecimal} column without {@code @Decimal}. */
     int DEFAULT_PRECISION = 19;

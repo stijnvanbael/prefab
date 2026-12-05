@@ -1,5 +1,6 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.dbmigration.DataType;
 import com.palantir.javapoet.CodeBlock;
@@ -22,6 +23,7 @@ import java.util.Set;
  * reported as a compiler error that names both contributors.
  */
 @PrefabApi
+@Implementable
 public interface PrefabPlugin {
 
     /** The {@link #order()} of every built-in Prefab plugin. */

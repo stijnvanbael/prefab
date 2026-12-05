@@ -1,5 +1,6 @@
 package be.appify.prefab.streams.testing;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.streams.GlobalStore;
@@ -10,6 +11,7 @@ import java.util.Optional;
  * A running instance of the topology declared on a {@link be.appify.prefab.streams.PrefabStreams}, used to feed input
  * and read output.
  */
+@CallOnly
 public interface TopologySession extends AutoCloseable {
     /** @param type concrete source binding @return source input */
     <K, V extends Keyed<K>> TopologyInput<K, V> input(EventType<V> type);

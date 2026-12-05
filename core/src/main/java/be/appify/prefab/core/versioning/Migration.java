@@ -1,5 +1,6 @@
 package be.appify.prefab.core.versioning;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 
 /**
@@ -12,6 +13,7 @@ import be.appify.prefab.core.api.PrefabApi;
  */
 @FunctionalInterface
 @PrefabApi
+@Implementable
 public interface Migration<O, N> {
     /**
      * Migrates the old shape to the new shape.

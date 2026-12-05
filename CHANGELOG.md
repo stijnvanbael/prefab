@@ -27,7 +27,9 @@ Prefab follows [Semantic Versioning 2.0.0](https://semver.org/):
   incompatibly. Deprecate the old contract in a minor release and retain it for at least one minor-version cycle
   before removing or changing it in a major release. Document the deprecation and migration path.
 - **MINOR** versions add backwards-compatible public capabilities and may deprecate existing contracts. Each
-  deprecation is listed under **Deprecations** with its replacement.
+  deprecation is listed under **Deprecations** with its replacement. A minor release adds only `default` methods to an
+  API interface or abstract class marked `@Implementable`, which applications may implement. It may also add abstract
+  methods to one marked `@CallOnly`, which only Prefab implements and applications call.
 - **PATCH** versions contain backwards-compatible bug fixes and internal changes.
 
 The [Compatibility Policy](backlog/docs/compatibility.md) states what these rules cover beyond annotated API types:
@@ -118,6 +120,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 - Mark the compatibility tier of every public type of the published runtime artifacts with `@PrefabApi`, `@GeneratedCodeSupport`, `@Incubating` or `@PrefabInternal` (package `be.appify.prefab.core.api`), and check the tiers with an architecture test. Application code should only use API and incubating types; `prefab-thymeleaf` is incubating and may change in any minor release.
 - Mark the processor plugin API (`PrefabPlugin`, the manifests, the event discovery of `PrefabContext`, the frontend contract and the operation model) with `@PrefabApi` and every other public processor type with `@PrefabInternal`; `@PrefabInternal` can now also mark a member of an API type. The build of `prefab-annotation-processor` compares the plugin API with the previous release (japicmp) and fails on a binary-incompatible change; an intended break is acknowledged with an `exclude` in the module's `japicmp-maven-plugin` configuration. The plugin API is now stable instead of provisional, and the JavaPoet major version is part of it (extension point guide §8.13).
 - The build compares the API tier of the runtime artifacts (`prefab-core`, `prefab-test`, `prefab-streams`, `prefab-streams-engine`, `prefab-streams-kafka`, `prefab-security` and `prefab-avro`) with the previous release and fails on a binary-incompatible change, as it does for the plugin API. Each module lists its API tier by package and type name in its `japicmp-maven-plugin` configuration, and `api-boundary` checks that the list matches the tier markers; an intended break is acknowledged with an `exclude` in the module's configuration (extension point guide §8.13, "Binary compatibility").
+- Classify every API interface and abstract class as `@Implementable` (applications may implement or extend it; minor releases add only `default` methods) or `@CallOnly` (only Prefab implements it; minor releases may add abstract methods), with the new markers in `be.appify.prefab.core.api` and an architecture test that fails for an unclassified type (TASK-460). Do not implement or extend a call-only type such as `Store`, `PrefabStream` or `TopologyTestHarness`, not even in a test double.
 - Add `prefab-rewrite`, OpenRewrite recipes that upgrade an application from the previous minor version: `be.appify.prefab.rewrite.UpgradePrefab` raises every `be.appify.prefab` dependency version and migrates deprecated code.
 - Add generated Thymeleaf screens, theme metadata, localization, and theme overrides.
 - Add opt-in Micrometer observations and propagate message lineage across application boundaries.

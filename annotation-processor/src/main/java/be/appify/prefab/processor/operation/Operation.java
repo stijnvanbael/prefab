@@ -3,6 +3,7 @@ package be.appify.prefab.processor.operation;
 import be.appify.prefab.core.annotations.Exposure;
 import be.appify.prefab.core.annotations.operation.MatchStrategy;
 import be.appify.prefab.core.annotations.operation.ScanMode;
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.api.PrefabApi;
 import com.palantir.javapoet.ClassName;
 import java.util.List;
@@ -18,6 +19,7 @@ import javax.lang.model.element.Element;
  * frontend that needs protocol-specific attributes reads them from the annotation on {@link #source()}.
  */
 @PrefabApi
+@CallOnly
 public sealed interface Operation {
 
     /**

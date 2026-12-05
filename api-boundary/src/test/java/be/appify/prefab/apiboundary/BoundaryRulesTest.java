@@ -30,6 +30,18 @@ class BoundaryRulesTest {
     }
 
     @Test
+    void unclassifiedExtensionTypes_givenApiInterfacesWithoutExactlyOneMarker_reportsThem() {
+        assertThat(BoundaryRules.unclassifiedExtensionTypes(fixtures))
+                .containsExactly(FIXTURE + ".ContradictoryApi", FIXTURE + ".GenericLeak", FIXTURE + ".UnclassifiedSpi");
+    }
+
+    @Test
+    void misplacedClassifications_givenMarkerOnConcreteClass_reportsIt() {
+        assertThat(BoundaryRules.misplacedClassifications(fixtures))
+                .containsExactly(FIXTURE + ".MisplacedClassification");
+    }
+
+    @Test
     void signatureViolations_givenApiTypeLeakingNonApiTypes_reportsEachLeak() {
         var violations = BoundaryRules.signatureViolations(fixtures);
 

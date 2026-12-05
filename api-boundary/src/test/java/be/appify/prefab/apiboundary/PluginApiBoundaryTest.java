@@ -138,6 +138,14 @@ class PluginApiBoundaryTest {
     }
 
     @Test
+    void everyApiInterfaceAndAbstractClassIsClassified() {
+        assertThat(BoundaryRules.unclassifiedExtensionTypes(ProcessorArtifacts.all()))
+                .as("plugin API interfaces and abstract classes without exactly one of @Implementable and @CallOnly")
+                .isEmpty();
+        assertThat(BoundaryRules.misplacedClassifications(ProcessorArtifacts.all())).isEmpty();
+    }
+
+    @Test
     void pluginApiSignaturesExposeOnlyApiTypes() {
         assertThat(BoundaryRules.signatureViolations(ProcessorArtifacts.all()))
                 .as("API signatures must not expose internal processor types")

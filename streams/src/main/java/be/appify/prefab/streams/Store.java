@@ -3,7 +3,9 @@ package be.appify.prefab.streams;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import be.appify.prefab.core.api.CallOnly;
 
+@CallOnly
 public interface Store<K, V> extends ReadableStore<K, V> {
     @Override
     Optional<V> get(K key);

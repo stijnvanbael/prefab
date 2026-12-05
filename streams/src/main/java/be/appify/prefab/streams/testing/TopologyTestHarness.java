@@ -1,5 +1,7 @@
 package be.appify.prefab.streams.testing;
 
+import be.appify.prefab.core.api.CallOnly;
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.streams.PrefabStreams;
 import java.util.ServiceLoader;
 
@@ -8,6 +10,7 @@ import java.util.ServiceLoader;
  *
  * <p>Implementations are provided by a {@link Factory}, registered through {@link ServiceLoader}.
  */
+@CallOnly
 public interface TopologyTestHarness {
 
     /**
@@ -73,6 +76,7 @@ public interface TopologyTestHarness {
     }
 
     /** Creates harnesses for one backend. */
+    @Implementable
     interface Factory {
         /**
          * Returns the backend name used to explicitly select this factory.

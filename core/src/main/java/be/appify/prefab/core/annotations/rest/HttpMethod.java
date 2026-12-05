@@ -1,6 +1,9 @@
 package be.appify.prefab.core.annotations.rest;
 
+import be.appify.prefab.core.api.CallOnly;
+
 /** HTTP methods used in REST endpoints. */
+@CallOnly
 public interface HttpMethod {
 
     /** HTTP PUT method. */

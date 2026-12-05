@@ -1,5 +1,6 @@
 package be.appify.prefab.core.messaging;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 
 /**
@@ -12,6 +13,7 @@ import be.appify.prefab.core.api.PrefabApi;
  */
 @FunctionalInterface
 @PrefabApi
+@Implementable
 public interface EventRegistryCustomizer {
 
     /**

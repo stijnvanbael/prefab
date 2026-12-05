@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import java.util.function.BiFunction;
@@ -13,6 +14,7 @@ import java.util.function.Supplier;
  * @param <V>
  *         the input value type
  */
+@CallOnly
 public interface PrefabGroupedStream<KG, V> {
     /** @param resultType full result binding @param initializer initial state @param aggregator update function @return result stream */
     <VR extends Keyed<KG>> PrefabStream<KG, VR> aggregate(EventType<VR> resultType, Supplier<VR> initializer,

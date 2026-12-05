@@ -2,6 +2,7 @@ package be.appify.prefab.test.asserts;
 
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import be.appify.prefab.core.api.CallOnly;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * @param <V> the type of events the consumer receives
  */
+@CallOnly
 public interface EventConsumerNumberOfMessagesStep<V> {
     /**
      * Asserts that the consumer has received at least the given number of events.

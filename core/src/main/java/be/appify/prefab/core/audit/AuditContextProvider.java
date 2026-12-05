@@ -1,5 +1,6 @@
 package be.appify.prefab.core.audit;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 
 /**
@@ -26,6 +27,7 @@ import be.appify.prefab.core.api.PrefabApi;
  * }</pre>
  */
 @PrefabApi
+@Implementable
 public interface AuditContextProvider {
 
     /**

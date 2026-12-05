@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.domain.Keyed;
 
 /**
@@ -17,6 +18,7 @@ import be.appify.prefab.core.domain.Keyed;
  * @param <V> the value type of the store
  */
 @FunctionalInterface
+@Implementable
 public interface GlobalStoreUpdater<KI, VI extends Keyed<KI>, K, V extends Keyed<K>> {
     /**
      * Applies a source record to the store.

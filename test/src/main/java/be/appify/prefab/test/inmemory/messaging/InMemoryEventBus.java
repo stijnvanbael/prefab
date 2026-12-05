@@ -1,5 +1,6 @@
 package be.appify.prefab.test.inmemory.messaging;
 
+import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
@@ -247,6 +248,7 @@ public class InMemoryEventBus {
 
     /** Callback for messages on a topic. */
     @FunctionalInterface
+    @Implementable
     public interface MessageListener {
 
         /**

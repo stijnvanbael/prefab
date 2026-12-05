@@ -163,6 +163,8 @@
                         <exclude>be.appify.prefab.core.domain.DomainEventDispatcher</exclude>
                         <exclude>be.appify.prefab.core.domain.DomainEventPublisher</exclude>
                         <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
+                        <!-- Incubating although in an API package: it configures the Thymeleaf screens (TASK-465) -->
+                        <exclude>be.appify.prefab.core.annotations.ScreenField</exclude>
                         <!--
                             Acknowledged breaks of the API tier. One entry per intended break, naming the changelog entry, removed
                             again once the release that contains it is the baseline.

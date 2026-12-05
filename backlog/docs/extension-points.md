@@ -31,7 +31,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Application services | `Exposure.INTERNAL` operations, `@Computed` | `PrefabPlugin.writeService`, `getServiceDependencies`; domain events and `@EventHandler`s for side effects | §8.6 override; no per-operation metrics yet (TASK-366) |
 | Repositories and queries | `@Filter`, `@Indexed`, `@Autocomplete` | `@RepositoryMixin` (§8.2), `PrefabPlugin.writeRepository`, replaceable `RangeQueryExecutor` / `FullTextQueryExecutor` beans | Row-level read scoping is planned (TASK-322) |
 | Persistence and migrations | `@DbColumn`, `@DbRename`, `@DbDefaultValue`, `@DbDocument`, `@DbMigration(enabled)`, `@CustomType` | `PrefabPlugin.dataTypeOf`; manual `V{n}__*.sql` migrations ([database migrations](database-migrations.md)) | Applied generated migrations are immutable |
-| Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler` | `SerializationFormatPlugin.customType` is provisional (§8.10); new brokers need a provider SPI (TASK-180) |
+| Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler` | `SerializationFormatPlugin` is internal, not plugin API (§8.10); new brokers need a provider SPI (TASK-180) |
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; a full chain replacement named `prefabSecurityFilterChain` | Field and row policies are planned (TASK-322) |
 | Tenancy and audit | `@TenantId`, audit fields | `TenantContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
@@ -481,10 +481,11 @@ and metadata stamped on every transport, and is base64-encoded on SNS when `bina
 ### Rules
 
 * The class names `JsonFormat` and `AvroFormat` and the `SerializationFormat` interface are stable contracts
-  ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md)).
-  `SerializationFormatPlugin` and the `format` package remain provisional and are not part of the stable plugin API
-  (§8.13) until the plugin contract is frozen, so an external format plugin must be built against the exact Prefab
-  version it runs with.
+  ([decision-015](../decisions/decision-015%20-%20Pluggable-serialization-format-contract.md)). `JsonFormat` and
+  `AvroFormat` are final: register your own `SerializationFormat` instead of extending one.
+* `SerializationFormatPlugin` and the rest of the processor's `format` package are internal (`@PrefabInternal`), not
+  part of the plugin API (§8.13), so an external format plugin must be built against the exact Prefab version it runs
+  with. Promoting the package to the plugin API later is a compatible addition.
 * Settings that only one format needs go on that format's own annotation, never on `@Event`.
 * Avro runtime support lives in `prefab-avro` (package `be.appify.prefab.avro.format`); add that module to application
   dependencies and keep `prefab-avro-processor` on the annotation-processor path (TASK-423).
@@ -599,8 +600,9 @@ baseline, wire and storage contracts and the build tooling names are in the [Com
 | `@Incubating` | Incubating | Application code, for capabilities whose shape is still settling | May change in any minor release, with a changelog entry |
 | `@PrefabInternal` | Internal | Prefab itself | No promise |
 
-For 1.0 the incubating tier applies to the Thymeleaf frontend only: `prefab-thymeleaf`, its processor plugin and the
-generated screens, templates and theme contract. Prefab Streams and all other runtime modules are API.
+For 1.0 the incubating tier applies to the Thymeleaf frontend only: `prefab-thymeleaf`, its processor plugin, the
+generated screens, templates and theme contract, and `@ScreenField`, which configures those screens although it sits
+in `be.appify.prefab.core.annotations`. Prefab Streams and all other runtime modules are API.
 
 **How a tier is resolved.** The marker on the type wins, then the marker on an enclosing type, then the marker on the
 package (`package-info.java`). A type in a package named `internal` is internal. A public type without any marker is
@@ -626,6 +628,8 @@ failure, so the answer is always on the type itself.
 - a public type has no tier (by package or by type),
 - an API interface or abstract class is not classified as `@Implementable` or `@CallOnly`, or either marker sits on
   anything else,
+- a concrete API class other than an exception can be subclassed (it is not `final` and has a public or protected
+  constructor),
 - an API or incubating signature (a public or protected member, a supertype, a thrown type) exposes a type that
   application code may not use, or a generated-code support signature exposes an internal type, and
 - an example application, a benchmark task, a recipe or the agent cheat sheet refers to a type that is neither API nor

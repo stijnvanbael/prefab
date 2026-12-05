@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * application's mapper is used.
  */
 @PrefabApi
-public class JsonFormat implements SerializationFormat {
+public final class JsonFormat implements SerializationFormat {
     /** The media type of the format. */
     public static final String CONTENT_TYPE = "application/json";
 

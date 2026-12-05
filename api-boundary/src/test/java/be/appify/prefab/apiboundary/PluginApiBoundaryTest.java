@@ -35,7 +35,7 @@ class PluginApiBoundaryTest {
             Map.entry(PROCESSOR + "event.EventTypeRegistrarWriter", "registers event types per platform"),
             Map.entry(PROCESSOR + "event.PartitioningKeySupport", "partitioning key resolution"),
             Map.entry(PROCESSOR + "event.TopicExpressions", "topic expression parsing"),
-            // The serialization format contract is provisional until decision-015 is frozen.
+            // The format package is internal; the Avro plugin is versioned with the processor.
             Map.entry(PROCESSOR + "format.EventFormats", "format lookup for events"),
             Map.entry(PROCESSOR + "format.SerializationFormatPlugin", "the Avro format implements it"),
             Map.entry(PROCESSOR + "format.StreamStateFormats", "format lookup for stream state"),

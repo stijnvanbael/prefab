@@ -1,5 +1,6 @@
 package be.appify.prefab.pubsub;
 
+import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.messaging.EventRegistry;
@@ -51,6 +52,7 @@ public class PubSubUtil implements PubSubSubscriptions {
     private final EventRegistry eventRegistry;
     private final String deadLetterTopicName;
     private final RetryTemplate retryTemplate;
+    private final String applicationName;
     private final List<ActiveSubscription> activeSubscriptions = new CopyOnWriteArrayList<>();
     private final AtomicInteger inFlightMessages = new AtomicInteger();
 
@@ -90,6 +92,7 @@ public class PubSubUtil implements PubSubSubscriptions {
         this.subscriberTemplate = subscriberTemplate;
         this.decoder = new PubSubMessageDecoder(deserializer, eventRegistry);
         this.eventRegistry = eventRegistry;
+        this.applicationName = applicationName;
         this.deadLetterTopicName = !isEmpty(deadLetterTopicName) ? deadLetterTopicName : applicationName + ".dlt";
         this.retryTemplate = new RetryTemplate(org.springframework.core.retry.RetryPolicy.builder()
                 .maxRetries(maxRetries)
@@ -136,8 +139,19 @@ public class PubSubUtil implements PubSubSubscriptions {
         var topicName = ensureTopicExists(request.topic());
         var deadLetterPolicy =
                 request.isUsingDefaultDeadLetterPolicy() ? deadLetterPolicy(deadLetterTopicName) : request.deadLetterPolicy();
-        var subscriptionName = ensureSubscriptionExists(request.subscription(), topicName, deadLetterPolicy);
+        var subscriptionName = ensureSubscriptionExists(subscriptionName(request), topicName, deadLetterPolicy);
         return doSubscribe(request, subscriptionName);
+    }
+
+    /**
+     * The name of the Pub/Sub subscription a request is served by: the request's name qualified with the
+     * application name.
+     *
+     * @param request subscription request
+     * @return the subscription name in the project
+     */
+    public String subscriptionName(SubscriptionRequest<?> request) {
+        return EventSubscriptionNames.qualify(applicationName, request.subscription());
     }
 
     private <T> Subscriber doSubscribe(SubscriptionRequest<T> request, String subscriptionName) {

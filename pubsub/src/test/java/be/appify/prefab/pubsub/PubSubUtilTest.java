@@ -1,5 +1,7 @@
 package be.appify.prefab.pubsub;
 
+import be.appify.prefab.core.serialization.EventSubscriptionNames;
+import static org.assertj.core.api.Assertions.assertThat;
 import be.appify.prefab.core.messaging.EventRegistry;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.spring.pubsub.core.subscriber.PubSubSubscriberTemplate;
@@ -37,6 +39,25 @@ class PubSubUtilTest {
         eventRegistry.registerType("topic2", AmbiguousEvent.class);
 
         assertThrows(IllegalStateException.class, () -> pubSubUtil(eventRegistry).topicForType(AmbiguousEvent.class));
+    }
+
+    @Test
+    void subscriptionNameContainsApplicationNameAndTopic() {
+        var request = new SubscriptionRequest<>("order-events", "order-projection-on-order-created-order-events",
+                UnmappedEvent.class, event -> { });
+
+        assertEquals("app-order-projection-on-order-created-order-events",
+                pubSubUtil(new EventRegistry()).subscriptionName(request));
+    }
+
+    @Test
+    void genericSubscriptionNameStaysWithinLimitAndContainsApplication() {
+        var generic = EventSubscriptionNames.name("example.Handler", "example.Changed<java.lang.String>", "topic");
+        var request = new SubscriptionRequest<>("topic", generic, UnmappedEvent.class, event -> { });
+
+        assertThat(pubSubUtil(new EventRegistry()).subscriptionName(request))
+                .hasSizeLessThanOrEqualTo(80)
+                .isNotEqualTo(generic);
     }
 
     private static PubSubUtil pubSubUtil(EventRegistry eventRegistry) {

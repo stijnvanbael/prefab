@@ -1,7 +1,7 @@
 ---
 id: TASK-472
 title: Name Pub/Sub subscriptions and SQS queues after the application
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05 16:30'
 labels:
@@ -43,15 +43,25 @@ migrate the old subscriptions and queues (`Not automated: broker resources`), an
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pub/Sub subscription and SQS queue names contain the application name, so two applications with the same handler and event no longer share one
-- [ ] #2 The naming rule is the same on Kafka, Pub/Sub and SNS/SQS where the broker allows it, and is documented in `configuration.md`
-- [ ] #3 A test per platform asserts the generated name, including a generic event and a topic placeholder
-- [ ] #4 The changelog entry is under Breaking Changes with `Not automated` and migration steps, and `upgrading.md` lists it
+- [x] #1 Pub/Sub subscription and SQS queue names contain the application name, so two applications with the same handler and event no longer share one
+- [x] #2 The naming rule is the same on Kafka, Pub/Sub and SNS/SQS where the broker allows it, and is documented in `configuration.md`
+- [x] #3 A test per platform asserts the generated name, including a generic event and a topic placeholder
+- [x] #4 The changelog entry is under Breaking Changes with `Not automated` and migration steps, and `upgrading.md` lists it
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+- Rule: `{application}-{handler}-on-{event}[-{topic}]` on Pub/Sub and SQS, `{application}.{handler}-on-{event}` on Kafka (SQS allows no dot).
+- Applied at runtime in `PubSubUtil.subscriptionName` and `SqsUtil.queueName` through `EventSubscriptionNames.qualify`, which hashes
+  when the result exceeds 80 characters and leaves names that already start with the application (stream source queues) untouched.
+  Generated code is unchanged, so no expected-source fixtures moved; `PubSubTestCleaner` uses the resolved name.
+- Tests: `EventSubscriptionNamesTest`, `PubSubUtilTest`, `SqsUtilTest` (plain, topic-bound and generic names).
+- Docs: `configuration.md` (Subscription names), changelog Breaking Changes, `upgrading.md`.
+

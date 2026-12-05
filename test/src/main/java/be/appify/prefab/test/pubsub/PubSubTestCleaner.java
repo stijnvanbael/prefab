@@ -51,7 +51,7 @@ public class PubSubTestCleaner {
     public void resetSubscriptions() {
         for (var request : pubSubUtil.suspendSubscriptions()) {
             try {
-                deleteSubscription(request.subscription());
+                deleteSubscription(pubSubUtil.subscriptionName(request));
                 pubSubUtil.subscribeWithHandle(request);
             } catch (Exception e) {
                 log.warn("Could not reset Pub/Sub subscription [{}]: {}", request.subscription(), e.getMessage(), e);

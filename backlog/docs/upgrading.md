@@ -54,6 +54,7 @@ automated. The changelog repeats the reason in the release that introduced the c
 
 | Change | Why there is no recipe | What to do |
 |---|---|---|
+| Pub/Sub subscriptions and SQS queues are named `{application}-...` | The old subscriptions and queues are broker resources holding unacknowledged messages, which a source rewrite cannot move. | Run old and new versions side by side, stop the old one when its subscriptions or queues are empty, then delete them (see [configuration](configuration.md#subscription-names)). |
 | A `Binary` in JSON responses carries `size` instead of `data` (a server file path) | The change is in HTTP clients outside the application, which the recipe cannot see. | Read `size` if a client used `data`, and download the content from the `@Download` endpoint. |
 | Static event publishing (`DomainEventPublisher`, `PublishesEvents`, and `DomainEventDispatcher.publish`) | Replacing a global call with a per-event handle can require an application design choice. | Bind an `EventPublisher<E>` once (`EventPublisher.bind(E.class)`) and publish through it. |
 | `CapturingDomainEventPublisher` as a `DomainEventPublisher` | The capture handle no longer extends the internal publisher bridge. | Use `PublishedEventsExtension` to install it and inject the capture handle into the test. |

@@ -101,7 +101,9 @@ class PubSubTestCleanerTest {
         return ProjectSubscriptionName.of(PROJECT, subscription).toString();
     }
 
-    private static SubscriptionRequest<PubsubMessage> request(String topic, String subscription) {
-        return SubscriptionRequest.raw(topic, subscription, message -> { });
+    private SubscriptionRequest<PubsubMessage> request(String topic, String subscription) {
+        var request = SubscriptionRequest.raw(topic, subscription, message -> { });
+        when(pubSubUtil.subscriptionName(request)).thenReturn(subscription);
+        return request;
     }
 }

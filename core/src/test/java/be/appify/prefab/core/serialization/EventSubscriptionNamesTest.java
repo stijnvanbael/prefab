@@ -17,4 +17,33 @@ class EventSubscriptionNamesTest {
         assertThat(EventSubscriptionNames.name(owner + "Other", "example.Changed<java.lang.String>", "shared"))
                 .isNotEqualTo(first);
     }
+
+    @Test
+    void qualifiesTopicBoundNameWithApplication() {
+        assertThat(EventSubscriptionNames.qualify("shop", "order-projection-on-order-created-order-events"))
+                .isEqualTo("shop-order-projection-on-order-created-order-events");
+    }
+
+    @Test
+    void separatesApplicationsHandlingTheSameEvent() {
+        assertThat(EventSubscriptionNames.qualify("shop", "order-projection-on-order-created"))
+                .isNotEqualTo(EventSubscriptionNames.qualify("billing", "order-projection-on-order-created"));
+    }
+
+    @Test
+    void qualifiesGenericEventNameDeterministicallyWithinLimit() {
+        var generic = EventSubscriptionNames.name("example.Handler", "example.Changed<java.lang.String>", "shared");
+
+        var qualified = EventSubscriptionNames.qualify("shop", generic);
+
+        assertThat(qualified).hasSizeLessThanOrEqualTo(80).startsWith("shop-prefab-")
+                .isEqualTo(EventSubscriptionNames.qualify("shop", generic))
+                .isNotEqualTo(EventSubscriptionNames.qualify("billing", generic));
+    }
+
+    @Test
+    void keepsNameThatAlreadyContainsApplication() {
+        assertThat(EventSubscriptionNames.qualify("shop", "shop-streams-source-sales"))
+                .isEqualTo("shop-streams-source-sales");
+    }
 }

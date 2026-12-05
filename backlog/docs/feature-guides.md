@@ -1394,7 +1394,7 @@ Values are `bytea` (JSON with concrete class names, including nested polymorphic
 `StreamStateCodec` bean to change it). State rows are trusted application data: the default codec resolves classes
 from stored metadata. Restrict write access to the state tables and use a stricter codec if database contents can be
 controlled by untrusted parties. Rows written by the previous JSON envelope remain readable.
-Keys use `StreamKeyEncoding`, shared with the Kafka backend. Commit validates every state version observed while
+Keys use the same key shape as the Kafka backend (a single-component record key is its component as UTF-8, any other key is JSON). Commit validates every state version observed while
 processing a message, including read-only observations and keys observed as absent; a changed version, claimed inbox
 identity or deadlock throws `StreamStateRepository.OptimisticConflictException`, which the engine retries.
 
@@ -1692,7 +1692,7 @@ so JSON, Avro and a format of your own work the same way, on the Kafka backend a
 | Keys on source and sink topics | None: the shared key shape | A single-component record key is its component as UTF-8, any other key is JSON. These are the bytes the event publishers write as Kafka key, whatever the format of the value, so producers and streams agree |
 | Keys of state stores and global stores (Kafka) | The format of the store's topic | `SerializationFormat.encodeKey` / `decodeKey`. JSON topics write JSON, Avro topics write Avro (Confluent serde stack, converters or reflection-based record mapping) |
 | Values of state stores and changelog topics | JSON, or `@StreamState(format = ...)` on the state type | See below |
-| Keys of the engine's Postgres and MongoDB stores | None: the shared key shape | `StreamKeyEncoding`, the same as the Kafka source and sink keys |
+| Keys of the engine's Postgres and MongoDB stores | None: the shared key shape | The same bytes as the Kafka source and sink keys |
 | Outbox messages of the engine | JSON | Internal buffer, published by the sink in the format of the topic |
 | Internal repartition and join topics | The format of the value type's topic, JSON otherwise | As before |
 

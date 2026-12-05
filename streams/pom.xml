@@ -101,6 +101,15 @@
                         -->
                         <!-- Changelog: "StreamBackend is a record instead of an enum ..." (MigrateStreamBackend) -->
                         <exclude>be.appify.prefab.streams.StreamBackend</exclude>
+                        <!--
+                            Backend plumbing that left the API tier (TASK-462): internal types and members, not an
+                            API break. Changelog: "Backend plumbing of `prefab-streams` leaves the API tier".
+                        -->
+                        <exclude>be.appify.prefab.streams.AggregationProcessor</exclude>
+                        <exclude>be.appify.prefab.streams.StreamKeyEncoding</exclude>
+                        <exclude>be.appify.prefab.streams.PrefabStream#unwrap()</exclude>
+                        <exclude>be.appify.prefab.streams.PrefabStream#knownValueType()</exclude>
+                        <exclude>be.appify.prefab.streams.PrefabStream#knownEventType()</exclude>
                         </excludes>
                     </parameter>
                 </configuration>

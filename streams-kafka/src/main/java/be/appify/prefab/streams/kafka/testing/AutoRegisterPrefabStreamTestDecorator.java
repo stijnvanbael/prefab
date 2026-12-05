@@ -13,6 +13,7 @@ import be.appify.prefab.streams.StreamDefinition;
 import be.appify.prefab.streams.StreamProcessor;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -215,7 +216,7 @@ public class AutoRegisterPrefabStreamTestDecorator<K, V extends Keyed<K>> implem
     }
 
     @Override
-    public Class<V> knownValueType() {
+    public Optional<Class<V>> knownValueType() {
         return delegate.knownValueType();
     }
 }

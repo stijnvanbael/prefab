@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.streams.tracing.MessageTracing;
@@ -9,7 +10,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class AggregationProcessor<K, V extends Keyed<K>, KO, VO extends Keyed<KO>>
+/**
+ * The processor behind {@link PrefabStream#aggregate}. Applications call {@code aggregate} instead of constructing it.
+ */
+@PrefabInternal
+public final class AggregationProcessor<K, V extends Keyed<K>, KO, VO extends Keyed<KO>>
         extends StatefulStreamProcessor<K, V, KO, VO> {
 
     private final TypeReference<Aggregation<KO, V>> storeType;
@@ -22,7 +27,7 @@ public class AggregationProcessor<K, V extends Keyed<K>, KO, VO extends Keyed<KO
      * store will receive a generic name derived from the raw {@code Aggregation} class.
      *
      * <p>Prefer {@link #AggregationProcessor(Function, Function, Predicate, Class)} when the
-     * concrete input-value class is available (e.g. via {@link PrefabStream#knownValueType()});
+     * concrete input-value class is available (e.g. via {@code PrefabStream.knownValueType()});
      * that overload produces a more readable and unique store name.
      */
     public AggregationProcessor(

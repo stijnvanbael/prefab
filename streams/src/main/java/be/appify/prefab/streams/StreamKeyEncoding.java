@@ -1,5 +1,6 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
@@ -10,8 +11,11 @@ import tools.jackson.databind.json.JsonMapper;
  * Encodes stream keys using the shared wire shape: single-component records use their component as UTF-8,
  * while all other key types use JSON.
  *
+ * <p>Shared by the stream backends only; applications never encode keys themselves.
+ *
  * @param <K> the key type
  */
+@PrefabInternal
 public final class StreamKeyEncoding<K> {
     private static final JsonMapper MAPPER = JsonMapper.builder().findAndAddModules().build();
 

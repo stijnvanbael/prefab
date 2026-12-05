@@ -1,10 +1,12 @@
 package be.appify.prefab.streams;
 
+import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.domain.Keyed;
 import be.appify.prefab.core.domain.EventType;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -150,9 +152,16 @@ public interface PrefabStream<K, V extends Keyed<K>> {
      */
     PrefabStream<K, V> as(EventType<V> type);
 
-    /** @return captured concrete value identity, when known */
-    default java.util.Optional<EventType<V>> knownEventType() {
-        return java.util.Optional.empty();
+    /**
+     * Returns the captured concrete value identity, when known.
+     *
+     * <p>A hook for backend implementations and decorators, not for applications.
+     *
+     * @return the captured value identity, or empty when unknown
+     */
+    @PrefabInternal
+    default Optional<EventType<V>> knownEventType() {
+        return Optional.empty();
     }
 
     /** @param keyType new key class @param outputType full mapped type @param mapper rekeying function @return repartitioned stream */
@@ -168,19 +177,30 @@ public interface PrefabStream<K, V extends Keyed<K>> {
      */
     StreamDefinition end();
 
+    /**
+     * Returns the backend's own stream behind this one, undoing any decorator.
+     *
+     * <p>A hook for backend implementations and decorators, not for applications.
+     *
+     * @return the undecorated stream
+     */
+    @PrefabInternal
     PrefabStream<K, V> unwrap();
 
     /**
      * Returns the concrete runtime class of the stream's value type {@code V}, when it is known.
      *
-     * <p>Concrete backend implementations override this to supply the class; decorators delegate
-     * to their wrapped stream. The default returns {@code null} (unknown).
+     * <p>A hook for backend implementations and decorators, not for applications. Concrete backend implementations
+     * override this to supply the class; decorators delegate to their wrapped stream.
      *
      * <p>This is used by {@link #aggregate} to produce a human-readable, unique state-store name
      * that encodes the input value type instead of the raw generic type-variable names.
+     *
+     * @return the value class, or empty when unknown
      */
-    default Class<V> knownValueType() {
-        return null;
+    @PrefabInternal
+    default Optional<Class<V>> knownValueType() {
+        return Optional.empty();
     }
 
     default <KO, VO extends Keyed<KO>> PrefabStream<KO, VO> aggregate(
@@ -191,6 +211,6 @@ public interface PrefabStream<K, V extends Keyed<K>> {
         if (knownEventType().isPresent()) {
             return process(new AggregationProcessor<>(knownEventType().orElseThrow(), groupBy, aggregation, egressCondition));
         }
-        return process(new AggregationProcessor<>(groupBy, aggregation, egressCondition, knownValueType()));
+        return process(new AggregationProcessor<>(groupBy, aggregation, egressCondition, knownValueType().orElse(null)));
     }
 }

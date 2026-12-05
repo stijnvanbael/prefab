@@ -2,7 +2,6 @@ package be.appify.prefab.core.internal.validation;
 
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.domain.Binary;
-import java.io.File;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,7 +26,7 @@ class ContentTypeValidatorTest {
     void matchingContentTypeIsValid() {
         var validator = new ContentTypeValidator();
         validator.initialize(ANNOTATION);
-        var binary = new Binary("test.jpg", "image/jpeg", new File("test.jpg"));
+        var binary = Binary.of("test.jpg", "image/jpeg", new byte[0]);
         assertTrue(validator.isValid(binary, null));
     }
 
@@ -35,7 +34,7 @@ class ContentTypeValidatorTest {
     void nonMatchingContentTypeIsInvalid() {
         var validator = new ContentTypeValidator();
         validator.initialize(ANNOTATION);
-        var binary = new Binary("test.txt", "text/plain", new File("test.txt"));
+        var binary = Binary.of("test.txt", "text/plain", new byte[0]);
         assertFalse(validator.isValid(binary, null));
     }
 
@@ -43,7 +42,7 @@ class ContentTypeValidatorTest {
     void anotherMatchingContentTypeIsValid() {
         var validator = new ContentTypeValidator();
         validator.initialize(ANNOTATION);
-        var binary = new Binary("test.png", "image/png", new File("test.png"));
+        var binary = Binary.of("test.png", "image/png", new byte[0]);
         assertTrue(validator.isValid(binary, null));
     }
 }

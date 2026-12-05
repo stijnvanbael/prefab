@@ -5,17 +5,14 @@ import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.domain.BinaryUpload;
 import org.springframework.stereotype.Component;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 /**
- * Stages an upload received by a generated endpoint as a {@link Binary} backed by a temporary file.
+ * Turns an upload received by a generated endpoint into a {@link Binary} with its content in memory, ready to be
+ * stored with the aggregate. No temporary file is written.
  *
- * <p>This is generated-code support, not an extension point: it has no storage backend to configure. The file lives in
- * the JVM's temporary directory and is deleted when the JVM exits.
+ * <p>This is generated-code support, not an extension point: it has no storage backend to configure.
  */
 @Component
 @GeneratedCodeSupport
@@ -25,20 +22,15 @@ public class StorageService {
     }
 
     /**
-     * Stores the given upload as a temporary Binary file.
+     * Reads the given upload into a Binary.
      *
      * @param upload the upload to store
-     * @return a Binary representing the stored file
-     * @throws UncheckedIOException if the upload cannot be written to the temporary file
+     * @return a Binary holding the uploaded content
+     * @throws UncheckedIOException if the upload cannot be read
      */
     public Binary store(BinaryUpload upload) {
-        try {
-            var tempFile = File.createTempFile("prefab-", ".tmp");
-            tempFile.deleteOnExit();
-            try (var content = upload.content()) {
-                Files.copy(content, tempFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
-            return new Binary(upload.name(), upload.contentType(), tempFile);
+        try (var content = upload.content()) {
+            return Binary.of(upload.name(), upload.contentType(), content.readAllBytes());
         } catch (IOException e) {
             throw new UncheckedIOException("Could not store file: " + upload.name(), e);
         }

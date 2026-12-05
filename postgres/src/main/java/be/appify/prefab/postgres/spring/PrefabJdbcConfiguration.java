@@ -6,8 +6,8 @@ import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.core.spring.data.jdbc.PolymorphicReadingConverter;
-import be.appify.prefab.core.binary.ByteArrayToFileConverter;
-import be.appify.prefab.core.binary.FileToByteArrayConverter;
+import be.appify.prefab.core.binary.BinaryContentToByteArrayConverter;
+import be.appify.prefab.core.binary.ByteArrayToBinaryContentConverter;
 import be.appify.prefab.postgres.spring.data.jdbc.JdbcFullTextQueryExecutor;
 import be.appify.prefab.postgres.spring.data.jdbc.JdbcRangeQueryExecutor;
 import be.appify.prefab.postgres.spring.data.jdbc.PrefabDataAccessStrategy;
@@ -75,8 +75,8 @@ public class PrefabJdbcConfiguration extends AbstractJdbcConfiguration {
     @Override
     public List<?> userConverters() {
         var converters = new ArrayList<>();
-        converters.add(new FileToByteArrayConverter());
-        converters.add(new ByteArrayToFileConverter());
+        converters.add(new BinaryContentToByteArrayConverter());
+        converters.add(new ByteArrayToBinaryContentConverter());
         converters.addAll(polymorphicReadingConverters);
         dbColumnConverterContributors.stream()
                 .flatMap(contributor -> contributor.converters().stream())

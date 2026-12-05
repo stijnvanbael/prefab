@@ -6,5 +6,6 @@ Add document uploads, in package `com.example.documents` with domain type `Docum
   ending in the document id;
 - only PDF (`application/pdf`) and PNG (`image/png`) files of at most 1 MB (1,048,576 bytes) are accepted; other files
   are rejected with `400 Bad Request`;
-- `GET /documents/{id}` returns the document metadata as JSON, including its `title`;
+- `GET /documents/{id}` returns the document metadata as JSON: its `title` and, under `file`, the file's `name`,
+  `contentType` and `size` in bytes, but not its content;
 - `GET /documents/{id}/file` downloads the file: the original bytes, with the file's content type.

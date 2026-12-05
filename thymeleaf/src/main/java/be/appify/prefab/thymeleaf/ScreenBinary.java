@@ -2,8 +2,6 @@ package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.core.domain.BinaryUpload;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import org.springframework.core.io.InputStreamResource;
@@ -38,8 +36,9 @@ public final class ScreenBinary {
             return ResponseEntity.ok()
                     .header("Content-Disposition", "attachment; filename=\"" + binary.name() + "\"")
                     .contentType(MediaType.parseMediaType(binary.contentType()))
-                    .body(new InputStreamResource(new FileInputStream(binary.data())));
-        } catch (FileNotFoundException e) {
+                    .contentLength(binary.size())
+                    .body(new InputStreamResource(binary.openStream()));
+        } catch (IOException e) {
             throw new ServerErrorException("Failed to resolve binary file", e);
         }
     }

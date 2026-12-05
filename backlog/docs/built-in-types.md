@@ -33,22 +33,38 @@ Reference<Customer> customer      // foreign key to Customer aggregate
 
 **Package:** `be.appify.prefab.core.domain`
 
-Represents an uploaded file.
+Represents a file stored with an aggregate.
 
 ```java
 public record Binary(
         String name,          // original filename
         String contentType,   // MIME type (e.g. "image/jpeg")
-        File data             // temporary file on disk
-) { }
+        BinaryContent data    // the content
+) {
+    static Binary of(String name, String contentType, byte[] content);
+    static Binary of(String name, String contentType, Path content);  // reads a file you own, never copied or deleted
+    long size();
+    InputStream openStream() throws IOException;                       // a new stream per call; close it
+}
 ```
+
+`BinaryContent` (same package) is a final class with `size()`, `openStream()` and `bytes()`. Two contents are equal
+when their bytes are equal. How it holds the bytes is not part of the contract: Prefab keeps the content of an uploaded
+or loaded `Binary` in memory and writes no temporary files.
+
+**Storage:** three columns (or document fields) per `Binary` field: `<field>_name`, `<field>_content_type` and
+`<field>_data` (`BYTEA` in PostgreSQL, binary data in MongoDB).
+
+**JSON:** `{"name": "...", "contentType": "...", "size": 123}`. The content is never part of JSON, for example of a
+generated response; the `@Download` endpoint serves it. A `Binary` read from JSON (such as by a generated test client)
+knows its size, but `openStream()` throws `IllegalStateException`.
 
 **Usage:** Use as a field type and annotate with `@Download` to generate a download endpoint.
 Combine with `@ContentType` and `@FileSize` for validation.
 
 **REST mapping:** Multipart form upload. The processor generates a `multipart/form-data` controller
 parameter; the request record and service hold a transport-neutral `BinaryUpload`
-(`be.appify.prefab.core.domain`), and the service stages it as a temporary-file-backed `Binary` with `StorageService.store(BinaryUpload)`.
+(`be.appify.prefab.core.domain`), and the service reads it into a `Binary` with `StorageService.store(BinaryUpload)`.
 
 ---
 

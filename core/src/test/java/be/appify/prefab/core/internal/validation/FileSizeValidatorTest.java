@@ -2,19 +2,17 @@ package be.appify.prefab.core.internal.validation;
 
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.domain.Binary;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class FileSizeValidatorTest {
-
-    @TempDir
-    File tempDir;
 
     @FileSize(max = 100)
     private static final class SmallSizeAnnotationHolder {}
@@ -28,50 +26,41 @@ class FileSizeValidatorTest {
     private static final FileSize ZERO_SIZE_ANNOTATION =
             ZeroSizeAnnotationHolder.class.getDeclaredAnnotation(FileSize.class);
 
-    @Test
-    void fileSizeWithinLimitIsValid() throws IOException {
-        var file = new File(tempDir, "small.txt");
-        Files.writeString(file.toPath(), "hello"); // 5 bytes
+    @ParameterizedTest
+    @CsvSource({"5, true", "100, true", "101, false"})
+    void comparesTheContentSizeWithTheMaximum(int size, boolean valid) {
         var validator = new FileSizeValidator();
         validator.initialize(SMALL_SIZE_ANNOTATION);
-        var binary = new Binary("small.txt", "text/plain", file);
-        assertTrue(validator.isValid(binary, null));
+
+        var result = validator.isValid(Binary.of("file.txt", "text/plain", new byte[size]), null);
+
+        assertThat(result).isEqualTo(valid);
     }
 
     @Test
-    void fileSizeExceedingLimitIsInvalid() throws IOException {
-        var file = new File(tempDir, "large.txt");
-        Files.writeString(file.toPath(), "a".repeat(101)); // 101 bytes, exceeds max 100
+    void measuresFileBackedContent(@TempDir Path tempDir) throws IOException {
+        var file = Files.writeString(tempDir.resolve("large.txt"), "a".repeat(101));
         var validator = new FileSizeValidator();
         validator.initialize(SMALL_SIZE_ANNOTATION);
-        var binary = new Binary("large.txt", "text/plain", file);
-        assertFalse(validator.isValid(binary, null));
-    }
 
-    @Test
-    void fileSizeExactlyAtLimitIsValid() throws IOException {
-        var file = new File(tempDir, "exact.txt");
-        Files.writeString(file.toPath(), "a".repeat(100)); // exactly 100 bytes
-        var validator = new FileSizeValidator();
-        validator.initialize(SMALL_SIZE_ANNOTATION);
-        var binary = new Binary("exact.txt", "text/plain", file);
-        assertTrue(validator.isValid(binary, null));
+        var result = validator.isValid(Binary.of("large.txt", "text/plain", file), null);
+
+        assertThat(result).isFalse();
     }
 
     @Test
     void missingFileIsLeftToNotNull() {
         var validator = new FileSizeValidator();
         validator.initialize(SMALL_SIZE_ANNOTATION);
-        assertTrue(validator.isValid(null, null));
+
+        assertThat(validator.isValid(null, null)).isTrue();
     }
 
     @Test
-    void emptyFileIsValidWhenMaxIsZero() throws IOException {
-        var file = new File(tempDir, "empty.txt");
-        Files.writeString(file.toPath(), ""); // 0 bytes
+    void emptyFileIsValidWhenMaxIsZero() {
         var validator = new FileSizeValidator();
         validator.initialize(ZERO_SIZE_ANNOTATION);
-        var binary = new Binary("empty.txt", "text/plain", file);
-        assertTrue(validator.isValid(binary, null));
+
+        assertThat(validator.isValid(Binary.of("empty.txt", "text/plain", new byte[0]), null)).isTrue();
     }
 }

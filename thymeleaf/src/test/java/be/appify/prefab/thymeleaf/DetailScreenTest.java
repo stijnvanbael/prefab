@@ -68,8 +68,8 @@ class DetailScreenTest {
     @Test
     void offersTheDownloadOfABinaryFieldAndShowsAnEmptyOneAsNoValue(@TempDir Path directory) throws Exception {
         var file = Files.writeString(directory.resolve("anvil.png"), "png-bytes");
-        when(fixture.products.getById("p-1")).thenReturn(Optional.of(product(new Binary("anvil.png", "image/png",
-                file.toFile()))));
+        when(fixture.products.getById("p-1")).thenReturn(Optional.of(
+                product(Binary.of("anvil.png", "image/png", file))));
         when(fixture.products.getById("p-2")).thenReturn(Optional.of(product(null)));
 
         assertThat(content(perform("/ui/products/p-1")))
@@ -80,8 +80,8 @@ class DetailScreenTest {
     @Test
     void downloadsTheBinaryThroughTheGeneratedService(@TempDir Path directory) throws Exception {
         var file = Files.writeString(directory.resolve("anvil.png"), "png-bytes");
-        when(fixture.products.getById("p-1")).thenReturn(Optional.of(product(new Binary("anvil.png", "image/png",
-                file.toFile()))));
+        when(fixture.products.getById("p-1")).thenReturn(Optional.of(
+                product(Binary.of("anvil.png", "image/png", file))));
 
         var result = perform("/ui/products/p-1/image");
 

@@ -94,13 +94,14 @@ public class DynamicSerializer implements Serializer<Object> {
     }
 
     private byte[] stampedPayload(String topic, Headers headers, Object publication) {
-        var encoded = formats.encode(eventRegistry.formatOrDefault(topic), topic, publication, wire);
+        var encoded = formats.encode(eventRegistry.formatOrDefault(topic),
+                new SerializationFormat.EncodeContext(topic, publication, wire));
         encoded.metadata().forEach((name, value) -> put(headers, name, value));
         return encoded.payload();
     }
 
     private SerializationFormat.Encoded encode(String topic, Object data) {
-        return formatFor(topic).encode(topic, data, wire);
+        return formatFor(topic).encode(new SerializationFormat.EncodeContext(topic, data, wire));
     }
 
     private SerializationFormat formatFor(String topic) {

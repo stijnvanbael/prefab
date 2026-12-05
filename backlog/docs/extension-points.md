@@ -415,12 +415,13 @@ format class, and `EventRegistry` holds one format class per topic.
 |---|---|
 | `contentType()` | Media type; every transport stamps it as `prefab-content-type` |
 | `binary()` | `true` when payloads are binary: text-only transports (SNS bodies) base64-encode them |
-| `encode(topic, publication, wire)` | Returns the bytes and *format metadata* (for example a schema id); transports pass the metadata through unchanged as headers, attributes or message attributes. `publication` is a `TypedEvent` for a generic binding |
+| `encode(context)` | Takes an `EncodeContext` (`topic()`, `publication()`, `wire()`) and returns the bytes and *format metadata* (for example a schema id); transports pass the metadata through unchanged as headers, attributes or message attributes. `publication()` is a `TypedEvent` for a generic binding |
 | `read(context)` | Returns a `Payload` with the resolved `target()`, the bound `value()` and the `tree()`; `decode` and `decodeTree` are shortcuts. A format whose payload names its own type may resolve another target than the transport hint |
-| `encodeKey` / `decodeKey` | Keys of the state stores and global stores of Prefab Streams on Kafka |
+| `encodeKey(context)` / `decodeKey(context)` | Keys of the state stores and global stores of Prefab Streams on Kafka. They take an `EncodeKeyContext` (`topic()`, `key()`, `wire()`) and a `DecodeKeyContext<K>` (`topic()`, `bytes()`, `keyType()`, `wire()`) |
 | `prepare(wire)` | Optional fail-fast check when a transport is created |
 
-`Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
+Every method takes a context record, so Prefab can pass a format more information in a minor release without breaking
+your implementation. `Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
 Avro uses it because Kafka uses the Confluent framing with a schema registry while Pub/Sub and SNS/SQS carry bare binary.
 
 Transports keep type identity (`prefab-event-type`, the `type` header or attribute), version headers and generic

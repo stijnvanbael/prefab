@@ -90,7 +90,8 @@ formats (TASK-408); no transport or processor plugin branches on a format afterw
 ### Runtime responsibilities (`SerializationFormat`)
 
 - `contentType()` and `binary()`.
-- `encode(topic, payload)` returns the bytes and format metadata entries (for example a schema id).
+- `encode(context)` returns the bytes and format metadata entries (for example a schema id). The context is an
+  `EncodeContext` with the topic, the publication and the `Wire` (see decision-024).
 - `decode(context)` returns the value. The context carries the topic, the bytes, transport-neutral metadata, the
   transport's type hint and the target `Class` or `EventType`. A format whose payload identifies its own type (Avro
   schema name, HL7 `MSH-9`) may override the hint.

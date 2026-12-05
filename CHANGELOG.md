@@ -51,6 +51,14 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Breaking Changes
 
+- `SerializationFormat.encode`, `encodeKey` and `decodeKey` take a parameter object, like `read(DecodeContext)`:
+  `encode(EncodeContext)`, `encodeKey(EncodeKeyContext)` and `decodeKey(DecodeKeyContext<K>)` replace
+  `encode(String topic, Object publication, Wire wire)`, `encodeKey(String topic, Object key, Wire wire)` and
+  `decodeKey(String topic, byte[] bytes, Class<K> keyType, Wire wire)`. Prefab can now pass a format more information
+  (the generic event binding, headers) as a record component instead of a parallel method for all of 1.x.
+  `SerializationFormats.encode` takes an `EncodeContext` too. Only custom formats are affected; `JsonFormat` and
+  `AvroFormat` are updated. Not automated: a custom format is application-specific; change the three signatures and
+  read `context.topic()`, `context.publication()` (or `key()`, `bytes()`, `keyType()`) and `context.wire()`.
 - `EventConsumer`, `CapturingDomainEventPublisher` and `PublishedEventsExtension` in `prefab-test` are now `final`
   (`InMemoryEventBus`, new in this release, is final too); they were never designed for subclassing. Not automated:
   a subclass needs an application-specific replacement, so compose the class (hold it in a field) instead of extending it.

@@ -64,7 +64,7 @@ public class SnsSerializer {
             return new Message(string, Map.of());
         }
         var type = eventRegistry.formatOrDefault(topic);
-        var encoded = formats.encode(type, topic, data, Wire.snsSqs());
+        var encoded = formats.encode(type, new SerializationFormat.EncodeContext(topic, data, Wire.snsSqs()));
         var body = formats.get(type).binary()
                 ? Base64.getEncoder().encodeToString(encoded.payload())
                 : new String(encoded.payload(), StandardCharsets.UTF_8);

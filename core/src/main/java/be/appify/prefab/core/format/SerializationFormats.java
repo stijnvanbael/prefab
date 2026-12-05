@@ -55,16 +55,14 @@ public final class SerializationFormats {
      * Encodes a publication with a format and adds what every transport stamps next to the payload: the content
      * type of the format, next to the metadata that the format itself returned.
      *
-     * @param type        the format class
-     * @param topic       the destination topic
-     * @param publication the event, or a typed event for a generic binding
-     * @param wire        the transport the payload travels on
+     * @param type    the format class
+     * @param context the publication and what the transport knows about it
      * @return the payload and the metadata for the transport to pass on
      */
     public SerializationFormat.Encoded encode(
-            Class<? extends SerializationFormat> type, String topic, Object publication, Wire wire) {
+            Class<? extends SerializationFormat> type, SerializationFormat.EncodeContext context) {
         var format = get(type);
-        var encoded = format.encode(topic, publication, wire);
+        var encoded = format.encode(context);
         var metadata = new LinkedHashMap<>(encoded.metadata());
         metadata.put(SerializationFormat.CONTENT_TYPE_HEADER, format.contentType());
         return new SerializationFormat.Encoded(encoded.payload(), metadata);

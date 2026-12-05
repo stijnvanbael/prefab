@@ -771,3 +771,25 @@ tenant-scoped service calls and browser CSRF. Disable the frontend for one aggre
 
 The controller implements `ScreenTemplateProvider`; the runtime uses its manifest to reject stale application/theme
 page, fragment and field/type widget overrides at startup. See [Thymeleaf template overrides](extension-points.md#812-thymeleaf-page-fragment-and-widget-overrides).
+
+---
+
+## 6.17 Generated-Code Version Marker
+
+Every compilation the annotation processor takes part in writes `META-INF/prefab/generated-code.properties` to its
+class output (`target/classes`, or `target/test-classes` for test sources):
+
+```properties
+# Written by the Prefab annotation processor. ...
+version=1.0.0
+```
+
+`version` is the version of `prefab-annotation-processor` itself, not of the `prefab-core` on the compile classpath. At
+startup `prefab-core` reads every copy on the classpath (one per module, test classes and library jar) and refuses to
+start when one names another version than its own, with a report that lists each location
+([Troubleshooting](troubleshooting.md#startup-failure-code-generated-by-another-prefab-version)). Generated code only
+works with the runtime of the version that generated it (the generated-code support tier,
+[extension points §8.13](extension-points.md#813-compatibility-tiers)).
+
+The marker carries no timestamp, so builds stay reproducible. Do not edit it or copy it into `src/main/resources`.
+

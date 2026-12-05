@@ -71,6 +71,22 @@
         </dependency>
     </dependencies>
     <build>
+        <resources>
+            <!-- Only the version file is filtered (TASK-466): other resources may contain @ or ${...} literally. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>**/version.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>**/version.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.sonatype.central</groupId>

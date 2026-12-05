@@ -1,6 +1,6 @@
 package be.appify.prefab.core.spring;
 
-import be.appify.prefab.core.spring.PrefabPage.PageInfo;
+import be.appify.prefab.core.spring.PrefabPage.PageMetadata;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,7 +18,7 @@ class PrefabPageJsonTest {
 
     @Test
     void writesContentAndPageInformation() {
-        var page = new PrefabPage<>(List.of("a", "b"), new PageInfo(2, 0, 5, 3));
+        var page = new PrefabPage<>(List.of("a", "b"), new PageMetadata(2, 0, 5, 3));
 
         var json = mapper.readTree(mapper.writeValueAsString(page));
 

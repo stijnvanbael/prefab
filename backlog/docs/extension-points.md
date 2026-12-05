@@ -589,7 +589,8 @@ screen contract changes; new fields otherwise keep using the shared default.
 Every public type of a published Prefab runtime artifact and of the annotation processor belongs to exactly one tier
 (decision-020). The tier is
 marked in the code with an annotation from `be.appify.prefab.core.api`, so you and your tools can tell from the type
-itself whether you may depend on it. The Javadoc of each artifact shows the marker on its packages and types.
+itself whether you may depend on it. The Javadoc of each artifact shows the marker on its packages and types. How records and enums may evolve, the platform
+baseline, wire and storage contracts and the build tooling names are in the [Compatibility Policy](compatibility.md).
 
 | Marker | Tier | Who may use it | Compatibility |
 |--------|------|----------------|---------------|

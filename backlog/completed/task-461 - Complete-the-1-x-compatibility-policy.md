@@ -1,7 +1,7 @@
 ---
 id: TASK-461
 title: Complete the 1.x compatibility policy
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05 12:00'
 labels:
@@ -44,14 +44,34 @@ contract test if one fits.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The versioning policy states the rules for records, enums, the platform baseline, wire and storage contracts, and build tooling
-- [ ] #2 The maven plugin goal and properties and the `UpgradePrefab` recipe name are documented as stable and covered by a test
-- [ ] #3 Developer guide and extension point guide link to the policy
+- [x] #1 The versioning policy states the rules for records, enums, the platform baseline, wire and storage contracts, and build tooling
+- [x] #2 The maven plugin goal and properties and the `UpgradePrefab` recipe name are documented as stable and covered by a test
+- [x] #3 Developer guide and extension point guide link to the policy
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The policy lives in `backlog/docs/compatibility.md` (records, enums, platform baseline, wire and storage contracts,
+build tooling, and which check covers what). `CHANGELOG.md` summarises each rule under "Versioning policy" and links
+it; `developer-guide.md`, `extension-points.md` §8.13 and `upgrading.md` link to it. The page ships with
+`prefab-maven-plugin` (added to the guidance includes).
+
+Baseline facts taken from the build: `maven.compiler.release` 21, Spring Boot 4.x parent, Jackson 3 (`tools.jackson`),
+`PrefabPage implements Page`.
+
+Tests: `BuildToolingContractTest` (maven-plugin) pins the goal, the `prefab.agent.directory` and `prefab.agent.targets`
+properties and the default targets from the generated plugin descriptor. The `UpgradePrefab` recipe name was already
+loaded by `UpgradePrefabRecipeTest`; the constant is now documented as stable. `prefab.*` properties are covered by
+`ConfigurationReferenceTest`.
+
+No public behaviour changed, so no cheat sheet, recipe or benchmark change is needed. The record, enum, platform and
+no-new-migration promises are not machine-checked; see the follow-up task.
+<!-- SECTION:NOTES:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->

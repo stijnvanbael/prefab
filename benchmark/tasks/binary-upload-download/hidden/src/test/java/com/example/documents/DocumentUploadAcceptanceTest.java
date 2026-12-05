@@ -25,7 +25,13 @@ class DocumentUploadAcceptanceTest {
         var file = new MockMultipartFile("file", "contract.pdf", "application/pdf", PDF);
         var id = Api.idOf(api.multipartWithJson("/documents", "{\"title\": \"Contract\"}", List.of(file)));
 
-        api.get("/documents/{id}", id).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Contract"));
+        api.get("/documents/{id}", id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Contract"))
+                .andExpect(jsonPath("$.file.name").value("contract.pdf"))
+                .andExpect(jsonPath("$.file.contentType").value("application/pdf"))
+                .andExpect(jsonPath("$.file.size").value(PDF.length))
+                .andExpect(jsonPath("$.file.data").doesNotExist());
 
         var download = api.get("/documents/{id}/file", id).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(download.getContentAsByteArray()).isEqualTo(PDF);

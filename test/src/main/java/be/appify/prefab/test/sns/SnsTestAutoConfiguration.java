@@ -1,7 +1,7 @@
 package be.appify.prefab.test.sns;
 
-import be.appify.prefab.core.sns.SnsConfiguration;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsConfiguration;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;

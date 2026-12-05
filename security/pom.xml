@@ -109,7 +109,7 @@
                         -->
                         <includes>
                         <!-- @PrefabApi types -->
-                        <include>be.appify.prefab.core.security.HttpSecurityCustomizer</include>
+                        <include>be.appify.prefab.security.HttpSecurityCustomizer</include>
                         </includes>
                         <excludes>
                         <!--

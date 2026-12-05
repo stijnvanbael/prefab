@@ -1,2 +1,2 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=\
-  be.appify.prefab.core.pubsub.PubSubBeanFailureAnalyzer
+  be.appify.prefab.pubsub.PubSubBeanFailureAnalyzer

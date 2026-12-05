@@ -19,6 +19,7 @@ recipeList:
   - be.appify.prefab.rewrite.RenamePage
   - be.appify.prefab.rewrite.MigrateStreamBackend
   - be.appify.prefab.rewrite.MoveEventRegistry
+  - be.appify.prefab.rewrite.MoveMessagingRuntimePackages
   - be.appify.prefab.rewrite.MigrateDeadLetterProperties
   - be.appify.prefab.rewrite.MigrateBinaryContent
 ---
@@ -102,3 +103,30 @@ recipeList:
   - org.openrewrite.yaml.ChangePropertyKey:
       oldPropertyKey: prefab.dlt.retries.max-interval-ms
       newPropertyKey: prefab.dlt.retries.maximum-backoff-ms
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.MoveMessagingRuntimePackages
+displayName: Move the Kafka, Pub/Sub, SNS/SQS and security runtime out of `be.appify.prefab.core`
+description: >-
+  `be.appify.prefab.core` belongs to `prefab-core` alone. The packages of the platform and security artifacts follow
+  the artifact: `be.appify.prefab.core.kafka` becomes `be.appify.prefab.kafka`, `core.pubsub` becomes `pubsub`,
+  `core.sns` becomes `sns` and `core.security` becomes `security` (with `security.diagnostics`). This moves the API
+  types `PubSubConnectionDetails` and `HttpSecurityCustomizer` and everything else an application imported from
+  these packages. Run it after `MoveEventRegistry`, which takes the event registry out of `core.kafka` first.
+recipeList:
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: be.appify.prefab.core.kafka
+      newPackageName: be.appify.prefab.kafka
+      recursive: true
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: be.appify.prefab.core.pubsub
+      newPackageName: be.appify.prefab.pubsub
+      recursive: true
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: be.appify.prefab.core.sns
+      newPackageName: be.appify.prefab.sns
+      recursive: true
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: be.appify.prefab.core.security
+      newPackageName: be.appify.prefab.security
+      recursive: true

@@ -1,2 +1,2 @@
-be.appify.prefab.core.kafka.KafkaConfiguration
-be.appify.prefab.core.kafka.KafkaTopicProvisioningConfiguration
+be.appify.prefab.kafka.KafkaConfiguration
+be.appify.prefab.kafka.KafkaTopicProvisioningConfiguration

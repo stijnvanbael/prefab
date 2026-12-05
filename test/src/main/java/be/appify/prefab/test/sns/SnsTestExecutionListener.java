@@ -31,7 +31,7 @@ public class SnsTestExecutionListener extends AbstractTestExecutionListener {
 
     @Override
     public void prepareTestInstance(TestContext testContext) {
-        if (!ClassUtils.isPresent("be.appify.prefab.core.sns.SqsUtil",
+        if (!ClassUtils.isPresent("be.appify.prefab.sns.SqsUtil",
                 SnsTestExecutionListener.class.getClassLoader())
                 || !TestInfrastructureMode.containersEnabled(testContext.getApplicationContext())) {
             return;

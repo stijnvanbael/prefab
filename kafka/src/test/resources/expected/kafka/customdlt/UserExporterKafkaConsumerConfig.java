@@ -1,6 +1,6 @@
 package kafka.customdlt.infrastructure.kafka;
 
-import be.appify.prefab.core.kafka.KafkaUtil;
+import be.appify.prefab.kafka.KafkaUtil;
 import be.appify.prefab.core.util.Classes;
 import java.util.List;
 import java.util.Map;

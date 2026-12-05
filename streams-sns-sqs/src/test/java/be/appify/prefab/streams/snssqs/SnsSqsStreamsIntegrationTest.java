@@ -7,10 +7,10 @@ import static org.testcontainers.containers.localstack.LocalStackContainer.Servi
 import static org.testcontainers.containers.localstack.LocalStackContainer.Service.SQS;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.sns.SqsDeserializer;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsSerializer;
+import be.appify.prefab.sns.SqsDeserializer;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.core.spring.JsonUtil;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.streams.AggregationWindow;

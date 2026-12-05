@@ -116,7 +116,7 @@
                         -->
                         <includes>
                         <!-- @PrefabApi types -->
-                        <include>be.appify.prefab.core.pubsub.PubSubConnectionDetails</include>
+                        <include>be.appify.prefab.pubsub.PubSubConnectionDetails</include>
                         </includes>
                         <excludes>
                         <!--

@@ -11,7 +11,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 /**
  * Bridges generated screen visibility checks to the application's Method Security configuration.
  */
-@AutoConfiguration(afterName = "be.appify.prefab.core.security.WebSecurityConfiguration")
+@AutoConfiguration(afterName = "be.appify.prefab.security.WebSecurityConfiguration")
 @ConditionalOnClass({SpringTemplateEngine.class, MethodSecurityExpressionHandler.class})
 public class PrefabThymeleafSecurityAutoConfiguration {
     @Bean

@@ -1,9 +1,9 @@
 package be.appify.prefab.streams.snssqs;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.sns.SnsConfiguration;
-import be.appify.prefab.core.sns.SnsSerializer;
-import be.appify.prefab.core.sns.SqsUtil;
+import be.appify.prefab.sns.SnsConfiguration;
+import be.appify.prefab.sns.SnsSerializer;
+import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.StreamDefinition;
 import be.appify.prefab.streams.engine.InProcessPrefabStreams;

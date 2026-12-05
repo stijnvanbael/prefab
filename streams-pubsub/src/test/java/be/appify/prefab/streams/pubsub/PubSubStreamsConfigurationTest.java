@@ -1,9 +1,9 @@
 package be.appify.prefab.streams.pubsub;
 
 import be.appify.prefab.core.messaging.EventRegistry;
-import be.appify.prefab.core.pubsub.PubSubDeserializer;
-import be.appify.prefab.core.pubsub.PubSubSerializer;
-import be.appify.prefab.core.pubsub.PubSubUtil;
+import be.appify.prefab.pubsub.PubSubDeserializer;
+import be.appify.prefab.pubsub.PubSubSerializer;
+import be.appify.prefab.pubsub.PubSubUtil;
 import be.appify.prefab.streams.PrefabStreams;
 import be.appify.prefab.streams.engine.StreamStateRepository;
 import com.google.cloud.pubsub.v1.Publisher;

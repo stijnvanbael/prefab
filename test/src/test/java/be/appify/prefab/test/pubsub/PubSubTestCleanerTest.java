@@ -1,7 +1,7 @@
 package be.appify.prefab.test.pubsub;
 
-import be.appify.prefab.core.pubsub.PubSubUtil;
-import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import be.appify.prefab.pubsub.PubSubUtil;
+import be.appify.prefab.pubsub.SubscriptionRequest;
 import com.google.pubsub.v1.ProjectSubscriptionName;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.pubsub.v1.PubsubMessage;

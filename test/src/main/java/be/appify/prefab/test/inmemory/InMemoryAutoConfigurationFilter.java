@@ -56,9 +56,9 @@ public class InMemoryAutoConfigurationFilter implements AutoConfigurationImportF
             // Prefab transports
             "be.appify.prefab.postgres.spring.PrefabJdbcConfiguration",
             "be.appify.prefab.mongodb.spring.PrefabMongoConfiguration",
-            "be.appify.prefab.core.kafka.KafkaConfiguration",
-            "be.appify.prefab.core.pubsub.PubSubConfiguration",
-            "be.appify.prefab.core.sns.SnsConfiguration",
+            "be.appify.prefab.kafka.KafkaConfiguration",
+            "be.appify.prefab.pubsub.PubSubConfiguration",
+            "be.appify.prefab.sns.SnsConfiguration",
             // Prefab Streams on a broker: in memory the in-process engine runs on the bus instead
             "be.appify.prefab.streams.kafka.StreamsConfiguration",
             // prefab-test container auto-configurations

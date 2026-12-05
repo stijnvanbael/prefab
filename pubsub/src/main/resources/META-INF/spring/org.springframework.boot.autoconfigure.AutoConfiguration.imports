@@ -1,2 +1,2 @@
-be.appify.prefab.core.pubsub.PubSubConfiguration
-be.appify.prefab.core.pubsub.PubSubTopicProvisioningConfiguration
+be.appify.prefab.pubsub.PubSubConfiguration
+be.appify.prefab.pubsub.PubSubTopicProvisioningConfiguration

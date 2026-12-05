@@ -1,10 +1,10 @@
 package be.appify.prefab.test.inmemory.messaging;
 
-import be.appify.prefab.core.sns.SqsMessageDecoder;
-import be.appify.prefab.core.sns.SqsMessageMetadata;
-import be.appify.prefab.core.sns.SqsSubscription;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
-import be.appify.prefab.core.sns.SqsSubscriptions;
+import be.appify.prefab.sns.SqsMessageDecoder;
+import be.appify.prefab.sns.SqsMessageMetadata;
+import be.appify.prefab.sns.SqsSubscription;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsSubscriptions;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Optional;

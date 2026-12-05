@@ -8,7 +8,7 @@ import be.appify.prefab.core.annotations.EventHandlerConfig;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
-import be.appify.prefab.core.kafka.KafkaMessageLineage;
+import be.appify.prefab.kafka.KafkaMessageLineage;
 import be.appify.prefab.processor.CaseUtil;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PrefabContext;

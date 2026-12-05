@@ -1,2 +1,2 @@
-be.appify.prefab.core.sns.SnsConfiguration
-be.appify.prefab.core.sns.SnsTopicProvisioningConfiguration
+be.appify.prefab.sns.SnsConfiguration
+be.appify.prefab.sns.SnsTopicProvisioningConfiguration

@@ -1,8 +1,8 @@
 package be.appify.prefab.test.inmemory.messaging;
 
-import be.appify.prefab.core.sns.SqsDeserializer;
-import be.appify.prefab.core.sns.SqsMessageDecoder;
-import be.appify.prefab.core.sns.SqsSubscriptionRequest;
+import be.appify.prefab.sns.SqsDeserializer;
+import be.appify.prefab.sns.SqsMessageDecoder;
+import be.appify.prefab.sns.SqsSubscriptionRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 

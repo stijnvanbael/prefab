@@ -1,8 +1,8 @@
 package be.appify.prefab.test.inmemory.messaging;
 
-import be.appify.prefab.core.pubsub.PubSubMessageDecoder;
-import be.appify.prefab.core.pubsub.PubSubSubscriptions;
-import be.appify.prefab.core.pubsub.SubscriptionRequest;
+import be.appify.prefab.pubsub.PubSubMessageDecoder;
+import be.appify.prefab.pubsub.PubSubSubscriptions;
+import be.appify.prefab.pubsub.SubscriptionRequest;
 import com.google.protobuf.ByteString;
 import com.google.pubsub.v1.PubsubMessage;
 import org.springframework.beans.factory.ObjectProvider;

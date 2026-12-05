@@ -57,8 +57,9 @@ multipart, also results in `400 Bad Request` (error code `INVALID_MULTIPART_REQU
 
 The controller receives the file as a Spring `MultipartFile`, but the request record and the service do not: the record
 holds a `BinaryUpload` (`be.appify.prefab.core.domain`: `name()`, `contentType()`, `size()`, `content()`), which the
-controller creates with `BinaryControllerUtil.toUpload(file)`. The service stores it as a `Binary` through
-`StorageService.store(BinaryUpload)`. Generated request records and services therefore compile without Spring MVC on
+controller creates with `BinaryControllerUtil.toUpload(file)`. The service reads it into a `Binary` (content in
+memory, no temporary file) through `StorageService.store(BinaryUpload)`. A response record that holds a `Binary` field
+serializes it as `{"name", "contentType", "size"}`, never with its content. Generated request records and services therefore compile without Spring MVC on
 the classpath, and any other frontend (or a test) can call the service with `BinaryUpload.of(name, contentType, bytes)`.
 
 ---

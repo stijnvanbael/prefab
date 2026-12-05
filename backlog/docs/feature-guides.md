@@ -682,9 +682,12 @@ Put `@ContentType` and `@FileSize` on the `@Create` constructor or `@Update` met
 file. An upload that violates them, a missing part, or a malformed multipart request is rejected with
 `400 Bad Request`, and nothing is stored. See [Generated Artefacts, 6.1](generated-artefacts.md#61-controller).
 
-The generated service stages the upload as a `Binary` backed by a temporary file (`StorageService`, generated-code
-support in `prefab-core`). There is no storage backend to configure: the file is deleted when the JVM exits, and a
-write failure is thrown as `UncheckedIOException`.
+The generated service reads the upload into a `Binary` that holds its content in memory (`StorageService`,
+generated-code support in `prefab-core`); no temporary file is written, and a read failure is thrown as
+`UncheckedIOException`. The content is stored in the aggregate's own row or document. Read it with `binary.size()`,
+`binary.openStream()` or `binary.data().bytes()`; build one in your own code with `Binary.of(name, contentType, bytes)`
+or `Binary.of(name, contentType, path)`. In a JSON response a `Binary` is only its name, content type and size: clients
+fetch the content from the `@Download` endpoint.
 
 The generated request record holds a transport-neutral `BinaryUpload` rather than a Spring `MultipartFile`, so the
 service layer does not depend on Spring MVC. Call the service from your own code with

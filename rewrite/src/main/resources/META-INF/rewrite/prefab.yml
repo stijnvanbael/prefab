@@ -20,6 +20,7 @@ recipeList:
   - be.appify.prefab.rewrite.MigrateStreamBackend
   - be.appify.prefab.rewrite.MoveEventRegistry
   - be.appify.prefab.rewrite.MigrateDeadLetterProperties
+  - be.appify.prefab.rewrite.MigrateBinaryContent
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage

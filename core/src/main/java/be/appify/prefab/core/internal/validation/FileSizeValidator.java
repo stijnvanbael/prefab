@@ -6,9 +6,6 @@ import be.appify.prefab.core.domain.Binary;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-import java.io.IOException;
-import java.nio.file.Files;
-
 /** Validator to check that a Binary's file size does not exceed a maximum limit. */
 @PrefabInternal
 public class FileSizeValidator implements ConstraintValidator<FileSize, Binary> {
@@ -28,10 +25,6 @@ public class FileSizeValidator implements ConstraintValidator<FileSize, Binary> 
         if (value == null) {
             return true;
         }
-        try {
-            return Files.size(value.data().toPath()) <= maxFileSize;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        return value.size() <= maxFileSize;
     }
 }

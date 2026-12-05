@@ -48,8 +48,8 @@ class PrefabMongoConfigurationTest {
 
     @Test
     void mappingConverter_writesAndReadsBinaryContentAsBytes(@TempDir Path directory) throws IOException {
-        var file = Files.write(directory.resolve("image.png"), new byte[] {1, 2, 3}).toFile();
-        var binary = new Binary("image.png", "image/png", file);
+        var file = Files.write(directory.resolve("image.png"), new byte[] {1, 2, 3});
+        var binary = Binary.of("image.png", "image/png", file);
         runner.withUserConfiguration(CoreMarker.class)
                 .withBean(MongoDatabaseFactory.class, this::databaseFactory)
                 .run(context -> {
@@ -65,7 +65,7 @@ class PrefabMongoConfigurationTest {
 
                     assertThat(read.name()).isEqualTo("image.png");
                     assertThat(read.contentType()).isEqualTo("image/png");
-                    assertThat(Files.readAllBytes(read.data().toPath())).containsExactly(1, 2, 3);
+                    assertThat(read.data().bytes()).containsExactly(1, 2, 3);
                 });
     }
 

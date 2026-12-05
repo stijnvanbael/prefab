@@ -33,6 +33,8 @@
         <module>test</module>
         <module>postgres</module>
         <module>mongodb</module>
+        <module>starter-postgres</module>
+        <module>starter-mongodb</module>
         <module>examples/showcase</module>
         <module>examples/showcase-variant-parent</module>
         <module>examples/showcase-mongodb</module>
@@ -137,6 +139,16 @@
             <dependency>
                 <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-rest</artifactId>
+                <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-starter-postgres</artifactId>
+                <version>${prefab.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-starter-mongodb</artifactId>
                 <version>${prefab.version}</version>
             </dependency>
             <dependency>

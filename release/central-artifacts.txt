@@ -16,6 +16,8 @@ prefab-rest jar
 prefab-rewrite jar
 prefab-security jar
 prefab-sns-sqs jar
+prefab-starter-mongodb jar
+prefab-starter-postgres jar
 prefab-streams jar
 prefab-streams-engine jar tests
 prefab-streams-kafka jar

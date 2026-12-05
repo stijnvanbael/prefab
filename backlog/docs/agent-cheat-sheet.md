@@ -90,8 +90,9 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 | `test.domain` | `PublishedEventsExtension`, `CapturingDomainEventPublisher` |
 
 Setup: `@EnablePrefab` on the `@SpringBootApplication` class. Import `prefab-bom` (`<type>pom</type>`,
-`<scope>import</scope>`) in `dependencyManagement` and declare the Prefab artifacts without a `<version>`. Add only the
-modules you need (`prefab-core`, `prefab-annotation-processor`, `prefab-rest` for HTTP endpoints, `prefab-postgres` or `prefab-mongodb`, `prefab-kafka`, `prefab-pubsub` or
+`<scope>import</scope>`) in `dependencyManagement` and declare the Prefab artifacts without a `<version>`. Add the
+starter for your database (`prefab-starter-postgres` or `prefab-starter-mongodb`: brings `prefab-core`, `prefab-rest` and the persistence module) and only the other
+modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub` or
 `prefab-sns-sqs` for the messaging platform, `prefab-security`, `prefab-test`). Declare `prefab-annotation-processor` and `prefab-avro-processor` with
 `<scope>provided</scope>` and `prefab-test` with `<scope>test</scope>`; each messaging module holds the runtime of its platform and does not bring the processor.
 

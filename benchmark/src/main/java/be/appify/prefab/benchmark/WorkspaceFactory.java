@@ -49,6 +49,7 @@ final class WorkspaceFactory {
     }
 
     private void render(Path file, BenchmarkTask task) {
+        var hasStarter = task.modules().contains(PrefabModule.POSTGRES) || task.modules().contains(PrefabModule.MONGODB);
         var dependencies = task.modules().stream()
                 .sorted()
                 .map(PrefabModule::dependencyXml)
@@ -60,6 +61,7 @@ final class WorkspaceFactory {
                 .replace("@@JAVA_VERSION@@", versions.java())
                 .replace("@@ARTIFACT_ID@@", task.id())
                 .replace("@@NAME@@", task.title())
+                .replace("@@STARTER_DEPENDENCIES@@", hasStarter ? "" : PrefabModule.coreDependenciesXml())
                 .replace("@@MODULE_DEPENDENCIES@@", dependencies);
         FileTrees.writeString(file, content);
     }

@@ -679,7 +679,7 @@ architecture test lists each of these exceptions with its reason.
 ### Binary compatibility
 
 The build runs `japicmp` in the `verify` phase of every module that has API types: `prefab-annotation-processor` and
-the runtime artifacts `prefab-core`, `prefab-test`, `prefab-streams`, `prefab-streams-engine`, `prefab-streams-kafka`, `prefab-pubsub`,
+the runtime artifacts `prefab-core`, `prefab-test`, `prefab-streams`, `prefab-streams-engine`, `prefab-streams-kafka`,
 `prefab-security` and `prefab-avro`. It compares the API tier with the newest release before the current version, and
 fails on a binary-incompatible change: a removed type or member, a changed signature or return type, a narrowed
 visibility, a removed supertype and so on. A source-only change (a new default method, a new type) does not fail.

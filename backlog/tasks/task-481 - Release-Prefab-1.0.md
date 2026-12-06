@@ -78,4 +78,10 @@ Upgrade trial findings (AC #2):
   so the moved runtime arrives with the upgrade. An application that only declared `prefab-core` must add the
   platform artifact by hand (`upgrading.md`, "Changes without a recipe"); `prefab-rest`, which did not exist in
   0.13.2, likewise.
+- Second owner trial, run from 0.13.2: the imports moved, then `catalog-reporter` failed on
+  `package be.appify.prefab.pubsub does not exist` and `be.appify.prefab.sns`: the module names `PubSubUtil` and
+  `SqsUtil` (platform detection) without declaring `prefab-pubsub` or `prefab-sns-sqs`. In 0.13.2 an application that
+  ran on a platform declared its artifact, so the recipe does not add one: that would turn on the platform's
+  auto-configuration. `upgrading.md` now lists the case with both remedies (add the artifact, or detect the platform
+  by class name).
 <!-- SECTION:NOTES:END -->

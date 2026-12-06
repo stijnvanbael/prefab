@@ -22,6 +22,7 @@ recipeList:
   - be.appify.prefab.rewrite.MoveMessagingRuntimePackages
   - be.appify.prefab.rewrite.MigrateDeadLetterProperties
   - be.appify.prefab.rewrite.MigrateBinaryContent
+  - be.appify.prefab.rewrite.MigrateEventPublishing
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage

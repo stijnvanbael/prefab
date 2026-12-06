@@ -29,7 +29,8 @@ class UpgradePrefabRecipeTest {
                         "be.appify.prefab.rewrite.MoveEventRegistry",
                         "be.appify.prefab.rewrite.MoveMessagingRuntimePackages",
                         "be.appify.prefab.rewrite.MigrateDeadLetterProperties",
-                        "be.appify.prefab.rewrite.MigrateBinaryContent");
+                        "be.appify.prefab.rewrite.MigrateBinaryContent",
+                        MigrateEventPublishing.class.getName());
     }
 
     @Test

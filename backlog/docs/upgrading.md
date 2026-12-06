@@ -16,7 +16,15 @@ mvn org.openrewrite.maven:rewrite-maven-plugin:run \
 ```
 
 Replace `RELEASE_VERSION` with the release you upgrade to. The recipe version *is* the target version: each release of
-`prefab-rewrite` upgrades applications from the previous minor version to that release. Then:
+`prefab-rewrite` upgrades applications from the previous minor version to that release.
+
+**Do not raise the Prefab version yourself first.** The recipe raises it. The `run` goal compiles the application
+before it applies any recipe, and it reads the types of the version in `pom.xml`: on the new version the old imports
+no longer compile (`package be.appify.prefab.core.kafka does not exist`), and recipes that recognise code by its type
+find nothing to change. If you already raised it, put the previous version back (`git checkout pom.xml`) and run
+the recipe again.
+
+Then:
 
 1. Review the diff (`git diff`); nothing is committed for you.
 2. Run `mvn verify`. Fix remaining compiler errors and warnings with the

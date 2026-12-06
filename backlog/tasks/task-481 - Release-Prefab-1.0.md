@@ -61,3 +61,21 @@ milestone done, and announce the compatibility policy (`backlog/docs/compatibili
 - [ ] #2 The build is green
 - [ ] #3 Code is clean (refactored)
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Upgrade trial findings (AC #2):
+
+- 2026-12-06, first owner trial: `rewrite-maven-plugin:run` failed with `package be.appify.prefab.core.kafka does not
+  exist` because the Prefab version in `pom.xml` had been raised before the recipe ran. The `run` goal compiles the
+  application first, against the version in `pom.xml`. Reproduced in a sample application: from a `pom.xml` on
+  0.13.2 the same command upgrades the version and moves the `core.kafka`, `core.pubsub` and `core.sns` imports.
+  `upgrading.md`, the `upgrade-prefab` recipe and the cheat sheet now say to run the recipe while `pom.xml` still
+  names the previous version. `runNoFork` skips the compilation, but recipes that match by type still find nothing
+  on the new version, so it is not documented as a fix.
+- Applications that followed the 0.13.2 setup declare `prefab-kafka`, `prefab-pubsub` or `prefab-sns-sqs` already,
+  so the moved runtime arrives with the upgrade. An application that only declared `prefab-core` must add the
+  platform artifact by hand (`upgrading.md`, "Changes without a recipe"); `prefab-rest`, which did not exist in
+  0.13.2, likewise.
+<!-- SECTION:NOTES:END -->

@@ -3,11 +3,28 @@ import com.palantir.javapoet.TypeSpec;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
+import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("ResultOfMethodCallIgnored")
@@ -82,6 +99,65 @@ class TestJavaFileWriterTest {
                 "Z:\\workspace\\project\\examples\\avro\\src\\test\\java\\be\\appify\\prefab\\example\\avro\\cashregister\\CashRegisterTest.java");
         assertTrue(rootPath.isPresent(), "Expected source root to be detected from backslash path");
         assertEquals("Z:/workspace/project/examples/avro", rootPath.get(), "Expected root path before src/test/java marker");
+    }
+
+    @Test
+    void sourcePathOfAnUnresolvedTypeIsEmptyInsteadOfFailing() {
+        // An IDE compiles in another order than Maven, so a referenced type may not resolve yet. javac's
+        // Elements.getFileObjectOf throws a NullPointerException for the element of such an error type.
+        var probe = new SourcePathProbe();
+
+        compile(probe, "package shop; public class Order { Missing missing; }");
+
+        assertThat(probe.failure).isNull();
+        assertThat(probe.paths).containsExactly(Optional.empty());
+    }
+
+    private static void compile(SourcePathProbe probe, String source) {
+        var file = new SimpleJavaFileObject(URI.create("string:///shop/Order.java"), JavaFileObject.Kind.SOURCE) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return source;
+            }
+        };
+        var task = ToolProvider.getSystemJavaCompiler()
+                .getTask(null, null, new DiagnosticCollector<>(), List.of("-proc:only"), null, List.of(file));
+        task.setProcessors(List.of(probe));
+        task.call();
+    }
+
+    /** Resolves the source path of the type of every field it sees, as the generators do for originating elements. */
+    private static class SourcePathProbe extends AbstractProcessor {
+        private final List<Optional<Path>> paths = new ArrayList<>();
+        private Throwable failure;
+
+        @Override
+        public Set<String> getSupportedAnnotationTypes() {
+            return Set.of("*");
+        }
+
+        @Override
+        public SourceVersion getSupportedSourceVersion() {
+            return SourceVersion.latestSupported();
+        }
+
+        @Override
+        public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnvironment) {
+            var context = new PrefabContext(processingEnv, List.of(), roundEnvironment);
+            roundEnvironment.getRootElements().stream()
+                    .flatMap(root -> root.getEnclosedElements().stream())
+                    .filter(VariableElement.class::isInstance)
+                    .map(field -> ((DeclaredType) field.asType()).asElement())
+                    .map(TypeElement.class::cast)
+                    .forEach(type -> {
+                        try {
+                            paths.add(TestJavaFileWriter.sourcePath(context, type));
+                        } catch (RuntimeException e) {
+                            failure = e;
+                        }
+                    });
+            return false;
+        }
     }
 
     /**

@@ -31,6 +31,7 @@
         <module>avro</module>
         <module>avro-processor</module>
         <module>test</module>
+        <module>avro/integration-tests/event-only</module>
         <module>postgres</module>
         <module>mongodb</module>
         <module>starter-postgres</module>
@@ -61,7 +62,7 @@
         <prefab.version>1.0.0-SNAPSHOT</prefab.version>
 
         <commons-text.version>1.15.0</commons-text.version>
-        <error-handling.version>5.1.1</error-handling.version>
+        <error-handling.version>5.2.0</error-handling.version>
         <google-cloud.version>8.3.1</google-cloud.version>
         <spring-cloud-aws.version>4.2.2</spring-cloud-aws.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>

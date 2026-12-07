@@ -88,7 +88,8 @@ final class AgentContextRenderer {
         out.append("## Generated conformance tests\n\n")
                 .append("With `prefab-test` on the test classpath, Prefab generates tests for public endpoint ")
                 .append("security (when Spring Security is enabled) and event serialization round-trips. ")
-                .append("These tests run in memory even when the module selects containers. ")
+                .append("With a Spring Boot application, event tests use its in-memory platform codec; without one, ")
+                .append("standalone JSON/Avro tests check formats, not application or broker wiring. ")
                 .append("Opt out per aggregate or event with `conformanceTest = false` on `@Aggregate` or `@Event`.\n\n");
     }
 

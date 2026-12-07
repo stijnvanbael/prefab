@@ -2308,10 +2308,13 @@ in-memory backend and needs no Docker**; a test class or a whole module opts int
 (Testcontainers) when it needs it.
 
 When `prefab-test` is on the test classpath, Prefab also generates conformance tests for each aggregate's public REST
-endpoint security and each event's platform-serializer round-trip. They run as regular integration tests in
-in-memory mode even when the module selects containers; `prefab-test` supplies the in-process Streams engine for
-applications using Prefab Streams. Opt out per type with `@Aggregate(conformanceTest = false)` or
-`@Event(conformanceTest = false)`. They validate wiring rather than application-specific behavior.
+endpoint security and each event's serialization round-trip. With a discoverable Spring Boot application they run as
+regular integration tests using its in-memory platform codec, even when the module selects containers; `prefab-test`
+supplies the in-process Streams engine for applications using Prefab Streams. Without an application, standalone
+JSON and Avro checks run without a Spring context; they check formats and generated converters, not platform wiring.
+Opt out per type with `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)`. See
+[generated conformance tests](generated-artefacts.md#614-generated-conformance-tests) for unsupported formats and
+module-wide options.
 
 | Mode | How to select | What runs |
 |---|---|---|

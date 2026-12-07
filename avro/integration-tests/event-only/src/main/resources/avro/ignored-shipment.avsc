@@ -1,0 +1,8 @@
+{
+  "type": "record",
+  "name": "IgnoredShipment",
+  "namespace": "eventsonly.contract",
+  "fields": [
+    {"name": "id", "type": "string"}
+  ]
+}

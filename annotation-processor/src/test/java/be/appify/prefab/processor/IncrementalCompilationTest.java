@@ -94,6 +94,28 @@ class IncrementalCompilationTest {
         assertThat(Files.getLastModifiedTime(helper)).isEqualTo(before);
     }
 
+    @Test
+    void optingOutRemovesBothGeneratedEventConformanceTestsOnRecompile() throws IOException {
+        var marker = write("be/appify/prefab/test/IntegrationTest.java", """
+                package be.appify.prefab.test;
+                public @interface IntegrationTest {}
+                """);
+        var created = write("shop/OrderCreated.java", event("OrderCreated", "orders.created"));
+        compile(marker, created);
+        var applicationTest = module.resolve("target/prefab-test-sources/shop/OrderCreatedEventConformanceTest.java");
+        var formatTest = module.resolve("target/prefab-test-sources/shop/OrderCreatedEventFormatConformanceTest.java");
+        assertThat(applicationTest).exists();
+        assertThat(formatTest).exists();
+
+        deleteOutputsOf("OrderCreated");
+        compile(write("shop/OrderCreated.java", event("OrderCreated", "orders.created")
+                .replace("@Event(topic = \"orders.created\")",
+                        "@Event(topic = \"orders.created\", conformanceTest = false)")));
+
+        assertThat(applicationTest).doesNotExist();
+        assertThat(formatTest).doesNotExist();
+    }
+
     private static String aggregate(String name, String field) {
         return """
                 package shop;

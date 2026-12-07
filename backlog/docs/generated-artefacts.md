@@ -614,7 +614,8 @@ The location is stable and lives outside `target/classes`, so the file is never 
   frontends contribute "MCP tools", "GraphQL fields" or "Screens". Operations that only select another frontend, or
   are `Exposure.INTERNAL`, do not appear in the REST section.
 - **Generated conformance tests**: when `prefab-test` is on the test classpath, the endpoint security and event
-  serialization tests generated for the model, with the per-type opt-out.
+  serialization tests generated for the model, including the distinction between application wiring and standalone
+  format checks, with the per-type opt-out.
 - **Events**: every `@Event` type of the compilation with its topics and, for Avro, the serialization.
 - **Required configuration**: the application properties the active capabilities need at runtime.
 
@@ -713,13 +714,22 @@ When `prefab-test` is on the test classpath, the annotation processor generates 
 
 - With `prefab-rest` on the annotation processor path, `{Aggregate}SecurityConformanceTest` checks anonymous and
   authenticated access for every public REST endpoint.
-- `{Event}EventConformanceTest` round-trips each concrete event record through the registered platform codec.
+- `{Event}EventConformanceTest` round-trips each concrete event record through the application's registered in-memory
+  platform codec. A missing or non-matching codec fails the test instead of falling back to a synthetic codec.
+- `{Event}EventFormatConformanceTest` runs instead when Spring Boot finds no application configuration in the test's
+  package or its parent packages. It round-trips the built-in JSON or Avro format with generated converters and schemas
+  without starting a Spring application. For Avro sealed events it decodes each concrete record; it cannot check
+  polymorphic transport dispatch, broker framing, application beans or other platform wiring. A format without a
+  standalone fixture, or one requiring transport metadata, is reported as a disabled test with a reason.
 
-These are ordinary JUnit integration tests and run with `mvn verify` using the in-memory test backend, even when the
-module configures its other tests to use containers. They
-check framework wiring, not business behavior. Set `@Aggregate(conformanceTest = false)` or
-`@Event(conformanceTest = false)` to opt out for one aggregate or event. Migration replay validation is independent
-of these test opt-outs.
+The application tests are ordinary JUnit integration tests and use the in-memory test backend even when the module
+configures its other tests to use containers. All tests run with `mvn verify` and check serialization or framework
+wiring, not business behavior. Set `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)` to opt
+out for one aggregate or event; the event option disables both kinds of event test, including for an `@Avsc` contract.
+To disable generated conformance tests module-wide, pass `-Aprefab.plugin.conformancetest.enabled=false` to the
+annotation processor (for example, through the Maven compiler plugin's `compilerArgs`); an aggregate can still
+explicitly re-enable the plugin with `@Generate`. Javac can warn that this plugin option is unrecognized, which matters
+when using `-Werror`. Migration replay validation is independent of these test opt-outs.
 
 ---
 
@@ -792,4 +802,3 @@ works with the runtime of the version that generated it (the generated-code supp
 [extension points §8.13](extension-points.md#813-compatibility-tiers)).
 
 The marker carries no timestamp, so builds stay reproducible. Do not edit it or copy it into `src/main/resources`.
-

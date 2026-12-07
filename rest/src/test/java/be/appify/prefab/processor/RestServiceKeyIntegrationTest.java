@@ -58,7 +58,7 @@ class RestServiceKeyIntegrationTest {
     }
 
     @Test
-    void createBindsAServiceKeyFromTheBodyAndARequestFieldFromTheRoute() throws Exception {
+    void createBindsAServiceKeyFromTheBodyAndAnInferredKeyFromTheRoute() throws Exception {
         var source = """
                 package test.keys;
                 import be.appify.prefab.core.annotations.Aggregate;
@@ -87,7 +87,7 @@ class RestServiceKeyIntegrationTest {
 
         assertThat(compilation).succeeded();
         assertThat(compilation).generatedSourceFile("test.keys.application.CreateParcelRequest")
-                .contentsAsUtf8String().contains("String zone");
+                .contentsAsUtf8String().doesNotContain("String zone");
         assertThat(compilation).generatedSourceFile("test.keys.application.CreateParcelRequest")
                 .contentsAsUtf8String().contains("String label");
         assertThat(compilation).generatedSourceFile("test.keys.application.CreateParcelRequest")
@@ -117,8 +117,8 @@ class RestServiceKeyIntegrationTest {
         create.invoke(controller, "zone-a", body);
 
         assertThat(captured.get()[0]).isEqualTo("tenant-a");
-        assertThat(captured.get()[1].getClass().getMethod("zone").invoke(captured.get()[1])).isEqualTo("zone-a");
-        assertThat(captured.get()[1].getClass().getMethod("label").invoke(captured.get()[1])).isEqualTo("label-a");
+        assertThat(captured.get()[1]).isEqualTo("zone-a");
+        assertThat(captured.get()[2].getClass().getMethod("label").invoke(captured.get()[2])).isEqualTo("label-a");
 
         var updateBodyType = loader.loadClass("test.keys.infrastructure.http.ParcelRenameHttpRequest");
         var updateBody = updateBodyType.getConstructor(String.class, String.class).newInstance("tenant-b", "label-b");
@@ -128,8 +128,8 @@ class RestServiceKeyIntegrationTest {
 
         assertThat(captured.get()[0]).isEqualTo("parcel-id");
         assertThat(captured.get()[1]).isEqualTo("tenant-b");
-        assertThat(captured.get()[2].getClass().getMethod("zone").invoke(captured.get()[2])).isEqualTo("zone-b");
-        assertThat(captured.get()[2].getClass().getMethod("label").invoke(captured.get()[2])).isEqualTo("label-b");
+        assertThat(captured.get()[2]).isEqualTo("zone-b");
+        assertThat(captured.get()[3].getClass().getMethod("label").invoke(captured.get()[3])).isEqualTo("label-b");
         assertClientCompiles(compilation, source, "test.keys.Parcel");
     }
 
@@ -390,8 +390,8 @@ class RestServiceKeyIntegrationTest {
         controllerType.getMethod("upload", String.class, bodyType, MultipartFile.class)
                 .invoke(controller, "zone-a", body, file);
         assertThat(captured.get()[0]).isEqualTo("tenant-a");
-        assertThat(captured.get()[1].getClass().getMethod("zone").invoke(captured.get()[1])).isEqualTo("zone-a");
-        var upload = captured.get()[1].getClass().getMethod("file").invoke(captured.get()[1]);
+        assertThat(captured.get()[1]).isEqualTo("zone-a");
+        var upload = captured.get()[2].getClass().getMethod("file").invoke(captured.get()[2]);
         assertThat(upload).isNotNull();
         assertThat(((BinaryUpload) upload).name()).isEqualTo("file.txt");
         controllerType.getMethod("empty", String.class, String.class).invoke(controller, "first-a", "last-a");
@@ -419,9 +419,9 @@ class RestServiceKeyIntegrationTest {
         clientType.getMethod("upload", String.class, String.class, String.class, MultipartFile.class)
                 .invoke(generatedClient, "zone-b", "tenant-b", "title-b", file);
         assertThat(captured.get()[0]).isEqualTo("tenant-b");
-        assertThat(captured.get()[1].getClass().getMethod("zone").invoke(captured.get()[1])).isEqualTo("zone-b");
-        assertThat(captured.get()[1].getClass().getMethod("title").invoke(captured.get()[1])).isEqualTo("title-b");
-        var clientUpload = (BinaryUpload) captured.get()[1].getClass().getMethod("file").invoke(captured.get()[1]);
+        assertThat(captured.get()[1]).isEqualTo("zone-b");
+        assertThat(captured.get()[2].getClass().getMethod("title").invoke(captured.get()[2])).isEqualTo("title-b");
+        var clientUpload = (BinaryUpload) captured.get()[2].getClass().getMethod("file").invoke(captured.get()[2]);
         assertThat(clientUpload.name()).isEqualTo("file.txt");
         try (var content = clientUpload.content()) {
             assertThat(content.readAllBytes()).containsExactly(1, 2);

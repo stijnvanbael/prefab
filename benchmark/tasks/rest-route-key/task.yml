@@ -1,0 +1,7 @@
+title: Route-supplied keys without a request field
+category: rest-crud
+modules: [postgres]
+notes: >
+  The reference names the `zone` parameters like their route placeholders and adds no `@ServiceKey`: the processor
+  infers a service key from a placeholder of a standalone operation, so the value comes from the URL and is not a
+  field of the JSON body.

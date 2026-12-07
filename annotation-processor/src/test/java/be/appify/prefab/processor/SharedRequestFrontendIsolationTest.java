@@ -171,7 +171,7 @@ class SharedRequestFrontendIsolationTest {
     }
 
     @Test
-    void routeChangesDoNotChangeSharedServiceKeysOrRequestFields() throws IOException {
+    void routeChangesThatKeepTheKeysDoNotChangeSharedServiceKeysOrRequestFields() throws IOException {
         var source = """
                 package test.isolation;
                 import be.appify.prefab.core.annotations.Aggregate;
@@ -193,9 +193,9 @@ class SharedRequestFrontendIsolationTest {
                 }
                 """;
         var first = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
-                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{tenant}", "/{zone}")));
+                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{tenant}", "/{tenant}/rename")));
         var second = javac().withProcessors(FrontendTestProcessors.withoutRest()).compile(
-                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{zone}", "/{tenant}")));
+                JavaFileObjects.forSourceString("test.isolation.Parcel", source.formatted("/{tenant}/new", "/{tenant}")));
 
         assertThat(first).succeeded();
         assertThat(second).succeeded();

@@ -1,11 +1,8 @@
 package be.appify.prefab.rewrite;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
@@ -15,24 +12,28 @@ import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.SearchResult;
 
 /**
- * Preserves safely identifiable legacy route-derived service arguments and flags ambiguous polymorphic groups.
+ * Flags legacy route-derived service arguments that the processor cannot infer from the route, and ambiguous
+ * polymorphic groups.
+ *
+ * <p>A standalone {@code String} parameter named like a route placeholder needs no annotation: the processor treats
+ * it as a service key. Every other case keeps its legacy meaning only with an explicit {@code @ServiceKey}, so it is
+ * marked for review.
  */
 public class MigrateServiceKeys extends org.openrewrite.Recipe {
     private static final String OPERATION = "be.appify.prefab.core.annotations.operation.";
-    private static final String SERVICE_KEY = OPERATION + "ServiceKey";
     private static final Pattern PATH_VARIABLE = Pattern.compile("\\{(\\w+)}");
     private static final Pattern LEADING_KEY = Pattern.compile("^/\\{\\w+}.*");
     private static final String REVIEW = "Review legacy route-derived service keys manually";
 
     @Override
     public String getDisplayName() {
-        return "Declare legacy service keys";
+        return "Review legacy service keys";
     }
 
     @Override
     public String getDescription() {
-        return "Adds explicit service keys for safely resolved standalone string route parameters and marks "
-                + "ambiguous service keys or polymorphic groups for manual review.";
+        return "Marks route-derived service keys and polymorphic groups that cannot be inferred from the route "
+                + "for manual review. Standalone string route parameters need no change.";
     }
 
     @Override
@@ -83,20 +84,8 @@ public class MigrateServiceKeys extends org.openrewrite.Recipe {
                         || Set.of("aggregate", "request").contains(parameter.getVariables().getFirst().getSimpleName()))) {
                     return review(method, "unsupported or reserved parameter");
                 }
-                var parameters = new ArrayList<>(method.getParameters());
-                for (var candidate : candidates) {
-                    if (candidate.getLeadingAnnotations().stream()
-                            .anyMatch(annotation -> isAnnotation(annotation, "ServiceKey"))) {
-                        continue;
-                    }
-                    var cursor = new Cursor(getCursor(), candidate);
-                    J.VariableDeclarations updated = AnnotationTemplates.of(SERVICE_KEY, "", "")
-                            .apply(cursor, candidate.getCoordinates()
-                                    .addAnnotation(Comparator.comparing(J.Annotation::getSimpleName)));
-                    parameters.set(parameters.indexOf(candidate), updated);
-                }
-                maybeAddImport(SERVICE_KEY);
-                return method.withParameters(parameters);
+                // The processor infers these keys from the route, so the source needs no @ServiceKey
+                return method;
             }
 
             private boolean isPotentialPolymorphic(J.ClassDeclaration owner) {

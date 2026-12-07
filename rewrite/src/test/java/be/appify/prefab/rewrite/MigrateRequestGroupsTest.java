@@ -74,23 +74,25 @@ class MigrateRequestGroupsTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
                 import be.appify.prefab.core.annotations.operation.Update;
+
                 sealed interface Shape permits Shape.Circle, Shape.Rectangle {
                     record Circle(double radius) implements Shape {
                         @Create
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-create")
+                        @RequestGroup("legacy-create")
                         Circle(double radius, String label) {}
-                        
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-update-resize")
+
+                        @RequestGroup("legacy-update-resize")
                         @Update
                         Circle resize(double radius) { return this; }
                     }
                     record Rectangle(double width, double height) implements Shape {
                         @Create
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-create")
+                        @RequestGroup("legacy-create")
                         Rectangle(double width, double height, String label) {}
-                        
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-update-resize")
+
+                        @RequestGroup("legacy-update-resize")
                         @Update
                         Rectangle resize(double width, double height) { return this; }
                     }
@@ -132,7 +134,7 @@ class MigrateRequestGroupsTest implements RewriteTest {
                     }
                     record Rectangle(double width) implements Shape {
                         @Create
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("create-shape")
+                        @RequestGroup("create-shape")
                         @RestEndpoint(operation = Create.class, method = "POST", path = "/shapes")
                         Rectangle(double width) {}
                     }
@@ -161,18 +163,20 @@ class MigrateRequestGroupsTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.RequestGroup;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
+
                 sealed interface Shape permits Shape.Circle, Shape.Rectangle {
                     @RestEndpoint(operation = Create.class, path = "/shapes")
                     record Circle(double radius) implements Shape {
                         @Create
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-create")
+                        @RequestGroup("legacy-create")
                         Circle(double radius, String label) {}
                     }
                     @RestEndpoint(operation = Create.class, path = "/shapes")
                     record Rectangle(double width) implements Shape {
                         @Create
-                        @be.appify.prefab.core.annotations.operation.RequestGroup("legacy-create")
+                        @RequestGroup("legacy-create")
                         Rectangle(double width, String label) {}
                     }
                 }

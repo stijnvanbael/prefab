@@ -9,7 +9,6 @@ import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.TextComment;
 import org.openrewrite.java.tree.TypeUtils;
@@ -20,6 +19,7 @@ import org.openrewrite.marker.SearchResult;
  */
 public class MigrateServiceKeys extends org.openrewrite.Recipe {
     private static final String OPERATION = "be.appify.prefab.core.annotations.operation.";
+    private static final String SERVICE_KEY = OPERATION + "ServiceKey";
     private static final Pattern PATH_VARIABLE = Pattern.compile("\\{(\\w+)}");
     private static final Pattern LEADING_KEY = Pattern.compile("^/\\{\\w+}.*");
     private static final String REVIEW = "Review legacy route-derived service keys manually";
@@ -90,11 +90,12 @@ public class MigrateServiceKeys extends org.openrewrite.Recipe {
                         continue;
                     }
                     var cursor = new Cursor(getCursor(), candidate);
-                    J.VariableDeclarations updated = JavaTemplate.builder("@" + OPERATION + "ServiceKey")
-                            .build().apply(cursor, candidate.getCoordinates()
+                    J.VariableDeclarations updated = AnnotationTemplates.of(SERVICE_KEY, "", "")
+                            .apply(cursor, candidate.getCoordinates()
                                     .addAnnotation(Comparator.comparing(J.Annotation::getSimpleName)));
                     parameters.set(parameters.indexOf(candidate), updated);
                 }
+                maybeAddImport(SERVICE_KEY);
                 return method.withParameters(parameters);
             }
 

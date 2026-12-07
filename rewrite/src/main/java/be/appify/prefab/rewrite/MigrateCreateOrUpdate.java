@@ -8,7 +8,6 @@ import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.TypeUtils;
 
@@ -17,6 +16,7 @@ import org.openrewrite.java.tree.TypeUtils;
  */
 public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
     private static final String OPERATION = "be.appify.prefab.core.annotations.operation.";
+    private static final String CREATE_OR_UPDATE = OPERATION + "CreateOrUpdate";
     private static final Pattern LEADING_KEY = Pattern.compile("^/\\{(\\w+)}(.*)$");
 
     @Override
@@ -78,13 +78,17 @@ public class MigrateCreateOrUpdate extends org.openrewrite.Recipe {
                     if (updates.stream().filter(update -> update.getSimpleName().equals(updateName)).count() != 1) {
                         continue;
                     }
-                    var source = "@" + OPERATION + "CreateOrUpdate(update = \"" + updateName
-                            + "\", lookupKey = \"" + matcher.group(1) + "\")";
+                    var arguments = "(update = \"" + updateName + "\", lookupKey = \"" + matcher.group(1) + "\")";
                     var cursor = new Cursor(new Cursor(getCursor(), type.getBody()), constructor);
-                    J.MethodDeclaration annotated = JavaTemplate.builder(source).build().apply(cursor,
-                            constructor.getCoordinates().addAnnotation(Comparator.comparing(J.Annotation::getSimpleName)));
+                    J.MethodDeclaration annotated = AnnotationTemplates
+                            .of(CREATE_OR_UPDATE, "String update(); String lookupKey();", arguments)
+                            .apply(cursor, constructor.getCoordinates()
+                                    .addAnnotation(Comparator.comparing(J.Annotation::getSimpleName)));
                     statements.set(statements.indexOf(constructor), annotated);
                     changed = true;
+                }
+                if (changed) {
+                    maybeAddImport(CREATE_OR_UPDATE);
                 }
                 return changed ? type.withBody(type.getBody().withStatements(statements)) : type;
             }

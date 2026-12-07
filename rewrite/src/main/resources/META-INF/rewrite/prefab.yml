@@ -23,6 +23,7 @@ recipeList:
   - be.appify.prefab.rewrite.MigrateDeadLetterProperties
   - be.appify.prefab.rewrite.MigrateBinaryContent
   - be.appify.prefab.rewrite.MigrateEventPublishing
+  - be.appify.prefab.rewrite.MigrateDomainEventDispatcher
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: be.appify.prefab.rewrite.RenamePage
@@ -130,3 +131,17 @@ recipeList:
       oldPackageName: be.appify.prefab.core.security
       newPackageName: be.appify.prefab.security
       recursive: true
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: be.appify.prefab.rewrite.MigrateDomainEventDispatcher
+displayName: Call `dispatch` instead of the removed `DomainEventDispatcher.publish`
+description: >-
+  `GenericKafkaProducer`, `GenericPubSubPublisher` and `GenericSnsPublisher` only declare `dispatch`; `publish` was a
+  default method they inherited from `DomainEventDispatcher`, which no longer has it. Renames the calls to `dispatch`,
+  whichever dispatcher the receiver is. `publish` skipped an event the dispatcher could not handle, `dispatch` does not:
+  check `canDispatch` first where that mattered.
+recipeList:
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: be.appify.prefab.core.domain.DomainEventDispatcher publish(..)
+      newMethodName: dispatch
+      matchOverrides: true

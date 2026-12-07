@@ -1,9 +1,10 @@
 package be.appify.prefab.example.showcase.support;
 
-import io.confluent.kafka.schemaregistry.client.CachedSchemaRegistryClient;
-import io.confluent.kafka.schemaregistry.client.SchemaRegistryClient;
-import io.confluent.kafka.schemaregistry.testutil.MockSchemaRegistry;
+import be.appify.prefab.avro.format.SchemaRegistrySupport;
+import io.confluent.kafka.schemaregistry.avro.AvroSchemaProvider;
+import io.confluent.kafka.schemaregistry.client.SchemaRegistryClientFactory;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 
 /**
@@ -13,7 +14,6 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
  */
 public final class SchemaRegistrySubjects {
 
-    private static final String MOCK_SCHEMA_REGISTRY_SCOPE = "schema-url";
     private static final int CLIENT_CACHE_CAPACITY = 100;
 
     private SchemaRegistrySubjects() {
@@ -27,14 +27,12 @@ public final class SchemaRegistrySubjects {
      * @throws Exception when the registry cannot be queried
      */
     public static List<String> list(KafkaProperties kafkaProperties) throws Exception {
-        var schemaRegistryUrl = kafkaProperties.getProducer().getProperties().get("schema.registry.url");
-        var client = schemaRegistryUrl == null || schemaRegistryUrl.toString().isBlank()
-                ? mockClient()
-                : new CachedSchemaRegistryClient(schemaRegistryUrl.toString(), CLIENT_CACHE_CAPACITY);
-        return List.copyOf(client.getAllSubjects());
-    }
-
-    private static SchemaRegistryClient mockClient() {
-        return MockSchemaRegistry.getClientForScope(MOCK_SCHEMA_REGISTRY_SCOPE);
+        var settings = SchemaRegistrySupport.resolve(kafkaProperties.getProperties(),
+                kafkaProperties.getProducer().getProperties());
+        var url = settings.get(SchemaRegistrySupport.SCHEMA_REGISTRY_URL).toString();
+        try (var client = SchemaRegistryClientFactory.newClient(url, CLIENT_CACHE_CAPACITY,
+                List.of(new AvroSchemaProvider()), settings, Map.of())) {
+            return List.copyOf(client.getAllSubjects());
+        }
     }
 }

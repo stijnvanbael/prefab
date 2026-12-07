@@ -117,6 +117,7 @@
                         <!-- @PrefabApi types -->
                         <include>be.appify.prefab.avro.format.AvroFormat</include>
                         <include>be.appify.prefab.avro.format.AvroFormatCustomizer</include>
+                        <include>be.appify.prefab.avro.format.SchemaRegistrySupport</include>
                         </includes>
                         <excludes>
                         <!--

@@ -452,6 +452,12 @@ transport-specific framing. `JsonFormat` and `AvroFormat` do exactly that: only 
 Confluent framing, every other transport, including yours, gets plain JSON or a bare Avro datum. Avro keys are only
 supported on Kafka.
 
+For external Confluent serializers or Kafka Streams serdes, use the stable
+`SchemaRegistrySupport.resolve(commonProperties, scopedProperties)` API from `prefab-avro`, rather than interpreting
+Prefab's mock-registry flag yourself. It preserves unrelated options, enforces the test-only mock policy and returns
+a new map. The [configuration contract](configuration.md#external-confluent-serializers-and-kafka-streams-serdes)
+documents precedence, dependencies and the shared mock scope.
+
 Transports keep type identity (`prefab-event-type`, the `type` header or attribute), version headers and generic
 binding identity. Event migrations (`@EventMigration`) run on `tree()`, so they work for every format with no extra code.
 Register the format as a bean; a bean of an existing format class replaces the built-in one:

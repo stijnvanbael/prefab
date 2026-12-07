@@ -1,14 +1,16 @@
 package be.appify.prefab.test.inmemory.messaging;
 
-import be.appify.prefab.kafka.DynamicDeserializer;
-import be.appify.prefab.kafka.DynamicSerializer;
-import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.avro.format.SchemaRegistrySupport;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
-import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.format.SerializationFormats;
+import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
+import be.appify.prefab.core.spring.MessageLineageConfiguration;
+import be.appify.prefab.core.versioning.EventMigrator;
+import be.appify.prefab.kafka.DynamicDeserializer;
+import be.appify.prefab.kafka.DynamicSerializer;
 import be.appify.prefab.pubsub.PubSubDeserializer;
 import be.appify.prefab.pubsub.PubSubMessageDecoder;
 import be.appify.prefab.pubsub.PubSubMessageEncoder;
@@ -19,12 +21,12 @@ import be.appify.prefab.sns.SnsSerializer;
 import be.appify.prefab.sns.SqsDeserializer;
 import be.appify.prefab.sns.SqsMessageDecoder;
 import be.appify.prefab.sns.SqsSubscriptions;
-import be.appify.prefab.core.spring.MessageLineageConfiguration;
-import be.appify.prefab.core.versioning.EventMigrator;
+import be.appify.prefab.test.inmemory.InMemoryTestAutoConfiguration;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import io.awspring.cloud.sns.core.SnsTemplate;
-import be.appify.prefab.test.inmemory.InMemoryTestAutoConfiguration;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -104,13 +106,25 @@ public class InMemoryMessagingAutoConfiguration {
     static class KafkaMessaging {
 
         @Bean
+        static BeanPostProcessor inMemorySchemaRegistryProperties() {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String beanName) {
+                    if (bean instanceof KafkaProperties kafkaProperties) {
+                        useMockSchemaRegistry(kafkaProperties);
+                    }
+                    return bean;
+                }
+            };
+        }
+
+        @Bean
         @ConditionalOnMissingBean(DynamicSerializer.class)
         DynamicSerializer dynamicSerializer(
                 KafkaProperties kafkaProperties,
                 SerializationFormats formats,
                 EventRegistry eventRegistry
         ) {
-            useMockSchemaRegistry(kafkaProperties);
             return new DynamicSerializer(kafkaProperties, formats, eventRegistry);
         }
 
@@ -122,7 +136,6 @@ public class InMemoryMessagingAutoConfiguration {
                 EventRegistry eventRegistry,
                 ObjectProvider<EventMigrator> eventMigrator
         ) {
-            useMockSchemaRegistry(kafkaProperties);
             return new DynamicDeserializer(kafkaProperties, formats, eventRegistry,
                     eventMigrator.getIfAvailable(EventMigrator::none));
         }
@@ -141,15 +154,18 @@ public class InMemoryMessagingAutoConfiguration {
             return new KafkaListenerSubscriber(bus);
         }
 
-        // No registry runs in memory: a URL configured for the real application (e.g. http://localhost:8081)
-        // would only make the first Avro event fail with a connection error.
+        // Apply after property binding and before any dependent serde bean can use a real registry.
         private static void useMockSchemaRegistry(KafkaProperties kafkaProperties) {
-            kafkaProperties.getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            kafkaProperties.getProducer().getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            kafkaProperties.getConsumer().getProperties().remove(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-            // Only the compile-time constants of SchemaRegistrySupport are used, so prefab-avro stays optional here.
-            kafkaProperties.getProperties().put(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED,
-                    Boolean.TRUE.toString());
+            useMockSchemaRegistry(kafkaProperties.getProperties());
+            useMockSchemaRegistry(kafkaProperties.getProducer().getProperties());
+            useMockSchemaRegistry(kafkaProperties.getConsumer().getProperties());
+            useMockSchemaRegistry(kafkaProperties.getStreams().getProperties());
+        }
+
+        private static void useMockSchemaRegistry(Map<String, String> properties) {
+            // Only compile-time constants are used, so prefab-avro stays optional here.
+            properties.put(SchemaRegistrySupport.SCHEMA_REGISTRY_URL, SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_URL);
+            properties.put(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED, Boolean.TRUE.toString());
         }
     }
 

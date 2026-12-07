@@ -1,0 +1,6 @@
+title: Configure an external Avro serde for Prefab in-memory tests
+category: avro
+modules: [kafka, avro]
+notes: >
+  Infrastructure-free library interoperability task. Hidden tests use only Confluent mock registries,
+  without a Spring application context, broker, Schema Registry service or containers.

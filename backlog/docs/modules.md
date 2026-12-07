@@ -26,7 +26,7 @@
 | `kafka`                | `prefab-kafka`                | Kafka events       | Kafka runtime (producer/consumer configuration, serializers, topic provisioning, startup diagnostics) and the Kafka plugin of the annotation processor |
 | `pubsub`               | `prefab-pubsub`               | GCP Pub/Sub        | Google Cloud Pub/Sub runtime (publisher, subscriptions, topic provisioning, startup diagnostics) and the Pub/Sub plugin of the annotation processor |
 | `sns-sqs`              | `prefab-sns-sqs`              | AWS SNS/SQS        | AWS SNS publisher + SQS consumer runtime (topic provisioning, startup diagnostics) and the SNS/SQS plugin of the annotation processor |
-| `avro`                 | `prefab-avro`                 | Avro serialization | Optional Avro runtime serialization/deserialization support; required by applications using `AvroFormat` |
+| `avro`                 | `prefab-avro`                 | Avro serialization | Optional Avro runtime support; required by applications using `AvroFormat`; stable `SchemaRegistrySupport.resolve` API for external Confluent serdes ([configuration](configuration.md#external-confluent-serializers-and-kafka-streams-serdes)) |
 | `avro-processor`       | `prefab-avro-processor`       | Avro events        | Avro serialization generation and AVSC schema → Java record generation |
 | `security`             | `prefab-security`             | Security           | Spring Security + OAuth2; session login and CSRF for `/ui/**` when Thymeleaf is present, stateless bearer-token API |
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |

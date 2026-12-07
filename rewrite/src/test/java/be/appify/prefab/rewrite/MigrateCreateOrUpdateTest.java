@@ -76,11 +76,13 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
+
                 class Product {
                     @Create
-                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
                     @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
                     Product(String id, String name) {}
                     @Update
@@ -150,17 +152,19 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import be.appify.prefab.core.annotations.rest.HttpMethod;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
                 import be.appify.prefab.core.annotations.rest.RestEndpoints;
+
                 @RestEndpoints({
                     @RestEndpoint(operation = Create.class, method = HttpMethod.PUT, path = "/{id}/rename"),
                     @RestEndpoint(operation = Update.class, path = "/rename")
                 })
                 class Product {
                     @Create
-                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
                     Product(String id) {}
                     @Update
                     Product rename() { return this; }
@@ -234,12 +238,14 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
+
                 @RestEndpoint(operation = Create.class, method = "POST", path = "/elsewhere")
                 class Product {
                     @Create
-                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
                     @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
                     Product(String id) {}
                     @Update
@@ -266,12 +272,14 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
+
                 @RestEndpoint(operation = Deprecated.class, path = "/other")
                 class Product {
                     @Create
-                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
                     @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
                     Product(String id) {}
                     @Update
@@ -338,12 +346,14 @@ class MigrateCreateOrUpdateTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
                 import be.appify.prefab.core.annotations.operation.Update;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
 
                 class Product {
                     /*~~(Review legacy route-derived service keys manually: parent, polymorphic, or upsert binding)~~>*/@Create
-                    @be.appify.prefab.core.annotations.operation.CreateOrUpdate(update = "rename", lookupKey = "id")
-                    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
+                    @CreateOrUpdate(update = "rename", lookupKey = "id")
+                    @RestEndpoint(operation = Create.class, method = "PUT", path = "/{id}")
                     Product(String id) {}
                     @Update
                     Product rename() { return this; }

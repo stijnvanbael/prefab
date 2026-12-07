@@ -90,7 +90,7 @@ public class MigrateEventPublishing extends Recipe {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation invocation, ExecutionContext ctx) {
                 var visited = super.visitMethodInvocation(invocation, ctx);
-                if (!isStaticPublication(visited)) {
+                if (!isStaticPublication(visited, getCursor().firstEnclosing(J.ClassDeclaration.class))) {
                     return visited;
                 }
                 var event = visited.getArguments().getFirst();
@@ -160,7 +160,7 @@ public class MigrateEventPublishing extends Recipe {
         new JavaIsoVisitor<AtomicBoolean>() {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation invocation, AtomicBoolean result) {
-                if (AGGREGATE_PUBLISH.matches(invocation)) {
+                if (AGGREGATE_PUBLISH.matches(invocation) || isUnresolvedAggregatePublish(invocation, owner)) {
                     result.set(true);
                 }
                 return super.visitMethodInvocation(invocation, result);
@@ -211,7 +211,7 @@ public class MigrateEventPublishing extends Recipe {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation invocation,
                     List<JavaType.FullyQualified> found) {
-                if (isStaticPublication(invocation)) {
+                if (isStaticPublication(invocation, owner)) {
                     boundableType(invocation.getArguments().getFirst()).ifPresent(found::add);
                 }
                 return super.visitMethodInvocation(invocation, found);
@@ -220,17 +220,56 @@ public class MigrateEventPublishing extends Recipe {
         return types;
     }
 
-    private static boolean isStaticPublication(J.MethodInvocation invocation) {
-        if (STATIC_PUBLISH.matches(invocation)) {
+    /**
+     * Whether the call publishes through the removed static API. The types of the old API are gone from the classpath
+     * once the application depends on the new version, so a call that does not resolve is recognised by its name
+     * instead: the recipe must work whether the version in the pom was raised before or by the upgrade.
+     *
+     * @param enclosing the class that holds the call, whose {@code implements PublishesEvents} gives an unqualified
+     *                  {@code publish} its meaning
+     */
+    private static boolean isStaticPublication(J.MethodInvocation invocation, J.ClassDeclaration enclosing) {
+        if (STATIC_PUBLISH.matches(invocation) || isUnresolvedStaticPublish(invocation)) {
             return true;
         }
-        if (AGGREGATE_PUBLISH.matches(invocation)) {
+        if (AGGREGATE_PUBLISH.matches(invocation) || isUnresolvedAggregatePublish(invocation, enclosing)) {
             return invocation.getSelect() == null || invocation.getSelect() instanceof J.Identifier identifier
                     && "this".equals(identifier.getSimpleName());
         }
-        return PUBLISHER_PUBLISH.matches(invocation)
+        return PUBLISHER_PUBLISH.matches(invocation) && invocation.getSelect() instanceof J.MethodInvocation select
+                && GET_INSTANCE.matches(select) || isUnresolvedInstancePublish(invocation);
+    }
+
+    private static boolean isUnresolvedStaticPublish(J.MethodInvocation invocation) {
+        return isUnresolved(invocation) && "publishEvent".equals(invocation.getSimpleName())
+                && invocation.getArguments().size() == 1 && isNamed(invocation.getSelect(), "PublishesEvents");
+    }
+
+    private static boolean isUnresolvedAggregatePublish(J.MethodInvocation invocation, J.ClassDeclaration enclosing) {
+        return enclosing != null && isUnresolved(invocation) && "publish".equals(invocation.getSimpleName())
+                && invocation.getArguments().size() == 1
+                && enclosing.getImplements() != null
+                && enclosing.getImplements().stream().anyMatch(MigrateEventPublishing::isPublishesEvents);
+    }
+
+    private static boolean isUnresolvedInstancePublish(J.MethodInvocation invocation) {
+        return isUnresolved(invocation) && "publish".equals(invocation.getSimpleName())
+                && invocation.getArguments().size() == 1
                 && invocation.getSelect() instanceof J.MethodInvocation select
-                && GET_INSTANCE.matches(select);
+                && "getInstance".equals(select.getSimpleName())
+                && select.getArguments().stream().allMatch(J.Empty.class::isInstance)
+                && isNamed(select.getSelect(), "DomainEventPublisher");
+    }
+
+    /** A call whose method, or the type declaring it, could not be found on the classpath. */
+    private static boolean isUnresolved(J.MethodInvocation invocation) {
+        var method = invocation.getMethodType();
+        return method == null || method.getDeclaringType() instanceof JavaType.Unknown;
+    }
+
+    private static boolean isNamed(Expression expression, String simpleName) {
+        return expression instanceof J.Identifier identifier && simpleName.equals(identifier.getSimpleName())
+                || expression instanceof J.FieldAccess access && simpleName.equals(access.getSimpleName());
     }
 
     /** The event type a publisher can be bound to: a known, non-generic type other than {@code Object}. */
@@ -269,8 +308,13 @@ public class MigrateEventPublishing extends Recipe {
                 .anyMatch(variable -> variable.getSimpleName().equals(name));
     }
 
+    /** Also true for a name the classpath no longer resolves, which is all that is left once the pom is upgraded. */
     private static boolean isPublishesEvents(TypeTree type) {
-        return TypeUtils.isOfClassType(type.getType(), PUBLISHES_EVENTS);
+        if (TypeUtils.isOfClassType(type.getType(), PUBLISHES_EVENTS)) {
+            return true;
+        }
+        var unresolved = type.getType() == null || type.getType() instanceof JavaType.Unknown;
+        return unresolved && type instanceof Expression name && isNamed(name, "PublishesEvents");
     }
 
     /** {@code OrderCreated} becomes {@code ORDER_CREATED}; the simple name of a nested type is used. */

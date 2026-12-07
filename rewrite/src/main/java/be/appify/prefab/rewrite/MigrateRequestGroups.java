@@ -11,7 +11,6 @@ import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.Statement;
@@ -111,11 +110,11 @@ public class MigrateRequestGroups extends org.openrewrite.Recipe {
                                 && additions.containsKey(method)) {
                             var cursor = new Cursor(new Cursor(new Cursor(new Cursor(
                                     getCursor(), type.getBody()), subtype), subtype.getBody()), method);
-                            updatedMethods.add(JavaTemplate.builder("@" + REQUEST_GROUP + "("
-                                            + stringLiteral(additions.get(method)) + ")")
-                                    .build()
+                            updatedMethods.add(AnnotationTemplates
+                                    .of(REQUEST_GROUP, "String value();",
+                                            "(" + stringLiteral(additions.get(method)) + ")")
                                     .apply(cursor, method.getCoordinates()
-                                                    .addAnnotation(Comparator.comparing(J.Annotation::getSimpleName))));
+                                            .addAnnotation(Comparator.comparing(J.Annotation::getSimpleName))));
                         } else {
                             updatedMethods.add(nestedStatement);
                         }
@@ -123,6 +122,7 @@ public class MigrateRequestGroups extends org.openrewrite.Recipe {
                     updatedSubtypes.add(subtype.withBody(
                             subtype.getBody().withStatements(updatedMethods)));
                 }
+                maybeAddImport(REQUEST_GROUP);
                 return type.withBody(type.getBody().withStatements(updatedSubtypes));
             }
 

@@ -10,7 +10,6 @@ import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaIsoVisitor;
-import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.TypeUtils;
@@ -22,6 +21,11 @@ public class MigrateOperationAnnotations extends org.openrewrite.Recipe {
     private static final String OLD_PACKAGE = "be.appify.prefab.core.annotations.rest.";
     private static final String NEW_PACKAGE = "be.appify.prefab.core.annotations.operation.";
     private static final String REST_ENDPOINT = "be.appify.prefab.core.annotations.rest.RestEndpoint";
+    private static final String REST_ENDPOINT_ELEMENTS = """
+            Class<? extends java.lang.annotation.Annotation> operation();
+            String method() default "";
+            String path() default "";
+            """;
     private static final Set<String> OPERATION_TYPES = Set.of(
             "Autocomplete", "AutocompleteQuery", "Create", "Delete", "Download", "Filter", "Filters",
             "GetById", "GetList", "MatchStrategy", "Parent", "ScanMode", "Security", "SortOrder",
@@ -150,8 +154,9 @@ public class MigrateOperationAnnotations extends org.openrewrite.Recipe {
                 attributes.add("operation = " + route.operationType() + ".class");
                 route.method().ifPresent(value -> attributes.add("method = " + value.printTrimmed(getCursor())));
                 route.path().ifPresent(value -> attributes.add("path = " + value.printTrimmed(getCursor())));
-                var source = "@" + REST_ENDPOINT + "(" + String.join(", ", attributes) + ")";
-                var template = JavaTemplate.builder(source).build();
+                var template = AnnotationTemplates.of(REST_ENDPOINT, REST_ENDPOINT_ELEMENTS,
+                        "(" + String.join(", ", attributes) + ")");
+                maybeAddImport(REST_ENDPOINT);
                 return template.apply(new Cursor(getCursor().getParent(), declaration), coordinates.of(declaration));
             }
 

@@ -1,5 +1,5 @@
 ---
-id: TASK-489
+id: TASK-506
 title: Share Schema Registry settings with external Avro serdes
 status: Done
 assignee: []
@@ -43,7 +43,7 @@ resolver and make in-memory setup safe for all Kafka client scopes, including ex
 - Resolver, bidirectional value/key interoperability and in-memory bean-order tests pass without infrastructure.
 - Documentation bundle, recipe budget, benchmark catalog, API tier and binary compatibility filter checks pass.
 - The new `avro-external-serde` benchmark's reference passes all 4 hidden tests; the unimplemented starter fails all 4
-  as expected, using direct Windows Maven commands. The CLI cannot launch `mvn` on Windows; tracked as TASK-490.
+  as expected, using direct Windows Maven commands. The CLI cannot launch `mvn` on Windows; tracked as TASK-507.
 - The full application-facing material check hits the known Windows generated-source filtering failure (TASK-458).
   Its benchmark and documentation-specific checks pass. Do not modify unrelated generated files to mask that failure.
 - Consumer coordination requires a rebuilt `prefab-avro:1.0.0-SNAPSHOT` containing this API, not merely an older artifact
@@ -75,9 +75,12 @@ passes 4 tests and its starter fails as expected. No broker, registry service, c
 Container-dependent suites were not selected under the local image policy.
 
 Known unrelated verification limitations: TASK-458 excludes generated example files incorrectly on Windows;
-TASK-490 tracks benchmark Maven process launching. Maven compiles the test module with annotation processing disabled
+TASK-507 tracks benchmark Maven process launching. Maven compiles the test module with annotation processing disabled
 as configured by its POM; IntelliJ's per-file test build instead attempts processing these multi-platform fixtures.
 The IDE runtime-only build passes. No unrelated configuration or generated sources were changed.
+
+Renumbered from TASK-489 to TASK-506 after rebasing onto the concurrently added 1.1 milestone tasks (489-505);
+the Windows benchmark follow-up similarly moved from TASK-490 to TASK-507.
 
 Fluvius/DCS handoff: consume a newly built `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT` containing `resolve`, aligned
 with Confluent `kafka-streams-avro-serde:8.4.1`. Configure external serdes with

@@ -1,5 +1,5 @@
 ---
-id: TASK-490
+id: TASK-507
 title: Launch benchmark Maven acceptance checks portably on Windows
 status: To Do
 assignee: []
@@ -15,7 +15,7 @@ type: bug
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Observed during TASK-489: `BenchmarkCli validate --tasks avro-external-serde` creates reference and starter workspaces
+Observed during TASK-506: `BenchmarkCli validate --tasks avro-external-serde` creates reference and starter workspaces
 but both acceptance launches fail with `java.io.UncheckedIOException: Cannot start mvn -B -ntp test ...`.
 The Windows environment supplies `mvn.cmd`; directly running the same focused Maven commands through PowerShell
 succeeds for the reference (4 tests) and fails for the unimplemented starter as expected.

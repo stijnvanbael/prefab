@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
 
@@ -100,6 +101,12 @@ public class TestJavaFileWriter implements FileOutput {
     }
 
     static Optional<Path> sourcePath(PrefabContext context, TypeElement element) {
+        if (element.asType().getKind() == TypeKind.ERROR) {
+            // An unresolved type (not compiled yet, or its source has an error) has no file, and javac's
+            // Elements.getFileObjectOf fails with a NullPointerException on it. IDEs compile in a different order
+            // than Maven, so they reach this far more often.
+            return Optional.empty();
+        }
         var elements = context.processingEnvironment().getElementUtils();
         try {
             var file = elements.getFileObjectOf(element);

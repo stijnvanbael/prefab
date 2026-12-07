@@ -153,6 +153,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Bug Fixes
 
+- The annotation processor no longer fails with `NullPointerException: Cannot read field "classfile" because the return value of "Symbol.enclClass()" is null` when a generator resolves the source file of a type that does not resolve yet (TASK-485). An IDE compiles in a different order than Maven and reaches this state; a source file now just contributes no module root.
 - `PrefabPage` keeps the `Page` contract (TASK-475): `getTotalPages()` returns the `totalPages` of the page metadata instead of dividing by the size (a page of size 0 reported 0 pages whatever its metadata said), `nextPageable()`, `previousPageable()` and `getPageable()` return the page requests of the neighbouring and current page instead of an unpaged request (unpaged for a result of size 0), and `getContent()` is an unmodifiable copy. Its metadata type is public as `PrefabPage.PageMetadata`, named like the `page` object of Spring Data's `PagedModel`, so applications can read `page()` and construct a `PrefabPage`, for example in a test double. The JSON of a page carries no sort, so `getSort()` stays `Sort.unsorted()`.
 - Fix audit timestamp handling and isolate SNS/SQS subscriptions between tests.
 - Share Testcontainers instances between contexts when container reuse is disabled.

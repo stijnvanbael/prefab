@@ -53,13 +53,13 @@ public final class JsonFormat implements SerializationFormat {
     @Override
     public Encoded encode(EncodeContext context) {
         var value = context.publication() instanceof TypedEvent<?> typed ? typed.value() : context.publication();
-        var mapper = context.wire().transport() == Wire.Transport.KAFKA ? KafkaMappers.WRITER : applicationMapper;
+        var mapper = onKafka(context.wire()) ? KafkaMappers.WRITER : applicationMapper;
         return Encoded.of(mapper.writeValueAsBytes(value));
     }
 
     @Override
     public Payload read(DecodeContext context) {
-        var mapper = context.wire().transport() == Wire.Transport.KAFKA ? KafkaMappers.READER : applicationMapper;
+        var mapper = onKafka(context.wire()) ? KafkaMappers.READER : applicationMapper;
         return new JsonPayload(mapper, context);
     }
 
@@ -71,6 +71,10 @@ public final class JsonFormat implements SerializationFormat {
     @Override
     public <K> K decodeKey(DecodeKeyContext<K> context) {
         return applicationMapper.readValue(context.bytes(), context.keyType());
+    }
+
+    private static boolean onKafka(Wire wire) {
+        return Wire.Transport.KAFKA.equals(wire.transport());
     }
 
     /**

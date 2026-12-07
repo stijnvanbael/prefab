@@ -146,6 +146,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 - Add generated Thymeleaf screens, theme metadata, localization, and theme overrides.
 - Add opt-in Micrometer observations and propagate message lineage across application boundaries.
 - Add custom serialization formats for Prefab Streams state and in-process wall-clock punctuation.
+- A transport that Prefab does not ship can hand serialization formats its own `Wire`: `Wire.Transport` is a record identified by a case-insensitive name instead of an enum, and `Wire.of(transport, clientProperties)` creates the wire. Name a transport with `Wire.Transport.named("rabbitmq")`; compare transports with `equals`. `JsonFormat` and `AvroFormat` treat a transport they do not know like Pub/Sub and SNS/SQS (extension point guide §8.10, "Transports on the wire").
 - Add `prefab-maven-plugin` with the `install-agent-guidance` goal, which installs the cheat sheet, task recipes and reference docs of the Prefab version in use into an application project for Claude Code and `AGENTS.md`-based agents without overwriting project-specific instructions.
 
 ### Bug Fixes

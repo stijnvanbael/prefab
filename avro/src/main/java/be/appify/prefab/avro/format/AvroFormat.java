@@ -188,7 +188,7 @@ public final class AvroFormat implements SerializationFormat {
 
     @Override
     public void prepare(Wire wire) {
-        if (wire.transport() == Wire.Transport.KAFKA && !avroTopics().isEmpty()) {
+        if (onKafka(wire) && !avroTopics().isEmpty()) {
             kafkaCodec(wire);
         }
     }
@@ -196,7 +196,7 @@ public final class AvroFormat implements SerializationFormat {
     @Override
     public Encoded encode(EncodeContext context) {
         var record = toRecord(context.publication());
-        if (context.wire().transport() == Wire.Transport.KAFKA) {
+        if (onKafka(context.wire())) {
             return Encoded.of(kafkaCodec(context.wire()).serializer(false).serialize(context.topic(), record));
         }
         return Encoded.of(writeBinary(record));
@@ -204,7 +204,7 @@ public final class AvroFormat implements SerializationFormat {
 
     @Override
     public Payload read(DecodeContext context) {
-        if (context.wire().transport() == Wire.Transport.KAFKA) {
+        if (onKafka(context.wire())) {
             return readKafka(context);
         }
         return new BareBinaryPayload(context);
@@ -234,8 +234,12 @@ public final class AvroFormat implements SerializationFormat {
         return AvroKeyRecordMapper.fromGenericRecord(record, keyType);
     }
 
+    private static boolean onKafka(Wire wire) {
+        return Wire.Transport.KAFKA.equals(wire.transport());
+    }
+
     private static void requireKafka(Wire wire) {
-        if (wire.transport() != Wire.Transport.KAFKA) {
+        if (!onKafka(wire)) {
             throw new UnsupportedOperationException("Avro keys are only supported on Kafka, not on " + wire.transport());
         }
     }

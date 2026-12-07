@@ -42,11 +42,12 @@ class GeneratedRequestOpenApiTest {
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
                 import org.springframework.data.annotation.Id;
                 @Aggregate
-                public record Parcel(@Id String id, String zone, String title) {
+                public record Parcel(@Id String id, String tenant, String zone, String title) {
                     @Create
                     @RestEndpoint(operation = Create.class, path = "/{zone}")
-                    public Parcel(String zone, @Doc("Parcel title") @Example("Sample") String title) {
-                        this("id", zone, title);
+                    public Parcel(@ServiceKey String tenant, String zone,
+                            @Doc("Parcel title") @Example("Sample") String title) {
+                        this("id", tenant, zone, title);
                     }
                 }
                 """;

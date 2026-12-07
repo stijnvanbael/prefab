@@ -97,15 +97,6 @@ public final class ServiceKeyValidator {
     }
 
     private static boolean isPaired(ExecutableElement operation) {
-        if (operation.getAnnotation(CreateOrUpdate.class) != null) {
-            return true;
-        }
-        if (operation.getAnnotation(Update.class) == null
-                || !(operation.getEnclosingElement() instanceof TypeElement owner)) {
-            return false;
-        }
-        return ElementFilter.constructorsIn(owner.getEnclosedElements()).stream()
-                .map(constructor -> constructor.getAnnotation(CreateOrUpdate.class))
-                .anyMatch(binding -> binding != null && operation.getSimpleName().contentEquals(binding.update()));
+        return operation.getAnnotation(CreateOrUpdate.class) != null || ServiceKeys.isPairedUpdate(operation);
     }
 }

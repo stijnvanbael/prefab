@@ -93,8 +93,10 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
   routes. Compatible nested subtype routes are migrated where the relationship is unambiguous. Recipe:
   `be.appify.prefab.rewrite.MigrateCreateOrUpdate` and `be.appify.prefab.rewrite.MigrateRequestGroups`; unresolved,
   ambiguous, or external subtype declarations require manual migration.
-- Route-derived shared service arguments now require explicit `@ServiceKey` parameters (upsert lookup keys use
-  `@CreateOrUpdate`). The migration marks cases that require application-specific review.
+- Route-derived shared service arguments of polymorphic, grouped and paired operations now require explicit
+  `@ServiceKey` parameters (upsert lookup keys use `@CreateOrUpdate`). A `String` parameter of a standalone
+  `@Create` or `@Update` that is named like a placeholder of its `@RestEndpoint` path is a service key without the
+  annotation. The migration marks cases that require application-specific review.
   Recipe: `be.appify.prefab.rewrite.MigrateServiceKeys`
 - Shared request records retain runtime `@Doc` and `@Example` instead of generated Swagger `@Schema` annotations.
   The REST frontend supplies their description and example to SpringDoc. Not automated: reflection or other schema

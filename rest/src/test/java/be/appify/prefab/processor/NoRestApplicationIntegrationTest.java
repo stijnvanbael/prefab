@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mockStatic;
 
 class NoRestApplicationIntegrationTest {
     @Test
-    void sharedUpdatesAndUpsertsDoNotResolveRestEndpoints() {
+    void groupedAndPairedOperationsDoNotResolveRestEndpoints() {
         var ordinary = """
                 package test.norest;
                 import be.appify.prefab.core.annotations.Aggregate;
@@ -65,8 +65,9 @@ class NoRestApplicationIntegrationTest {
                     }
                 }
                 """;
+        // A standalone operation reads its route to infer service keys (decision-025); these two never do
+        assertThat(compileWithoutRest(ordinary)).succeeded();
         try (var endpoints = mockStatic(RestEndpointSettings.class)) {
-            assertThat(compileWithoutRest(ordinary)).succeeded();
             assertThat(compileWithoutRest(polymorphic)).succeeded();
             assertThat(compileWithoutRest(upsert)).succeeded();
             endpoints.verifyNoInteractions();

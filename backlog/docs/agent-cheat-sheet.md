@@ -102,7 +102,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 |---|---|
 | Create / read one / list / update / delete over HTTP | `@Create`, `@GetById`, `@GetList`, `@Update`, `@Delete` |
 | Create polymorphic variants through one request | Add the same `@RequestGroup("create")` to their `@Create` constructors; use a shared group on same-named `@Update` methods for update unions. Routes alone do not group requests |
-| Pass a separate operation key to a service | Add `@ServiceKey` to the `String` parameter. REST reads it from a matching route placeholder or otherwise from the body; a route alone does not create a service key |
+| Pass a separate operation key to a service | Name a `String` parameter of a standalone `@Create`/`@Update` like a `{placeholder}` of its `@RestEndpoint` path: it becomes a key without annotation. Add `@ServiceKey` for a key sent in the body, and in polymorphic, `@RequestGroup` and `@CreateOrUpdate` operations, where a placeholder is a shared request field |
 | Filter a list by a field | `@Filter` on the field (`operator = EQUAL`, `STARTS_WITH`, range operators, `FULL_TEXT`) |
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
 | Autocomplete / type-ahead | `@Autocomplete` |

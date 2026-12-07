@@ -16,7 +16,7 @@ A frontend generates adapters for exposed operations. Add `prefab-rest` to the a
 - `Exposure.INTERNAL` always wins: the operation keeps its service method but no frontend exposes it.
 - Polymorphic subtype operations inherit the root's exposure and frontend selection. A REST request for a hidden variant is rejected even when it shares a route with exposed variants.
 - To share a polymorphic create request, put the same `@RequestGroup("create")` on its variant constructors; use the same group on same-named `@Update` methods for an update union. Routes do not create groups. See [Promotion](../../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Promotion.java).
-- Add `@ServiceKey` to a string parameter that must be separate from the shared request. REST reads it from a matching URL placeholder or otherwise from the body. Route placeholders alone do not change shared service inputs; clients bind them in route order.
+- A `String` parameter of a standalone `@Create`/`@Update` named like a `{placeholder}` of its `@RestEndpoint` path is a separate service key without annotation. Add `@ServiceKey` for a key sent in the body, and in polymorphic, `@RequestGroup` and `@CreateOrUpdate` operations, where a placeholder is a shared request field; clients bind placeholders in route order.
 - An id that no frontend module declares is a compile error naming the module to add. Add the module instead of removing the id.
 - `-Aprefab.frontend.<id>.default=all|explicit` changes what a frontend exposes when nothing is declared.
 

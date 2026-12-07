@@ -13,6 +13,7 @@ import io.confluent.kafka.streams.serdes.avro.GenericAvroDeserializer;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroSerializer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -55,6 +56,12 @@ import tools.jackson.databind.json.JsonMapper;
 public final class AvroFormat implements SerializationFormat {
     /** The media type of the format. */
     public static final String CONTENT_TYPE = "avro/binary";
+
+    /**
+     * The precision of {@code Instant} values on the wire. They are written as Avro {@code timestamp-millis}, so
+     * everything below one millisecond is dropped.
+     */
+    public static final ChronoUnit TEMPORAL_PRECISION = ChronoUnit.MILLIS;
 
     private static final Logger log = LoggerFactory.getLogger(AvroFormat.class);
 
@@ -184,6 +191,11 @@ public final class AvroFormat implements SerializationFormat {
     @Override
     public boolean binary() {
         return true;
+    }
+
+    @Override
+    public ChronoUnit temporalPrecision() {
+        return TEMPORAL_PRECISION;
     }
 
     @Override

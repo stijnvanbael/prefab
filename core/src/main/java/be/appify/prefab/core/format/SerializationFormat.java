@@ -4,6 +4,7 @@ import be.appify.prefab.core.api.CallOnly;
 import be.appify.prefab.core.api.Implementable;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.EventType;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import tools.jackson.databind.JsonNode;
@@ -37,6 +38,22 @@ public interface SerializationFormat {
      * @return {@code true} for binary payloads
      */
     boolean binary();
+
+    /**
+     * The finest unit of time that survives an encode and decode round trip of {@code Instant}, {@code LocalDateTime}
+     * and the other temporal values of an event. A format that stores timestamps with less than nanosecond precision
+     * (Avro {@code timestamp-millis}, for example) returns that unit, so that generated Object Mothers only produce
+     * values the format can carry and generated conformance tests compare at exactly this precision.
+     *
+     * <p>Overriding this method only declares the precision; it does not truncate anything at runtime. A format
+     * module's {@code SerializationFormatPlugin} must declare the same unit, because the annotation processor cannot
+     * instantiate the runtime format.
+     *
+     * @return {@link ChronoUnit#NANOS} (lossless) by default
+     */
+    default ChronoUnit temporalPrecision() {
+        return ChronoUnit.NANOS;
+    }
 
     /**
      * Called once by a transport when it is constructed, so that a misconfigured format fails at startup instead of

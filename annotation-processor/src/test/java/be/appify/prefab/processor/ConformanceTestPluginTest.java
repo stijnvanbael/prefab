@@ -5,6 +5,7 @@ import be.appify.prefab.processor.format.ConformanceTestFormat;
 import be.appify.prefab.processor.format.SerializationFormatPlugin;
 import com.google.testing.compile.JavaFileObjects;
 import com.palantir.javapoet.CodeBlock;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -105,6 +106,83 @@ class ConformanceTestPluginTest {
                             "test/conformance/UnsupportedEventEventFormatConformanceTest.java")
                     .contentsAsUtf8String()
                     .contains("@Disabled");
+        }
+    }
+
+    @Test
+    void aFormatThatDeclaresMillisecondPrecisionTruncatesTheMotherAndTheComparison() {
+        var plugins = new ArrayList<PrefabPlugin>();
+        ServiceLoader.load(PrefabPlugin.class).forEach(plugins::add);
+        plugins.add(new MillisecondFormatPlugin());
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor(plugins))
+                .withOptions("-Aprefab.events.format=" + ConformanceTestFormat.class.getName())
+                .compile(
+                        JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
+                                package be.appify.prefab.test;
+                                public @interface IntegrationTest {}
+                                """),
+                        JavaFileObjects.forSourceString("test.conformance.Stamped", """
+                                package test.conformance;
+                                import be.appify.prefab.core.annotations.Event;
+                                import java.time.Instant;
+                                @Event(topic = "stamped")
+                                public record Stamped(Instant at) {}
+                                """));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/StampedMother.java")
+                .contentsAsUtf8String()
+                .contains("Instant.now().truncatedTo(ChronoUnit.MILLIS)");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/StampedEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("TemporalComparators.instants(ChronoUnit.MILLIS), Instant.class");
+    }
+
+    @Test
+    void aFormatWithoutADeclaredPrecisionIsLossless() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(
+                        JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
+                                package be.appify.prefab.test;
+                                public @interface IntegrationTest {}
+                                """),
+                        JavaFileObjects.forSourceString("test.conformance.Stamped", """
+                                package test.conformance;
+                                import be.appify.prefab.core.annotations.Event;
+                                import java.time.Instant;
+                                @Event(topic = "stamped")
+                                public record Stamped(Instant at) {}
+                                """));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/StampedMother.java")
+                .contentsAsUtf8String()
+                .doesNotContain("truncatedTo");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/StampedEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .doesNotContain("TemporalComparators");
+    }
+
+    private record MillisecondFormatPlugin() implements SerializationFormatPlugin {
+        @Override
+        public Class<? extends SerializationFormat> formatType() {
+            return ConformanceTestFormat.class;
+        }
+
+        @Override
+        public ChronoUnit temporalPrecision() {
+            return ChronoUnit.MILLIS;
+        }
+
+        @Override
+        public Optional<ConformanceFixture> conformanceFixture(TypeManifest payload) {
+            return Optional.of(new ConformanceFixture(CodeBlock.of("new $T()", ConformanceTestFormat.class), false));
         }
     }
 

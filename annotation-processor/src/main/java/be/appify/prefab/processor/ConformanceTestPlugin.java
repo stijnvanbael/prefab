@@ -10,6 +10,7 @@ import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.format.EventFormats;
+import be.appify.prefab.processor.format.FormatPrecisions;
 import be.appify.prefab.processor.format.SerializationFormatPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import com.palantir.javapoet.AnnotationSpec;
@@ -21,9 +22,18 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -47,6 +57,20 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
     private static final ClassName DISABLED = ClassName.get("org.junit.jupiter.api", "Disabled");
     private static final ClassName MESSAGE_CODEC =
             ClassName.get("be.appify.prefab.test.inmemory.messaging", "MessageCodec");
+    private static final ClassName TEMPORAL_COMPARATORS_CLASS =
+            ClassName.get("be.appify.prefab.test.conformance", "TemporalComparators");
+    /** The temporal types a format can carry with less than nanosecond precision, and the comparator factory of each. */
+    private static final Map<Class<?>, String> TEMPORAL_COMPARATORS = new LinkedHashMap<>();
+
+    static {
+        TEMPORAL_COMPARATORS.put(Instant.class, "instants");
+        TEMPORAL_COMPARATORS.put(LocalDateTime.class, "localDateTimes");
+        TEMPORAL_COMPARATORS.put(LocalTime.class, "localTimes");
+        TEMPORAL_COMPARATORS.put(OffsetDateTime.class, "offsetDateTimes");
+        TEMPORAL_COMPARATORS.put(OffsetTime.class, "offsetTimes");
+        TEMPORAL_COMPARATORS.put(ZonedDateTime.class, "zonedDateTimes");
+    }
+
     private static final String CONDITIONS = "be.appify.prefab.test.conformance.EventConformanceConditions#";
 
     private PrefabContext context;
@@ -197,7 +221,7 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
                 EventType.class, type, IllegalStateException.class,
                 "No platform MessageCodec registered for event " + test.binding().simpleName())
                 .addStatement("var actual = codec.encode($S, $L).decode()", test.topic(), publication(test));
-        return addComparison(method, test, "platform serializer").build();
+        return addComparison(method, test, "platform serializer", precisionOf(test)).build();
     }
 
     private MethodSpec standaloneRoundTripTest(
@@ -216,7 +240,7 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
                 .addStatement("var actual = format.decode(new $T($S, encoded.payload(), encoded.metadata(), "
                                 + "$T.empty(), $L, wire))",
                         SerializationFormat.DecodeContext.class, test.topic(), Optional.class, target);
-        return addComparison(method, test, "standalone format").build();
+        return addComparison(method, test, "standalone format", precisionOf(test)).build();
     }
 
     private static MethodSpec.Builder roundTripMethod(EventTestCase test) {
@@ -238,13 +262,29 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
                         typeName(test.binding()));
     }
 
-    private static MethodSpec.Builder addComparison(MethodSpec.Builder method, EventTestCase test, String serializer) {
-        return method.addStatement("$T.assertThat(actual).as($S).isInstanceOf(expected.getClass())"
-                        + ".usingRecursiveComparison().withComparatorForType($T::compareTo, $T.class)"
-                        + ".isEqualTo(expected)",
-                ASSERTIONS, "Event %s should round-trip through the %s on topic %s"
-                        .formatted(test.binding().simpleName(), serializer, test.topic()),
-                BigDecimal.class, BigDecimal.class);
+    private ChronoUnit precisionOf(EventTestCase test) {
+        return FormatPrecisions.of(EventFormats.formatOf(test.binding(), context), context);
+    }
+
+    /**
+     * Asserts the round trip. Temporal values are compared at the precision the format guarantees: coarser formats
+     * (Avro {@code timestamp-millis}) drop what is below it, while a lossless format is compared exactly.
+     */
+    private static MethodSpec.Builder addComparison(
+            MethodSpec.Builder method, EventTestCase test, String serializer, ChronoUnit precision
+    ) {
+        var comparison = CodeBlock.builder()
+                .add("$T.assertThat(actual).as($S).isInstanceOf(expected.getClass())\n",
+                        ASSERTIONS, "Event %s should round-trip through the %s on topic %s"
+                                .formatted(test.binding().simpleName(), serializer, test.topic()))
+                .add(".usingRecursiveComparison()\n")
+                .add(".withComparatorForType($T::compareTo, $T.class)\n", BigDecimal.class, BigDecimal.class);
+        if (precision != ChronoUnit.NANOS) {
+            TEMPORAL_COMPARATORS.forEach((type, factory) -> comparison.add(
+                    ".withComparatorForType($T.$L($T.$L), $T.class)\n",
+                    TEMPORAL_COMPARATORS_CLASS, factory, ChronoUnit.class, precision.name(), type));
+        }
+        return method.addStatement(comparison.add(".isEqualTo(expected)").build());
     }
 
     private record EventTests(

@@ -4,6 +4,7 @@ import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.TypeManifest;
 import com.palantir.javapoet.CodeBlock;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
@@ -29,6 +30,18 @@ public interface SerializationFormatPlugin extends PrefabPlugin {
      * @return the format class
      */
     Class<? extends SerializationFormat> formatType();
+
+    /**
+     * The finest unit of time that survives a round trip through the runtime format, the compile-time counterpart of
+     * {@link SerializationFormat#temporalPrecision()}. Generated Object Mothers truncate the temporal values they
+     * create to it, and generated conformance tests compare temporal values at exactly this precision. Declare the same
+     * unit as the runtime format; the processor cannot instantiate that format.
+     *
+     * @return {@link ChronoUnit#NANOS} (lossless) by default
+     */
+    default ChronoUnit temporalPrecision() {
+        return ChronoUnit.NANOS;
+    }
 
     /**
      * Whether a payload can only be decoded together with the metadata of its transport (a header with the schema id

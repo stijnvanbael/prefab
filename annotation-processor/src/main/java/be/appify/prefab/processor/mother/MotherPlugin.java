@@ -15,6 +15,7 @@ import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
+import be.appify.prefab.processor.format.FormatPrecisions;
 import be.appify.prefab.processor.operation.CreateOrUpdateBinding;
 import be.appify.prefab.processor.operation.ServiceKeys;
 import java.util.Collections;
@@ -42,7 +43,7 @@ public class MotherPlugin implements PrefabPlugin {
 
     @Override
     public void writeAdditionalFiles(List<AggregateManifest> manifests, List<PolymorphicAggregateManifest> polymorphicManifests) {
-        var writer = new MotherWriter(context, writtenTypes);
+        var writer = new MotherWriter(context, writtenTypes, FormatPrecisions.coarsestOfModule(context));
 
         manifests.forEach(manifest -> writeRequestMothers(manifest, writer));
         writeEventMothers(writer);

@@ -407,6 +407,15 @@ the runtime module is a compile-time error.
 For code-first records, the Avro namespace defaults to the Java package; use `@AvroSchema(namespace = "...")`
 to override it. An unrelated AVSC file in the same module does not change that default.
 
+**Time precision.** An `Instant` is written as Avro `timestamp-millis`, so everything below one millisecond is dropped
+on the wire: `decode(encode(x))` returns `x.truncatedTo(ChronoUnit.MILLIS)`. Production serialization does not round
+or fail, it truncates. Compare decoded events at millisecond precision, or truncate the value before you publish it,
+if your code needs the two to be equal. `AvroFormat.TEMPORAL_PRECISION` and `SerializationFormat#temporalPrecision()`
+declare the precision. The generated Object Mothers only create values that survive it and the generated conformance
+tests compare at exactly that precision (see [generated conformance tests](generated-artefacts.md#614-generated-conformance-tests)),
+so an Avro event with an `Instant` needs no hand-written Mother. `LocalDate` is written as Avro `date` (whole days) and
+loses nothing.
+
 When multiple AVRO events share an `@Event`-annotated supertype, Prefab also generates a
 `GenericRecord -> Supertype` converter. It dispatches by Avro schema name to the concrete subtype
 converter so handlers typed to the supertype can deserialize all subtype payloads.

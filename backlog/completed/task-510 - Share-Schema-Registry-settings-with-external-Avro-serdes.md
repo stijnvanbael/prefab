@@ -1,5 +1,5 @@
 ---
-id: TASK-508
+id: TASK-510
 title: Share Schema Registry settings with external Avro serdes
 status: Done
 assignee: []
@@ -46,7 +46,7 @@ resolver and make in-memory setup safe for all Kafka client scopes, including ex
 - Resolver, bidirectional value/key interoperability and in-memory bean-order tests pass without infrastructure.
 - Documentation bundle, recipe budget, benchmark catalog, API tier and binary compatibility filter checks pass.
 - The new `avro-external-serde` benchmark's reference passes all 4 hidden tests; the unimplemented starter fails all 4
-  as expected, using direct Windows Maven commands. The CLI cannot launch `mvn` on Windows; tracked as TASK-507.
+  as expected, using direct Windows Maven commands. The CLI cannot launch `mvn` on Windows; tracked as TASK-511.
 - The full application-facing material check hits the known Windows generated-source filtering failure (TASK-458).
   Its benchmark and documentation-specific checks pass. Do not modify unrelated generated files to mask that failure.
 - Consumer coordination requires a rebuilt `prefab-avro:1.0.0-SNAPSHOT` containing this API, not merely an older artifact
@@ -78,11 +78,10 @@ passes 4 tests and its starter fails as expected. No broker, registry service, c
 Container-dependent suites were not selected under the local image policy.
 
 Known unrelated verification limitations: TASK-458 excludes generated example files incorrectly on Windows;
-TASK-507 tracks benchmark Maven process launching. Maven compiles the test module with annotation processing disabled
+TASK-511 tracks benchmark Maven process launching. Maven compiles the test module with annotation processing disabled
 as configured by its POM; IntelliJ's per-file test build instead attempts processing these multi-platform fixtures.
 The IDE runtime-only build passes. No unrelated configuration or generated sources were changed.
 
-Renumbered to TASK-508 after rebasing past the 1.1 milestone and Avro clock-precision changes.
 
 Fluvius/DCS handoff: consume a newly built `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT` containing `resolve`, aligned
 with Confluent `kafka-streams-avro-serde:8.4.1`. Configure external serdes with

@@ -51,13 +51,31 @@ class MigrateEventPublishingTest implements RewriteTest {
             package shop;
             public record Changed<T>(T value) {}
             """;
+    /** An event generated from an AVSC file lives in the package of its contract, not in the aggregate's. */
+    private static final String DISPATCHED = """
+            package shipping;
+            public record ShipmentDispatched(String trackingNumber) implements ShipmentEvent {}
+            """;
+    private static final String SHIPMENT_EVENT = """
+            package shipping;
+            public sealed interface ShipmentEvent permits ShipmentDispatched {
+                record Delayed(String reason) {}
+            }
+            """;
+    private static final String SHIPMENTS = """
+            package shipping;
+            public final class Shipments {
+                public static ShipmentDispatched dispatched(String id) { return null; }
+                public static ShipmentEvent.Delayed delayed(String id) { return null; }
+            }
+            """;
 
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(new MigrateEventPublishing())
                 .parser(JavaParser.fromJavaVersion()
                         .dependsOn(PUBLISHES_EVENTS, DOMAIN_EVENT_PUBLISHER, EVENT_PUBLISHER, EVENTS, SHIPPED, FAMILY,
-                                GENERIC));
+                                GENERIC, DISPATCHED, SHIPMENT_EVENT, SHIPMENTS));
     }
 
     @Test
@@ -233,6 +251,126 @@ class MigrateEventPublishingTest implements RewriteTest {
                     private static final EventPublisher<PaymentEvent.Received> RECEIVED = EventPublisher.bind(PaymentEvent.Received.class);
                     public Payment {
                         RECEIVED.publish(new PaymentEvent.Received(id));
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void importsAnEventOfAnotherPackageThatTheFileDoesNotName() {
+        rewriteRun(java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+                import shipping.Shipments;
+
+                public record Sale(String id) implements PublishesEvents {
+                    public Sale pay() {
+                        publish(Shipments.dispatched(id));
+                        return this;
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+                import shipping.ShipmentDispatched;
+                import shipping.Shipments;
+
+                public record Sale(String id) {
+                    private static final EventPublisher<ShipmentDispatched> SHIPMENT_DISPATCHED = EventPublisher.bind(ShipmentDispatched.class);
+                    public Sale pay() {
+                        SHIPMENT_DISPATCHED.publish(Shipments.dispatched(id));
+                        return this;
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void importsTheOuterTypeOfANestedEventOfAnotherPackage() {
+        rewriteRun(java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+                import shipping.Shipments;
+
+                public record Sale(String id) implements PublishesEvents {
+                    public Sale delay() {
+                        publish(Shipments.delayed(id));
+                        return this;
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+                import shipping.ShipmentEvent;
+                import shipping.Shipments;
+
+                public record Sale(String id) {
+                    private static final EventPublisher<ShipmentEvent.Delayed> DELAYED = EventPublisher.bind(ShipmentEvent.Delayed.class);
+                    public Sale delay() {
+                        DELAYED.publish(Shipments.delayed(id));
+                        return this;
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void importsAnEventOfAnotherPackageWhenBindingInline() {
+        rewriteRun(java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+                import shipping.Shipments;
+
+                interface Sales {
+                    default void pay(String id) {
+                        PublishesEvents.publishEvent(Shipments.dispatched(id));
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+                import shipping.ShipmentDispatched;
+                import shipping.Shipments;
+
+                interface Sales {
+                    default void pay(String id) {
+                        EventPublisher.bind(ShipmentDispatched.class).publish(Shipments.dispatched(id));
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void doesNotImportAnEventTheFileAlreadyImports() {
+        rewriteRun(java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+                import shipping.ShipmentDispatched;
+
+                public record Sale(String id) implements PublishesEvents {
+                    public Sale pay() {
+                        publish(new ShipmentDispatched(id));
+                        return this;
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+                import shipping.ShipmentDispatched;
+
+                public record Sale(String id) {
+                    private static final EventPublisher<ShipmentDispatched> SHIPMENT_DISPATCHED = EventPublisher.bind(ShipmentDispatched.class);
+                    public Sale pay() {
+                        SHIPMENT_DISPATCHED.publish(new ShipmentDispatched(id));
+                        return this;
                     }
                 }
                 """));

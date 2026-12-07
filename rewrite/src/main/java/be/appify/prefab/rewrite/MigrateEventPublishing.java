@@ -99,6 +99,7 @@ public class MigrateEventPublishing extends Recipe {
                     return visited;
                 }
                 maybeAddImport(EVENT_PUBLISHER);
+                maybeAddEventImport(eventType.get());
                 maybeRemoveImport(DOMAIN_EVENT_PUBLISHER);
                 maybeRemoveImport(PUBLISHES_EVENTS);
                 Map<String, String> names = getCursor().getNearestMessage(PUBLISHER_FIELDS);
@@ -112,7 +113,19 @@ public class MigrateEventPublishing extends Recipe {
                         .apply(getCursor(), visited.getCoordinates().replace(), event);
             }
 
+            /**
+             * The code the recipe writes names the event, which the file only imports when the old code did: the
+             * argument of {@code publish} can come from a factory, a field or a {@code var}. An event generated from
+             * an AVSC file is the typical case, because it lives in the package of its contract. The import is not
+             * conditional on a reference, which the check does not find for a nested type; a type of the file's own
+             * package or an existing import is left alone.
+             */
+            private void maybeAddEventImport(JavaType.FullyQualified eventType) {
+                maybeAddImport(topLevelName(eventType), false);
+            }
+
             private J.ClassDeclaration addPublisherField(J.ClassDeclaration declaration, PublisherField field) {
+                maybeAddEventImport(field.eventType());
                 var simpleName = field.eventType().getClassName();
                 var code = "private static final EventPublisher<%s> %s = EventPublisher.bind(%s.class);"
                         .formatted(simpleName, field.name(), simpleName);
@@ -271,15 +284,19 @@ public class MigrateEventPublishing extends Recipe {
     private static JavaTemplate template(String code, JavaType.FullyQualified eventType) {
         return JavaTemplate.builder(code)
                 .contextSensitive()
-                .imports(EVENT_PUBLISHER, importName(eventType))
+                .imports(EVENT_PUBLISHER, topLevelName(eventType))
                 .javaParser(JavaParser.fromJavaVersion().dependsOn(EVENT_PUBLISHER_STUB, stubOf(eventType)))
                 .build();
     }
 
-    /** The import of a top-level or nested type: {@code shop.Order.Created} for {@code shop.Order$Created}. */
-    private static String importName(JavaType.FullyQualified type) {
+    /**
+     * The type a file imports to name a top-level or nested type: {@code shop.Order} for {@code shop.Order$Created},
+     * which the code of the recipe writes as {@code Order.Created}.
+     */
+    private static String topLevelName(JavaType.FullyQualified type) {
         var packageName = type.getPackageName();
-        return packageName.isEmpty() ? type.getClassName() : packageName + "." + type.getClassName();
+        var topLevel = type.getClassName().split("\\.")[0];
+        return packageName.isEmpty() ? topLevel : packageName + "." + topLevel;
     }
 
     /**

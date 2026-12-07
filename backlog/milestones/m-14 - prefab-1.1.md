@@ -33,6 +33,8 @@ documents them as not covered.
 - Defaults that can be inferred: TASK-500 (field constraints on create/update parameters, needs an ADR), TASK-501
   (`@TestEventConsumer` topic), TASK-486 (`@AvscInterface` namespace), TASK-505 (observations when Micrometer is present,
   evaluate).
+- Diagnostics and logs: TASK-506 (suggest the closest name in "unknown name" compiler errors), TASK-507 (aggregate,
+  operation and event in the logging context).
 - Build and test setup: TASK-502 (build configuration of an application), TASK-356, TASK-487, TASK-488 (test
   containers), TASK-458 (boundary scan on Windows).
 

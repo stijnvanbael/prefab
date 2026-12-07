@@ -11,6 +11,7 @@ import be.appify.prefab.core.annotations.operation.Streaming;
 import be.appify.prefab.core.annotations.operation.Update;
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -18,7 +19,42 @@ import javax.lang.model.type.MirroredTypeException;
 
 /** Resolves optional REST-specific overrides without adding transport metadata to the shared operation model. */
 public final class RestEndpointSettings {
+    private static final List<Class<? extends Annotation>> OPERATIONS = List.of(
+            Create.class, Update.class, Delete.class, GetById.class, GetList.class, Streaming.class,
+            Autocomplete.class, Download.class);
+
     private RestEndpointSettings() {
+    }
+
+    /**
+     * Lists the operation annotations that the REST frontend can configure and that an element declares.
+     *
+     * <p>When {@code @RestEndpoint} leaves out its operation, the element must declare exactly one of these.
+     *
+     * @param element the element that carries the operation annotations
+     * @return the declared operation annotation types, in declaration order of the supported operations
+     */
+    public static List<Class<? extends Annotation>> declaredOperations(Element element) {
+        return OPERATIONS.stream()
+                .filter(operation -> element.getAnnotation(operation) != null)
+                .toList();
+    }
+
+    /**
+     * Names the operation a {@code @RestEndpoint} configures: the one it names, or else the only operation its
+     * element declares.
+     *
+     * @param endpoint the annotation
+     * @param holder the element that carries the annotation
+     * @return the canonical name of the operation annotation, or empty when it is left out and cannot be inferred
+     */
+    public static Optional<String> configuredOperation(RestEndpoint endpoint, Element holder) {
+        var named = operationType(endpoint);
+        if (!Annotation.class.getCanonicalName().equals(named)) {
+            return Optional.of(named);
+        }
+        var declared = declaredOperations(holder);
+        return declared.size() == 1 ? Optional.of(declared.getFirst().getCanonicalName()) : Optional.empty();
     }
 
     /**
@@ -61,9 +97,11 @@ public final class RestEndpointSettings {
                 .orElseGet(() -> new Settings(defaultMethod, defaultPath));
     }
 
-    private static Optional<RestEndpoint> findOverride(Element source, Class<? extends Annotation> operation) {
-        return Arrays.stream(source.getAnnotationsByType(RestEndpoint.class))
-                .filter(endpoint -> operation.getCanonicalName().equals(operationType(endpoint)))
+    private static Optional<RestEndpoint> findOverride(Element holder, Class<? extends Annotation> operation) {
+        return Arrays.stream(holder.getAnnotationsByType(RestEndpoint.class))
+                .filter(endpoint -> configuredOperation(endpoint, holder)
+                        .filter(operation.getCanonicalName()::equals)
+                        .isPresent())
                 .findFirst();
     }
 

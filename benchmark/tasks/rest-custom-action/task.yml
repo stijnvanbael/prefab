@@ -1,3 +1,6 @@
 title: State-changing actions with a business rule
 category: rest-crud
 modules: [postgres]
+notes: >
+  The reference configures each custom route with a bare `@RestEndpoint(path = ..., method = "POST")` next to
+  `@Update`: the operation is inferred from the only operation annotation on the method.

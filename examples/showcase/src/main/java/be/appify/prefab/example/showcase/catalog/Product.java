@@ -13,6 +13,7 @@ import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Security;
 import be.appify.prefab.core.annotations.operation.SortOrder;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.annotations.validation.ContentType;
 import be.appify.prefab.core.annotations.validation.FileSize;
 import be.appify.prefab.core.audit.AuditInfo;
@@ -116,7 +117,7 @@ public record Product(
      * @param price new unit price
      * @return the updated product
      */
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/price")
+    @RestEndpoint(path = "/price")
     @Update(security = @Security(role = "ADMIN"))
     public Product reprice(@NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price) {
         return new Product(id, version, name, description, brand, category, price, image, audit);
@@ -128,7 +129,7 @@ public record Product(
      * @param image a PNG or JPEG image of at most {@link #MAX_IMAGE_SIZE} bytes
      * @return the updated product
      */
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/image")
+    @RestEndpoint(path = "/image")
     @Update(security = @Security(role = "ADMIN"))
     public Product changeImage(
             @NotNull @ContentType({"image/png", "image/jpeg"}) @FileSize(max = MAX_IMAGE_SIZE) Binary image

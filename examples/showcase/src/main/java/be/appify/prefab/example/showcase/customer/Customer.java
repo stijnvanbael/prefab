@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.Email;
@@ -63,7 +64,7 @@ public record Customer(
      *
      * @return the deactivated customer
      */
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "POST", path = "/deactivation")
+    @RestEndpoint(method = "POST", path = "/deactivation")
     @Update
     public Customer deactivate() {
         if (!active) {
@@ -79,7 +80,7 @@ public record Customer(
      * @param note the note, replacing the previous one
      * @return the customer with the note
      */
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "PUT", path = "/internal-note")
+    @RestEndpoint(path = "/internal-note")
     @Update
     public Customer annotate(@NotNull @Size(max = 500) String note) {
         return new Customer(id, version, firstName, lastName, email, active, note);

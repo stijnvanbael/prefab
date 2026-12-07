@@ -7,7 +7,8 @@ Annotate the record with `@Aggregate`, then add `@Create`, `@GetById`, `@GetList
 Add `prefab-rest` alongside `prefab-core` and `prefab-annotation-processor`; REST generation is an opt-in frontend module.
 Add `prefab-openapi` separately if the application should serve OpenAPI and Swagger UI.
 Keep operation intent in `core.annotations.operation`; for a REST-only custom method or path, add
-`@RestEndpoint(operation = Update.class, method = "POST", path = "/approve")`.
+`@RestEndpoint(method = "POST", path = "/approve")` next to `@Update`. It configures the element's only operation and
+the method defaults from it (`PUT` for `@Update`); name `operation = ...` only on an element with several operations.
 
 **Rules**
 - Use `@Id Reference<Product>` and `@Version long version`; keep the aggregate immutable.

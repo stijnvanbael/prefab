@@ -276,16 +276,27 @@ repeatable `be.appify.prefab.core.annotations.rest.RestEndpoint` annotation; wit
 uses the default method and path for each operation kind.
 
 ```java
-@RestEndpoint(operation = Update.class, method = "POST", path = "/approve")
+@Update
+@RestEndpoint(method = "POST", path = "/approve")
 public Order approve() { ... }
 ```
 
 ### `@RestEndpoint`
 
-Use this REST-only, repeatable annotation on an aggregate, constructor, method or field to override the route for the
-named operation. The `operation` value is the corresponding annotation class (for example `Update.class`); both
-`method` and `path` are optional, and an omitted value keeps that operation's REST default. This is how to customize a
-route without making the shared operation annotation depend on HTTP.
+Use this REST-only, repeatable annotation on an aggregate, constructor, method or field to override the route of an
+operation. `operation`, `method` and `path` are all optional:
+
+| Attribute   | Default                                              | Description |
+|-------------|------------------------------------------------------|-------------|
+| `operation` | the only operation annotation on the same element    | The operation annotation class to configure, for example `Update.class`. Name it on an aggregate type that declares several operations, or to configure an operation of a method or constructor from the aggregate type. |
+| `method`    | derived from the operation                           | The HTTP method: `POST` for `@Create`, `PUT` for `@Update`, `DELETE` for `@Delete`, `GET` for `@GetById`, `@GetList`, `@Streaming`, `@Autocomplete` and `@Download`. |
+| `path`      | the default of the operation                         | The path or path suffix. |
+
+Write `@Update @RestEndpoint(path = "/approve")` and leave the operation out whenever the element declares exactly one
+operation. It is a compile error to leave it out on an element that declares none or several, and to configure the
+same operation twice on one element; the message names the element and the fix
+(`[@RestEndpoint] 'Order' declares several operations (@GetById, @GetList), so Prefab cannot tell which one the
+endpoint configures`). This is how to customize a route without making the shared operation annotation depend on HTTP.
 For method-level delete and streaming operations, put the override on the annotated method; an aggregate-level
 override is used when the method has none. For delete, the configured path is the complete operation path relative
 to the aggregate base, so include `/{id}` explicitly when the endpoint needs the aggregate ID. Download paths are
@@ -355,7 +366,7 @@ types are compile-time errors for aggregate methods. This requirement does not a
 
 ```java
 @Update
-@RestEndpoint(operation = Update.class, path = "/lines", method = "POST")
+@RestEndpoint(path = "/lines", method = "POST")
 public Order addLine(Line line) {
     var updatedLines = new ArrayList<>(lines);
     updatedLines.add(line);
@@ -376,7 +387,7 @@ performs the upsert regardless of which frontend is installed. Matching HTTP rou
 `update` must resolve to exactly one public `@Update` method on the aggregate, and an aggregate may declare only
 one paired constructor. `lookupKey` names a constructor parameter used to find the aggregate; both requirements are
 validated even when no frontend is installed.
-For REST, configure matching routes on both operations with `@RestEndpoint` and use the same method. If the create
+For REST, configure matching routes on both operations with `@RestEndpoint` and use the same method (`@Update` defaults to `PUT`). If the create
 path contains the lookup key (e.g. `/{id}`), it must be first and the remainder must equal the update path.
 Otherwise the paths must match and the lookup key is supplied in the request body.
 Both operations must resolve to the same `@Security` rule because the combined endpoint can execute either branch;
@@ -400,13 +411,13 @@ public record Product(
 ) {
     @Create
     @CreateOrUpdate(update = "update", lookupKey = "id")
-    @RestEndpoint(operation = Create.class, method = HttpMethod.PUT, path = "/{id}")
+    @RestEndpoint(method = HttpMethod.PUT, path = "/{id}")
     public Product(String id, String name, String price) {
         this(id, 0L, name, price);
     }
 
     @Update
-    @RestEndpoint(operation = Update.class, method = HttpMethod.PUT)
+    @RestEndpoint(method = HttpMethod.PUT)
     public Product update(String name, String price) {
         return new Product(id, version, name, price);
     }
@@ -776,7 +787,7 @@ String sku;
 
 // Custom path, fuzzy (PostgreSQL only)
 @Autocomplete(matchStrategy = MatchStrategy.FUZZY)
-@RestEndpoint(operation = Autocomplete.class, path = "/brands/search")
+@RestEndpoint(path = "/brands/search")
 String brand;
 ```
 
@@ -1932,7 +1943,7 @@ Restricts the maximum file size for a `Binary` upload.
 ```java
 
 @Update
-@RestEndpoint(operation = Update.class, path = "/document")
+@RestEndpoint(path = "/document")
 public Profile replaceDocument(@FileSize(max = 5 * 1024 * 1024) Binary document) { ... }  // 5 MB
 ```
 

@@ -9,6 +9,7 @@ import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Security;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.example.showcase.catalog.Product;
@@ -75,7 +76,7 @@ public record Order(
      *
      * @return the cancelled order
      */
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "POST", path = "/cancellation")
+    @RestEndpoint(method = "POST", path = "/cancellation")
     @Update
     public Order cancel() {
         if (status == OrderStatus.CANCELLED) {

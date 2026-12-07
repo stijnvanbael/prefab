@@ -14,7 +14,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <prefab.version>0.13.3-SNAPSHOT</prefab.version>
+        <prefab.version>1.0.0-SNAPSHOT</prefab.version>
     </properties>
 
     <dependencies>

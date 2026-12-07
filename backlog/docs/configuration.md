@@ -120,6 +120,44 @@ For tests only, you may explicitly opt into the in-memory mock registry by setti
 equivalent). Prefab's Kafka schema-registry testcontainer support remains the preferred path because it
 automatically provides a real `schema.registry.url`.
 
+### External Confluent serializers and Kafka Streams serdes
+
+Libraries configuring a Confluent serde should use the stable
+`be.appify.prefab.avro.format.SchemaRegistrySupport` API from
+`be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT`. This version uses
+`io.confluent:kafka-streams-avro-serde:8.4.1`; align the library's dependency with Prefab's managed version.
+Use a rebuilt snapshot containing `resolve`; older `1.0.0-SNAPSHOT` builds do not expose this API.
+No `prefab-avro-processor` dependency is needed just to resolve settings.
+
+```java
+var settings = SchemaRegistrySupport.resolve(
+        kafkaProperties.getProperties(), kafkaProperties.buildStreamsProperties());
+var serde = new GenericAvroSerde();
+serde.configure(settings, false); // true for an Avro key
+```
+
+Imports: `be.appify.prefab.avro.format.SchemaRegistrySupport` and
+`io.confluent.kafka.streams.serdes.avro.GenericAvroSerde`. `kafkaProperties` is Spring Boot's
+`org.springframework.boot.kafka.autoconfigure.KafkaProperties`. Use `getStreams().getProperties()` instead of
+`buildStreamsProperties()` when only custom serde options are needed. Producer and consumer clients use their
+respective maps. `resolve(clientProperties)` accepts an already merged configuration.
+
+The resolver and Prefab's `AvroFormat` share this precedence contract:
+
+| Situation | Effective settings |
+|---|---|
+| Normal operation | Scoped settings override common settings, including an explicit `schema.registry.url`; unrelated options such as subject naming, authentication, `normalize.schemas` and `auto.register.schemas` are preserved. Explicit `mock://…` URLs are also preserved without Prefab mock opt-in. |
+| Mock opt-in | Boolean `true` or case-insensitive string `"true"` for `prefab.mock-schema-registry.enabled` in **either** input wins over every URL (real or mock) and a scoped false flag. The result uses `mock://schema-url` and an enabled mock flag. |
+| In-memory test mode | `prefab-test` applies the canonical mock URL and enabled flag to shared, producer, consumer and Streams maps after property binding, before dependent serde beans are created. An application-testdriver URL such as `mock://mocked` is intentionally replaced, not retained as another registry scope. No application registry URL is required. |
+| Missing configuration | Without mock opt-in, an absent or blank effective URL throws `PrefabConfigurationException` with configuration guidance. A blank scoped override does not fall back to a common URL. |
+
+Resolution returns an independent mutable map and never changes either input or the shared `KafkaProperties`.
+In-memory auto-configuration deliberately normalizes `KafkaProperties`; this is separate from resolution.
+Pass the common map as the first argument when resolving scoped settings so a common mock opt-in cannot be lost
+during a client-specific merge. Configure both sides with these effective settings: Confluent's mock registry is
+JVM-local and scope-based, and using another mock URL prevents Prefab and external serdes from exchanging schema IDs.
+Close externally owned serdes when no longer needed.
+
 By default, Prefab sets `auto.offset.reset=earliest` for production consumers when no explicit value is provided.
 
 In test mode, generated Kafka listeners (those backing `@EventHandler` methods) default to `latest`

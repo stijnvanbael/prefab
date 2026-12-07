@@ -1,8 +1,8 @@
 package be.appify.prefab.avro.format;
 
+import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.diagnostics.PrefabConfigurationException;
-import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.SerializationFormat;
@@ -398,32 +398,21 @@ public final class AvroFormat implements SerializationFormat {
      * into the in-memory mock registry with {@value SchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}.
      *
      * @param kafkaClientProperties the Kafka client properties to validate
-     * @return validated properties, with the mock URL injected only after explicit opt-in
+     * @return validated properties; explicit mock opt-in overrides any configured URL
      * @throws PrefabConfigurationException if Avro is used without a schema registry
      */
     public Map<String, Object> clientProperties(Map<String, Object> kafkaClientProperties) {
-        var properties = new HashMap<>(kafkaClientProperties);
         if (avroTopics().isEmpty()) {
-            return properties;
+            return new HashMap<>(kafkaClientProperties);
         }
-        var url = properties.get(SchemaRegistrySupport.SCHEMA_REGISTRY_URL);
-        if (url != null && !url.toString().isBlank()) {
-            return properties;
+        try {
+            return SchemaRegistrySupport.resolve(kafkaClientProperties);
+        } catch (PrefabConfigurationException cause) {
+            var exception = new PrefabConfigurationException(
+                    cause.description() + " Affected registrations: " + describeAffectedRegistrations(), cause.action());
+            exception.initCause(cause);
+            throw exception;
         }
-        var mock = properties.get(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED);
-        if (mock != null && Boolean.parseBoolean(mock.toString())) {
-            properties.put(SchemaRegistrySupport.SCHEMA_REGISTRY_URL,
-                    SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_URL);
-            return properties;
-        }
-        throw new PrefabConfigurationException(
-                "Missing Kafka property '%s' for AVRO event serialization. Affected registrations: %s"
-                        .formatted(SchemaRegistrySupport.SCHEMA_REGISTRY_URL, describeAffectedRegistrations()),
-                "Configure a real schema registry URL (spring.kafka.properties.%s) before starting the application. "
-                        .formatted(SchemaRegistrySupport.SCHEMA_REGISTRY_URL)
-                        + "For tests only, explicitly opt into the in-memory mock registry with "
-                        + "'spring.kafka.properties.%s=true' (or the producer/consumer/streams-scoped equivalent)."
-                        .formatted(SchemaRegistrySupport.MOCK_SCHEMA_REGISTRY_ENABLED));
     }
 
     private Set<String> avroTopics() {

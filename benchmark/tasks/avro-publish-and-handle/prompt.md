@@ -11,3 +11,6 @@ with `POST /sales/{id}/pay`. The company's event platform requires Avro (with th
 The application also contains an unrelated shipment event contract defined by AVSC in
 `com.example.shipping`. Keep `SalePaid` code-first and ensure its Avro namespace remains `com.example.retail`;
 the shipment schema must not supply the namespace for this event.
+
+The project also contains a separate Avro receipt contract outside the application's Spring Boot packages. Keep its
+generated standalone serialization conformance test working without starting an application context.

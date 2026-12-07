@@ -142,7 +142,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Run the app locally without Docker | Add `prefab-test` in test scope; run `mvn test-compile spring-boot:test-run`, then use the logged base URL/docs URLs to check behaviour |
 | Test one aggregate's logic and events | Plain JUnit; `@ExtendWith(PublishedEventsExtension.class)` + `CapturingDomainEventPublisher` parameter |
 | Test through HTTP | `@IntegrationTest` (prefab-test) and `@Autowired {Aggregate}Client`. Runs in memory, no Docker; Prefab Streams topologies run in memory too. Add `containers = true` only for a test that needs real database or broker behaviour |
-| Check generated wiring | Prefab generates in-memory event-serialization conformance tests and, with `prefab-rest`, endpoint-security conformance tests; use `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)` to opt out per type |
+| Check generated wiring | With `prefab-test`, generated event tests use the application's in-memory platform codec; without a discoverable Spring Boot application, JSON/Avro tests check the standalone format, not wiring. With `prefab-rest`, endpoint-security tests also run. Opt out per type with `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)`; the module-wide option `-Aprefab.plugin.conformancetest.enabled=false` can produce a javac unrecognized-option warning |
 
 ## Do not
 

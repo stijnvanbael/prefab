@@ -1,6 +1,14 @@
 package be.appify.prefab.processor;
 
+import be.appify.prefab.core.format.SerializationFormat;
+import be.appify.prefab.processor.format.ConformanceTestFormat;
+import be.appify.prefab.processor.format.SerializationFormatPlugin;
 import com.google.testing.compile.JavaFileObjects;
+import com.palantir.javapoet.CodeBlock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.ServiceLoader;
 import javax.tools.StandardLocation;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +44,109 @@ class ConformanceTestPluginTest {
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/OrderEventEventConformanceTest.java");
         org.junit.jupiter.api.Assertions.assertTrue(compilation.generatedFiles().stream()
                 .noneMatch(file -> file.getName().contains("OrderSecurityConformanceTest")));
+    }
+
+    @Test
+    void moduleCanDisableEventConformanceTests() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.plugin.conformancetest.enabled=false")
+                .compile(
+                        JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
+                                package be.appify.prefab.test;
+                                import java.lang.annotation.ElementType;
+                                import java.lang.annotation.Target;
+                                @Target(ElementType.TYPE)
+                                public @interface IntegrationTest {}
+                                """),
+                        JavaFileObjects.forSourceString("test.conformance.OrderEvent", """
+                                package test.conformance;
+                                import be.appify.prefab.core.annotations.Event;
+                                @Event(topic = "orders")
+                                public record OrderEvent(String value) {}
+                                """));
+
+        assertThat(compilation).succeeded();
+        org.junit.jupiter.api.Assertions.assertTrue(compilation.generatedFiles().stream()
+                .noneMatch(file -> file.getName().contains("OrderEventEventConformanceTest")));
+        org.junit.jupiter.api.Assertions.assertTrue(compilation.generatedFiles().stream()
+                .noneMatch(file -> file.getName().contains("OrderEventEventFormatConformanceTest")));
+    }
+
+    @Test
+    void unsupportedStandaloneFormatsAreExplicitlyDisabled() {
+        for (var requiresMetadata : List.of(false, true)) {
+            var plugins = new ArrayList<PrefabPlugin>();
+            ServiceLoader.load(PrefabPlugin.class).forEach(plugins::add);
+            plugins.add(new UnsupportedConformanceFormatPlugin(requiresMetadata));
+            var compilation = javac()
+                    .withProcessors(new PrefabProcessor(plugins))
+                    .withOptions("-Aprefab.events.format=" + ConformanceTestFormat.class.getName())
+                    .compile(
+                            JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
+                                    package be.appify.prefab.test;
+                                    public @interface IntegrationTest {}
+                                    """),
+                            JavaFileObjects.forSourceString("test.conformance.UnsupportedEvent", """
+                                    package test.conformance;
+                                    import be.appify.prefab.core.annotations.Event;
+                                    @Event(topic = "events")
+                                    public record UnsupportedEvent(String value) {}
+                                    """));
+
+            assertThat(compilation).succeeded();
+            assertThat(compilation)
+                    .generatedFile(StandardLocation.CLASS_OUTPUT,
+                            "test/conformance/UnsupportedEventEventFormatConformanceTest.java")
+                    .contentsAsUtf8String()
+                    .contains("No standalone conformance fixture for " + ConformanceTestFormat.class.getName());
+            assertThat(compilation)
+                    .generatedFile(StandardLocation.CLASS_OUTPUT,
+                            "test/conformance/UnsupportedEventEventFormatConformanceTest.java")
+                    .contentsAsUtf8String()
+                    .contains("@Disabled");
+        }
+    }
+
+    private record UnsupportedConformanceFormatPlugin(boolean requiresMetadata) implements SerializationFormatPlugin {
+        @Override
+        public Class<? extends SerializationFormat> formatType() {
+            return ConformanceTestFormat.class;
+        }
+
+        @Override
+        public Optional<ConformanceFixture> conformanceFixture(TypeManifest payload) {
+            return requiresMetadata
+                    ? Optional.of(new ConformanceFixture(CodeBlock.of("new $T()", ConformanceTestFormat.class), false))
+                    : Optional.empty();
+        }
+    }
+
+    @Test
+    void genericEventTestsUseTheConcreteMotherFactory() throws Exception {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(
+                        JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
+                                package be.appify.prefab.test;
+                                import java.lang.annotation.ElementType;
+                                import java.lang.annotation.Target;
+                                @Target(ElementType.TYPE)
+                                public @interface IntegrationTest {}
+                                """),
+                        JavaFileObjects.forSourceString("test.conformance.GenericEvent", """
+                                package test.conformance;
+                                import be.appify.prefab.core.annotations.Event;
+                                @Event(topic = "strings", typeArguments = String.class)
+                                public record GenericEvent<T>(T value) {}
+                                """));
+
+        assertThat(compilation).succeeded();
+        var generatedTest = compilation.generatedFiles().stream()
+                .filter(file -> file.getName().endsWith("EventConformanceTest.java"))
+                .findFirst().orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(generatedTest.getCharContent(false).toString())
+                .contains("Mother.createGenericEvent_");
     }
 
     @Test
@@ -118,6 +229,30 @@ class ConformanceTestPluginTest {
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
                 .contentsAsUtf8String()
                 .contains("Event InvoiceEvent should round-trip through the platform serializer");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("EventConformanceConditions#hasApplication");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("No platform MessageCodec registered for event InvoiceEvent");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("EventConformanceConditions#hasNoApplication");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("new JsonFormat()");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .contains("Target.of(InvoiceEvent.class)");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
+                .contentsAsUtf8String()
+                .doesNotContain("@IntegrationTest");
     }
 
     @Test
@@ -171,5 +306,7 @@ class ConformanceTestPluginTest {
                 .noneMatch(file -> file.getName().contains("DisabledAggregateSecurityConformanceTest")));
         org.junit.jupiter.api.Assertions.assertTrue(compilation.generatedFiles().stream()
                 .noneMatch(file -> file.getName().contains("DisabledEventEventConformanceTest")));
+        org.junit.jupiter.api.Assertions.assertTrue(compilation.generatedFiles().stream()
+                .noneMatch(file -> file.getName().contains("DisabledEventEventFormatConformanceTest")));
     }
 }

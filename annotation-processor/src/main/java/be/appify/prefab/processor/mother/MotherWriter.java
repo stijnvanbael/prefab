@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -56,10 +57,20 @@ class MotherWriter {
     private final Set<String> writtenTypes;
     private final FileOutput fileWriter;
     private final FileOutput productionFileWriter;
+    private final ChronoUnit temporalPrecision;
 
-    MotherWriter(PrefabContext context, Set<String> writtenTypes) {
+    /**
+     * Creates a writer.
+     *
+     * @param context           the processing context
+     * @param writtenTypes      the types that already have a Mother
+     * @param temporalPrecision the precision the serialization formats of the module carry; generated temporal values
+     *                          are truncated to it so that they survive a round trip
+     */
+    MotherWriter(PrefabContext context, Set<String> writtenTypes, ChronoUnit temporalPrecision) {
         this.context = context;
         this.writtenTypes = writtenTypes;
+        this.temporalPrecision = temporalPrecision;
         this.fileWriter = new OutputTargetFileOutput(context, null, OutputTarget.TEST);
         this.productionFileWriter = new OutputTargetFileOutput(context, null, OutputTarget.MAIN);
     }
@@ -578,12 +589,23 @@ class MotherWriter {
         return null;
     }
 
-    private static CodeBlock temporalDefaultValue(TypeManifest type) {
-        if (type.is(Instant.class)) return CodeBlock.of(NOW_TEMPLATE, Instant.class);
+    private CodeBlock temporalDefaultValue(TypeManifest type) {
+        if (type.is(Instant.class)) return nowTruncated(Instant.class);
         if (type.is(LocalDate.class)) return CodeBlock.of(NOW_TEMPLATE, LocalDate.class);
-        if (type.is(LocalDateTime.class)) return CodeBlock.of(NOW_TEMPLATE, LocalDateTime.class);
+        if (type.is(LocalDateTime.class)) return nowTruncated(LocalDateTime.class);
         if (type.is(Duration.class)) return CodeBlock.of("$T.ofSeconds(1)", Duration.class);
         return null;
+    }
+
+    /**
+     * The current time, truncated to what the module's serialization formats carry. A lossless format keeps the
+     * untruncated value; a date has no time part to truncate.
+     */
+    private CodeBlock nowTruncated(Class<?> temporalType) {
+        var now = CodeBlock.of(NOW_TEMPLATE, temporalType);
+        return temporalPrecision == ChronoUnit.NANOS
+                ? now
+                : CodeBlock.of("$L.truncatedTo($T.$L)", now, ChronoUnit.class, temporalPrecision.name());
     }
 
     private CodeBlock exampleLiteralFor(String value, TypeManifest type, VariableManifest param) {

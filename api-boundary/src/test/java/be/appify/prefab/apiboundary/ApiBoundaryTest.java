@@ -1,8 +1,11 @@
 package be.appify.prefab.apiboundary;
 
 import be.appify.prefab.core.annotations.ScreenField;
+import be.appify.prefab.test.conformance.AvroConformanceFixture;
+import be.appify.prefab.test.conformance.EventConformanceConditions;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -29,6 +32,15 @@ class ApiBoundaryTest {
                 .as("public types without a tier marker; mark the package (package-info.java) or the type with one of "
                         + "@PrefabApi, @GeneratedCodeSupport, @Incubating or @PrefabInternal")
                 .isEmpty();
+    }
+
+    @Test
+    void eventConformanceHelpersAreGeneratedCodeSupport() {
+        for (var type : List.of(AvroConformanceFixture.class, EventConformanceConditions.class)) {
+            assertThat(Tiers.of(RuntimeArtifacts.classes().get(type.getName())))
+                    .as(type.getName())
+                    .isEqualTo(Tier.GENERATED_CODE_SUPPORT);
+        }
     }
 
     @Test

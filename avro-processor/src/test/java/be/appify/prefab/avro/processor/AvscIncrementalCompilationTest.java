@@ -162,6 +162,38 @@ class AvscIncrementalCompilationTest {
                 .doesNotExist();
     }
 
+    @Test
+    void optingOutOfTheContractRemovesBothGeneratedEventTestsOnRecompile() throws IOException {
+        var schema = classes.resolve("avro/shipment-dispatched.avsc");
+        Files.createDirectories(schema.getParent());
+        Files.writeString(schema, schema("trackingNumber"));
+        var contract = """
+                package shop;
+
+                import be.appify.prefab.core.annotations.Avsc;
+                import be.appify.prefab.core.annotations.Event;
+                import be.appify.prefab.avro.format.AvroFormat;
+
+                @Event(topic = "shipping", format = AvroFormat.class%s)
+                @Avsc("avro/shipment-dispatched.avsc")
+                public interface ShipmentEvent {}
+                """;
+        var event = writeSource("shop/ShipmentEvent.java", contract.formatted(""));
+        compile(event);
+        var applicationTest = module.resolve(
+                "target/prefab-test-sources/shop/ShipmentDispatchedEventConformanceTest.java");
+        var formatTest = module.resolve(
+                "target/prefab-test-sources/shop/ShipmentDispatchedEventFormatConformanceTest.java");
+        assertThat(applicationTest).exists();
+        assertThat(formatTest).exists();
+
+        deleteGeneratedOutputs("ShipmentDispatched");
+        compile(writeSource("shop/ShipmentEvent.java", contract.formatted(", conformanceTest = false")));
+
+        assertThat(applicationTest).doesNotExist();
+        assertThat(formatTest).doesNotExist();
+    }
+
     private static String schema(String field) {
         return """
                 {

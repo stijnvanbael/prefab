@@ -42,6 +42,25 @@ public interface SerializationFormatPlugin extends PrefabPlugin {
     }
 
     /**
+     * Supplies a format instance for a standalone generated event conformance test.
+     *
+     * @param payload the concrete event record or generic binding being tested
+     * @return the fixture, or empty when the format cannot be tested without an application
+     */
+    default Optional<ConformanceFixture> conformanceFixture(TypeManifest payload) {
+        return Optional.empty();
+    }
+
+    /**
+     * Describes a standalone format fixture.
+     *
+     * @param format expression that creates a configured format
+     * @param decodeAsPayload whether decoding must use the concrete payload rather than the declared event type
+     */
+    record ConformanceFixture(CodeBlock format, boolean decodeAsPayload) {
+    }
+
+    /**
      * How a {@link be.appify.prefab.core.annotations.CustomType} is written in this format. A plugin that supports a
      * custom type in a format it does not own (a plugin for an application's own type) implements this and returns
      * the format of the plugin that generates the converters.

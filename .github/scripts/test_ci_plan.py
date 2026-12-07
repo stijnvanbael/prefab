@@ -108,6 +108,12 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(VARIANTS | {"annotation-processor", "avro-processor", "examples/showcase"} <= modules)
         self.assertTrue(result["documentation"])
 
+    def test_avro_changes_verify_the_event_only_conformance_fixture(self):
+        for path in ("annotation-processor/src/main/java/Changed.java",
+                     "avro-processor/src/main/java/Changed.java", "avro/src/main/java/Changed.java"):
+            with self.subTest(path=path):
+                self.assertIn("avro/integration-tests/event-only", self.modules(path))
+
     def test_showcase_shared_sources_and_tests_include_variants(self):
         for source in ("main/java/Changed.java", "test/java/ChangedTest.java", "avro-test/java/ChangedTest.java"):
             with self.subTest(source=source):
@@ -150,6 +156,19 @@ class PlanTest(unittest.TestCase):
                 self.assertEqual("", result["modules"])
                 self.assertTrue(result["release"])
 
+    def test_event_only_conformance_fixture_is_not_published(self):
+        pom = ET.parse(ROOT / "avro" / "integration-tests" / "event-only" / "pom.xml").getroot()
+        self.assertEqual("true", pom.findtext("m:properties/m:maven.deploy.skip", namespaces=MAVEN_NS))
+        central = next(
+            plugin for plugin in pom.findall("m:build/m:plugins/m:plugin", MAVEN_NS)
+            if plugin.findtext("m:artifactId", namespaces=MAVEN_NS) == "central-publishing-maven-plugin"
+        )
+        execution = next(
+            execution for execution in central.findall("m:executions/m:execution", MAVEN_NS)
+            if execution.findtext("m:id", namespaces=MAVEN_NS) == "injected-central-publishing"
+        )
+        self.assertEqual("none", execution.findtext("m:phase", namespaces=MAVEN_NS))
+
     def test_release_manifest_matches_public_reactor_artifacts_and_classifiers(self):
         expected = set()
         for module in [".", *ci_plan.reactor(ROOT)]:
@@ -157,6 +176,8 @@ class PlanTest(unittest.TestCase):
                 continue
             directory = ROOT / module
             pom = ET.parse(directory / "pom.xml").getroot()
+            if pom.findtext("m:properties/m:maven.deploy.skip", namespaces=MAVEN_NS) == "true":
+                continue
             artifact = pom.findtext("m:artifactId", namespaces=MAVEN_NS)
             packaging = pom.findtext("m:packaging", namespaces=MAVEN_NS) or "jar"
             if packaging == "maven-plugin":

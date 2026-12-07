@@ -40,6 +40,9 @@ resolver and make in-memory setup safe for all Kafka client scopes, including ex
 
 ## Findings
 
+- The MongoDB showcase's subject lookup treated every nonblank URL as HTTP. Both Avro integration tests
+  reproduced `MalformedURLException` locally once in-memory mode exposed `mock://schema-url`. The lookup
+  now uses the effective producer settings and Confluent's mock-aware client factory, preserving HTTP registry support.
 - Resolver, bidirectional value/key interoperability and in-memory bean-order tests pass without infrastructure.
 - Documentation bundle, recipe budget, benchmark catalog, API tier and binary compatibility filter checks pass.
 - The new `avro-external-serde` benchmark's reference passes all 4 hidden tests; the unimplemented starter fails all 4

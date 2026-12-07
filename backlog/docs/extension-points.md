@@ -415,6 +415,7 @@ format class, and `EventRegistry` holds one format class per topic.
 |---|---|
 | `contentType()` | Media type; every transport stamps it as `prefab-content-type` |
 | `binary()` | `true` when payloads are binary: text-only transports (SNS bodies) base64-encode them |
+| `temporalPrecision()` | The finest `ChronoUnit` of `Instant` and the other temporal values that survives a round trip; `NANOS` (lossless) by default, `MILLIS` for Avro. A `default` method: declare it only when the format loses precision |
 | `encode(context)` | Takes an `EncodeContext` (`topic()`, `publication()`, `wire()`) and returns the bytes and *format metadata* (for example a schema id); transports pass the metadata through unchanged as headers, attributes or message attributes. `publication()` is a `TypedEvent` for a generic binding |
 | `read(context)` | Returns a `Payload` with the resolved `target()`, the bound `value()` and the `tree()`; `decode` and `decodeTree` are shortcuts. A format whose payload names its own type may resolve another target than the transport hint |
 | `encodeKey(context)` / `decodeKey(context)` | Keys of the state stores and global stores of Prefab Streams on Kafka. They take an `EncodeKeyContext` (`topic()`, `key()`, `wire()`) and a `DecodeKeyContext<K>` (`topic()`, `bytes()`, `keyType()`, `wire()`) |
@@ -472,6 +473,12 @@ public class KeyValueFormatPlugin implements SerializationFormatPlugin {
     }
 }
 ```
+
+A format that loses temporal precision also overrides `temporalPrecision()` in the plugin, with the same unit as the runtime
+format (the processor cannot instantiate the runtime format, so `AvroPlugin` returns the `AvroFormat.TEMPORAL_PRECISION`
+constant). Generated Object Mothers truncate the values they create to it and generated conformance tests compare at
+exactly that precision. A plugin that does not override it is treated as lossless, and its conformance tests compare
+temporal values with `equals`.
 
 Register it in `META-INF/services/be.appify.prefab.processor.PrefabPlugin` and put the module on the annotation
 processor path. A format class without a plugin is a compile error that names the module to add. The plugin generates

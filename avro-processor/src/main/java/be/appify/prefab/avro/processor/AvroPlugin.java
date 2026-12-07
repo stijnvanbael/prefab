@@ -20,6 +20,7 @@ import com.palantir.javapoet.CodeBlock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -48,6 +49,11 @@ public class AvroPlugin implements SerializationFormatPlugin {
     @Override
     public Class<? extends SerializationFormat> formatType() {
         return AvroFormat.class;
+    }
+
+    @Override
+    public ChronoUnit temporalPrecision() {
+        return AvroFormat.TEMPORAL_PRECISION;
     }
 
     @Override

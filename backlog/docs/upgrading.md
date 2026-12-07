@@ -21,8 +21,9 @@ Replace `RELEASE_VERSION` with the release you upgrade to. The recipe version *i
 **Do not raise the Prefab version yourself first.** The recipe raises it. The `run` goal compiles the application
 before it applies any recipe, and it reads the types of the version in `pom.xml`: on the new version the old imports
 no longer compile (`package be.appify.prefab.core.kafka does not exist`), and recipes that recognise code by its type
-find nothing to change. If you already raised it, put the previous version back (`git checkout pom.xml`) and run
-the recipe again.
+find nothing to change. `MigrateEventPublishing` also recognises the removed `PublishesEvents` and
+`DomainEventPublisher` by name when their types are gone, but the other recipes do not. If you already raised the
+version, put the previous version back (`git checkout pom.xml`) and run the recipe again.
 
 Then:
 

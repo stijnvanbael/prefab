@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
+import org.openrewrite.test.TypeValidation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
@@ -371,6 +372,94 @@ class MigrateEventPublishingTest implements RewriteTest {
                     public Sale pay() {
                         SHIPMENT_DISPATCHED.publish(new ShipmentDispatched(id));
                         return this;
+                    }
+                }
+                """));
+    }
+
+    /** The version in the pom is already the new one, so the removed publication API is not on the classpath. */
+    private void withoutThePreviousPublicationApi(RecipeSpec spec) {
+        spec.parser(JavaParser.fromJavaVersion().dependsOn(EVENT_PUBLISHER, EVENTS, SHIPPED))
+                .typeValidationOptions(TypeValidation.none());
+    }
+
+    @Test
+    void migratesAnAggregateWhenPublishesEventsIsNoLongerOnTheClasspath() {
+        rewriteRun(this::withoutThePreviousPublicationApi, java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+
+                public record Order(String customer) implements PublishesEvents {
+                    public Order {
+                        publish(new OrderCreated(customer));
+                    }
+
+                    public Order ship() {
+                        this.publish(new OrderShipped(customer));
+                        return this;
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+
+                public record Order(String customer) {
+                    private static final EventPublisher<OrderCreated> ORDER_CREATED = EventPublisher.bind(OrderCreated.class);
+                    private static final EventPublisher<OrderShipped> ORDER_SHIPPED = EventPublisher.bind(OrderShipped.class);
+                    public Order {
+                        ORDER_CREATED.publish(new OrderCreated(customer));
+                    }
+
+                    public Order ship() {
+                        ORDER_SHIPPED.publish(new OrderShipped(customer));
+                        return this;
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void migratesStaticPublicationWhenThePreviousApiIsNoLongerOnTheClasspath() {
+        rewriteRun(this::withoutThePreviousPublicationApi, java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.DomainEventPublisher;
+                import be.appify.prefab.core.domain.PublishesEvents;
+
+                class Checkout {
+                    void complete(OrderCreated created, OrderShipped shipped) {
+                        PublishesEvents.publishEvent(created);
+                        DomainEventPublisher.getInstance().publish(shipped);
+                    }
+                }
+                """, """
+                package shop;
+
+                import be.appify.prefab.core.domain.EventPublisher;
+
+                class Checkout {
+                    private static final EventPublisher<OrderCreated> ORDER_CREATED = EventPublisher.bind(OrderCreated.class);
+                    private static final EventPublisher<OrderShipped> ORDER_SHIPPED = EventPublisher.bind(OrderShipped.class);
+                    void complete(OrderCreated created, OrderShipped shipped) {
+                        ORDER_CREATED.publish(created);
+                        ORDER_SHIPPED.publish(shipped);
+                    }
+                }
+                """));
+    }
+
+    @Test
+    void keepsPublishesEventsOfAnAggregateWithAnEventItCannotBind() {
+        rewriteRun(this::withoutThePreviousPublicationApi, java("""
+                package shop;
+
+                import be.appify.prefab.core.domain.PublishesEvents;
+
+                class Relay implements PublishesEvents {
+                    void relay(Object event) {
+                        publish(event);
                     }
                 }
                 """));

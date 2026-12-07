@@ -57,15 +57,17 @@ class MigrateServiceKeysTest implements RewriteTest {
                 """, """
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.operation.ServiceKey;
                 import be.appify.prefab.core.annotations.operation.Update;
                 import be.appify.prefab.core.annotations.rest.RestEndpoint;
+
                 class Product {
                     @Create
                     @RestEndpoint(operation = Create.class, path = "/{region}/{tenant}")
-                    Product(@be.appify.prefab.core.annotations.operation.ServiceKey String tenant, @be.appify.prefab.core.annotations.operation.ServiceKey String region, String name) {}
+                    Product(@ServiceKey String tenant, @ServiceKey String region, String name) {}
                     @Update
                     @RestEndpoint(operation = Update.class, path = "/{tenant}/rename")
-                    void rename(String name, @be.appify.prefab.core.annotations.operation.ServiceKey String tenant) {}
+                    void rename(String name, @ServiceKey String tenant) {}
                 }
                 """));
     }
@@ -264,7 +266,7 @@ class MigrateServiceKeysTest implements RewriteTest {
                 class Product {
                     @Create
                     @RestEndpoint(operation = Create.class, path = "/{tenant}/{region}")
-                    static void create(@ServiceKey String tenant, @be.appify.prefab.core.annotations.operation.ServiceKey String region, String old) {}
+                    static void create(@ServiceKey String tenant, @ServiceKey String region, String old) {}
                 }
                 """));
     }
@@ -324,11 +326,13 @@ class MigrateServiceKeysTest implements RewriteTest {
                         package example;
 
                         import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.ServiceKey;
+                        import be.appify.prefab.core.annotations.rest.RestEndpoint;
 
                         class Product {
                             @Create
-                            @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, path = "/{tenant}")
-                            Product(@be.appify.prefab.core.annotations.operation.ServiceKey String tenant, String name) {}
+                            @RestEndpoint(operation = Create.class, path = "/{tenant}")
+                            Product(@ServiceKey String tenant, String name) {}
                             class Details {}
                         }
                         """));

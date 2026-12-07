@@ -91,9 +91,10 @@ class MigrateOperationAnnotationsTest implements RewriteTest {
                 package com.example;
 
                 import be.appify.prefab.core.annotations.operation.Create;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
 
                 @Create(description = "create")
-                @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = Create.class, method = "PUT", path = "/{key}")
+                @RestEndpoint(operation = Create.class, method = "PUT", path = "/{key}")
                 class Order {}
                 """));
     }
@@ -114,11 +115,12 @@ class MigrateOperationAnnotationsTest implements RewriteTest {
 
                 import be.appify.prefab.core.annotations.operation.GetById;
                 import be.appify.prefab.core.annotations.operation.GetList;
+                import be.appify.prefab.core.annotations.rest.RestEndpoint;
 
                 @GetById
                 @GetList
-                @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = GetById.class, path = "/{key}")
-                @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = GetList.class, path = "/search")
+                @RestEndpoint(operation = GetById.class, path = "/{key}")
+                @RestEndpoint(operation = GetList.class, path = "/search")
                 class Order {}
                 """));
     }

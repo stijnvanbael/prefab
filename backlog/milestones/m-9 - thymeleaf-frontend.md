@@ -22,3 +22,6 @@ validation and paging come from the generated services, never re-implemented in 
 
 Ships **incubating** in 1.0 (decision-020): the Thymeleaf frontend may change in any minor release, with a changelog
 entry. Its remaining tasks are not 1.0 work.
+
+The work to make it final (API tiering, template contract, showcase and screen tests, remaining form gaps, graduation)
+is planned in milestone m-14 "Prefab 1.1"; TASK-422 moved there. TASK-435 (polymorphic aggregates) stays here.

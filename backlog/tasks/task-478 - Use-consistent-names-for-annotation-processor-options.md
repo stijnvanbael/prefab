@@ -4,8 +4,10 @@ title: Use consistent names for annotation processor options
 status: To Do
 assignee: []
 created_date: '2026-12-05 16:30'
+updated_date: '2026-12-07 12:00'
 labels:
   - configuration
+milestone: m-14
 dependencies:
   - TASK-476
 priority: low

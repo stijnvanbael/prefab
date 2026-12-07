@@ -4,11 +4,13 @@ title: Stabilise test containers on Podman and Windows
 status: To Do
 assignee: []
 created_date: '2026-12-07 09:00'
+updated_date: '2026-12-07 12:00'
 labels:
   - test
   - bug
   - windows
   - podman
+milestone: m-14
 dependencies: []
 priority: medium
 type: bug

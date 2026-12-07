@@ -4,9 +4,11 @@ title: Configure test containers with application properties
 status: To Do
 assignee: []
 created_date: '2026-12-07 09:00'
+updated_date: '2026-12-07 12:00'
 labels:
   - test
   - configuration
+milestone: m-14
 dependencies: []
 priority: medium
 type: feature

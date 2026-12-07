@@ -1,5 +1,5 @@
 ---
-id: TASK-506
+id: TASK-508
 title: Share Schema Registry settings with external Avro serdes
 status: Done
 assignee: []
@@ -82,8 +82,7 @@ TASK-507 tracks benchmark Maven process launching. Maven compiles the test modul
 as configured by its POM; IntelliJ's per-file test build instead attempts processing these multi-platform fixtures.
 The IDE runtime-only build passes. No unrelated configuration or generated sources were changed.
 
-Renumbered from TASK-489 to TASK-506 after rebasing onto the concurrently added 1.1 milestone tasks (489-505);
-the Windows benchmark follow-up similarly moved from TASK-490 to TASK-507.
+Renumbered to TASK-508 after rebasing past the 1.1 milestone and Avro clock-precision changes.
 
 Fluvius/DCS handoff: consume a newly built `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT` containing `resolve`, aligned
 with Confluent `kafka-streams-avro-serde:8.4.1`. Configure external serdes with

@@ -2,7 +2,7 @@ package be.appify.prefab.test.conformance;
 
 import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.avro.format.AvroFormatCustomizer;
-import be.appify.prefab.core.api.PrefabInternal;
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import be.appify.prefab.core.messaging.EventRegistry;
 import java.util.HashSet;
 import java.util.Set;
@@ -15,7 +15,7 @@ import org.springframework.core.convert.support.DefaultConversionService;
 /**
  * Assembles the generated Avro components needed for a standalone format check without starting an application.
  */
-@PrefabInternal
+@GeneratedCodeSupport
 public final class AvroConformanceFixture {
     private AvroConformanceFixture() {
     }

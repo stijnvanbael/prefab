@@ -1,6 +1,6 @@
 package be.appify.prefab.test.conformance;
 
-import be.appify.prefab.core.api.PrefabInternal;
+import be.appify.prefab.core.api.GeneratedCodeSupport;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.test.context.AnnotatedClassFinder;
@@ -8,7 +8,7 @@ import org.springframework.boot.test.context.AnnotatedClassFinder;
 /**
  * Selects application-wiring or standalone event checks using Spring Boot's configuration search.
  */
-@PrefabInternal
+@GeneratedCodeSupport
 public final class EventConformanceConditions {
     private EventConformanceConditions() {
     }

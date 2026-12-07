@@ -16,7 +16,15 @@ mvn org.openrewrite.maven:rewrite-maven-plugin:run \
 ```
 
 Replace `RELEASE_VERSION` with the release you upgrade to. The recipe version *is* the target version: each release of
-`prefab-rewrite` upgrades applications from the previous minor version to that release. Then:
+`prefab-rewrite` upgrades applications from the previous minor version to that release.
+
+**Do not raise the Prefab version yourself first.** The recipe raises it. The `run` goal compiles the application
+before it applies any recipe, and it reads the types of the version in `pom.xml`: on the new version the old imports
+no longer compile (`package be.appify.prefab.core.kafka does not exist`), and recipes that recognise code by its type
+find nothing to change. If you already raised it, put the previous version back (`git checkout pom.xml`) and run
+the recipe again.
+
+Then:
 
 1. Review the diff (`git diff`); nothing is committed for you.
 2. Run `mvn verify`. Fix remaining compiler errors and warnings with the
@@ -76,6 +84,7 @@ automated. The changelog repeats the reason in the release that introduced the c
 | `EventRegistry`, `JsonFormat` and `AvroFormat` are `final` | Subclassing them was never a documented extension point, and what a subclass did is application-specific. | Move registrations into an `EventRegistryCustomizer` bean, and implement `SerializationFormat` for a format of your own. |
 | `StreamBackend.CUSTOM` | A custom backend needs its own name. | Use `StreamBackend.named("<your backend>")`. |
 | Removal of `ServiceLocator` and `SpringServiceLocator` | Nothing in Prefab or generated code used them. | Inject the bean you need, or an `ApplicationContext`, instead. |
+| Code that refers to Kafka, Pub/Sub or SNS/SQS runtime types (`KafkaUtil`, `PubSubUtil`, `SqsUtil`, ...) of a platform the application does not declare | In 0.13 these types sat in `prefab-core`, so any module could name them; they now live in `prefab-kafka`, `prefab-pubsub` and `prefab-sns-sqs`. Adding the artifact also turns on that platform's auto-configuration, so whether to add it is an application decision. | After `MoveMessagingRuntimePackages`, a `package be.appify.prefab.pubsub does not exist` (or `kafka`, `sns`) error names the platform. If the application runs on it, add the platform artifact. If the code only detects which platform is present, check by class name instead, for example `ClassUtils.isPresent("be.appify.prefab.pubsub.PubSubUtil", classLoader)`, so the module does not depend on platforms it does not use. |
 | Removal of `PubSubConnectionDetails` and `PropertiesPubSubConnectionDetails` | Nothing read the bean, so there is nothing to migrate to. | Delete your `PubSubConnectionDetails` bean or implementation. Choose the emulator with `spring.cloud.gcp.pubsub.emulator-host`, or let `prefab-test` start one. |
 | Removal of `prefab-terraform` and the GCP Terraform generator | No replacement exists. | Remove the dependency. |
 | `PubSubUtil.deleteAllTopics()`, `deleteAllSubscriptions()`, `deleteSubscription(String)`, `resetSubscriptions()` and `SqsUtil.deleteAllQueues()`, `deleteAllTopics()`, `resetSubscriptions()` | The methods only served `prefab-test`; a caller deleting infrastructure must pick the right client and scope. | Stop calling them from tests: `prefab-test` cleans up and isolates tests itself. Elsewhere, use `PubSubAdmin`, `SnsClient` or `SqsAsyncClient` directly. |

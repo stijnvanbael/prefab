@@ -424,6 +424,33 @@ Every method takes a context record, so Prefab can pass a format more informatio
 your implementation. `Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
 Avro uses it because Kafka uses the Confluent framing with a schema registry while Pub/Sub and SNS/SQS carry bare binary.
 
+### Transports on the wire
+
+The set of transports is open. `Wire.Transport` is a record identified by a case-insensitive name; Prefab ships
+`Wire.Transport.KAFKA`, `PUB_SUB`, `SNS_SQS` and `STATE` (the state stores of the in-process engine). A transport that
+Prefab does not ship names its own and needs no change to Prefab:
+
+```java
+public final class RabbitTransport {
+    public static final Wire.Transport RABBITMQ = Wire.Transport.named("rabbitmq");
+
+    private final Wire wire;
+
+    RabbitTransport(SerializationFormats formats, Map<String, Object> clientProperties) {
+        this.wire = Wire.of(RABBITMQ, clientProperties);
+        formats.all().forEach(format -> format.prepare(wire));
+    }
+}
+```
+
+Create the `Wire` once, when the transport is constructed, and pass the same instance on every call: a format may
+cache its configured codecs per wire. Pick a name that no other transport uses, such as the name of the broker.
+
+A format compares transports with `equals`, never `==`, and treats a transport it does not know like one without
+transport-specific framing. `JsonFormat` and `AvroFormat` do exactly that: only Kafka gets the Kafka JSON mapper and the
+Confluent framing, every other transport, including yours, gets plain JSON or a bare Avro datum. Avro keys are only
+supported on Kafka.
+
 Transports keep type identity (`prefab-event-type`, the `type` header or attribute), version headers and generic
 binding identity. Event migrations (`@EventMigration`) run on `tree()`, so they work for every format with no extra code.
 Register the format as a bean; a bean of an existing format class replaces the built-in one:

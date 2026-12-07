@@ -8,9 +8,11 @@ import be.appify.prefab.core.format.SerializationFormat.EncodeKeyContext;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,13 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class JsonFormatTest {
     private final JsonFormat format = new JsonFormat(JsonMapper.builder().build());
 
-    private static Wire wire(Wire.Transport transport) {
-        return switch (transport) {
-            case KAFKA -> Wire.kafka(Map.of());
-            case PUB_SUB -> Wire.pubSub();
-            case SNS_SQS -> Wire.snsSqs();
-            case STATE -> Wire.state();
-        };
+    private static Stream<Wire> wires() {
+        return Stream.of(Wire.kafka(Map.of()), Wire.pubSub(), Wire.snsSqs(), Wire.state(),
+                Wire.of(Wire.Transport.named("custom")));
     }
 
     @Test
@@ -35,9 +33,8 @@ class JsonFormatTest {
     }
 
     @ParameterizedTest
-    @EnumSource(Wire.Transport.class)
-    void roundTripsOnEveryTransport(Wire.Transport transport) {
-        var wire = wire(transport);
+    @MethodSource("wires")
+    void roundTripsOnEveryTransport(Wire wire) {
         var encoded = format.encode(new EncodeContext("topic", new Greeting("hello"), wire));
 
         var decoded = format.decode(context(encoded.payload(), SerializationFormat.Target.of(Greeting.class), wire));
@@ -45,6 +42,18 @@ class JsonFormatTest {
         assertThat(new String(encoded.payload(), StandardCharsets.UTF_8)).isEqualTo("{\"text\":\"hello\"}");
         assertThat(encoded.metadata()).isEmpty();
         assertThat(decoded).isEqualTo(new Greeting("hello"));
+    }
+
+    @Test
+    void usesTheApplicationMapperOnATransportItDoesNotKnow() {
+        var indenting = new JsonFormat(JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build());
+        var greeting = new Greeting("hello");
+
+        var custom = indenting.encode(new EncodeContext("topic", greeting, Wire.of(Wire.Transport.named("custom"))));
+        var kafka = indenting.encode(new EncodeContext("topic", greeting, Wire.kafka(Map.of())));
+
+        assertThat(new String(custom.payload(), StandardCharsets.UTF_8)).contains(System.lineSeparator());
+        assertThat(new String(kafka.payload(), StandardCharsets.UTF_8)).isEqualTo("{\"text\":\"hello\"}");
     }
 
     @Test

@@ -12,6 +12,13 @@ request, or whether to rebase. Follow this file; the owner wants the workflow be
 Limits that still hold: never push to `main`, and only force-push (`--force-with-lease`) to a branch you
 created yourself.
 
+## Confidentiality and NDA
+
+Do not disclose the identity or details of any customer, organization, or project using Prefab in public
+or external communications, including pull requests, issues, documentation, commit messages, and handoffs.
+Treat this information as confidential under any applicable NDA; use generic descriptions and disclose it
+only when explicitly authorized and permitted by the NDA.
+
 ## Workflow
 
 ### Backlog

@@ -33,8 +33,8 @@ resolver and make in-memory setup safe for all Kafka client scopes, including ex
 - Mark the support class as stable API and add it to the artifact's compatibility filter.
 - No broker, registry service, or container is needed. Use a real GenericAvroSerde with Confluent's mock registry.
 - Consumer handoff: `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT`, Confluent `kafka-streams-avro-serde:8.4.1`
-  (the existing managed dependency), `SchemaRegistrySupport.resolve(common, scoped)`. No Fluvius agent is visible
-  in the current session, so direct coordination remains unavailable; publish the contract and version in the PR.
+  (the existing managed dependency), `SchemaRegistrySupport.resolve(common, scoped)`. Publish the contract and
+  dependency version without identifying any consuming project or organization.
 - No generated artifacts change. Update configuration, module/extension guidance, cheat sheet, testing recipe and
   an Avro benchmark task. This adds an API and strengthens explicit test-only mock opt-in; no API is removed.
 
@@ -61,7 +61,7 @@ resolver and make in-memory setup safe for all Kafka client scopes, including ex
 - [x] #4 Prefab and GenericAvroSerde serialize and deserialize in both directions using identical schema IDs.
 - [x] #5 Focused infrastructure-free tests cover common/scoped precedence, mock flags, missing configuration and existing Prefab behavior.
 - [x] #6 Consumer documentation, recipe, cheat sheet, benchmark and API compatibility declarations are aligned.
-- [x] #7 API and dependency versions are supplied for the Fluvius integration handoff.
+- [x] #7 API and dependency versions are documented for external library consumers.
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -83,8 +83,8 @@ as configured by its POM; IntelliJ's per-file test build instead attempts proces
 The IDE runtime-only build passes. No unrelated configuration or generated sources were changed.
 
 
-Fluvius/DCS handoff: consume a newly built `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT` containing `resolve`, aligned
-with Confluent `kafka-streams-avro-serde:8.4.1`. Configure external serdes with
+External library consumers should use a newly built `be.appify.prefab:prefab-avro:1.0.0-SNAPSHOT` containing `resolve`,
+aligned with Confluent `kafka-streams-avro-serde:8.4.1`. Configure serdes with
 `SchemaRegistrySupport.resolve(kafka.getProperties(), kafka.buildStreamsProperties())`. Do not configure
-`mock://mocked` independently. Direct Fluvius-agent acknowledgement is unavailable in this session.
+`mock://mocked` independently.
 <!-- SECTION:NOTES:END -->

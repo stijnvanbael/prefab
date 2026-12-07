@@ -1113,9 +1113,22 @@ single-String value types. Its lookup key is already declared by `lookupKey` and
 Names `request` and `aggregate` (also for the upsert lookup), the implicit update `id`, and the generated parent
 identifier are reserved.
 
+**The annotation is optional for a route key.** A `String` parameter of a standalone `@Create` or `@Update` whose name
+matches a `{placeholder}` of the operation's `@RestEndpoint` path (method level, else type level) is a service key
+without it:
+
+```java
+@Create
+@RestEndpoint(path = "/{tenant}")
+public Product(String tenant, String name) { ... }   // service: create(String tenant, CreateProductRequest request)
+```
+
+The annotation is still required where the route cannot say: a key the client sends in the JSON body (no
+placeholder), and every operation where a placeholder is a shared request field instead (`@RequestGroup`, variants of a
+polymorphic root, `@CreateOrUpdate` pairs). It is harmless on an inferable parameter. Changing the path of a standalone
+operation can change its service signature; keep `@ServiceKey` on a key whose signature must not follow the route.
+
 REST takes a service key from a matching route placeholder, or from the JSON body when the placeholder is absent.
-A route placeholder alone does not make a parameter a service key: REST reconstructs the shared request with that
-value. The same service signature is generated with or without REST.
 
 ---
 

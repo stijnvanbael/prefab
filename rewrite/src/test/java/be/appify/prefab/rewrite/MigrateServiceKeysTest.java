@@ -40,7 +40,7 @@ class MigrateServiceKeysTest implements RewriteTest {
     }
 
     @Test
-    void migratesStandaloneCreateAndUpdateKeys() {
+    void leavesStandaloneRouteKeysToTheProcessor() {
         rewriteRun(java("""
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
@@ -53,21 +53,6 @@ class MigrateServiceKeysTest implements RewriteTest {
                     @Update
                     @RestEndpoint(operation = Update.class, path = "/{tenant}/rename")
                     void rename(String name, String tenant) {}
-                }
-                """, """
-                package example;
-                import be.appify.prefab.core.annotations.operation.Create;
-                import be.appify.prefab.core.annotations.operation.ServiceKey;
-                import be.appify.prefab.core.annotations.operation.Update;
-                import be.appify.prefab.core.annotations.rest.RestEndpoint;
-
-                class Product {
-                    @Create
-                    @RestEndpoint(operation = Create.class, path = "/{region}/{tenant}")
-                    Product(@ServiceKey String tenant, @ServiceKey String region, String name) {}
-                    @Update
-                    @RestEndpoint(operation = Update.class, path = "/{tenant}/rename")
-                    void rename(String name, @ServiceKey String tenant) {}
                 }
                 """));
     }
@@ -245,7 +230,7 @@ class MigrateServiceKeysTest implements RewriteTest {
     }
 
     @Test
-    void migratesFactoryUsingMethodOverrideAndPreservesExistingKeys() {
+    void leavesExistingKeysAndInferableRouteKeysAlone() {
         rewriteRun(java("""
                 package example;
                 import be.appify.prefab.core.annotations.operation.Create;
@@ -256,17 +241,6 @@ class MigrateServiceKeysTest implements RewriteTest {
                     @Create
                     @RestEndpoint(operation = Create.class, path = "/{tenant}/{region}")
                     static void create(@ServiceKey String tenant, String region, String old) {}
-                }
-                """, """
-                package example;
-                import be.appify.prefab.core.annotations.operation.Create;
-                import be.appify.prefab.core.annotations.operation.ServiceKey;
-                import be.appify.prefab.core.annotations.rest.RestEndpoint;
-                @RestEndpoint(operation = Create.class, path = "/{old}")
-                class Product {
-                    @Create
-                    @RestEndpoint(operation = Create.class, path = "/{tenant}/{region}")
-                    static void create(@ServiceKey String tenant, @ServiceKey String region, String old) {}
                 }
                 """));
     }
@@ -326,13 +300,12 @@ class MigrateServiceKeysTest implements RewriteTest {
                         package example;
 
                         import be.appify.prefab.core.annotations.operation.Create;
-                        import be.appify.prefab.core.annotations.operation.ServiceKey;
                         import be.appify.prefab.core.annotations.rest.RestEndpoint;
 
                         class Product {
                             @Create
                             @RestEndpoint(operation = Create.class, path = "/{tenant}")
-                            Product(@ServiceKey String tenant, String name) {}
+                            Product(String tenant, String name) {}
                             class Details {}
                         }
                         """));

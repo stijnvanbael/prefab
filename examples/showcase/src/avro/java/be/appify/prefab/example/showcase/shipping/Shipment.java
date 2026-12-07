@@ -60,7 +60,7 @@ public record Shipment(
      * @return the dispatched shipment
      */
     @Update
-    @RestEndpoint(operation = Update.class, method = "POST", path = "/dispatch")
+    @RestEndpoint(method = "POST", path = "/dispatch")
     public Shipment dispatch(@NotBlank @Size(max = 100) String carrier, @NotBlank @Size(max = 100) String trackingNumber) {
         DISPATCHED.publish(new ShipmentDispatched(id.id(), order.id(), carrier, trackingNumber));
         return new Shipment(id, version, order, carrier, trackingNumber);

@@ -64,7 +64,7 @@ public record Payment(
      * @return the refunded payment
      */
     @Update
-    @RestEndpoint(operation = Update.class, method = "POST", path = "/refund")
+    @RestEndpoint(method = "POST", path = "/refund")
     public Payment refund() {
         if (status == PaymentStatus.REFUNDED) {
             return this;

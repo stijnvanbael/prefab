@@ -10,6 +10,7 @@ import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Update;
+import be.appify.prefab.core.annotations.rest.RestEndpoint;
 import be.appify.prefab.core.domain.EventPublisher;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.example.showcase.customer.Customer;
@@ -81,7 +82,7 @@ public record Invoice(
      */
     @Update
     @AsyncCommit
-    @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, method = "POST", path = "/payment")
+    @RestEndpoint(method = "POST", path = "/payment")
     public Invoice pay() {
         PAID.publish(new InvoicePaid(id, amount));
         return this;

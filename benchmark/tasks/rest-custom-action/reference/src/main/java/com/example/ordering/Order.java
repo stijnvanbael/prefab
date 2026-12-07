@@ -25,13 +25,13 @@ public record Order(
     }
 
     @Update
-    @RestEndpoint(operation = Update.class, path = "/ship", method = "POST")
+    @RestEndpoint(path = "/ship", method = "POST")
     public Order ship() {
         return new Order(id, version, customer, OrderStatus.SHIPPED);
     }
 
     @Update
-    @RestEndpoint(operation = Update.class, path = "/cancel", method = "POST")
+    @RestEndpoint(path = "/cancel", method = "POST")
     public Order cancel() {
         if (status == OrderStatus.SHIPPED) {
             throw new ConflictException("A shipped order cannot be cancelled");

@@ -84,4 +84,8 @@ Upgrade trial findings (AC #2):
   ran on a platform declared its artifact, so the recipe does not add one: that would turn on the platform's
   auto-configuration. `upgrading.md` now lists the case with both remedies (add the artifact, or detect the platform
   by class name).
+- Owner report, 2026-12-06: event publication through `publish` had no recipe and was the largest manual step of
+  the upgrade. `MigrateEventPublishing` (run by `UpgradePrefab`) now binds an `EventPublisher` field per event type
+  and drops `implements PublishesEvents`. `DomainEventDispatcher.publish`, injected publishers and events of a
+  generic or unknown static type stay in the `Not automated` row of `upgrading.md`. Verify on the next trial.
 <!-- SECTION:NOTES:END -->

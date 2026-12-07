@@ -5,7 +5,6 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.api.PrefabInternal;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.annotations.Avsc;
-import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.format.EventFormats;
@@ -15,6 +14,8 @@ import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.event.EventPlatformPluginSupport;
 import be.appify.prefab.processor.event.EventBindings;
+import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.CodeBlock;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -47,6 +48,18 @@ public class AvroPlugin implements SerializationFormatPlugin {
     @Override
     public Class<? extends SerializationFormat> formatType() {
         return AvroFormat.class;
+    }
+
+    @Override
+    public Optional<ConformanceFixture> conformanceFixture(TypeManifest payload) {
+        var packageName = payload.packageName() + ".infrastructure.avro";
+        var name = AvroSupport.generatedName(payload);
+        var fixture = ClassName.get("be.appify.prefab.test.conformance", "AvroConformanceFixture");
+        return Optional.of(new ConformanceFixture(CodeBlock.of("$T.create($T.class, $T.class, $T.class)",
+                fixture,
+                ClassName.get(packageName, name + "ToGenericRecordConverter"),
+                ClassName.get(packageName, "GenericRecordTo" + name + "Converter"),
+                ClassName.get(packageName, name + "ReaderSchemaRegistrar")), true));
     }
 
     @Override

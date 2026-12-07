@@ -65,6 +65,35 @@ class GenericAvroBindingTest {
     }
 
     @Test
+    void generatesAvroInfrastructureOnlyForBindingsThatSelectAvro() throws Exception {
+        var compilation = javac().withProcessors(new PrefabProcessor()).compile(
+                JavaFileObjects.forSourceString("generic.Mixed", """
+                        package generic;
+                        import be.appify.prefab.core.annotations.Event;
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        @Event(topic = "json", typeArguments = String.class)
+                        @Event(topic = "avro", format = AvroFormat.class, typeArguments = Integer.class)
+                        public record Mixed<T>(T payload) {}
+                        """),
+                JavaFileObjects.forSourceString("generic.Reversed", """
+                        package generic;
+                        import be.appify.prefab.core.annotations.Event;
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        @Event(topic = "avro", format = AvroFormat.class, typeArguments = Integer.class)
+                        @Event(topic = "json", typeArguments = String.class)
+                        public record Reversed<T>(T payload) {}
+                        """));
+
+        assertThat(compilation).succeeded();
+        var schemas = compilation.generatedSourceFiles().stream()
+                .filter(file -> file.getName().endsWith("SchemaFactory.java")).toList();
+        assertThat(schemas).hasSize(2);
+        for (var schema : schemas) {
+            assertThat(schema.getCharContent(false).toString()).contains("Schema.Type.INT");
+        }
+    }
+
+    @Test
     void rejectsGenericAvroInterfacesRatherThanGeneratingErasedConverters() {
         var source = JavaFileObjects.forSourceString("example.Changed", """
                 package example;

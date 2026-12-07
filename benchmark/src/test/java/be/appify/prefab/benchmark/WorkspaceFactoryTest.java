@@ -58,6 +58,20 @@ class WorkspaceFactoryTest {
     }
 
     @Test
+    void avroTaskIncludesTheStandaloneContractAndItsProcessor() throws Exception {
+        var task = TaskCatalog.load(PATHS.tasks().resolve("avro-publish-and-handle"));
+        var workspace = directory.resolve("project");
+
+        new WorkspaceFactory(PATHS, new ProjectVersions("9.9.9", "4.1.2", "25"))
+                .create(task, ContextSetup.load(PATHS.contexts(), "none"), workspace, directory.resolve("git.log"));
+
+        assertThat(Files.readString(workspace.resolve("pom.xml"))).contains("<artifactId>prefab-avro-processor</artifactId>");
+        assertThat(workspace.resolve("src/main/java/standalone/contract/ReceiptIssued.java")).exists();
+        assertThat(task.hidden().resolve("src/test/java/standalone/contract/StandaloneConformanceAcceptanceTest.java"))
+                .exists();
+    }
+
+    @Test
     void contextsAssembleTheirInstructions() throws Exception {
         var none = ContextSetup.load(PATHS.contexts(), "none");
         var fullDocs = ContextSetup.load(PATHS.contexts(), "full-docs");

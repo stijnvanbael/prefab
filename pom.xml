@@ -31,6 +31,7 @@
         <module>avro</module>
         <module>avro-processor</module>
         <module>test</module>
+        <module>avro/integration-tests/event-only</module>
         <module>postgres</module>
         <module>mongodb</module>
         <module>starter-postgres</module>

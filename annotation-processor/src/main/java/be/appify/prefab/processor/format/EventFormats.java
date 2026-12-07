@@ -6,6 +6,7 @@ import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.event.EventBindings;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ClassTree;
@@ -53,8 +54,8 @@ public final class EventFormats {
     }
 
     /**
-     * Resolves the format of the first {@code @Event} declaration of an event, looking at its supertypes when the
-     * event does not declare one itself.
+     * Resolves the format of the matching {@code @Event} binding, looking at supertypes when the event does not
+     * declare one itself.
      *
      * @param type    the event type
      * @param context the processing context
@@ -62,9 +63,20 @@ public final class EventFormats {
      */
     public static String formatOf(TypeManifest type, PrefabContext context) {
         var carrier = type.asElement().getAnnotationsByType(Event.class).length > 0
-                ? type.asElement()
-                : type.supertypeWithAnnotation(Event.class).map(TypeManifest::asElement).orElse(type.asElement());
-        return formatsOf(carrier, context).stream().findFirst().orElse(defaultFormat(context));
+                ? type
+                : type.supertypeWithAnnotation(Event.class).orElse(type);
+        var element = carrier.asElement();
+        var formats = formatsOf(element, context);
+        if (!element.getTypeParameters().isEmpty() && !carrier.parameters().isEmpty()) {
+            var declarations = element.getAnnotationsByType(Event.class);
+            for (var index = 0; index < declarations.length; index++) {
+                if (EventBindings.typeOf(element, declarations[index], context).equals(carrier)) {
+                    return formats.get(index);
+                }
+            }
+            throw new IllegalArgumentException("No @Event format declared for binding " + carrier);
+        }
+        return formats.stream().findFirst().orElse(defaultFormat(context));
     }
 
     /**

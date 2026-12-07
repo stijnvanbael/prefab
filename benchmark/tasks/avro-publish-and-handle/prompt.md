@@ -13,4 +13,6 @@ The application also contains an unrelated shipment event contract defined by AV
 the shipment schema must not supply the namespace for this event.
 
 The project also contains a separate Avro receipt contract outside the application's Spring Boot packages. Keep its
-generated standalone serialization conformance test working without starting an application context.
+generated standalone serialization conformance test working without starting an application context. The receipt
+event carries an `issuedAt` timestamp; its generated conformance test must pass on any machine without hand-written
+test data for it.

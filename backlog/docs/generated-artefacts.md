@@ -567,9 +567,9 @@ ShipmentMother.builder().withoutOptionalItems().build();
 | `long` / `Long`     | `1L`                                                     |
 | `double` / `Double` | `1.0`                                                    |
 | `boolean`           | `false`                                                  |
-| `Instant`           | `Instant.now()`                                          |
+| `Instant`           | `Instant.now()`, truncated to the module's format precision (see below) |
 | `LocalDate`         | `LocalDate.now()`                                        |
-| `LocalDateTime`     | `LocalDateTime.now()`                                    |
+| `LocalDateTime`     | `LocalDateTime.now()`, truncated like `Instant`          |
 | `Duration`          | `Duration.ofSeconds(1)`                                  |
 | `BigDecimal`        | `BigDecimal.ONE`                                         |
 | `List<T>`           | `List.of(defaultT)` (one element for plain types); varargs overload for record elements |
@@ -580,6 +580,11 @@ ShipmentMother.builder().withoutOptionalItems().build();
 | `BinaryUpload`      | `BinaryUpload.of(name, "application/octet-stream", new byte[0])` |
 
 `@Example` annotations on constructor parameters override these defaults.
+
+A temporal default is truncated to the coarsest `temporalPrecision()` of the serialization formats of the events and
+`@StreamState` types in the module, so the generated value survives the wire. In a module that only uses JSON (or any
+other lossless format) it keeps the precision of the clock; in a module with an Avro event it becomes
+`Instant.now().truncatedTo(ChronoUnit.MILLIS)`. See [generated conformance tests](#614-generated-conformance-tests).
 
 ### Output target
 
@@ -721,6 +726,16 @@ When `prefab-test` is on the test classpath, the annotation processor generates 
   without starting a Spring application. For Avro sealed events it decodes each concrete record; it cannot check
   polymorphic transport dispatch, broker framing, application beans or other platform wiring. A format without a
   standalone fixture, or one requiring transport metadata, is reported as a disabled test with a reason.
+
+Temporal values are compared at the precision the event's serialization format declares
+(`SerializationFormat#temporalPrecision()`, [extension points §8.10](extension-points.md#810-serialization-formats)).
+A lossless format (JSON, the default) is compared exactly. Avro writes an `Instant` as `timestamp-millis`, so for an
+Avro event both tests compare `Instant`, `LocalDateTime`, `LocalTime`, `OffsetDateTime`, `OffsetTime` and
+`ZonedDateTime` after truncating both sides to milliseconds (`TemporalComparators` in `prefab-test`); a difference of
+one millisecond still fails. The Mother of the same module creates only values that survive that precision, so the
+generated tests pass on a machine whose clock is finer than a millisecond, and no hand-written Mother override is
+needed. When a module has events in more than one format, the Mother uses the coarsest precision of all of them, so
+that a type shared by events gets the same value whatever order they are processed in.
 
 The application tests are ordinary JUnit integration tests and use the in-memory test backend even when the module
 configures its other tests to use containers. All tests run with `mvn verify` and check serialization or framework

@@ -4,9 +4,11 @@ title: Make CI builds run faster
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:32:46Z'
+updated_date: '2026-12-07 12:00'
 labels:
   - build
   - ci
+milestone: m-14
 dependencies: []
 references:
   - .github/workflows/ci.yml

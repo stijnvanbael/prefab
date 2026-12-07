@@ -4,8 +4,10 @@ title: Accept prefab.plugin options without a javac warning
 status: To Do
 assignee: []
 created_date: '2026-12-05 18:00'
+updated_date: '2026-12-07 12:00'
 labels:
   - configuration
+milestone: m-14
 dependencies: []
 priority: low
 ---

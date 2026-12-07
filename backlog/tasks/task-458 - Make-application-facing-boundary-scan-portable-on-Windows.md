@@ -4,9 +4,11 @@ title: Make application-facing boundary scan portable on Windows
 status: To Do
 assignee: []
 created_date: '2026-12-04 10:40'
+updated_date: '2026-12-07 12:00'
 labels:
   - testing
   - portability
+milestone: m-14
 dependencies: []
 priority: medium
 ---

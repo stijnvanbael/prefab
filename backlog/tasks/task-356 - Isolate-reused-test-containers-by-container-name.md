@@ -4,10 +4,12 @@ title: Isolate reused test containers by container name
 status: To Do
 assignee: []
 created_date: '2026-11-22 19:45'
+updated_date: '2026-12-07 12:00'
 labels:
   - test
   - bug
   - agents
+milestone: m-14
 dependencies: []
 priority: medium
 type: bug

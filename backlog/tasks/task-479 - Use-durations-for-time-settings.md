@@ -4,9 +4,11 @@ title: Use durations for time settings
 status: To Do
 assignee: []
 created_date: '2026-12-05 16:30'
+updated_date: '2026-12-07 12:00'
 labels:
   - configuration
   - messaging
+milestone: m-14
 dependencies: []
 priority: low
 ---

@@ -139,7 +139,8 @@ public class InMemoryMessagingAutoConfigurationTest {
             Supplier<SerializationFormats> formats
     ) {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(
+                        InMemoryMessagingAutoConfiguration.class, TestMessageCodecAutoConfiguration.class))
                 .withBean(EventRegistry.class, registry)
                 .withBean(ConversionService.class, DefaultConversionService::new)
                 .withBean(SerializationFormats.class, formats)

@@ -158,7 +158,8 @@ public class InMemoryPubSubSnsMessagingTest {
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(
+                    InMemoryMessagingAutoConfiguration.class, TestMessageCodecAutoConfiguration.class))
             .withBean(EventRegistry.class, () -> {
                 var registry = new EventRegistry();
                 registry.register("kafka-users", KafkaUserCreated.class, JsonFormat.class);

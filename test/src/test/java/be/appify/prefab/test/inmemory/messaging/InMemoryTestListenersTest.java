@@ -38,7 +38,8 @@ public class InMemoryTestListenersTest {
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(InMemoryMessagingAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(
+                    InMemoryMessagingAutoConfiguration.class, TestMessageCodecAutoConfiguration.class))
             .withBean(EventRegistry.class, () -> {
                 var registry = new EventRegistry();
                 registry.register("users", UserCreated.class, JsonFormat.class);

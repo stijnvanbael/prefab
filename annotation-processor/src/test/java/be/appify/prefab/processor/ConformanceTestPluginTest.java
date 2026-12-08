@@ -289,7 +289,11 @@ class ConformanceTestPluginTest {
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceSecurityConformanceTest.java")
                 .contentsAsUtf8String()
-                .contains("@TestPropertySource(\n        properties = \"prefab.test.containers=false\"\n)");
+                .contains("@IntegrationTest\n");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceSecurityConformanceTest.java")
+                .contentsAsUtf8String()
+                .doesNotContain("prefab.test.containers");
 
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
@@ -302,7 +306,11 @@ class ConformanceTestPluginTest {
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
                 .contentsAsUtf8String()
-                .contains("@TestPropertySource(\n        properties = \"prefab.test.containers=false\"\n)");
+                .contains("@IntegrationTest\n");
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
+                .contentsAsUtf8String()
+                .doesNotContain("prefab.test.containers");
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
                 .contentsAsUtf8String()

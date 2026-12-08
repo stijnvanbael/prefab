@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.test.context.support.TestPropertySourceUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +70,18 @@ class ContainersModeContextCustomizerFactoryTest {
         factory.createContextCustomizer(WithContainers.class, List.of()).customizeContext(context, null);
 
         assertThat(TestInfrastructureMode.containersEnabled(context)).isTrue();
+    }
+
+    @Test
+    void explicitTestPropertyOverridesModuleConfiguration() {
+        var context = new GenericApplicationContext();
+        context.getEnvironment().getPropertySources()
+                .addLast(new MapPropertySource("application", Map.of(TestInfrastructureMode.PROPERTY, "true")));
+
+        TestPropertySourceUtils.addInlinedPropertiesToEnvironment(
+                context, TestInfrastructureMode.PROPERTY + "=false");
+
+        assertThat(TestInfrastructureMode.containersEnabled(context)).isFalse();
     }
 
     @Test

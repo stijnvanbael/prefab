@@ -188,7 +188,8 @@ class RestChecksIntegrationTest {
         generated.contains("assertEndpointSecurity(\"POST\", \"/orders\", false, \"\", \"\")");
         generated.contains("assertEndpointSecurity(\"GET\", \"/orders/conformance-test-id\", false, \"\", \"\")");
         generated.contains("Anonymous request to secured endpoint");
-        generated.contains("prefab.test.containers=false");
+        generated.contains("@IntegrationTest\n");
+        generated.doesNotContain("prefab.test.containers");
     }
 
     @Test

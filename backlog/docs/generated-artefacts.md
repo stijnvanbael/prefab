@@ -743,8 +743,8 @@ When `prefab-test` is on the test classpath, the annotation processor generates 
 
 - With `prefab-rest` on the annotation processor path, `{Aggregate}SecurityConformanceTest` checks anonymous and
   authenticated access for every public REST endpoint.
-- `{Event}EventConformanceTest` round-trips each concrete event record through the application's registered in-memory
-  platform codec. A missing or non-matching codec fails the test instead of falling back to a synthetic codec.
+- `{Event}EventConformanceTest` round-trips each concrete event record through the active platform's codec without
+  publishing to a broker. A missing or non-matching codec fails the test instead of falling back to a synthetic codec.
 - `{Event}EventFormatConformanceTest` runs instead when Spring Boot finds no application configuration in the test's
   package or its parent packages. It round-trips the built-in JSON or Avro format with generated converters and schemas
   without starting a Spring application. For Avro sealed events it decodes each concrete record; it cannot check
@@ -761,8 +761,9 @@ generated tests pass on a machine whose clock is finer than a millisecond, and n
 needed. When a module has events in more than one format, the Mother uses the coarsest precision of all of them, so
 that a type shared by events gets the same value whatever order they are processed in.
 
-The application tests are ordinary JUnit integration tests and use the in-memory test backend even when the module
-configures its other tests to use containers. All tests run with `mvn verify` and check serialization or framework
+The application tests are ordinary JUnit integration tests and inherit [`prefab.test.containers`](configuration.md#test-infrastructure-mode)
+without overriding it: absent or `false` runs in memory, and `true` uses containers. Standalone tests are unaffected.
+All tests run with `mvn verify` and check serialization or framework
 wiring, not business behavior. Set `@Aggregate(conformanceTest = false)` or `@Event(conformanceTest = false)` to opt
 out for one aggregate or event; the event option disables both kinds of event test, including for an `@Avsc` contract.
 To disable generated conformance tests module-wide, pass `-Aprefab.plugin.conformancetest.enabled=false` to the

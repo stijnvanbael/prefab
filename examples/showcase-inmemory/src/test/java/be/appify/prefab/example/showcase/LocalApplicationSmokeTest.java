@@ -2,6 +2,7 @@ package be.appify.prefab.example.showcase;
 
 import be.appify.prefab.example.showcase.catalog.application.CategoryRepository;
 import be.appify.prefab.example.showcase.customer.application.CustomerOrderHistoryRepository;
+import com.jayway.jsonpath.JsonPath;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -67,6 +68,30 @@ class LocalApplicationSmokeTest {
         assertThat(get("/v3/api-docs").statusCode()).isEqualTo(200);
         assertThat(get("/swagger-ui/index.html").statusCode()).isEqualTo(200);
         assertThat(get("/async-api/asyncapi.json").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void publishesEntityMetadataAsVendorExtensionsInTheOpenApiDocument() throws Exception {
+        var document = JsonPath.parse(get("/v3/api-docs").body());
+
+        assertThat(document.<String>read("$.components.schemas.ProductResponse['x-prefab-aggregate']"))
+                .isEqualTo("Product");
+        assertThat(document.<String>read("$.components.schemas.ProductResponse['x-prefab-kind']"))
+                .isEqualTo("aggregate");
+        assertThat(document.<String>read("$.components.schemas.ProductResponse['x-prefab-default-sort']"))
+                .isEqualTo("name,asc");
+        assertThat(document.<String>read("$.components.schemas.ProductResponse['x-prefab-title-field']"))
+                .isEqualTo("name");
+        assertThat(document.<Boolean>read("$.components.schemas.ProductResponse.properties.name['x-prefab-searchable']"))
+                .isTrue();
+        assertThat(document.<Boolean>read("$.components.schemas.ProductResponse.properties.price['x-prefab-sortable']"))
+                .isTrue();
+        assertThat(document.<String>read("$.components.schemas.ProductResponse.properties.brand.title"))
+                .isEqualTo("Brand");
+        assertThat(document.<String>read("$.paths['/products'].get['x-prefab-aggregate']")).isEqualTo("Product");
+        assertThat(document.<String>read("$.components.schemas.OrderOverview['x-prefab-kind']")).isEqualTo("view");
+        assertThat(document.<String>read("$.components.schemas.OrderOverview['x-prefab-view-of']"))
+                .isEqualTo("Order");
     }
 
     private HttpResponse<String> get(String path) throws Exception {

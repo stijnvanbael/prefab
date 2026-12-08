@@ -112,6 +112,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child |
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
 | Describe an HTTP request field | Add `prefab-openapi` for SpringDoc; use `@Doc` and `@Example` on operation parameters. `prefab-rest` supplies them without adding Swagger annotations to the shared request |
+| Tell a client generator which fields are searched or sorted, the default sort and the title field | Nothing to write: with `prefab-openapi` the document carries `x-prefab-*` extensions derived from `@Filter(operator = FULL_TEXT)`, `@GetList(sorted = …)` and `@DisplayField`. Read them from `/v3/api-docs`; do not add them by hand |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
 | Publish an event | `@Event(topic = "…")` record + `private static final EventPublisher<E> P = EventPublisher.bind(E.class)`, then `P.publish(event)` in a constructor or update method |
 | Publish an event as Avro (or another format) | `@Event(topic = "…", format = AvroFormat.class)`; add `prefab-avro` to application dependencies and `prefab-avro-processor` with `provided` scope; JSON is the default, `-Aprefab.events.format` changes the default of a module |

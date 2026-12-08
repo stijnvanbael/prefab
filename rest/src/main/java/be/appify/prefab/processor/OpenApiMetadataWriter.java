@@ -60,17 +60,15 @@ final class OpenApiMetadataWriter {
     }
 
     /**
-     * Whether the application can publish the extensions: they are written to the springdoc document.
+     * Whether the application being compiled can publish the extensions: the runtime customizer and SpringDoc must be
+     * on its compile classpath, which is not necessarily the processor's own.
      *
-     * @return {@code true} when springdoc is on the classpath
+     * @return {@code true} when both are available to the generated code
      */
-    static boolean available() {
-        try {
-            Class.forName("org.springdoc.core.customizers.OpenApiCustomizer");
-            return true;
-        } catch (ClassNotFoundException e) {
-            return false;
-        }
+    boolean available() {
+        var elements = context.processingEnvironment().getElementUtils();
+        return elements.getTypeElement(CUSTOMIZER.canonicalName()) != null
+                && elements.getTypeElement("org.springdoc.core.customizers.OpenApiCustomizer") != null;
     }
 
     void writeAggregate(AggregateOperations aggregate, List<Operation> exposed) {

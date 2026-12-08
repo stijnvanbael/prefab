@@ -1,0 +1,6 @@
+title: Describe a searchable, sorted list in the OpenAPI document
+category: lists
+modules: [postgres, openapi]
+notes: >
+  Prefab publishes searchable fields, the default sort and the display field of an aggregate as x-prefab-* vendor
+  extensions in the OpenAPI document; the task checks that the document reflects what the list is configured to do.

@@ -109,6 +109,30 @@ One response record:
 
 Nested value objects (inner records) are also represented as nested response records.
 
+### OpenAPI vendor extensions
+
+With `prefab-rest` and SpringDoc on the classpath, the annotation processor also writes `{Entity}OpenApiMetadata`
+(package `….infrastructure.http`) for every exposed aggregate and every `@ViewOf` view that exposes a read operation.
+It is a `@Configuration` that registers an `EntityOpenApiCustomizer` bean, which adds optional `x-prefab-*` extensions to
+the document SpringDoc produces. The annotations that hold this information have source retention, which is why the
+processor hands it to the runtime as generated code. A document without the extensions stays valid and consumers that
+ignore vendor extensions see what they saw before.
+
+| Extension | On | Value |
+|---|---|---|
+| `x-prefab-aggregate` | the schema and every operation tagged with the entity | the entity name (`Product`), which is not the schema key `ProductResponse` |
+| `x-prefab-kind` | the schema | `aggregate`, `view`, or `internal` (an `Exposure.INTERNAL` aggregate that exposes an operation explicitly) |
+| `x-prefab-view-of` | the schema of a view | the aggregate name from `@ViewOf` |
+| `x-prefab-searchable` | a property | `true` for the fields of the aggregate's `FULL_TEXT` filter |
+| `x-prefab-sortable` | a property | `true` for a stored string, number, boolean, date/time, UUID or enum field of an aggregate with `@GetList` |
+| `x-prefab-default-sort` | the schema | `@GetList(sorted = …)` in Spring `sort` syntax, such as `name,asc`; a list when several orders are declared |
+| `x-prefab-title-field` | the schema | the `@DisplayField`, otherwise the only text field named `name`, `title` or `label` |
+| `title` (standard) | a property | the property name as a label, such as `Unit price`; an explicit Swagger `title` is kept |
+
+Polymorphic aggregates receive the entity-level extensions only. Operations are matched through the controller tag,
+which is the entity name, so a hand-written controller with another tag is not touched.
+
+
 ### Copying generated records
 
 Generated records, including REST request and response records, AVSC-generated events and nested

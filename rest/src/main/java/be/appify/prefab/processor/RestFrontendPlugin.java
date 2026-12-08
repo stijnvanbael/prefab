@@ -52,12 +52,20 @@ public class RestFrontendPlugin implements FrontendPlugin {
             var manifest = AggregateManifest.from(source, context.processingEnvironment());
             new HttpWriter(context).writeHttpLayer(manifest, aggregate, exposed);
         }
+        var metadata = new OpenApiMetadataWriter(context);
+        if (metadata.available()) {
+            metadata.writeAggregate(aggregate, exposed);
+        }
     }
 
     @Override
     public void writeFrontend(ViewOperations view, List<Operation> exposed) {
         new RestViewReaderWriter(context).write(view, exposed);
         new RestViewCommandWriter(context).write(view, exposed);
+        var metadata = new OpenApiMetadataWriter(context);
+        if (metadata.available() && exposed.stream().anyMatch(Operation.ViewQuery.class::isInstance)) {
+            metadata.writeView(view);
+        }
     }
 
     @Override

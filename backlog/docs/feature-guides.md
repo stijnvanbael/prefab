@@ -2302,6 +2302,11 @@ Add `prefab-openapi` for the generated OpenAPI document at `/v3/api-docs` and Sw
 `/async-api/asyncapi.json` and its browser viewer at `/async-api`. REST-generated controllers and responses carry
 OpenAPI annotations; shared request fields retain `@Doc` and `@Example`, which the REST frontend supplies to SpringDoc.
 
+The OpenAPI document also carries `x-prefab-*` vendor extensions with what Prefab knows about each aggregate and view:
+which operations belong together, the searchable and sortable fields, the default sort, the title field, labels and
+the link from a view to its aggregate. They need no configuration; see
+[OpenAPI vendor extensions](generated-artefacts.md#openapi-vendor-extensions).
+
 The showcase defaults to the `local` profile, where it disables JWT resource-server authentication and enables HTTP
 Basic for local use. Spring Boot generates a development password at startup; no OAuth credentials or static
 passwords are stored in the repository. Its `test` profile uses the same mechanism with Spring Security's MockMvc

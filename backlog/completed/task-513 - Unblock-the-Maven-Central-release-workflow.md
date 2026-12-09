@@ -1,0 +1,32 @@
+---
+id: TASK-513
+title: Unblock the Maven Central release workflow
+status: Done
+assignee: []
+created_date: '2026-12-09'
+labels: [release, devops]
+dependencies: []
+---
+
+## Description
+
+The release script scans unrelated prototype and template POMs for snapshots, and
+compiles the publisher into `target` before Maven deletes it during `clean`.
+The standalone REST integration fixture also has its own snapshot version and
+must not be deployed by Maven's default deploy goal.
+
+## Acceptance Criteria
+
+<!-- AC:BEGIN -->
+- [x] #1 Intentional fixture, prototype, and template versions do not block release staging; other tracked build POM snapshots still fail before staging.
+- [x] #2 Bundle verification and upload use publisher classes compiled after Maven clean, while confirmation can still run without rebuilding.
+- [x] #3 The standalone REST fixture remains in the reactor but is never deployed.
+- [x] #4 Both version bumps cover same-version Prefab modules, including the standalone BOM.
+<!-- AC:END -->
+
+## Implementation Notes
+
+The release and development bumps select all same-version `be.appify.prefab` artifacts and update the separate
+`prefab.version` properties. A disposable copy of the reactor POMs verified both transitions with Maven, including
+the BOM and the REST fixture's Prefab dependency version. The release-flow test simulates Maven cleaning `target`
+and checks that a stale BOM blocks staging. This changes release automation only, not Prefab's public behavior.

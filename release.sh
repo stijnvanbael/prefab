@@ -127,6 +127,15 @@ verify_version_state() {
         || fail "$phase left prefab.version at $actual_prefab_version instead of $expected_prefab_version."
 }
 
+set_prefab_version() {
+    local version="$1"
+    mvn --no-transfer-progress versions:set -DgroupId=be.appify.prefab '-DartifactId=*' \
+        -DnewVersion="$version" -DgenerateBackupPoms=false
+    mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version \
+        -DnewVersion="$version" -DgenerateBackupPoms=false
+    verify_version_state "$version" "$version" "Setting the Prefab version"
+}
+
 publication_record() {
     awk -F '\t' -v version="$1" '$1 == version { print $2 "\t" $3; found = 1 } END { if (!found) exit 1 }' \
         release/central-publications.tsv
@@ -141,6 +150,11 @@ record_publication() {
         fail "Central publication for $version is already recorded."
     fi
     printf '%s\t%s\t%s\n' "$version" "$tag_commit" "$deployment_id" >> release/central-publications.tsv
+}
+
+compile_release_tools() {
+    mkdir -p target/release-tools
+    javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
 }
 
 release_exists() {
@@ -236,10 +250,7 @@ resume_development_version() {
 
     current_project_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
     if [[ "$current_project_version" == "$release_version" ]]; then
-        mvn --no-transfer-progress versions:set -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
-        mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version \
-            -DnewVersion="$next_snapshot_version" -DgenerateBackupPoms=false
-        verify_version_state "$next_snapshot_version" "$next_snapshot_version" "Setting the next development version"
+        set_prefab_version "$next_snapshot_version"
     elif [[ "$current_project_version" == "$next_snapshot_version" ]]; then
         verify_version_state "$next_snapshot_version" "$next_snapshot_version" "Resuming the release"
     else
@@ -290,9 +301,6 @@ local_head=$(git rev-parse HEAD)
 remote_main_head=$(git rev-parse origin/main)
 [[ "$local_head" == "$remote_main_head" ]] || fail "Local HEAD must match origin/main before releasing."
 
-mkdir -p target/release-tools
-javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
-
 if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
     tag_commit=$(git rev-parse "$release_version^{commit}")
     remote_tag=$(git ls-remote --tags origin "refs/tags/$release_version")
@@ -319,6 +327,7 @@ if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
 
     [[ -n "$confirmed_deployment_id" ]] \
         || fail "Tag $release_version already exists without a confirmed publication record. Inspect Central; rerun with its PUBLISHED deployment ID to recover without retagging or uploading again."
+    compile_release_tools
     java -cp target/release-tools ReleasePublisher confirm "$confirmed_deployment_id"
     resume_development_version
     record_publication "$release_version" "$tag_commit" "$confirmed_deployment_id"
@@ -333,16 +342,17 @@ fi
 current_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
 [[ "$current_version" == *-SNAPSHOT ]] || fail "Current project version must end with -SNAPSHOT before releasing."
 
-mvn --no-transfer-progress versions:set -DnewVersion="$release_version" -DgenerateBackupPoms=false
-mvn --no-transfer-progress versions:set-property -Dproperty=prefab.version -DnewVersion="$release_version" \
-    -DgenerateBackupPoms=false
-verify_version_state "$release_version" "$release_version" "Setting the release version"
+set_prefab_version "$release_version"
 
-if grep -R -n --include pom.xml -- '-SNAPSHOT' . >/dev/null; then
-    fail "Snapshot versions remain in pom.xml files after setting the release version."
+if git grep -n -e '-SNAPSHOT' -- ':(glob)**/pom.xml' \
+        ':(exclude)backlog/prototypes/**' ':(exclude)benchmark/template/**'; then
+    fail "Snapshot versions remain in build POMs after setting the release version."
+elif [[ "$?" -ne 1 ]]; then
+    fail "Could not check build POMs for remaining snapshot versions."
 fi
 
 mvn --no-transfer-progress clean deploy -P '!development' -DskipUpload=true
+compile_release_tools
 bundle="target/central-publishing/central-bundle.zip"
 manifest="release/central-artifacts.txt"
 java -cp target/release-tools ReleasePublisher verify "$manifest" "$bundle" "$release_version"

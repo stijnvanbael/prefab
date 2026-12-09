@@ -110,7 +110,11 @@ recovery. Never publish a GitHub Release for an unconfirmed deployment or republ
 or the guard fails before the push, inspect the working-tree version edits and correct the cause before trying again.
 
 When adding or removing a public artifact, review `release/central-artifacts.txt` alongside its POM. Keep internal
-examples and benchmark out of the bundle, but do not remove them from the reactor. Run the guard's focused tests with:
+examples, integration fixtures, and benchmark out of publication, but do not remove them from the reactor. The
+release snapshot check covers tracked build POMs, not the standalone backlog prototypes or benchmark template.
+For both release and next-development bumps, the script selects every `be.appify.prefab` artifact at the current
+reactor version, including the standalone BOM, then updates the separate `prefab.version` properties.
+Run the guard's focused tests with:
 
 ```bash
 mkdir -p target/release-tools

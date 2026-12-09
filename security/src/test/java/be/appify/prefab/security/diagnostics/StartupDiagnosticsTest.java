@@ -30,7 +30,7 @@ class StartupDiagnosticsTest {
         assertThat(output)
                 .contains("prefab-security validates bearer tokens as JWTs")
                 .contains("spring.security.oauth2.resourceserver.jwt.issuer-uri")
-                .contains("define a bean named prefabSecurityFilterChain");
+                .contains("define a SecurityFilterChain bean named rootSecurityFilterChain");
     }
 
     private static AnnotationConfigServletWebApplicationContext servletContext() {

@@ -40,6 +40,12 @@ checked anonymous requests, so they reported success.
 
 ## Implementation Notes
 
+**Compatibility follow-up:** Name the API catch-all `rootSecurityFilterChain` whether it comes from
+Prefab or the application. Retain `securityFilterChain` as a replacement name for existing applications
+without restoring back-off by type, so separately named, path-scoped chains still coexist with the default.
+The startup regression test failed before the compatibility fix because Prefab tried to build its
+default JWT chain without a `JwtDecoder`. Cover the default bean name without aliases and both replacement names.
+
 ## Analysis
 
 - `WebSecurityConfiguration` currently adds `anyRequest().authenticated()` before invoking ordered customizers, so Spring Security rejects later custom `requestMatchers(...)`.
@@ -50,7 +56,7 @@ checked anonymous requests, so they reported success.
 ## Implementation
 
 - Applied ordered `HttpSecurityCustomizer` beans before the default `anyRequest().authenticated()` rule, so `permitAll()` matchers can be added safely.
-- Named the default chain `prefabSecurityFilterChain` and made auto-configuration back off only for an explicitly named full replacement. Added a context test proving an additional path-scoped chain leaves the default catch-all chain registered.
+- Named the default chain and made auto-configuration back off only for an explicitly named full replacement. Added a context test proving an additional path-scoped chain leaves the default catch-all chain registered.
 - Added an anonymous `GET /categories` matcher to the showcase and re-enabled its generated-client integration test. Updated security guides and the benchmark reference to use method-specific public GET matchers while writes remain protected.
 
 ## Verification

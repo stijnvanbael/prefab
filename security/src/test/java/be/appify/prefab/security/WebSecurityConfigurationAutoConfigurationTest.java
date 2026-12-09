@@ -2,6 +2,8 @@ package be.appify.prefab.security;
 
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -16,9 +18,11 @@ import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationF
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,27 +31,42 @@ class WebSecurityConfigurationAutoConfigurationTest {
     private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(WebSecurityConfiguration.class))
             .withInitializer(context -> context.getBeanFactory().registerSingleton(
-                    "prefabCoreConfiguration", new PrefabCoreConfiguration()))
-            .withUserConfiguration(AdditionalSecurityChainConfiguration.class);
+                    "prefabCoreConfiguration", new PrefabCoreConfiguration()));
 
     @Test
     void additionalPathScopedChainDoesNotRemovePrefabDefaultChain() {
-        contextRunner.run(context -> {
+        contextRunner.withUserConfiguration(AdditionalSecurityChainConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeansOfType(SecurityFilterChain.class))
-                    .containsKeys("prefabSecurityFilterChain", "publicEndpointSecurityFilterChain");
+                    .containsKeys("rootSecurityFilterChain", "publicEndpointSecurityFilterChain");
+            assertThat(context.getAliases("rootSecurityFilterChain")).isEmpty();
 
-            var defaultChain = context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class);
+            var defaultChain = context.getBean("rootSecurityFilterChain", SecurityFilterChain.class);
             assertThat(defaultChain.matches(new MockHttpServletRequest("GET", "/private"))).isTrue();
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rootSecurityFilterChain", "securityFilterChain"})
+    void applicationReplacementSuppliesTheOnlyCatchAllChain(String beanName) {
+        var replacement = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
+
+        contextRunner.withBean(beanName, SecurityFilterChain.class, () -> replacement).run(context -> {
+            assertThat(context).hasNotFailed();
+            var chains = context.getBeansOfType(SecurityFilterChain.class);
+            assertThat(chains).containsEntry(beanName, replacement);
+            assertThat(chains.values())
+                    .filteredOn(chain -> chain.matches(new MockHttpServletRequest("GET", "/api/products")))
+                    .containsExactly(replacement);
         });
     }
 
     @Test
     void thymeleafUiUsesCsrfAndBrowserLoginWithoutChangingTheStatelessApiChain() {
-        contextRunner.run(context -> {
+        contextRunner.withUserConfiguration(AdditionalSecurityChainConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             var uiChain = context.getBean("prefabThymeleafSecurityFilterChain", SecurityFilterChain.class);
-            var apiChain = context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class);
+            var apiChain = context.getBean("rootSecurityFilterChain", SecurityFilterChain.class);
 
             assertThat(uiChain.matches(new MockHttpServletRequest("GET", "/ui/products"))).isTrue();
             assertThat(uiChain.matches(new MockHttpServletRequest("POST", "/login"))).isTrue();
@@ -60,11 +79,7 @@ class WebSecurityConfigurationAutoConfigurationTest {
 
     @Test
     void enablesBrowserLoginWithoutOAuthWhenThereAreNoClientRegistrations() {
-        new WebApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(WebSecurityConfiguration.class))
-                .withInitializer(context -> context.getBeanFactory().registerSingleton(
-                        "prefabCoreConfiguration", new PrefabCoreConfiguration()))
-                .withUserConfiguration(JwtOnlyConfiguration.class)
+        contextRunner.withUserConfiguration(JwtOnlyConfiguration.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var uiChain = context.getBean("prefabThymeleafSecurityFilterChain", SecurityFilterChain.class);

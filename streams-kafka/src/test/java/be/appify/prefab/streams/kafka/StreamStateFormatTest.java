@@ -76,10 +76,12 @@ class StreamStateFormatTest {
             new DefaultConversionService(),
             kafkaProperties.buildProducerProperties());
 
+    @SuppressWarnings("deprecation")
     private TopologyTestDriver driver() {
         var properties = new Properties();
         properties.put(StreamsConfig.APPLICATION_ID_CONFIG, APP_ID);
         properties.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
+        properties.put(StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG, true);
         return new TopologyTestDriver(builder.build(), properties);
     }
 

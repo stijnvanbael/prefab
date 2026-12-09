@@ -9,6 +9,7 @@ class StandaloneConformanceAcceptanceTest {
     @Test
     void generatedAvroFormatTestRunsWithoutAnApplication() throws Exception {
         new ReceiptIssuedEventFormatConformanceTest().roundTripsReceiptIssuedOnTopic0();
+        assertThat(getClass().getResource("ReceiptIssuedEventConformanceTest.class")).isNull();
     }
 
     @Test

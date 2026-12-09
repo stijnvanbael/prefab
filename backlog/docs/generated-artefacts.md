@@ -743,11 +743,17 @@ When `prefab-test` is on the test classpath, the annotation processor generates 
 
 - With `prefab-rest` on the annotation processor path, `{Aggregate}SecurityConformanceTest` checks anonymous and
   authenticated access for every public REST endpoint.
-- `{Event}EventConformanceTest` round-trips each concrete event record through the active platform's codec without
-  publishing to a broker. A missing or non-matching codec fails the test instead of falling back to a synthetic codec.
-- `{Event}EventFormatConformanceTest` runs instead when Spring Boot finds no application configuration in the test's
-  package or its parent packages. It round-trips the built-in JSON or Avro format with generated converters and schemas
-  without starting a Spring application. For Avro sealed events it decodes each concrete record; it cannot check
+For each event binding, Prefab generates only one of the following tests. It looks for a Spring Boot configuration
+visible to the Java compiler, starting in the event's package and walking up to its parent packages. It does not
+look for applications that are present only on the test runtime classpath. Run a clean build after adding, removing,
+or moving the application configuration so that all event tests are regenerated.
+
+- `{Event}EventConformanceTest` is generated when the compiler can see an application. It round-trips each concrete
+  event record through the active platform's codec without publishing to a broker. A missing or non-matching codec
+  fails the test instead of falling back to a synthetic codec.
+- `{Event}EventFormatConformanceTest` is generated when no application is visible. It round-trips the built-in JSON or
+  Avro format with generated converters and schemas without starting a Spring application. For Avro sealed events it
+  decodes each concrete record; it cannot check
   polymorphic transport dispatch, broker framing, application beans or other platform wiring. A format without a
   standalone fixture, or one requiring transport metadata, is reported as a disabled test with a reason.
 

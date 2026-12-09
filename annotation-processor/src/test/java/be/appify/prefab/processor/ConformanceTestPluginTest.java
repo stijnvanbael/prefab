@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
+import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +25,7 @@ class ConformanceTestPluginTest {
         var compilation = javac()
                 .withProcessors(FrontendTestProcessors.withoutRest())
                 .compile(
+                        application(),
                         JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
                                 package be.appify.prefab.test;
                                 import java.lang.annotation.ElementType;
@@ -205,6 +207,7 @@ class ConformanceTestPluginTest {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
                 .compile(
+                        application(),
                         JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
                                 package be.appify.prefab.test;
                                 import java.lang.annotation.ElementType;
@@ -232,6 +235,7 @@ class ConformanceTestPluginTest {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
                 .compile(
+                        application(),
                         JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", """
                                 package be.appify.prefab.test;
 
@@ -318,27 +322,22 @@ class ConformanceTestPluginTest {
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
                 .contentsAsUtf8String()
-                .contains("EventConformanceConditions#hasApplication");
+                .doesNotContain("@EnabledIf");
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventConformanceTest.java")
                 .contentsAsUtf8String()
                 .contains("No platform MessageCodec registered for event InvoiceEvent");
-        assertThat(compilation)
-                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
-                .contentsAsUtf8String()
-                .contains("EventConformanceConditions#hasNoApplication");
-        assertThat(compilation)
-                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
-                .contentsAsUtf8String()
-                .contains("new JsonFormat()");
-        assertThat(compilation)
-                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
-                .contentsAsUtf8String()
-                .contains("Target.of(InvoiceEvent.class)");
-        assertThat(compilation)
-                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceEventEventFormatConformanceTest.java")
-                .contentsAsUtf8String()
-                .doesNotContain("@IntegrationTest");
+        org.assertj.core.api.Assertions.assertThat(compilation.generatedFiles())
+                .noneMatch(file -> file.getName().endsWith("InvoiceEventEventFormatConformanceTest.java"));
+    }
+
+    private static JavaFileObject application() {
+        return JavaFileObjects.forSourceString("test.Application", """
+                package test;
+                import org.springframework.boot.autoconfigure.SpringBootApplication;
+                @SpringBootApplication
+                public class Application {}
+                """);
     }
 
     @Test

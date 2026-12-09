@@ -17,6 +17,7 @@
 | `prefab.dlt.non-retryable-exceptions`   | —       | Kafka: comma-separated fully qualified exception class names that are dead-lettered without retries, in addition to the built-in ones (`$` for nested classes). An unknown class fails the startup |
 | `prefab.full-text.language`             | `simple` | Application-wide default language of full-text `@Filter`s; the name of a built-in PostgreSQL text search configuration (`english`, `french`, …). Also available as the annotation processor option `-Aprefab.fullText.language` |
 | `prefab.streams.processing-guarantee`   | `at_least_once` | Kafka Streams: `at_least_once` or `exactly_once_v2` ([exactly-once processing](feature-guides.md#exactly-once-processing-and-event-deduplication)) |
+| `spring.kafka.streams.properties[processing.exception.handler.global.enabled]` | `true` | Use Kafka Streams' configured processing exception handler for global stores, matching the Kafka Streams 5.0 default. Set to `false` to retain the Kafka Streams 4.x behavior. |
 | `prefab.streams.tracing.enabled`        | `false` | Prefab Streams: carry message and correlation IDs through topologies (all streams backends) |
 | `prefab.streams.tracing.max-correlation-ids` | `100` | Prefab Streams: maximum number of correlation IDs kept per message |
 | `prefab.streams.inbox-retention`        | `7d`    | Prefab Streams on Pub/Sub and SNS/SQS: how long processed message IDs are remembered for deduplication |

@@ -8,6 +8,7 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.format.SerializationFormat;
 import be.appify.prefab.core.format.Wire;
+import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.processor.event.EventBindings;
 import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.processor.format.FormatPrecisions;
@@ -29,6 +30,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
@@ -51,7 +54,7 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
             ClassName.get("be.appify.prefab.test", "IntegrationTest");
     private static final ClassName ASSERTIONS = ClassName.get("org.assertj.core.api", "Assertions");
     private static final ClassName JUNIT_TEST = ClassName.get("org.junit.jupiter.api", "Test");
-    private static final ClassName ENABLED_IF = ClassName.get("org.junit.jupiter.api.condition", "EnabledIf");
+    private static final String BOOT_CONFIGURATION = "org.springframework.boot.SpringBootConfiguration";
     private static final ClassName DISABLED = ClassName.get("org.junit.jupiter.api", "Disabled");
     private static final ClassName MESSAGE_CODEC =
             ClassName.get("be.appify.prefab.test.inmemory.messaging", "MessageCodec");
@@ -69,16 +72,16 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         TEMPORAL_COMPARATORS.put(ZonedDateTime.class, "zonedDateTimes");
     }
 
-    private static final String CONDITIONS = "be.appify.prefab.test.conformance.EventConformanceConditions#";
-
     private PrefabContext context;
     private TestJavaFileWriter writer;
     private final Set<String> writtenTests = new HashSet<>();
+    private final Map<String, List<TypeElement>> applicationsByPackage = new HashMap<>();
 
     @Override
     public void initContext(PrefabContext context) {
         this.context = context;
         writer = new TestJavaFileWriter(context, null);
+        applicationsByPackage.clear();
     }
 
     @Override
@@ -126,9 +129,54 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
                 continue;
             }
             var tests = new EventTests(binding, event, payloadTypes, eventElement);
-            writeEventTest(tests);
-            writeStandaloneEventTest(tests);
+            if (hasApplication(binding.packageName(), eventElement)) {
+                writeEventTest(tests);
+            } else {
+                writeStandaloneEventTest(tests);
+            }
         }
+    }
+
+    private boolean hasApplication(String packageName, TypeElement eventElement) {
+        // Like Spring Boot, check the exact package before walking up to its parents.
+        for (var candidate = packageName; !candidate.isEmpty();
+                candidate = candidate.substring(0, Math.max(0, candidate.lastIndexOf('.')))) {
+            var applications = applicationsByPackage.computeIfAbsent(candidate, this::findApplications);
+            if (applications.size() == 1) {
+                return true;
+            }
+            if (applications.size() > 1) {
+                throw new PrefabProcessingException(eventElement, "event conformance",
+                        "Found multiple @SpringBootConfiguration annotated classes: " + applications,
+                        "keep one Spring Boot configuration in the nearest application package");
+            }
+        }
+        return false;
+    }
+
+    private List<TypeElement> findApplications(String packageName) {
+        var elements = context.processingEnvironment().getElementUtils();
+        var pkg = elements.getPackageElement(packageName);
+        if (pkg == null) {
+            return List.of();
+        }
+        return pkg.getEnclosedElements().stream()
+                .filter(TypeElement.class::isInstance)
+                .map(TypeElement.class::cast)
+                .filter(type -> type.getKind().isClass() && !type.getModifiers().contains(Modifier.ABSTRACT))
+                .filter(type -> isBootConfiguration(type, new HashSet<>()))
+                .toList();
+    }
+
+    private boolean isBootConfiguration(Element element, Set<Element> visited) {
+        if (!visited.add(element)) {
+            return false;
+        }
+        if (element instanceof TypeElement type && type.getQualifiedName().contentEquals(BOOT_CONFIGURATION)) {
+            return true;
+        }
+        return context.processingEnvironment().getElementUtils().getAllAnnotationMirrors(element).stream()
+                .anyMatch(annotation -> isBootConfiguration(annotation.getAnnotationType().asElement(), visited));
     }
 
     private void writeEventTest(EventTests tests) {
@@ -138,8 +186,6 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         var type = TypeSpec.classBuilder(testName)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(INTEGRATION_TEST)
-                .addAnnotation(enabledIf("hasApplication", "No Spring Boot application is available; "
-                        + "the standalone format test runs instead"))
                 .addField(FieldSpec.builder(ParameterizedTypeName.get(ClassName.get(List.class), MESSAGE_CODEC),
                                 "codecs", Modifier.PRIVATE)
                         .addAnnotation(AnnotationSpec.builder(Autowired.class)
@@ -162,9 +208,7 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         var format = EventFormats.formatOf(binding, context);
         var testName = binding.simpleName().replace(".", "") + EventBindings.suffix(binding)
                 + "EventFormatConformanceTest";
-        var type = TypeSpec.classBuilder(testName)
-                .addModifiers(Modifier.PUBLIC)
-                .addAnnotation(enabledIf("hasNoApplication", "The application platform conformance test runs instead"));
+        var type = TypeSpec.classBuilder(testName).addModifiers(Modifier.PUBLIC);
         var plugin = context.plugins().stream()
                 .filter(SerializationFormatPlugin.class::isInstance)
                 .map(SerializationFormatPlugin.class::cast)
@@ -195,13 +239,6 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         }
         writer.setPreferredElement(tests.originatingElement());
         writer.writeFile(binding.packageName(), testName, type.build());
-    }
-
-    private static AnnotationSpec enabledIf(String method, String reason) {
-        return AnnotationSpec.builder(ENABLED_IF)
-                .addMember("value", "$S", CONDITIONS + method)
-                .addMember("disabledReason", "$S", reason)
-                .build();
     }
 
     private MethodSpec eventRoundTripTest(EventTestCase test) {

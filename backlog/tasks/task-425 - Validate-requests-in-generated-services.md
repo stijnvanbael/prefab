@@ -4,11 +4,11 @@ title: Validate requests in generated services
 status: To Do
 assignee: []
 created_date: '2026-11-29 20:30'
-updated_date: '2026-11-29 20:30'
+updated_date: '2026-12-09 12:00'
 labels:
   - frontend
   - validation
-milestone: m-8
+milestone: m-15
 dependencies: []
 priority: high
 ---

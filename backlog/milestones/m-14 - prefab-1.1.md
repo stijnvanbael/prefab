@@ -6,7 +6,8 @@ title: "Prefab 1.1"
 ## Description
 
 The first minor release after 1.0. Owner direction (2026-12-07): deliver a **final version of the Thymeleaf frontend**
-and **quality-of-life and performance improvements**. No new large capabilities; everything here must be compatible
+and **quality-of-life and performance improvements**. Owner direction (2026-12-09): add the highest-priority
+**security hardening**. No new large capabilities; everything here must be compatible
 under the [versioning policy](../../CHANGELOG.md#versioning-policy), except the Thymeleaf frontend, which is incubating
 until TASK-493 and may still break with a changelog entry.
 
@@ -47,6 +48,17 @@ documents them as not covered.
 - Contributor loop: TASK-471 (CI duration).
 
 Findings from TASK-496 and TASK-497 become new tasks in this milestone when they are cheap, or in a later one otherwise.
+
+## Security hardening
+
+Make insecure configurations visible and let applications fail closed (decision-027). Each change is compatible: a
+warning by default, a strict mode on request, and the default flip deprecated for 2.0. The rest of the hardening is in
+m-15 (Prefab 1.2).
+
+- TASK-516: warn (or, in strict mode, refuse to start) when generated endpoints have no security.
+- TASK-517: validate the audience of JWT access tokens.
+- TASK-518: report every generated operation's security rule and fail generated tests for undeclared public endpoints.
+- TASK-527: a security recipe, cheat-sheet baseline and benchmark task, kept in step with the three tasks above.
 
 ## Out of scope
 

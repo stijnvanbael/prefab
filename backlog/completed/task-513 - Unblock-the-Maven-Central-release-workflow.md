@@ -34,3 +34,8 @@ and checks that a stale BOM blocks staging. This changes release automation only
 The CI fixture build uses Maven's `-am` selection, which does not see dependencies declared only in
 `annotationProcessorPaths`. Declare the processor as a provided project dependency so Maven builds it from
 the same checkout, and exclude it from Spring Boot repackaging so it stays out of the fixture's runtime.
+
+The next CI execution reached application startup: Flyway had already created `item` with the generated migration
+when Spring's SQL initializer ran the fixture's handwritten `schema.sql` and failed with "relation already exists".
+Removed the duplicate script and forced SQL initialization; the fixture now relies on Prefab's generated Flyway
+migration. The packaged-application test asserts that the migration is present and the duplicate script is absent.

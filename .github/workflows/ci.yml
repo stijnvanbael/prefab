@@ -84,4 +84,5 @@ jobs:
           mkdir -p target/release-tools
           javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java release/ReleaseBundleTest.java
           java -cp target/release-tools ReleaseBundleTest
+          node release/test-github-app-token.mjs
           bash release/test-release-flow.sh

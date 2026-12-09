@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 <release-version> <next-development-version> [confirmed-central-deployment-id]" >&2
+    echo "Usage: $0 <release-version> <next-development-version> [confirmed-central-deployment-id] [--retry-unpublished]" >&2
     exit 1
 }
 
@@ -157,9 +157,26 @@ compile_release_tools() {
     javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
 }
 
+refresh_release_token() {
+    if [[ -z "${RELEASE_APP_ID:-}" && -z "${RELEASE_APP_PRIVATE_KEY:-}" && -z "${RELEASE_APP_INSTALLATION_ID:-}" ]]; then
+        return
+    fi
+    GH_TOKEN=$(node release/github-app-token.mjs) || fail "Could not refresh the GitHub App token."
+    [[ -n "$GH_TOKEN" ]] || fail "GitHub App token refresh returned an empty token."
+    export GH_TOKEN
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        printf '::add-mask::%s\n' "$GH_TOKEN" >&2
+    fi
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL:-https://github.com}/.extraheader"
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\r\n')"
+    export GIT_CONFIG_VALUE_0
+}
+
 release_exists() {
     local actual_tag
 
+    refresh_release_token
     if ! actual_tag=$(gh release view "$release_version" --json tagName --jq .tagName 2>/dev/null); then
         return 1
     fi
@@ -241,6 +258,7 @@ create_github_release() {
     else
         release_args+=(--latest)
     fi
+    refresh_release_token
     gh "${release_args[@]}"
 }
 
@@ -264,16 +282,51 @@ commit_publication_record() {
         fail "Publication record or next development version produced no changes to commit."
     fi
     git commit -m "Record Maven Central publication for $release_version"
+    refresh_release_token
     git push origin main
 }
 
-if [[ "$#" -lt 2 || "$#" -gt 3 ]]; then
+stage_release() {
+    if git grep -n -e '-SNAPSHOT' -- ':(glob)**/pom.xml' \
+            ':(exclude)backlog/prototypes/**' ':(exclude)benchmark/template/**'; then
+        fail "Snapshot versions remain in build POMs after setting the release version."
+    elif [[ "$?" -ne 1 ]]; then
+        fail "Could not check build POMs for remaining snapshot versions."
+    fi
+
+    mvn --no-transfer-progress clean deploy -P '!development' -DskipUpload=true
+    compile_release_tools
+    java -cp target/release-tools ReleasePublisher verify "$manifest" "$bundle" "$release_version"
+}
+
+publish_and_record() {
+    local upload_output deployment_id tag_commit
+    upload_output=$(java -cp target/release-tools ReleasePublisher upload "$manifest" "$bundle" "$release_version") \
+        || { printf '%s\n' "$upload_output" >&2; exit 1; }
+    printf '%s\n' "$upload_output"
+    deployment_id=$(printf '%s\n' "$upload_output" | sed -n 's/^Central deployment ID: //p' | tail -n 1)
+    [[ "$deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "Central publication completed without a valid deployment ID."
+
+    resume_development_version
+    tag_commit=$(git rev-parse "$release_version^{commit}")
+    record_publication "$release_version" "$tag_commit" "$deployment_id"
+    commit_publication_record
+    create_github_release
+}
+
+if [[ "$#" -lt 2 || "$#" -gt 4 ]]; then
     usage
 fi
 
 release_version="$1"
 next_development_version="$2"
 confirmed_deployment_id="${3:-}"
+retry_unpublished="${4:-}"
+[[ -z "$retry_unpublished" || "$retry_unpublished" == "--retry-unpublished" ]] || usage
+[[ -z "$retry_unpublished" || -z "$confirmed_deployment_id" ]] \
+    || fail "A confirmed deployment ID and --retry-unpublished cannot be used together."
+bundle="target/central-publishing/central-bundle.zip"
+manifest="release/central-artifacts.txt"
 release_notes_file=""
 trap 'if [[ -n "$release_notes_file" ]]; then rm -f -- "$release_notes_file"; fi' EXIT
 
@@ -295,16 +348,22 @@ current_branch=$(git branch --show-current)
 [[ "$current_branch" == "main" ]] || fail "Release must run from main, found $current_branch."
 [[ -z "$(git status --porcelain)" ]] || fail "Git working tree must be clean before releasing."
 
+refresh_release_token
 git fetch origin main --tags
 
 local_head=$(git rev-parse HEAD)
 remote_main_head=$(git rev-parse origin/main)
 [[ "$local_head" == "$remote_main_head" ]] || fail "Local HEAD must match origin/main before releasing."
 
+remote_tag=$(git ls-remote --tags origin "refs/tags/$release_version")
+local_tag=false
 if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
+    local_tag=true
     tag_commit=$(git rev-parse "$release_version^{commit}")
-    remote_tag=$(git ls-remote --tags origin "refs/tags/$release_version")
-    [[ -n "$remote_tag" ]] || fail "Tag $release_version exists locally but not on origin."
+fi
+
+if [[ -n "$remote_tag" ]]; then
+    [[ "$local_tag" == true ]] || fail "Tag $release_version exists on origin but is missing locally."
     remote_tag_commit=$(printf '%s\n' "$remote_tag" | cut -f1)
     [[ "$tag_commit" == "$remote_tag_commit" ]] \
         || fail "Local tag commit $tag_commit and remote tag commit $remote_tag_commit for $release_version do not match."
@@ -315,6 +374,7 @@ if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
     fi
 
     if publication=$(publication_record "$release_version"); then
+        [[ -z "$retry_unpublished" ]] || fail "Publication is already recorded; refusing to retry upload."
         recorded_tag_commit="${publication%%$'\t'*}"
         recorded_deployment_id="${publication#*$'\t'}"
         [[ "$recorded_tag_commit" == "$tag_commit" ]] \
@@ -325,8 +385,17 @@ if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
         exit 0
     fi
 
+    if [[ -n "$retry_unpublished" ]]; then
+        [[ "$local_head" == "$tag_commit" ]] \
+            || fail "Retrying an unpublished release requires the release tag to be the current main commit."
+        verify_version_state "$release_version" "$release_version" "Retrying the release"
+        stage_release
+        publish_and_record
+        exit 0
+    fi
+
     [[ -n "$confirmed_deployment_id" ]] \
-        || fail "Tag $release_version already exists without a confirmed publication record. Inspect Central; rerun with its PUBLISHED deployment ID to recover without retagging or uploading again."
+        || fail "Tag $release_version already exists without a confirmed publication record. Inspect Central; rerun with its PUBLISHED deployment ID, or use --retry-unpublished only after confirming no publication or active deployment exists."
     compile_release_tools
     java -cp target/release-tools ReleasePublisher confirm "$confirmed_deployment_id"
     resume_development_version
@@ -336,44 +405,39 @@ if git rev-parse -q --verify "refs/tags/$release_version" >/dev/null; then
     exit 0
 fi
 
-[[ -z "$(git ls-remote --tags origin "refs/tags/$release_version")" ]] \
-    || fail "Tag $release_version already exists on origin but is missing locally."
+[[ -z "$retry_unpublished" && -z "$confirmed_deployment_id" ]] \
+    || fail "Recovery options require an existing remote release tag."
+if [[ "$local_tag" == true ]]; then
+    [[ "$tag_commit" == "$local_head" ]] \
+        || fail "The unpushed local tag $release_version does not point at current main."
+fi
 
 current_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
-[[ "$current_version" == *-SNAPSHOT ]] || fail "Current project version must end with -SNAPSHOT before releasing."
-
-set_prefab_version "$release_version"
-
-if git grep -n -e '-SNAPSHOT' -- ':(glob)**/pom.xml' \
-        ':(exclude)backlog/prototypes/**' ':(exclude)benchmark/template/**'; then
-    fail "Snapshot versions remain in build POMs after setting the release version."
-elif [[ "$?" -ne 1 ]]; then
-    fail "Could not check build POMs for remaining snapshot versions."
+if [[ "$current_version" == *-SNAPSHOT ]]; then
+    [[ "$local_tag" == false ]] || fail "The unpushed release tag points at a snapshot version."
+    set_prefab_version "$release_version"
+    stage_release
+    git add .
+    if git diff --cached --quiet; then
+        fail "Release version update produced no changes to commit."
+    fi
+    git commit -m "Release version $release_version"
+    refresh_release_token
+    git push origin main
+elif [[ "$current_version" == "$release_version" ]]; then
+    verify_version_state "$release_version" "$release_version" "Resuming the release"
+    stage_release
+else
+    fail "Current project version must be a snapshot or the requested release version."
 fi
 
-mvn --no-transfer-progress clean deploy -P '!development' -DskipUpload=true
-compile_release_tools
-bundle="target/central-publishing/central-bundle.zip"
-manifest="release/central-artifacts.txt"
-java -cp target/release-tools ReleasePublisher verify "$manifest" "$bundle" "$release_version"
-
-git add .
-if git diff --cached --quiet; then
-    fail "Release version update produced no changes to commit."
+refresh_release_token
+remote_main=$(git ls-remote origin refs/heads/main)
+[[ "${remote_main%%$'\t'*}" == "$(git rev-parse HEAD)" ]] \
+    || fail "Remote main moved during release staging; do not tag this commit. Inspect main before retrying."
+if [[ "$local_tag" == false ]]; then
+    git tag "$release_version"
 fi
-git commit -m "Release version $release_version"
-git tag "$release_version"
-git push --dry-run origin main "refs/tags/$release_version" >/dev/null
-git push origin main "refs/tags/$release_version"
-
-upload_output=$(java -cp target/release-tools ReleasePublisher upload "$manifest" "$bundle" "$release_version") \
-    || { printf '%s\n' "$upload_output" >&2; exit 1; }
-printf '%s\n' "$upload_output"
-deployment_id=$(printf '%s\n' "$upload_output" | sed -n 's/^Central deployment ID: //p' | tail -n 1)
-[[ "$deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "Central publication completed without a valid deployment ID."
-
-resume_development_version
-tag_commit=$(git rev-parse "$release_version^{commit}")
-record_publication "$release_version" "$tag_commit" "$deployment_id"
-commit_publication_record
-create_github_release
+refresh_release_token
+git push origin "refs/tags/$release_version"
+publish_and_record

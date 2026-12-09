@@ -30,3 +30,7 @@ The release and development bumps select all same-version `be.appify.prefab` art
 `prefab.version` properties. A disposable copy of the reactor POMs verified both transitions with Maven, including
 the BOM and the REST fixture's Prefab dependency version. The release-flow test simulates Maven cleaning `target`
 and checks that a stale BOM blocks staging. This changes release automation only, not Prefab's public behavior.
+
+The CI fixture build uses Maven's `-am` selection, which does not see dependencies declared only in
+`annotationProcessorPaths`. Declare the processor as a provided project dependency so Maven builds it from
+the same checkout, and exclude it from Spring Boot repackaging so it stays out of the fixture's runtime.

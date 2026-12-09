@@ -118,10 +118,12 @@ public final class KafkaTopologyTestHarness implements TopologyTestHarness {
     }
 
     @Override
+    @SuppressWarnings("deprecation") // Kafka Streams 4.x opt-in; 5.0 enables this behavior unconditionally.
     public TopologySession start() {
         var properties = new Properties();
         properties.put(StreamsConfig.APPLICATION_ID_CONFIG, appId);
         properties.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "dummy:9092");
+        properties.put(StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG, true);
         var topology = streamsBuilder.build();
         var driver = new TopologyTestDriver(topology, properties);
         streams.globalStores().stream()

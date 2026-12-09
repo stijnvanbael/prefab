@@ -20,6 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * clock of the machine that runs them.
  */
 class AvroTemporalPrecisionTest {
+    private static final JavaFileObject APPLICATION = JavaFileObjects.forSourceString("temporal.Application", """
+            package temporal;
+            @org.springframework.boot.SpringBootConfiguration
+            public class Application {}
+            """);
     private static final String TRUNCATED_INSTANT = "Instant.now().truncatedTo(ChronoUnit.MILLIS)";
     private static final String MILLIS_COMPARATOR = "TemporalComparators.instants(ChronoUnit.MILLIS)";
 
@@ -112,14 +117,16 @@ class AvroTemporalPrecisionTest {
     }
 
     @Test
-    void bothConformanceTestsOfAnAvroEventCompareInstantsAtMillisPrecision() {
-        var compilation = compile(AVRO_EVENT);
+    void applicationAndStandaloneAvroChecksCompareInstantsAtMillisPrecision() {
+        var application = compile(APPLICATION, AVRO_EVENT);
+        var standalone = compile(AVRO_EVENT);
 
-        assertThat(compilation).succeeded();
-        assertThat(generatedSourceOf(compilation, "temporal.AvroShippedEventConformanceTest"))
+        assertThat(application).succeeded();
+        assertThat(standalone).succeeded();
+        assertThat(generatedSourceOf(application, "temporal.AvroShippedEventConformanceTest"))
                 .contains(MILLIS_COMPARATOR)
                 .contains("withComparatorForType(BigDecimal::compareTo, BigDecimal.class)");
-        assertThat(generatedSourceOf(compilation, "temporal.AvroShippedEventFormatConformanceTest"))
+        assertThat(generatedSourceOf(standalone, "temporal.AvroShippedEventFormatConformanceTest"))
                 .contains(MILLIS_COMPARATOR)
                 .contains("withComparatorForType(BigDecimal::compareTo, BigDecimal.class)");
     }
@@ -138,12 +145,14 @@ class AvroTemporalPrecisionTest {
 
     @Test
     void conformanceTestOfALosslessEventComparesTemporalValuesExactly() {
-        var compilation = compile(JSON_EVENT);
+        var application = compile(APPLICATION, JSON_EVENT);
+        var standalone = compile(JSON_EVENT);
 
-        assertThat(compilation).succeeded();
-        assertThat(generatedSourceOf(compilation, "temporal.JsonShippedEventConformanceTest"))
+        assertThat(application).succeeded();
+        assertThat(standalone).succeeded();
+        assertThat(generatedSourceOf(application, "temporal.JsonShippedEventConformanceTest"))
                 .doesNotContain("TemporalComparators");
-        assertThat(generatedSourceOf(compilation, "temporal.JsonShippedEventFormatConformanceTest"))
+        assertThat(generatedSourceOf(standalone, "temporal.JsonShippedEventFormatConformanceTest"))
                 .doesNotContain("TemporalComparators");
     }
 

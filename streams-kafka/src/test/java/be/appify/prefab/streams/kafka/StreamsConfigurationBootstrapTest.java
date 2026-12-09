@@ -1,17 +1,38 @@
 package be.appify.prefab.streams.kafka;
 
 import be.appify.prefab.streams.StreamDefinition;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.kafka.streams.StreamsConfig;
 import org.apache.kafka.streams.Topology;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StreamsConfigurationBootstrapTest {
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void enablesGlobalProcessingExceptionHandlingUnlessOverridden() {
+        KafkaConnectionDetails connection = () -> List.of("dummy:9092");
+        var kafkaProperties = new KafkaProperties();
+        var configuration = new StreamsConfiguration();
+        var key = StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG;
+
+        assertThat(configuration.defaultStreamsConfig(connection, "test", null, kafkaProperties)
+                .asProperties()).containsEntry(key, "true");
+
+        kafkaProperties.getStreams().getProperties().put(key, "false");
+
+        assertThat(configuration.defaultStreamsConfig(connection, "test", null, kafkaProperties)
+                .asProperties()).containsEntry(key, "false");
+    }
 
     @Test
     void streamTopologyBootstrap_shouldBuildAllStreamDefinitions() {

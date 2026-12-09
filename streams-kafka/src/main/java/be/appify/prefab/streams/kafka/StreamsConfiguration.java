@@ -38,10 +38,12 @@ public class StreamsConfiguration {
     }
 
     @Bean(name = KafkaStreamsDefaultConfiguration.DEFAULT_STREAMS_CONFIG_BEAN_NAME)
+    @SuppressWarnings("deprecation") // Kafka Streams 4.x opt-in; 5.0 enables this behavior unconditionally.
     KafkaStreamsConfiguration defaultStreamsConfig(
             KafkaConnectionDetails connectionDetails,
             @Value("${spring.kafka.streams.application-id:${spring.application.name}}") String applicationId,
-            @Value("${prefab.streams.processing-guarantee:at_least_once}") String processingGuarantee
+            @Value("${prefab.streams.processing-guarantee:at_least_once}") String processingGuarantee,
+            KafkaProperties kafkaProperties
     ) {
         var properties = new HashMap<String, Object>();
         properties.put(StreamsConfig.APPLICATION_ID_CONFIG, applicationId);
@@ -49,6 +51,9 @@ public class StreamsConfiguration {
         properties.put(StreamsConfig.DEFAULT_KEY_SERDE_CLASS_CONFIG, "org.apache.kafka.common.serialization.Serdes$StringSerde");
         properties.put(StreamsConfig.STATE_DIR_CONFIG, "target/kafka-streams-state");
         properties.put(StreamsConfig.PROCESSING_GUARANTEE_CONFIG, resolveProcessingGuarantee(processingGuarantee));
+        properties.put(StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG,
+                kafkaProperties.getStreams().getProperties()
+                        .getOrDefault(StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG, "true"));
         return new KafkaStreamsConfiguration(properties);
     }
 
@@ -112,6 +117,3 @@ public class StreamsConfiguration {
         }
     }
 }
-
-
-

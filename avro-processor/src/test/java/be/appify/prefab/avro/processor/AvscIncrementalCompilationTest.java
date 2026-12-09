@@ -163,7 +163,7 @@ class AvscIncrementalCompilationTest {
     }
 
     @Test
-    void optingOutOfTheContractRemovesBothGeneratedEventTestsOnRecompile() throws IOException {
+    void optingOutOfTheContractRemovesTheGeneratedStandaloneTestOnRecompile() throws IOException {
         var schema = classes.resolve("avro/shipment-dispatched.avsc");
         Files.createDirectories(schema.getParent());
         Files.writeString(schema, schema("trackingNumber"));
@@ -184,7 +184,7 @@ class AvscIncrementalCompilationTest {
                 "target/prefab-test-sources/shop/ShipmentDispatchedEventConformanceTest.java");
         var formatTest = module.resolve(
                 "target/prefab-test-sources/shop/ShipmentDispatchedEventFormatConformanceTest.java");
-        assertThat(applicationTest).exists();
+        assertThat(applicationTest).doesNotExist();
         assertThat(formatTest).exists();
 
         deleteGeneratedOutputs("ShipmentDispatched");

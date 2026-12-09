@@ -65,6 +65,7 @@ automated. The changelog repeats the reason in the release that introduced the c
 
 | Change | Why there is no recipe | What to do |
 |---|---|---|
+| Only the applicable event conformance class is generated | The choice depends on Spring Boot configuration visible to the compiler. | Clean and rebuild. If a test explicitly references the no-longer-generated class, update it to use the applicable generated test. |
 | `prefab-security` distinguishes full API chain replacements by bean name, not by type | A source rewrite cannot reliably infer which chain is intended as the full replacement. | Name the application replacement `rootSecurityFilterChain`, or keep an existing `securityFilterChain` replacement. Give supplemental path-scoped chains distinct names and order them before the default. |
 | Pub/Sub subscriptions and SQS queues are named `{application}-...` | The old subscriptions and queues are broker resources holding unacknowledged messages, which a source rewrite cannot move. | Run old and new versions side by side, stop the old one when its subscriptions or queues are empty, then delete them (see [configuration](configuration.md#subscription-names)). |
 | A `Binary` in JSON responses carries `size` instead of `data` (a server file path) | The change is in HTTP clients outside the application, which the recipe cannot see. | Read `size` if a client used `data`, and download the content from the `@Download` endpoint. |

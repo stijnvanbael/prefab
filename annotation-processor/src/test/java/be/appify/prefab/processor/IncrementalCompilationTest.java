@@ -95,7 +95,28 @@ class IncrementalCompilationTest {
     }
 
     @Test
-    void optingOutRemovesBothGeneratedEventConformanceTestsOnRecompile() throws IOException {
+    void recompilingAnEventWithAnAlreadyCompiledApplicationReplacesTheStandaloneTest() throws IOException {
+        var event = write("shop/events/OrderCreated.java",
+                event("OrderCreated", "orders.created").replace("package shop;", "package shop.events;"));
+        var formatTest = module.resolve("target/prefab-test-sources/shop/events/OrderCreatedEventFormatConformanceTest.java");
+        var applicationTest = module.resolve("target/prefab-test-sources/shop/events/OrderCreatedEventConformanceTest.java");
+        compile(event);
+        assertThat(formatTest).exists();
+        assertThat(applicationTest).doesNotExist();
+
+        compile(write("shop/Application.java", """
+                package shop;
+                @org.springframework.boot.SpringBootConfiguration
+                public class Application {}
+                """));
+        compile(event);
+
+        assertThat(applicationTest).exists();
+        assertThat(formatTest).doesNotExist();
+    }
+
+    @Test
+    void optingOutRemovesTheGeneratedStandaloneTestOnRecompile() throws IOException {
         var marker = write("be/appify/prefab/test/IntegrationTest.java", """
                 package be.appify.prefab.test;
                 public @interface IntegrationTest {}
@@ -104,7 +125,7 @@ class IncrementalCompilationTest {
         compile(marker, created);
         var applicationTest = module.resolve("target/prefab-test-sources/shop/OrderCreatedEventConformanceTest.java");
         var formatTest = module.resolve("target/prefab-test-sources/shop/OrderCreatedEventFormatConformanceTest.java");
-        assertThat(applicationTest).exists();
+        assertThat(applicationTest).doesNotExist();
         assertThat(formatTest).exists();
 
         deleteOutputsOf("OrderCreated");

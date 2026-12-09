@@ -54,7 +54,9 @@ class AgentContextPluginTest {
         assertThat(markdown)
                 .contains("- `OrderEvent` on topic `orders`")
                 .contains("## Generated conformance tests")
-                .contains("tests honor `prefab.test.containers` and event tests use the active platform codec")
+                .contains("Prefab generates only the applicable event test")
+                .contains("Spring Boot application visible at compile time")
+                .contains("tests honor `prefab.test.containers` and use the active platform codec")
                 .contains("standalone JSON/Avro tests check formats, not application or broker wiring")
                 .contains("Opt out per aggregate or event with `conformanceTest = false`")
                 .contains("- Handles: `OrderEvent.Placed` via `on()`");

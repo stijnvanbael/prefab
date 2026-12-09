@@ -12,9 +12,13 @@ on:
       confirmed-central-deployment-id:
         description: 'PUBLISHED Central deployment ID for recovering a run after its release tag was pushed'
         required: false
+      retry-unpublished:
+        description: 'Retry upload only after verifying in Central that this version has not been published and no deployment is active'
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -25,11 +29,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Create release app token
+        id: release-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -78,8 +92,15 @@ jobs:
           RELEASE_VERSION: ${{ steps.versions.outputs.release }}
           NEXT_DEVELOPMENT_VERSION: ${{ steps.versions.outputs.next }}
           CONFIRMED_CENTRAL_DEPLOYMENT_ID: ${{ github.event.inputs['confirmed-central-deployment-id'] }}
+          RETRY_UNPUBLISHED: ${{ inputs['retry-unpublished'] }}
           MAVEN_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash ./release.sh "$RELEASE_VERSION" "$NEXT_DEVELOPMENT_VERSION" "$CONFIRMED_CENTRAL_DEPLOYMENT_ID"
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          RELEASE_APP_ID: ${{ vars.RELEASE_APP_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          RELEASE_APP_INSTALLATION_ID: ${{ steps.release-token.outputs.installation-id }}
+        run: |
+          retry_arg=""
+          if [[ "$RETRY_UNPUBLISHED" == "true" ]]; then retry_arg="--retry-unpublished"; fi
+          bash ./release.sh "$RELEASE_VERSION" "$NEXT_DEVELOPMENT_VERSION" "$CONFIRMED_CENTRAL_DEPLOYMENT_ID" "$retry_arg"

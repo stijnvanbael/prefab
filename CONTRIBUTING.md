@@ -80,6 +80,16 @@ mvn verify
 
 ### Preparing a Maven Central release
 
+The Release workflow uses a dedicated GitHub App installation token, not `GITHUB_TOKEN`, for its pushes and
+GitHub Release. Install a release-only App on this repository with **Contents: read and write**, store its App ID
+in the repository variable `RELEASE_APP_ID` and its private key in the repository secret `RELEASE_APP_PRIVATE_KEY`.
+Configure the App as a bypass actor for every ruleset protecting `main`, including required status checks and
+pull-request requirements. A classic branch-protection rule may not offer the needed App bypass for all checks;
+use an appropriate ruleset instead. Keep the normal checks enforced for other actors. Repository administrators
+must configure and verify the installation and rules: workflow permissions alone do not grant bypass access.
+The workflow refreshes the installation token before GitHub operations because the full release build or Central
+publication can outlast an installation token's one-hour lifetime.
+
 The Release workflow runs `release.sh` on `main`. It builds the full reactor, including showcase variants and the
 benchmark, and stages a signed Central bundle without uploading it. `release/central-artifacts.txt` is the explicit
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
@@ -105,9 +115,23 @@ If GitHub Release creation fails after Central publication, rerun the Release wo
 the publication record makes the rerun skip Maven publication and tag creation. If a run stops after pushing the tag
 but before recording publication, inspect the Central Portal first. For a deployment confirmed as `PUBLISHED`, dispatch
 the workflow with its deployment ID in **Confirmed Central deployment ID**; the script verifies that state and resumes
-without uploading or retagging. Failed or ambiguous Central deployments must be resolved in the Central Portal before
-recovery. Never publish a GitHub Release for an unconfirmed deployment or republish an already released GAV. If staging
+without uploading or retagging. Check in Central that the ID belongs to the exact release version and its intended
+coordinates; the script checks the deployment's state, not its contents. Failed or ambiguous Central deployments must
+be resolved in the Central Portal before recovery. Never publish a GitHub Release for an unconfirmed deployment or
+republish an already released GAV. If staging
 or the guard fails before the push, inspect the working-tree version edits and correct the cause before trying again.
+
+The workflow pushes the release commit to `main` before creating and pushing the tag. A rejected main push therefore
+does not reserve the release number: correct the App installation or bypass configuration and rerun with the same
+version inputs. If the main push succeeded but the tag push failed, rerun with the same inputs while that release
+commit is still the tip of `main`; the script rebuilds and verifies it before creating the tag. If the tag exists but
+there is no publication record, inspect Central before choosing recovery. If no version was published and no
+deployment for it is active (resolve or remove failed deployments first), select **Retry unpublished** with the same
+version inputs. This rebuilds from the tagged commit, requires the tag to be the current `main` tip, and uploads once.
+Do not select it for an ambiguous upload or an existing publication. If the deployment was published, use the
+confirmed deployment ID instead, not **Retry unpublished**. If `main` moved, stop and reconcile the release manually;
+the workflow will not rebuild a different commit as the tagged release. These recovery options do not configure
+branch-rule bypass: a rejected publication-record push requires correcting that configuration before resuming.
 
 When adding or removing a public artifact, review `release/central-artifacts.txt` alongside its POM. Keep internal
 examples, integration fixtures, and benchmark out of publication, but do not remove them from the reactor. The
@@ -120,6 +144,7 @@ Run the guard's focused tests with:
 mkdir -p target/release-tools
 javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java release/ReleaseBundleTest.java
 java -cp target/release-tools ReleaseBundleTest
+node release/test-github-app-token.mjs
 bash release/test-release-flow.sh
 ```
 

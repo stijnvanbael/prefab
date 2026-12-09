@@ -2,8 +2,15 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d)
+work="$root/.release-flow-test-$$"
+mkdir "$work"
 trap 'rm -rf -- "$work"' EXIT
+export work
+mktemp() {
+    : > "$work/release-notes"
+    printf '%s\n' "$work/release-notes"
+}
+export -f mktemp
 mkdir -p "$work/bin" "$work/release"
 cp "$root/release.sh" "$work/release.sh"
 cp "$root/release/central-artifacts.txt" "$work/release/central-artifacts.txt"
@@ -28,12 +35,18 @@ case "$1" in
     grep) exec "$REAL_GIT" "$@" ;;
     branch) echo main ;;
     status) ;;
-    fetch|add|commit) ;;
+    fetch) cat "$REMOTE_HEAD_FILE" > "$TRACKING_HEAD_FILE" ;;
+    add) ;;
+    commit)
+        sequence=$(($(cat "$COMMIT_SEQUENCE_FILE") + 1))
+        printf '%s\n' "$sequence" > "$COMMIT_SEQUENCE_FILE"
+        printf 'commit-%s\n' "$sequence" > "$HEAD_FILE"
+        ;;
     rev-parse)
         tag=""
         for arg in "$@"; do
             case "$arg" in
-                refs/tags/*) tag="${arg#refs/tags/}" ;;
+                refs/tags/*) tag="${arg#refs/tags/}"; tag="${tag%%^*}" ;;
                 *'^{commit}') tag="${arg%%^*}" ;;
             esac
         done
@@ -41,27 +54,51 @@ case "$1" in
             match=$(awk -F '\t' -v tag="$tag" '$1 == tag { print $2 }' "$LOCAL_TAGS_FILE")
             [[ -n "$match" ]] || exit 1
             echo "$match"
+        elif [[ " $* " == *" origin/main "* ]]; then
+            cat "$TRACKING_HEAD_FILE"
         else
-            echo main-sha
+            cat "$HEAD_FILE"
         fi
         ;;
     ls-remote)
+        if [[ "${@: -1}" == refs/heads/main ]]; then
+            if [[ "${MOVE_REMOTE_MAIN_ON_LOOKUP:-false}" == true ]]; then
+                printf 'advanced-main-sha\n' > "$REMOTE_HEAD_FILE"
+            fi
+            printf '%s\trefs/heads/main\n' "$(cat "$REMOTE_HEAD_FILE")"
+            exit 0
+        fi
         tag="${@: -1}"
         tag="${tag#refs/tags/}"
         match=$(awk -F '\t' -v tag="$tag" '$1 == tag { print $2 }' "$REMOTE_TAGS_FILE")
-        [[ -n "$match" ]] || exit 1
+        [[ -n "$match" ]] || exit 0
         printf '%s\trefs/tags/%s\n' "$match" "$tag"
         ;;
     tag)
-        printf '%s\ttag-commit-%s\n' "$2" "$2" >> "$LOCAL_TAGS_FILE"
+        if awk -F '\t' -v tag="$2" '$1 == tag { found = 1 } END { exit !found }' "$LOCAL_TAGS_FILE"; then
+            exit 1
+        fi
+        printf '%s\t%s\n' "$2" "$(cat "$HEAD_FILE")" >> "$LOCAL_TAGS_FILE"
         ;;
     push)
         [[ " $* " == *" --dry-run "* ]] && exit 0
+        if [[ " $* " == *" main "* && "${FAIL_MAIN_PUSH:-false}" == true ]]; then
+            exit 1
+        fi
+        if [[ " $* " == *" refs/tags/"* && "${FAIL_TAG_PUSH:-false}" == true ]]; then
+            exit 1
+        fi
         for arg in "$@"; do
             case "$arg" in
+                main)
+                    cat "$HEAD_FILE" > "$REMOTE_HEAD_FILE"
+                    cat "$HEAD_FILE" > "$TRACKING_HEAD_FILE"
+                    ;;
                 refs/tags/*)
                     tag="${arg#refs/tags/}"
-                    printf '%s\ttag-commit-%s\n' "$tag" "$tag" >> "$REMOTE_TAGS_FILE"
+                    commit=$(awk -F '\t' -v tag="$tag" '$1 == tag { print $2 }' "$LOCAL_TAGS_FILE")
+                    [[ -n "$commit" ]] || exit 1
+                    printf '%s\t%s\n' "$tag" "$commit" >> "$REMOTE_TAGS_FILE"
                     ;;
             esac
         done
@@ -160,12 +197,18 @@ chmod +x "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$wo
 export PATH="$work/bin:$PATH"
 export TRACE="$work/trace" VERSION_FILE="$work/version"
 export LOCAL_TAGS_FILE="$work/local-tags" REMOTE_TAGS_FILE="$work/remote-tags"
+export HEAD_FILE="$work/head" REMOTE_HEAD_FILE="$work/remote-head" TRACKING_HEAD_FILE="$work/tracking-head"
+export COMMIT_SEQUENCE_FILE="$work/commit-sequence"
 export RELEASES_FILE="$work/releases" NOTES_CAPTURE="$work/notes"
 export MAVEN_USERNAME='test-user' MAVEN_PASSWORD='test-password' GH_TOKEN='test-token'
 : > "$TRACE"
 : > "$LOCAL_TAGS_FILE"
 : > "$REMOTE_TAGS_FILE"
 : > "$RELEASES_FILE"
+printf 'main-sha\n' > "$HEAD_FILE"
+printf 'main-sha\n' > "$REMOTE_HEAD_FILE"
+printf 'main-sha\n' > "$TRACKING_HEAD_FILE"
+printf '0\n' > "$COMMIT_SEQUENCE_FILE"
 printf '0.13.3-SNAPSHOT\n' > "$VERSION_FILE"
 cd "$work"
 
@@ -316,12 +359,14 @@ fi
 verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
 release_commit=$(grep -n '^git commit -m Release version' "$TRACE" | cut -d: -f1)
 tag=$(grep -n '^git tag 0.13.3$' "$TRACE" | cut -d: -f1)
-tag_push=$(grep -n '^git push origin main refs/tags/0.13.3$' "$TRACE" | cut -d: -f1)
+main_push=$(grep -n '^git push origin main$' "$TRACE" | head -n 1 | cut -d: -f1)
+tag_push=$(grep -n '^git push origin refs/tags/0.13.3$' "$TRACE" | cut -d: -f1)
 upload=$(grep -n 'ReleasePublisher upload' "$TRACE" | cut -d: -f1)
 next_version=$(grep -n 'versions:set .* -DnewVersion=0.13.4-SNAPSHOT' "$TRACE" | tail -n 1 | cut -d: -f1)
 publication_commit=$(grep -n '^git commit -m Record Maven Central publication' "$TRACE" | cut -d: -f1)
 github_release=$(grep -n '^gh release create 0.13.3' "$TRACE" | cut -d: -f1)
-if ! (( verify < release_commit && release_commit < tag && tag < tag_push && tag_push < upload \
+if ! (( verify < release_commit && release_commit < tag && release_commit < main_push \
+        && tag < tag_push && main_push < tag_push && tag_push < upload \
         && upload < next_version && next_version < publication_commit && publication_commit < github_release )); then
     echo "Release did not verify, publish, record, and create the GitHub Release in order" >&2
     cat "$TRACE" >&2
@@ -339,13 +384,14 @@ if grep -Fq -- '--prerelease' "$TRACE"; then
     exit 1
 fi
 grep -q '^gh release create 0.13.3 .*--latest$' "$TRACE"
-grep -Fq $'0.13.3\ttag-commit-0.13.3\t01234567-89ab-cdef-0123-456789abcdef' \
+tag_commit=$(awk -F '\t' '$1 == "0.13.3" { print $2 }' "$REMOTE_TAGS_FILE")
+grep -Fxq $'0.13.3\t'"$tag_commit"$'\t01234567-89ab-cdef-0123-456789abcdef' \
     release/central-publications.tsv
 
 : > "$TRACE"
 export FAIL_GH_CREATE=false
 bash release.sh 0.13.3 0.13.4
-if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin refs/tags/)' "$TRACE"; then
     echo "Release rerun republished or retagged an already published version" >&2
     exit 1
 fi
@@ -353,7 +399,7 @@ grep -q '^gh release create 0.13.3 ' "$TRACE"
 
 : > "$TRACE"
 bash release.sh 0.13.3 0.13.4
-if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)|^gh release create' "$TRACE"; then
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin refs/tags/)|^gh release create' "$TRACE"; then
     echo "Existing GitHub Release rerun was not idempotent" >&2
     exit 1
 fi
@@ -409,7 +455,7 @@ if bash release.sh 0.13.5 0.13.6 2>"$work/recovery-error"; then
     exit 1
 fi
 grep -Fq 'rerun with its PUBLISHED deployment ID' "$work/recovery-error"
-if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin refs/tags/)' "$TRACE"; then
     echo "Unconfirmed rerun uploaded or retagged artifacts" >&2
     exit 1
 fi
@@ -420,8 +466,204 @@ rm -f target/release-tools/ReleasePublisher.class
 bash release.sh 0.13.5 0.13.6 01234567-89ab-cdef-0123-456789abcdef
 grep -q 'ReleasePublisher confirm' "$TRACE"
 grep -q '^gh release create 0.13.5 ' "$TRACE"
-if grep -Eq 'ReleasePublisher upload|^git (tag|push origin main refs/tags/)' "$TRACE"; then
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin refs/tags/)' "$TRACE"; then
     echo "Confirmed Central recovery reuploaded or retagged artifacts" >&2
     exit 1
 fi
+
+cat >> CHANGELOG.md <<'EOF'
+
+## [0.13.7]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Test a rejected main push.
+
+### Bug Fixes
+- None.
+
+## [0.13.8]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Test a rejected tag push.
+
+### Bug Fixes
+- None.
+
+## [0.13.9]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Test an explicitly retried upload.
+
+### Bug Fixes
+- None.
+
+## [0.13.10]
+
+### Breaking Changes
+- None.
+
+### New Features
+- Test a stale local-only tag.
+
+### Bug Fixes
+- None.
+EOF
+
+reset_push_fixture() {
+    : > "$TRACE"
+    : > "$LOCAL_TAGS_FILE"
+    : > "$REMOTE_TAGS_FILE"
+    printf 'main-sha\n' > "$HEAD_FILE"
+    printf 'main-sha\n' > "$REMOTE_HEAD_FILE"
+    printf 'main-sha\n' > "$TRACKING_HEAD_FILE"
+    printf '0\n' > "$COMMIT_SEQUENCE_FILE"
+    printf '%s-SNAPSHOT\n' "$1" > "$VERSION_FILE"
+    printf '<version>%s-SNAPSHOT</version>\n' "$1" > bom/pom.xml
+}
+
+reset_push_fixture 0.13.7
+export FAIL_MAIN_PUSH=true FAIL_TAG_PUSH=false
+if bash release.sh 0.13.7 0.13.8; then
+    echo "Expected the main push to fail" >&2
+    exit 1
+fi
+grep -q '^git push origin main$' "$TRACE"
+if grep -Eq '^git push origin refs/tags/|ReleasePublisher upload|^gh release create' "$TRACE" \
+        || [[ -s "$REMOTE_TAGS_FILE" ]] || [[ "$(cat "$REMOTE_HEAD_FILE")" != main-sha ]]; then
+    echo "Rejected main push changed remote refs or published the release" >&2
+    exit 1
+fi
+
+reset_push_fixture 0.13.7
+export FAIL_MAIN_PUSH=false MOVE_REMOTE_MAIN_ON_LOOKUP=true
+if bash release.sh 0.13.7 0.13.8; then
+    echo "Expected a remote main advance during staging to stop tagging" >&2
+    exit 1
+fi
+grep -q '^git ls-remote origin refs/heads/main$' "$TRACE"
+[[ "$(cat "$REMOTE_HEAD_FILE")" == advanced-main-sha ]]
+if grep -Eq '^git (tag|push origin refs/tags/)|ReleasePublisher upload|^gh release create' "$TRACE" \
+        || [[ -s "$LOCAL_TAGS_FILE" || -s "$REMOTE_TAGS_FILE" ]]; then
+    echo "A moved remote main was tagged or published" >&2
+    exit 1
+fi
+export MOVE_REMOTE_MAIN_ON_LOOKUP=false
+
+reset_push_fixture 0.13.8
+export FAIL_MAIN_PUSH=false FAIL_TAG_PUSH=true
+if bash release.sh 0.13.8 0.13.9; then
+    echo "Expected the tag push to fail" >&2
+    exit 1
+fi
+grep -q '^git push origin main$' "$TRACE"
+grep -q '^git push origin refs/tags/0.13.8$' "$TRACE"
+release_head=$(cat "$HEAD_FILE")
+[[ "$release_head" != main-sha && "$(cat "$REMOTE_HEAD_FILE")" == "$release_head" ]]
+grep -Fxq $'0.13.8\t'"$release_head" "$LOCAL_TAGS_FILE"
+if [[ -s "$REMOTE_TAGS_FILE" ]] || grep -Eq 'ReleasePublisher upload|^gh release create' "$TRACE"; then
+    echo "Rejected tag push created a remote tag or published the release" >&2
+    exit 1
+fi
+[[ "$(cat "$VERSION_FILE")" == 0.13.8 ]]
+
+: > "$TRACE"
+export FAIL_TAG_PUSH=false
+bash release.sh 0.13.8 0.13.9
+verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
+build=$(grep -n 'clean deploy' "$TRACE" | cut -d: -f1)
+tag_push=$(grep -n '^git push origin refs/tags/0.13.8$' "$TRACE" | cut -d: -f1)
+upload=$(grep -n 'ReleasePublisher upload' "$TRACE" | cut -d: -f1)
+if ! (( build < verify && verify < tag_push && tag_push < upload )); then
+    echo "Tag-push recovery did not rebuild and verify before pushing and uploading" >&2
+    exit 1
+fi
+if grep -Eq '^git commit -m Release version|^git tag 0.13.8$' "$TRACE"; then
+    echo "Tag-push recovery created another release commit or tag" >&2
+    exit 1
+fi
+grep -Fxq $'0.13.8\t'"$release_head" "$REMOTE_TAGS_FILE"
+grep -Fxq $'0.13.8\t'"$release_head"$'\t01234567-89ab-cdef-0123-456789abcdef' \
+    release/central-publications.tsv
+
+reset_push_fixture 0.13.10
+printf 'release-head\n' > "$HEAD_FILE"
+printf 'release-head\n' > "$REMOTE_HEAD_FILE"
+printf '0.13.10\n' > "$VERSION_FILE"
+printf '<version>0.13.10</version>\n' > bom/pom.xml
+printf '0.13.10\tother-commit\n' > "$LOCAL_TAGS_FILE"
+if bash release.sh 0.13.10 0.13.11; then
+    echo "Expected a local-only tag pointing away from main to fail" >&2
+    exit 1
+fi
+if grep -Eq '^git (tag|push)|ReleasePublisher upload|^gh release create' "$TRACE" \
+        || [[ -s "$REMOTE_TAGS_FILE" ]]; then
+    echo "A stale local-only tag was pushed, recreated, or published" >&2
+    exit 1
+fi
+
+reset_push_fixture 0.13.9
+printf 'release-head\n' > "$HEAD_FILE"
+printf 'release-head\n' > "$REMOTE_HEAD_FILE"
+printf '0.13.9\n' > "$VERSION_FILE"
+printf '<version>0.13.9</version>\n' > bom/pom.xml
+printf '0.13.9\trelease-head\n' > "$LOCAL_TAGS_FILE"
+printf '0.13.9\trelease-head\n' > "$REMOTE_TAGS_FILE"
+
+if bash release.sh 0.13.9 0.13.10; then
+    echo "Expected an unpublished tag without explicit recovery to fail" >&2
+    exit 1
+fi
+if grep -Eq 'ReleasePublisher upload|^git (tag|push origin refs/tags/)' "$TRACE"; then
+    echo "An ambiguous unpublished tag was uploaded or retagged" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+if bash release.sh 0.13.9 0.13.10 01234567-89ab-cdef-0123-456789abcdef --retry-unpublished; then
+    echo "Expected deployment ID and retry-unpublished together to fail" >&2
+    exit 1
+fi
+if grep -Eq 'ReleasePublisher (upload|confirm)|^git (tag|push)' "$TRACE"; then
+    echo "Conflicting recovery options changed refs or published artifacts" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+printf 'later-main-head\n' > "$HEAD_FILE"
+printf 'later-main-head\n' > "$REMOTE_HEAD_FILE"
+if bash release.sh 0.13.9 0.13.10 "" --retry-unpublished; then
+    echo "Expected retry-unpublished to reject a tag behind main" >&2
+    exit 1
+fi
+if grep -Eq 'ReleasePublisher upload|^git (tag|push)' "$TRACE"; then
+    echo "A non-HEAD tag was uploaded or changed refs" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+printf 'release-head\n' > "$HEAD_FILE"
+printf 'release-head\n' > "$REMOTE_HEAD_FILE"
+bash release.sh 0.13.9 0.13.10 "" --retry-unpublished
+build=$(grep -n 'clean deploy' "$TRACE" | cut -d: -f1)
+verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
+upload=$(grep -n 'ReleasePublisher upload' "$TRACE" | cut -d: -f1)
+if ! (( build < verify && verify < upload )); then
+    echo "Explicit retry did not rebuild and verify before upload" >&2
+    exit 1
+fi
+if grep -Eq 'ReleasePublisher confirm|^git tag |^git push origin refs/tags/|^git commit -m Release version' "$TRACE"; then
+    echo "Explicit retry confirmed a deployment or created a release commit or tag" >&2
+    exit 1
+fi
+grep -Fxq $'0.13.9\trelease-head\t01234567-89ab-cdef-0123-456789abcdef' \
+    release/central-publications.tsv
 echo "Release flow tests passed"

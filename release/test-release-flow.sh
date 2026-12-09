@@ -8,6 +8,15 @@ mkdir -p "$work/bin" "$work/release"
 cp "$root/release.sh" "$work/release.sh"
 cp "$root/release/central-artifacts.txt" "$work/release/central-artifacts.txt"
 cp "$root/release/central-publications.tsv" "$work/release/central-publications.tsv"
+mkdir -p "$work/bom" "$work/benchmark/template" "$work/backlog/prototypes/example"
+printf '<version>0.0.1-SNAPSHOT</version>\n' > "$work/benchmark/template/pom.xml"
+printf '<version>0.0.1-SNAPSHOT</version>\n' > "$work/backlog/prototypes/example/pom.xml"
+git init -q "$work"
+git -C "$work" add -f benchmark/template/pom.xml backlog/prototypes/example/pom.xml
+printf '<version>0.13.3-SNAPSHOT</version>\n' > "$work/bom/pom.xml"
+git -C "$work" add -f bom/pom.xml
+export REAL_GIT
+REAL_GIT=$(command -v git)
 mkdir -p "$work/rewrite/src/main/java/be/appify/prefab/rewrite" "$work/rewrite/src/main/resources/META-INF/rewrite"
 : > "$work/rewrite/src/main/java/be/appify/prefab/rewrite/MigrateThing.java"
 printf 'name: be.appify.prefab.rewrite.UpgradePrefab\n' > "$work/rewrite/src/main/resources/META-INF/rewrite/prefab.yml"
@@ -16,6 +25,7 @@ cat > "$work/bin/git" <<'EOF'
 #!/usr/bin/env bash
 echo "git $*" >> "$TRACE"
 case "$1" in
+    grep) exec "$REAL_GIT" "$@" ;;
     branch) echo main ;;
     status) ;;
     fetch|add|commit) ;;
@@ -77,21 +87,32 @@ echo "mvn $*" >> "$TRACE"
 case "$*" in
     *help:evaluate*) cat "$VERSION_FILE" ;;
     *versions:set\ *)
+        [[ " $* " == *" -DgroupId=be.appify.prefab -DartifactId=* "* ]] || exit 1
         for arg in "$@"; do
-            case "$arg" in -DnewVersion=*) printf '%s\n' "${arg#*=}" > "$VERSION_FILE";; esac
+            case "$arg" in
+                -DnewVersion=*)
+                    printf '%s\n' "${arg#*=}" > "$VERSION_FILE"
+                    if [[ "${STALE_BOM:-false}" != true ]]; then
+                        printf '<version>%s</version>\n' "${arg#*=}" > bom/pom.xml
+                    fi
+                    ;;
+            esac
         done
         ;;
+    *"clean deploy"*) rm -rf target ;;
 esac
 EOF
 
 cat > "$work/bin/javac" <<'EOF'
 #!/usr/bin/env bash
 echo "javac $*" >> "$TRACE"
+touch "$2/ReleasePublisher.class"
 EOF
 
 cat > "$work/bin/java" <<'EOF'
 #!/usr/bin/env bash
 echo "java $*" >> "$TRACE"
+[[ -f "$2/ReleasePublisher.class" ]] || exit 1
 case "$*" in
     *"ReleasePublisher verify"*)
         if [[ "${FAIL_VERIFY:-false}" == true ]]; then exit 1; fi
@@ -262,7 +283,20 @@ cat > CHANGELOG.md <<'EOF'
 - None.
 EOF
 
-export FAIL_VERIFY=true
+export STALE_BOM=true
+if bash release.sh 0.13.3 0.13.4 >"$work/snapshot-error" 2>&1; then
+    echo "Expected the stale BOM snapshot to fail" >&2
+    exit 1
+fi
+grep -Fq 'bom/pom.xml:1:' "$work/snapshot-error"
+if grep -Eq 'clean deploy|ReleasePublisher upload|^git (commit|tag|push)' "$TRACE"; then
+    echo "Release staged or published with a stale BOM" >&2
+    exit 1
+fi
+
+: > "$TRACE"
+printf '0.13.3-SNAPSHOT\n' > "$VERSION_FILE"
+export STALE_BOM=false FAIL_VERIFY=true
 if bash release.sh 0.13.3 0.13.4; then
     echo "Expected a failed bundle verification" >&2
     exit 1
@@ -284,7 +318,7 @@ release_commit=$(grep -n '^git commit -m Release version' "$TRACE" | cut -d: -f1
 tag=$(grep -n '^git tag 0.13.3$' "$TRACE" | cut -d: -f1)
 tag_push=$(grep -n '^git push origin main refs/tags/0.13.3$' "$TRACE" | cut -d: -f1)
 upload=$(grep -n 'ReleasePublisher upload' "$TRACE" | cut -d: -f1)
-next_version=$(grep -n 'versions:set -DnewVersion=0.13.4-SNAPSHOT' "$TRACE" | tail -n 1 | cut -d: -f1)
+next_version=$(grep -n 'versions:set .* -DnewVersion=0.13.4-SNAPSHOT' "$TRACE" | tail -n 1 | cut -d: -f1)
 publication_commit=$(grep -n '^git commit -m Record Maven Central publication' "$TRACE" | cut -d: -f1)
 github_release=$(grep -n '^gh release create 0.13.3' "$TRACE" | cut -d: -f1)
 if ! (( verify < release_commit && release_commit < tag && tag < tag_push && tag_push < upload \
@@ -382,6 +416,7 @@ fi
 
 : > "$TRACE"
 export FAIL_UPLOAD=false CONFIRM_STATE=PUBLISHED
+rm -f target/release-tools/ReleasePublisher.class
 bash release.sh 0.13.5 0.13.6 01234567-89ab-cdef-0123-456789abcdef
 grep -q 'ReleasePublisher confirm' "$TRACE"
 grep -q '^gh release create 0.13.5 ' "$TRACE"

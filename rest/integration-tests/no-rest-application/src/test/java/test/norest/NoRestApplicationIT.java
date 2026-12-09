@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -22,7 +23,11 @@ class NoRestApplicationIT {
     void packagedApplicationStartsWithoutRestAndPersistsData() throws Exception {
         var executable = Path.of(System.getProperty("java.home"), "bin",
                 System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
-        var jar = Path.of("target", "no-rest-application-1.0-SNAPSHOT.jar").toAbsolutePath();
+        var jar = Path.of("target", "no-rest-application.jar").toAbsolutePath();
+        try (var archive = new JarFile(jar.toFile())) {
+            assertThat(archive.getJarEntry("BOOT-INF/classes/schema.sql")).isNull();
+            assertThat(archive.getJarEntry("BOOT-INF/classes/db/migration/V1__generated.sql")).isNotNull();
+        }
         var outputFile = Files.createTempFile("prefab-no-rest-application-", ".log");
         var application = processBuilder(executable, jar);
         application.environment().put("PREFAB_TEST_DB_URL", DATABASE.getJdbcUrl());

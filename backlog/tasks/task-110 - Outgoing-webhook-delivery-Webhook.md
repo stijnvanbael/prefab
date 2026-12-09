@@ -4,7 +4,7 @@ title: Outgoing webhook delivery (@Webhook)
 status: To Do
 assignee: []
 created_date: '2026-04-09 15:30'
-updated_date: '2026-11-29 12:00'
+updated_date: '2026-12-09 12:00'
 labels:
   - "\U0001F4E6feature"
 dependencies: []
@@ -49,4 +49,5 @@ The framework maintains a `webhook_subscription` table (auto-migrated by Prefab)
 - [ ] #8 A @Webhook annotation on a class that is not also annotated with @Event produces a clear compiler error
 - [ ] #9 Add annotation-processor unit tests and an integration test for the WebhookDeliveryService using a WireMock stub as the target URL
 - [ ] #10 Annotation reference, feature guide, cheat sheet entry, recipe and a benchmark task are added (living-document rule); configuration.md documents retry properties
+- [ ] #11 Delivery protects against server-side request forgery: subscription URLs must use HTTPS (configurable for tests), resolve to public addresses only (no loopback, link-local, private or metadata ranges, checked at connect time against DNS rebinding), follow no redirects, and have connect and read timeouts and a response size limit; tests cover each rejection
 <!-- AC:END -->

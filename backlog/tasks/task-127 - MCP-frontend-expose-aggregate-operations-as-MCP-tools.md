@@ -4,7 +4,7 @@ title: 'MCP frontend: expose aggregate operations as MCP tools'
 status: To Do
 assignee: []
 created_date: '2026-04-18 09:07'
-updated_date: '2026-12-01'
+updated_date: '2026-12-09'
 labels:
   - mcp
   - frontend
@@ -18,6 +18,7 @@ dependencies:
   - TASK-429
   - TASK-430
   - TASK-431
+  - TASK-522
 priority: medium
 ordinal: 142000
 ---

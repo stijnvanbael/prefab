@@ -13,6 +13,8 @@ priority: high
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Extend security beyond endpoint roles/authorities to per-record access, policy-dependent field visibility/writeability and developer-supplied expressions. Specify and deliver thin slices rather than a general policy language.
 
+TASK-519 (milestone m-15) delivers the first slice: owner-scoped records. Build the remaining slices on it.
+
 Related: completed TASK-284 (web-security customizers and roles), completed TASK-106 (tenant isolation), TASK-042 (unconditional hidden fields) and TASK-046 (examples). None provides principal-dependent row/field authorization. Decide explicitly whether database-native RLS is supported; do not equate application predicates with database RLS.
 <!-- SECTION:DESCRIPTION:END -->
 

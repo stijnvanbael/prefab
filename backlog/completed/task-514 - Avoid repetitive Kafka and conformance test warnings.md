@@ -34,4 +34,7 @@ standalone format coverage.
   available to previously generated sources. A clean build removes stale classes after an upgrade or application change.
 - Focused Maven checks passed for the processors, Kafka Streams, standalone Avro fixture, in-memory showcase, and
   agent guidance. Container-backed variants were not run locally.
+- CI reproduced a missing generated application test in `GeneratedConformanceInfrastructureTest`: its compiler
+  fixture supplied only an event, so the processor selected the standalone test. The fixture now supplies a
+  Spring Boot configuration and checks that only the application test is generated.
 <!-- SECTION:NOTES:END -->

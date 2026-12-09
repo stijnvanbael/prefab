@@ -47,6 +47,14 @@ class GeneratedConformanceInfrastructureTest {
 
     @BeforeAll
     static void compileGeneratedTest() throws Exception {
+        var application = Files.writeString(classes.resolve("FixtureApplication.java"), """
+                package fixture.conformance;
+
+                import org.springframework.boot.SpringBootConfiguration;
+
+                @SpringBootConfiguration
+                public class FixtureApplication {}
+                """);
         var source = Files.writeString(classes.resolve("OrderPlaced.java"), """
                 package fixture.conformance;
 
@@ -55,8 +63,13 @@ class GeneratedConformanceInfrastructureTest {
                 @Event(topic = "orders", platform = Event.Platform.KAFKA)
                 public record OrderPlaced(String orderId) {}
                 """);
-        compile(source, true);
-        compile(classes.resolve(Path.of("fixture", "conformance", "OrderPlacedEventConformanceTest.java")), false);
+        compile(true, application, source);
+
+        var generated = classes.resolve(Path.of("fixture", "conformance"));
+        var applicationTest = generated.resolve("OrderPlacedEventConformanceTest.java");
+        assertThat(applicationTest).isRegularFile();
+        assertThat(generated.resolve("OrderPlacedEventFormatConformanceTest.java")).doesNotExist();
+        compile(false, applicationTest);
     }
 
     @ParameterizedTest
@@ -112,14 +125,14 @@ class GeneratedConformanceInfrastructureTest {
                 .withBean(JsonMapper.class, () -> JsonMapper.builder().build());
     }
 
-    private static void compile(Path source, boolean process) throws Exception {
+    private static void compile(boolean process, Path... sources) throws Exception {
         var compiler = ToolProvider.getSystemJavaCompiler();
         var output = new StringWriter();
         try (var files = compiler.getStandardFileManager(null, null, null)) {
             var task = compiler.getTask(output, files, null, List.of("-d", classes.toString(),
                             "-classpath", classes + File.pathSeparator + System.getProperty("java.class.path"),
                             process ? "-proc:full" : "-proc:none"),
-                    null, files.getJavaFileObjects(source));
+                    null, files.getJavaFileObjects(sources));
             if (process) {
                 task.setProcessors(List.of(new PrefabProcessor()));
             }

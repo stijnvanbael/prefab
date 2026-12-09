@@ -26,7 +26,7 @@ class JwtDecoderFailureAnalyzer extends AbstractFailureAnalyzer<NoSuchBeanDefini
                         + "to verify their signature.",
                 "Set spring.security.oauth2.resourceserver.jwt.issuer-uri (the issuer publishes its keys), or "
                         + "spring.security.oauth2.resourceserver.jwt.jwk-set-uri, or define a JwtDecoder bean. "
-                        + "To replace the default security chain, define a bean named prefabSecurityFilterChain.",
+                        + "To replace Prefab's default API chain, define a SecurityFilterChain bean named securityFilterChain.",
                 rootFailure);
     }
 }

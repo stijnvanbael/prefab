@@ -40,6 +40,12 @@ checked anonymous requests, so they reported success.
 
 ## Implementation Notes
 
+**Compatibility follow-up:** Existing applications commonly declare a full replacement as `securityFilterChain`.
+Recognize that name without restoring back-off by type, so separately named, path-scoped chains still
+coexist with the default. Keep accepting the documented `prefabSecurityFilterChain` replacement name.
+The startup regression test failed before the fix because Prefab tried to build its default JWT chain
+without a `JwtDecoder`. It now checks that either supported name supplies the only API catch-all.
+
 ## Analysis
 
 - `WebSecurityConfiguration` currently adds `anyRequest().authenticated()` before invoking ordered customizers, so Spring Security rejects later custom `requestMatchers(...)`.

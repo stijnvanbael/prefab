@@ -2130,11 +2130,8 @@ Import `org.springframework.http.HttpMethod` for the method-specific matcher.
 `@Security(enabled = false)` disables generated method-level authorization only; an
 anonymous request must also match a `permitAll()` rule in the filter chain.
 
-To replace Prefab's default API chain, declare an application `SecurityFilterChain`
-bean named `securityFilterChain`. The previous replacement name
-`prefabSecurityFilterChain` is still accepted. For a supplemental path-scoped chain,
-use a distinct name (for example, `publicArticlesFilterChain`) and order it before
-Prefab's default so it handles its own routes first.
+See [Security and API Documentation](#719-security-and-api-documentation) to add
+a separate filter chain or replace the default.
 
 ---
 
@@ -2278,6 +2275,14 @@ They are mutually exclusive. `enabled = false` disables the generated method-lev
 security filter chain may still require authentication. To make an endpoint anonymously reachable, configure the
 filter chain with a suitable `HttpSecurityCustomizer` matcher as well. Customizer request matchers are applied before
 Prefab's default `anyRequest().authenticated()` fallback.
+
+The catch-all API chain is named `rootSecurityFilterChain`, whether Prefab or the
+application supplies it. To replace Prefab's default, declare your own
+`SecurityFilterChain` bean with that name. Existing replacements named
+`securityFilterChain` or `prefabSecurityFilterChain` still work, and
+`prefabSecurityFilterChain` remains a lookup alias for Prefab's default.
+For a supplemental path-scoped chain, use a distinct name (for example,
+`publicArticlesFilterChain`) and order it before the catch-all.
 
 `@Security` enforces endpoint-level authorities or roles, not ownership of individual records. For row-level access,
 scope the data query to the principal or explicitly check ownership. The showcase keeps raw order and overview reads

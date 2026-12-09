@@ -38,15 +38,17 @@ class WebSecurityConfigurationAutoConfigurationTest {
         contextRunner.withUserConfiguration(AdditionalSecurityChainConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeansOfType(SecurityFilterChain.class))
-                    .containsKeys("prefabSecurityFilterChain", "publicEndpointSecurityFilterChain");
+                    .containsKeys("rootSecurityFilterChain", "publicEndpointSecurityFilterChain")
+                    .doesNotContainKey("prefabSecurityFilterChain");
 
-            var defaultChain = context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class);
+            var defaultChain = context.getBean("rootSecurityFilterChain", SecurityFilterChain.class);
             assertThat(defaultChain.matches(new MockHttpServletRequest("GET", "/private"))).isTrue();
+            assertThat(context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class)).isSameAs(defaultChain);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"securityFilterChain", "prefabSecurityFilterChain"})
+    @ValueSource(strings = {"rootSecurityFilterChain", "securityFilterChain", "prefabSecurityFilterChain"})
     void applicationReplacementSuppliesTheOnlyCatchAllChain(String beanName) {
         var replacement = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
 
@@ -65,7 +67,7 @@ class WebSecurityConfigurationAutoConfigurationTest {
         contextRunner.withUserConfiguration(AdditionalSecurityChainConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             var uiChain = context.getBean("prefabThymeleafSecurityFilterChain", SecurityFilterChain.class);
-            var apiChain = context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class);
+            var apiChain = context.getBean("rootSecurityFilterChain", SecurityFilterChain.class);
 
             assertThat(uiChain.matches(new MockHttpServletRequest("GET", "/ui/products"))).isTrue();
             assertThat(uiChain.matches(new MockHttpServletRequest("POST", "/login"))).isTrue();

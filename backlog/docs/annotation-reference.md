@@ -1079,10 +1079,10 @@ HttpSecurityCustomizer publicArticleReads() {
 Import `org.springframework.http.HttpMethod` for the method-specific matcher. The
 generated `@Security(enabled = false)` option disables only method-level authorization;
 anonymous access also requires a matching `permitAll()` rule in the filter chain.
-To replace Prefab's default API chain, name the application bean `securityFilterChain`.
-The previous replacement name `prefabSecurityFilterChain` still works. Give any
-additional path-scoped `SecurityFilterChain` beans distinct names and order them
-before Prefab's default.
+To replace Prefab's default API chain, name the application bean `rootSecurityFilterChain`.
+Give supplemental path-scoped `SecurityFilterChain` beans distinct names and order them
+before the catch-all. See the [security guide](feature-guides.md#719-security-and-api-documentation)
+for compatibility with older names.
 
 ---
 

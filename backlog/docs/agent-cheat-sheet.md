@@ -127,7 +127,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Run a periodic stream-processor callback | `StreamProcessorContext.schedule(interval, task)`; on Pub/Sub/SNS-SQS it runs once across live replicas, over shared state (not once per key partition) |
 | A custom query | `@RepositoryMixin(Agg.class)` interface with a Spring Data derived method or `@Query` |
 | Require login, role or authority | `security = @Security(role = "ADMIN")` on the operation annotation; exposed polymorphic variants sharing a REST endpoint must use the same security rule and cannot all have empty request bodies |
-| Customize or replace HTTP security | Use an `HttpSecurityCustomizer` bean for route rules. Reserve `securityFilterChain` for a full replacement of Prefab's default API chain; give supplemental path-scoped chains distinct names |
+| Customize or replace HTTP security | Use an `HttpSecurityCustomizer` bean for route rules. Reserve `rootSecurityFilterChain` for a full replacement of Prefab's default API chain; give supplemental path-scoped chains distinct names |
 | Audit who/when | `AuditInfo audit` field (or `@CreatedAt`, `@CreatedBy`, `@LastModifiedAt`, `@LastModifiedBy`) |
 | Multi-tenancy | `@TenantId` field plus a `TenantContextProvider` bean whose `currentTenantId()` returns `Optional<String>` |
 | Store a file | `Binary` field, `@Download` for the endpoint. Call services with `BinaryUpload.of(name, type, bytes)`, not `MultipartFile`; read content with `binary.openStream()`, build one with `Binary.of(name, type, bytes)`. Grouped create/update uploads use a multipart `body` with subtype discriminator; same-named file parts need identical constraints |

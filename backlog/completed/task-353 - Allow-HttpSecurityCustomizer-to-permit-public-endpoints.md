@@ -40,11 +40,12 @@ checked anonymous requests, so they reported success.
 
 ## Implementation Notes
 
-**Compatibility follow-up:** Existing applications commonly declare a full replacement as `securityFilterChain`.
-Recognize that name without restoring back-off by type, so separately named, path-scoped chains still
-coexist with the default. Keep accepting the documented `prefabSecurityFilterChain` replacement name.
-The startup regression test failed before the fix because Prefab tried to build its default JWT chain
-without a `JwtDecoder`. It now checks that either supported name supplies the only API catch-all.
+**Compatibility follow-up:** Name the API catch-all `rootSecurityFilterChain` whether it comes from
+Prefab or the application. Recognize the older `securityFilterChain` and `prefabSecurityFilterChain`
+replacement names without restoring back-off by type, so separately named, path-scoped chains still
+coexist with the default. Keep `prefabSecurityFilterChain` as a lookup alias for Prefab's default.
+The startup regression test failed before the compatibility fix because Prefab tried to build its
+default JWT chain without a `JwtDecoder`. Cover the canonical bean name, the alias and each replacement name.
 
 ## Analysis
 

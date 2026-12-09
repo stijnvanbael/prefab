@@ -10,7 +10,7 @@ Set `security = @Security(role = "...")` or `security = @Security(authority = ".
 - Exposed polymorphic create or update variants sharing one REST endpoint must declare the same `@RequestGroup` and use the same security rule; align the rules or use separate routes.
 - Give exposed polymorphic variants without request bodies separate REST routes; there is no body discriminator to select a variant.
 - For a public endpoint, use the documented `HttpSecurityCustomizer` hook; do not add a competing filter chain.
-- To take over the default API chain, declare an application `SecurityFilterChain` bean named `securityFilterChain`. Use a different name for any supplemental path-scoped chain and order it before the default.
+- To take over the default API chain, declare an application `SecurityFilterChain` bean named `rootSecurityFilterChain`. Use a different name for any supplemental path-scoped chain and order it before the default.
 - With `prefab-thymeleaf`, generated browser routes use the same operation rules. `prefab-security` adds a CSRF-enabled session/form-login chain for `/ui/**` while keeping the API's JWT chain stateless.
 
 **Common mistake:** assuming `@Security(enabled = false)` makes an endpoint publicly reachable through the filter chain. It removes method authorization only; configure the chain through the supported hook.

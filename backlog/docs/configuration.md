@@ -275,7 +275,8 @@ Auto-configurations (all gated on `PrefabCoreConfiguration`):
 
 ## Test Infrastructure Mode
 
-`prefab.test.containers` switches `@IntegrationTest` between real infrastructure (Testcontainers) and the in-memory backend.
+`prefab.test.containers` switches `@IntegrationTest`, including generated application conformance tests, between real
+infrastructure (Testcontainers) and the in-memory backend.
 
 | Property | Default | Description |
 |----------|---------|-------------|
@@ -283,7 +284,12 @@ Auto-configurations (all gated on `PrefabCoreConfiguration`):
 
 In-memory is the default: without the property, `@IntegrationTest` needs no Docker. Set `prefab.test.containers: true` in `src/test/resources/application-test.yml` to run every test of a module on Testcontainers (the examples in this repository do this to keep real-infrastructure coverage).
 
-A single test class can force containers with `@IntegrationTest(containers = true)`, which takes precedence over the property and gets its own cached application context. In memory mode a configured Kafka `schema.registry.url` is ignored in favour of the mock registry. Semantics and known differences: [Feature Guides, 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers).
+Generated tests do not override the property. In a handwritten test, an explicit
+`@TestPropertySource(properties = "prefab.test.containers=false")` takes precedence over module configuration (for
+example, `application-test.yml`). `@IntegrationTest(containers = true)` takes precedence over both and uses a
+separate cached application context; omitting the attribute or setting it to `false` defers to the property.
+In memory mode a configured Kafka `schema.registry.url` is ignored in favour of the mock registry.
+See [Feature Guides, 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers).
 
 ## Test Container Configuration
 

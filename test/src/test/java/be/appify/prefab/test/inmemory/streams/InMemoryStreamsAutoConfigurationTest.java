@@ -16,6 +16,7 @@ import be.appify.prefab.streams.engine.InMemoryStreamStateRepository;
 import be.appify.prefab.streams.engine.InProcessPrefabStreams;
 import be.appify.prefab.test.inmemory.messaging.InMemoryEventBus;
 import be.appify.prefab.test.inmemory.messaging.InMemoryMessagingAutoConfiguration;
+import be.appify.prefab.test.inmemory.messaging.TestMessageCodecAutoConfiguration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -155,7 +156,8 @@ public class InMemoryStreamsAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
-                    InMemoryMessagingAutoConfiguration.class, InMemoryStreamsAutoConfiguration.class))
+                    InMemoryMessagingAutoConfiguration.class, TestMessageCodecAutoConfiguration.class,
+                    InMemoryStreamsAutoConfiguration.class))
             .withBean(EventRegistry.class, InMemoryStreamsAutoConfigurationTest::registry)
             .withBean(SerializationFormats.class, () -> SerializationFormats.of(new JsonFormat()))
             .withBean(ConversionService.class, DefaultConversionService::new)

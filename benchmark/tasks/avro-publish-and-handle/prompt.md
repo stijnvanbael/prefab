@@ -16,3 +16,7 @@ The project also contains a separate Avro receipt contract outside the applicati
 generated standalone serialization conformance test working without starting an application context. The receipt
 event carries an `issuedAt` timestamp; its generated conformance test must pass on any machine without hand-written
 test data for it.
+
+The test profile selects `prefab.test.containers: true`: application-backed generated conformance tests must inherit
+that setting and use the configured Kafka platform codec. Keep the standalone receipt format test independent of
+containers.

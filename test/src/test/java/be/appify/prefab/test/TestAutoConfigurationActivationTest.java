@@ -33,6 +33,7 @@ class TestAutoConfigurationActivationTest {
     void testAutoConfiguration_withoutPrefabCore_isInactive(Class<?> configuration) {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(configuration))
+                .withPropertyValues("prefab.test.containers=true")
                 .run(context -> assertThat(context).doesNotHaveBean(configuration));
     }
 }

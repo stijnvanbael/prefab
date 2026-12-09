@@ -3,6 +3,7 @@ package be.appify.prefab.test.kafka;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.test.SharedTestContainers;
 import be.appify.prefab.test.TestContainerNameResolver;
+import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -30,6 +31,7 @@ import java.util.Optional;
 @AutoConfiguration(before = KafkaTestAutoConfiguration.class)
 @ConditionalOnClass(KafkaTemplate.class)
 @ConditionalOnBean(PrefabCoreConfiguration.class)
+@ConditionalOnProperty(name = TestInfrastructureMode.PROPERTY, havingValue = "true")
 public class KafkaTestcontainerAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaTestcontainerAutoConfiguration.class);

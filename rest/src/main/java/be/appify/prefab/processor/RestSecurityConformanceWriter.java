@@ -3,7 +3,6 @@ package be.appify.prefab.processor;
 import be.appify.prefab.processor.frontend.ExposedOperations;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpoints;
-import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.FieldSpec;
 import com.palantir.javapoet.MethodSpec;
@@ -19,7 +18,6 @@ import org.springframework.http.HttpMethod;
 /** Generates REST endpoint security conformance tests. */
 final class RestSecurityConformanceWriter {
     private static final ClassName INTEGRATION_TEST = ClassName.get("be.appify.prefab.test", "IntegrationTest");
-    private static final ClassName TEST_PROPERTY_SOURCE = ClassName.get("org.springframework.test.context", "TestPropertySource");
     private static final ClassName ASSERTIONS = ClassName.get("org.assertj.core.api", "Assertions");
     private static final ClassName JUNIT_TEST = ClassName.get("org.junit.jupiter.api", "Test");
     private static final ClassName MOCK_MVC = ClassName.get("org.springframework.test.web.servlet", "MockMvc");
@@ -58,7 +56,6 @@ final class RestSecurityConformanceWriter {
         var type = TypeSpec.classBuilder(testName)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(INTEGRATION_TEST)
-                .addAnnotation(inMemoryTestProperty())
                 .addField(FieldSpec.builder(MOCK_MVC, "mockMvc", Modifier.PRIVATE)
                         .addAnnotation(Autowired.class)
                         .build());
@@ -117,12 +114,6 @@ final class RestSecurityConformanceWriter {
                         ASSERTIONS,
                         "Authenticated request to %s %s should reach the generated endpoint; Prefab's SecurityFilterChain may have been replaced");
         return method.build();
-    }
-
-    private static AnnotationSpec inMemoryTestProperty() {
-        return AnnotationSpec.builder(TEST_PROPERTY_SOURCE)
-                .addMember("properties", "$S", "prefab.test.containers=false")
-                .build();
     }
 
     private static String capitalize(String value) {

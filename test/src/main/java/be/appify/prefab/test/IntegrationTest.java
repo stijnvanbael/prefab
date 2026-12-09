@@ -24,10 +24,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
  * When Flyway is on the classpath, this annotation also registers a migration strategy that automatically drops the
  * schema and retries if there is a checksum mismatch for the last applied migration.
  * <p>
- * When Spring Data MongoDB is on the classpath (i.e., when {@code prefab-mongodb} is a dependency), a MongoDB
- * Testcontainer is automatically started and all collections are emptied before each test.
- * <p>
- * Similarly, when the test module is on the classpath, PostgreSQL, Kafka, Pub/Sub, and SNS/SQS test containers are
+ * The default backend is in memory. In container mode, Testcontainers for the applicable platforms are
  * automatically provisioned and configured via Spring Boot autoconfiguration.
  */
 @Documented
@@ -45,7 +42,9 @@ public @interface IntegrationTest {
      * <p>
      * When {@code true}, {@code prefab.test.containers=true} is applied with the highest precedence, and the test
      * class gets its own cached application context. When {@code false} (the default), the
-     * {@code prefab.test.containers} property from the test configuration decides.
+     * {@code prefab.test.containers} property decides (in memory when absent or false). An explicit
+     * {@code @TestPropertySource} setting on a test overrides application configuration, but not
+     * {@code @IntegrationTest(containers = true)}.
      *
      * @return {@code true} to force containers for this test class
      */

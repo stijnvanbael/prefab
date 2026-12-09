@@ -49,8 +49,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 public final class ConformanceTestPlugin implements PrefabPlugin {
     private static final ClassName INTEGRATION_TEST =
             ClassName.get("be.appify.prefab.test", "IntegrationTest");
-    private static final ClassName TEST_PROPERTY_SOURCE =
-            ClassName.get("org.springframework.test.context", "TestPropertySource");
     private static final ClassName ASSERTIONS = ClassName.get("org.assertj.core.api", "Assertions");
     private static final ClassName JUNIT_TEST = ClassName.get("org.junit.jupiter.api", "Test");
     private static final ClassName ENABLED_IF = ClassName.get("org.junit.jupiter.api.condition", "EnabledIf");
@@ -142,7 +140,6 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
                 .addAnnotation(INTEGRATION_TEST)
                 .addAnnotation(enabledIf("hasApplication", "No Spring Boot application is available; "
                         + "the standalone format test runs instead"))
-                .addAnnotation(inMemoryTestProperty())
                 .addField(FieldSpec.builder(ParameterizedTypeName.get(ClassName.get(List.class), MESSAGE_CODEC),
                                 "codecs", Modifier.PRIVATE)
                         .addAnnotation(AnnotationSpec.builder(Autowired.class)
@@ -204,12 +201,6 @@ public final class ConformanceTestPlugin implements PrefabPlugin {
         return AnnotationSpec.builder(ENABLED_IF)
                 .addMember("value", "$S", CONDITIONS + method)
                 .addMember("disabledReason", "$S", reason)
-                .build();
-    }
-
-    private static AnnotationSpec inMemoryTestProperty() {
-        return AnnotationSpec.builder(TEST_PROPERTY_SOURCE)
-                .addMember("properties", "$S", "prefab.test.containers=false")
                 .build();
     }
 

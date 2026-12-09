@@ -13,10 +13,8 @@ import be.appify.prefab.kafka.DynamicDeserializer;
 import be.appify.prefab.kafka.DynamicSerializer;
 import be.appify.prefab.pubsub.PubSubDeserializer;
 import be.appify.prefab.pubsub.PubSubMessageDecoder;
-import be.appify.prefab.pubsub.PubSubMessageEncoder;
 import be.appify.prefab.pubsub.PubSubSerializer;
 import be.appify.prefab.pubsub.PubSubSubscriptions;
-import be.appify.prefab.sns.SnsMessageEncoder;
 import be.appify.prefab.sns.SnsSerializer;
 import be.appify.prefab.sns.SqsDeserializer;
 import be.appify.prefab.sns.SqsMessageDecoder;
@@ -141,15 +139,6 @@ public class InMemoryMessagingAutoConfiguration {
         }
 
         @Bean
-        KafkaMessageCodec kafkaMessageCodec(
-                DynamicSerializer serializer,
-                DynamicDeserializer deserializer,
-                EventRegistry eventRegistry
-        ) {
-            return new KafkaMessageCodec(serializer, deserializer, eventRegistry);
-        }
-
-        @Bean
         static KafkaListenerSubscriber kafkaListenerSubscriber(ObjectProvider<InMemoryEventBus> bus) {
             return new KafkaListenerSubscriber(bus);
         }
@@ -196,16 +185,6 @@ public class InMemoryMessagingAutoConfiguration {
         }
 
         @Bean
-        PubSubMessageCodec pubSubMessageCodec(
-                PubSubSerializer serializer,
-                PubSubDeserializer deserializer,
-                EventRegistry eventRegistry
-        ) {
-            return new PubSubMessageCodec(new PubSubMessageEncoder(serializer, eventRegistry::keyFor),
-                    deserializer, eventRegistry);
-        }
-
-        @Bean
         @ConditionalOnMissingBean(PubSubSubscriptions.class)
         InMemoryPubSubSubscriptions inMemoryPubSubSubscriptions(
                 ObjectProvider<InMemoryEventBus> bus,
@@ -240,16 +219,6 @@ public class InMemoryMessagingAutoConfiguration {
         ) {
             return new SqsDeserializer(formats, eventRegistry,
                     eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper);
-        }
-
-        @Bean
-        SnsMessageCodec snsMessageCodec(
-                SnsSerializer serializer,
-                SqsDeserializer deserializer,
-                EventRegistry eventRegistry,
-                JsonMapper jsonMapper
-        ) {
-            return new SnsMessageCodec(new SnsMessageEncoder(serializer), deserializer, eventRegistry, jsonMapper);
         }
 
         @Bean

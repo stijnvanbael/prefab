@@ -51,7 +51,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Breaking Changes
 
-- `prefab-security` no longer treats every `SecurityFilterChain` bean as a full replacement for its default API chain. Name a full replacement `rootSecurityFilterChain`; existing replacements named `securityFilterChain` or `prefabSecurityFilterChain` still work. Use distinct names for supplemental path-scoped chains. Not automated: a bean's intended role cannot be reliably inferred from source.
+- `prefab-security` no longer treats every `SecurityFilterChain` bean as a full replacement for its default API chain. Name a full replacement `rootSecurityFilterChain`; existing replacements named `securityFilterChain` still work. Use distinct names for supplemental path-scoped chains. Not automated: a bean's intended role cannot be reliably inferred from source.
 - `DomainEventDispatcher.publish(Object, String...)` is removed; `GenericKafkaProducer`, `GenericPubSubPublisher` and `GenericSnsPublisher` only declare `dispatch(Object, String...)`, which `publish` was a default method of. Call `dispatch` instead. `publish` skipped an event whose type the dispatcher could not handle (`canDispatch` was false); `dispatch` does not check, so test `canDispatch` first where that mattered, or publish through a bound `EventPublisher<E>`. Recipe: `be.appify.prefab.rewrite.MigrateDomainEventDispatcher`
 - `SerializationFormat.encode`, `encodeKey` and `decodeKey` take a parameter object, like `read(DecodeContext)`:
   `encode(EncodeContext)`, `encodeKey(EncodeKeyContext)` and `decodeKey(DecodeKeyContext<K>)` replace

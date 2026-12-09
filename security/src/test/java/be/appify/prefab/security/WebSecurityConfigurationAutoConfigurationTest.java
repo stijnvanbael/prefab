@@ -38,17 +38,16 @@ class WebSecurityConfigurationAutoConfigurationTest {
         contextRunner.withUserConfiguration(AdditionalSecurityChainConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeansOfType(SecurityFilterChain.class))
-                    .containsKeys("rootSecurityFilterChain", "publicEndpointSecurityFilterChain")
-                    .doesNotContainKey("prefabSecurityFilterChain");
+                    .containsKeys("rootSecurityFilterChain", "publicEndpointSecurityFilterChain");
+            assertThat(context.getAliases("rootSecurityFilterChain")).isEmpty();
 
             var defaultChain = context.getBean("rootSecurityFilterChain", SecurityFilterChain.class);
             assertThat(defaultChain.matches(new MockHttpServletRequest("GET", "/private"))).isTrue();
-            assertThat(context.getBean("prefabSecurityFilterChain", SecurityFilterChain.class)).isSameAs(defaultChain);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rootSecurityFilterChain", "securityFilterChain", "prefabSecurityFilterChain"})
+    @ValueSource(strings = {"rootSecurityFilterChain", "securityFilterChain"})
     void applicationReplacementSuppliesTheOnlyCatchAllChain(String beanName) {
         var replacement = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
 

@@ -81,12 +81,12 @@ public class WebSecurityConfiguration {
      * <p>
      * Adopters who embed a Swagger UI must loosen the {@code Content-Security-Policy} (e.g. allow {@code 'unsafe-inline'} for styles).
      * To replace this catch-all chain, define a {@link SecurityFilterChain} bean named {@code rootSecurityFilterChain}.
-     * The previous replacement names {@code securityFilterChain} and {@code prefabSecurityFilterChain} still work.
+     * The legacy replacement name {@code securityFilterChain} still works.
      * Use distinct names for additional path-scoped chains.
      * </p>
      */
-    @Bean({"rootSecurityFilterChain", "prefabSecurityFilterChain"})
-    @ConditionalOnMissingBean(name = {"rootSecurityFilterChain", "securityFilterChain", "prefabSecurityFilterChain"})
+    @Bean("rootSecurityFilterChain")
+    @ConditionalOnMissingBean(name = {"rootSecurityFilterChain", "securityFilterChain"})
     SecurityFilterChain rootSecurityFilterChain(
             HttpSecurity http,
             ObjectProvider<HttpSecurityCustomizer> customizers

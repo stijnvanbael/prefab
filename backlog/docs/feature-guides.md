@@ -2279,8 +2279,7 @@ Prefab's default `anyRequest().authenticated()` fallback.
 The catch-all API chain is named `rootSecurityFilterChain`, whether Prefab or the
 application supplies it. To replace Prefab's default, declare your own
 `SecurityFilterChain` bean with that name. Existing replacements named
-`securityFilterChain` or `prefabSecurityFilterChain` still work, and
-`prefabSecurityFilterChain` remains a lookup alias for Prefab's default.
+`securityFilterChain` still work.
 For a supplemental path-scoped chain, use a distinct name (for example,
 `publicArticlesFilterChain`) and order it before the catch-all.
 

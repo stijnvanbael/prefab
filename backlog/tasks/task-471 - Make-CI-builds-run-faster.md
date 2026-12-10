@@ -4,15 +4,18 @@ title: Make CI builds run faster
 status: To Do
 assignee: []
 created_date: '2026-12-05T14:32:46Z'
-updated_date: '2026-12-07 12:00'
+updated_date: '2026-12-10 12:30'
 labels:
   - build
   - ci
 milestone: m-14
-dependencies: []
+dependencies:
+  - TASK-531
+  - TASK-532
 references:
   - .github/workflows/ci.yml
   - .github/scripts/ci_plan.py
+  - backlog/completed/task-530 - Spike-CI-and-release-build-duration-and-log-noise.md
 priority: medium
 type: chore
 ordinal: 216000
@@ -45,6 +48,34 @@ Options to evaluate, measured before and after:
 - Avoid compiling twice: the build step installs without tests, then `verify` compiles the affected modules again.
 
 CI keeps verifying every affected module and contract (AGENTS.md), only faster.
+
+### Update from the spike TASK-530 (2026-12-10)
+
+Measured on the full run for the 1.0.0 commit (run 48520971199, 17:30 wall clock): prerequisite build 2:47, verify
+12:28 (3,645 tests, 625 s of summed test-class time, 31 container starts of 68 s in total, nine image pulls of 56 s in
+total), a third whole-reactor build 1:50. The verify step is therefore test-bound: parallelism is the structural lever.
+The spike removed the cheaper items from this task and moved them to their own tasks; do those first so the baseline
+is lean and the gain of parallelism is measured on what remains:
+
+- TASK-531 removes 60 s of timeouts in `KafkaConfigurationTest`.
+- TASK-532 removes the repeated reactor builds and moves image pulls into the background.
+- TASK-534 removes repeated showcase variant tests and shares containers.
+- TASK-536 removes a 30 s JVM exit hang in `streams-pubsub`.
+
+What remains here, with the facts from the spike:
+
+- Nothing runs in parallel: one Maven thread, test classes run sequentially in one fork per module, one job on a
+  4-vCPU runner (the repository is public). Candidate split into parallel jobs by module group: annotation processor
+  and core (1:20 + 0:07), messaging platforms (`kafka` 1:16, `pubsub`, `sns-sqs`), streams backends (`streams-sns-sqs`
+  1:04, `streams-pubsub` 1:00, `streams-postgres`, `streams-mongodb`), showcase variants (~3:00 together), the rest.
+- The annotation processor suite is 770 small compile-testing tests (48.5 s locally, median 47 ms, none above 0.5 s):
+  it has no slow test to fix, so JUnit parallel execution (`junit.jupiter.execution.parallel.enabled`, class level)
+  is the option; check that compile-testing and the processors' static state allow it.
+- The module graph has independent branches, so `-T` is plausible, but the container-backed modules start Postgres,
+  Kafka and LocalStack on the same Docker daemon: check memory (16 GB on the runner) and that no test relies on a fixed
+  container name or port (TASK-356).
+- Target: verify step below 6 minutes for a full run after the dependencies above and this task, with the same
+  modules and contracts verified.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -298,7 +299,8 @@ public class InMemoryMessagingAutoConfigurationTest {
                     var kafka = context.getBean(KafkaProperties.class);
                     var commonBefore = Map.copyOf(kafka.getProperties());
                     var streamsBefore = Map.copyOf(kafka.getStreams().getProperties());
-                    var settings = SchemaRegistrySupport.resolve(kafka.getProperties(), kafka.buildStreamsProperties());
+                    var settings = SchemaRegistrySupport.resolve(
+                            kafka.getProperties(), KafkaConfigBuilder.of(kafka).streams().build());
                     assertThat(settings).containsEntry("schema.registry.url", "mock://schema-url")
                             .containsEntry("normalize.schemas", "true");
                     assertThat(kafka.getProperties()).containsExactlyInAnyOrderEntriesOf(commonBefore);
@@ -327,7 +329,8 @@ public class InMemoryMessagingAutoConfigurationTest {
         @Bean
         GenericAvroSerde externalSerde(KafkaProperties kafka) {
             var serde = new GenericAvroSerde();
-            serde.configure(SchemaRegistrySupport.resolve(kafka.getProperties(), kafka.buildStreamsProperties()), false);
+            serde.configure(SchemaRegistrySupport.resolve(
+                    kafka.getProperties(), KafkaConfigBuilder.of(kafka).streams().build()), false);
             return serde;
         }
 

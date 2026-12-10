@@ -239,8 +239,14 @@ public class PrefabPersistentEntity<T> extends BasicPersistentEntity<T, Relation
         return SqlIdentifier.from(schema, getTableName());
     }
 
+    /**
+     * Required by {@link RelationalPersistentEntity}, which deprecates it for removal because an aggregate may have
+     * several id columns. Prefab aggregates have exactly one id, so this stays correct until Spring Data drops the
+     * method; remove this override together with it.
+     */
     @Override
     @Deprecated(forRemoval = true)
+    @SuppressWarnings("removal")
     public SqlIdentifier getIdColumn() {
         return getRequiredIdProperty().getColumnName();
     }

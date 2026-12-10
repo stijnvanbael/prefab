@@ -14,6 +14,7 @@ import org.springframework.data.relational.core.mapping.RelationalPersistentProp
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
 import org.springframework.data.relational.repository.query.RelationalExampleMapper;
+import org.springframework.data.support.PageableExecutionUtils;
 
 /**
  * {@link RangeQueryExecutor} for Spring Data JDBC. Spring Data JDBC repositories cannot take a {@link Criteria},
@@ -43,8 +44,12 @@ public class JdbcRangeQueryExecutor implements RangeQueryExecutor {
 
     @Override
     public <T> Page<T> findAll(Example<T> example, List<RangeCondition> ranges, Pageable pageable) {
-        return operations.findAll(Query.query(criteriaOf(exampleMapper, example, ranges)),
-                example.getProbeType(), pageable);
+        // JdbcAggregateOperations.findAll(Query, Class, Pageable) is deprecated for removal: pagination belongs to
+        // the repository, so the page is built from a paged query and a count of the unpaged one.
+        var query = Query.query(criteriaOf(exampleMapper, example, ranges));
+        var probeType = example.getProbeType();
+        var content = operations.findAll(query.with(pageable), probeType);
+        return PageableExecutionUtils.getPage(content, pageable, () -> operations.count(query, probeType));
     }
 
     static Criteria criteriaOf(RelationalExampleMapper exampleMapper, Example<?> example, List<RangeCondition> ranges) {

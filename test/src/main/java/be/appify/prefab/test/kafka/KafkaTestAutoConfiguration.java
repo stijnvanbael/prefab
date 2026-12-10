@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.kafka.autoconfigure.DefaultKafkaConsumerFactoryCustomizer;
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnectionAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -55,7 +56,9 @@ public class KafkaTestAutoConfiguration {
             ObjectProvider<EventRegistry> eventRegistry,
             ObjectProvider<EventMigrator> eventMigrator
     ) {
-        var consumerProperties = (properties != null ? properties : kafkaProperties).buildConsumerProperties();
+        var consumerProperties = KafkaConfigBuilder.of(properties != null ? properties : kafkaProperties)
+                .consumer()
+                .build();
         consumerProperties.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         consumerProperties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 connectionDetails.getConsumer().getBootstrapServers());
@@ -86,7 +89,7 @@ public class KafkaTestAutoConfiguration {
     @ConditionalOnClass(KafkaListenerContainerFactory.class)
     DefaultKafkaConsumerFactoryCustomizer testLatestOffsetResetCustomizer(KafkaProperties kafkaProperties) {
         return factory -> {
-            var explicitValue = kafkaProperties.buildConsumerProperties()
+            var explicitValue = KafkaConfigBuilder.of(kafkaProperties).consumer().build()
                     .get(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG);
             if (explicitValue == null) {
                 factory.updateConfigs(Map.of(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest"));

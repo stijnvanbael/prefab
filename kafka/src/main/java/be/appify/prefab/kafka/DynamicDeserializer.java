@@ -20,6 +20,7 @@ import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.serialization.Deserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.kafka.support.JacksonMapperUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -57,7 +58,7 @@ public class DynamicDeserializer implements Deserializer<Object> {
         this.eventMigrator = eventMigrator;
         this.formats = formats;
         this.eventRegistry = eventRegistry;
-        this.wire = Wire.kafka(kafkaProperties.buildConsumerProperties());
+        this.wire = Wire.kafka(KafkaConfigBuilder.of(kafkaProperties).consumer().build());
         formats.all().forEach(format -> format.prepare(wire));
     }
 

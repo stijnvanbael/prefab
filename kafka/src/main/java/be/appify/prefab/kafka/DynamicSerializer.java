@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 
 /**
@@ -39,7 +40,7 @@ public class DynamicSerializer implements Serializer<Object> {
     ) {
         this.formats = formats;
         this.eventRegistry = eventRegistry;
-        this.wire = Wire.kafka(kafkaProperties.buildProducerProperties());
+        this.wire = Wire.kafka(KafkaConfigBuilder.of(kafkaProperties).producer().build());
         formats.all().forEach(format -> format.prepare(wire));
     }
 

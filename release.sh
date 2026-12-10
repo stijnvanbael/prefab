@@ -325,7 +325,9 @@ retry_unpublished="${4:-}"
 [[ -z "$retry_unpublished" || "$retry_unpublished" == "--retry-unpublished" ]] || usage
 [[ -z "$retry_unpublished" || -z "$confirmed_deployment_id" ]] \
     || fail "A confirmed deployment ID and --retry-unpublished cannot be used together."
-bundle="target/central-publishing/central-bundle.zip"
+# The central-publishing plugin aggregates every module into the first module of the reactor, which is the BOM
+# (it has no parent, so it is built before the root POM), not into the root's target directory.
+bundle="bom/target/central-publishing/central-bundle.zip"
 manifest="release/central-artifacts.txt"
 release_notes_file=""
 trap 'if [[ -n "$release_notes_file" ]]; then rm -f -- "$release_notes_file"; fi' EXIT

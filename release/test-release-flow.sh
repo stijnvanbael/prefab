@@ -136,7 +136,12 @@ case "$*" in
             esac
         done
         ;;
-    *"clean deploy"*) rm -rf target ;;
+    *"clean deploy"*)
+        rm -rf target
+        # The central-publishing plugin stages the bundle in the first reactor module (the BOM), not the root.
+        mkdir -p bom/target/central-publishing
+        : > bom/target/central-publishing/central-bundle.zip
+        ;;
 esac
 EOF
 
@@ -151,6 +156,9 @@ cat > "$work/bin/java" <<'EOF'
 echo "java $*" >> "$TRACE"
 [[ -f "$2/ReleasePublisher.class" ]] || exit 1
 case "$*" in
+    *"ReleasePublisher verify"*|*"ReleasePublisher upload"*)
+        [[ -f "$6" ]] || { echo "NoSuchFileException: $6" >&2; exit 1; }
+        ;;&
     *"ReleasePublisher verify"*)
         if [[ "${FAIL_VERIFY:-false}" == true ]]; then exit 1; fi
         ;;

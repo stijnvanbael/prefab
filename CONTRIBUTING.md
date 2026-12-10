@@ -95,6 +95,10 @@ benchmark, and stages a signed Central bundle without uploading it. `release/cen
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
 the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Central validates the signatures
 cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
+For release-related changes CI also builds the complete reactor with the development profile disabled and verifies the
+source and Javadoc JARs for every published module, without running tests or uploading artifacts. The dependency-only
+starters package a small documentation index instead of invoking Javadoc on their package-only sources. For other
+changes, CI builds affected modules and their prerequisites with the release profile before running their tests.
 
 Configure these repository secrets for publishing. The workflow checks them, together with the App settings above,
 before it does anything else.

@@ -29,6 +29,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check release configuration
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          RELEASE_APP_ID: ${{ vars.RELEASE_APP_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in CENTRAL_USERNAME CENTRAL_PASSWORD GPG_PRIVATE_KEY GPG_PASSPHRASE \
+              RELEASE_APP_ID RELEASE_APP_PRIVATE_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name is not configured. See 'Preparing a Maven Central release' in CONTRIBUTING.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Create release app token
         id: release-token
         uses: actions/create-github-app-token@v2
@@ -52,10 +71,10 @@ jobs:
           distribution: 'temurin'
           cache: maven
           server-id: central
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
 
       - name: Resolve versions
         id: versions

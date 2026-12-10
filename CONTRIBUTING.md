@@ -68,7 +68,8 @@ annotation-processor/src/main/java/be/appify/prefab/processor/
 
 ## Building the Project
 
-**Prerequisites:** Java 21+, Maven 3.9+, Docker (required only for integration tests).
+**Prerequisites:** Java 21+, Maven 3.9+, Docker (required only for integration tests). CI builds on JDK 25 with
+`maven.compiler.release=21`, so any JDK from 21 up works locally and the output stays Java 21 compatible.
 
 ```bash
 # Full build — skips integration tests

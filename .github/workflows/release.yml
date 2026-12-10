@@ -16,9 +16,19 @@ on:
         description: 'Retry upload only after verifying in Central that this version has not been published and no deployment is active'
         type: boolean
         default: false
+      run-tests:
+        description: 'Run the full test suite even when the CI build check of the release commit succeeded'
+        type: boolean
+        default: false
+      dry-run:
+        description: 'Build and verify the Central bundle with a throwaway signing key, then stop: nothing is pushed, tagged or uploaded'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  # To read the CI build check of the release commit, which decides whether the tests run again.
+  checks: read
 
 concurrency:
   group: release
@@ -50,7 +60,7 @@ jobs:
 
       - name: Create release app token
         id: release-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -114,6 +124,9 @@ jobs:
           NEXT_DEVELOPMENT_VERSION: ${{ steps.versions.outputs.next }}
           CONFIRMED_CENTRAL_DEPLOYMENT_ID: ${{ github.event.inputs['confirmed-central-deployment-id'] }}
           RETRY_UNPUBLISHED: ${{ inputs['retry-unpublished'] }}
+          RUN_TESTS: ${{ inputs['run-tests'] }}
+          DRY_RUN: ${{ inputs['dry-run'] }}
+          CI_STATUS_TOKEN: ${{ github.token }}
           MAVEN_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
@@ -122,6 +135,13 @@ jobs:
           RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           RELEASE_APP_INSTALLATION_ID: ${{ steps.release-token.outputs.installation-id }}
         run: |
+          options=()
+          if [[ "$RUN_TESTS" == "true" ]]; then options+=(--run-tests); fi
+          if [[ "$DRY_RUN" == "true" ]]; then
+            bash ./release.sh --dry-run "${options[@]}" "$RELEASE_VERSION" "$NEXT_DEVELOPMENT_VERSION"
+            exit 0
+          fi
           retry_arg=""
           if [[ "$RETRY_UNPUBLISHED" == "true" ]]; then retry_arg="--retry-unpublished"; fi
-          bash ./release.sh "$RELEASE_VERSION" "$NEXT_DEVELOPMENT_VERSION" "$CONFIRMED_CENTRAL_DEPLOYMENT_ID" "$retry_arg"
+          bash ./release.sh "${options[@]}" "$RELEASE_VERSION" "$NEXT_DEVELOPMENT_VERSION" \
+            "$CONFIRMED_CENTRAL_DEPLOYMENT_ID" "$retry_arg"

@@ -22,6 +22,11 @@ import java.util.zip.ZipOutputStream;
 final class ReleaseBundleTest {
     private static final String VERSION = "1.2.3-rc.1";
     private static final String PREFIX = "be/appify/prefab/";
+    private static final String METADATA = "<name>Parent</name><url>https://example.org</url>"
+            + "<licenses><license><name>MIT</name></license></licenses>"
+            + "<developers><developer><name>Dev</name></developer></developers>"
+            + "<scm><url>https://example.org/scm</url></scm>";
+    private static final String PARENT = "<parent><artifactId>prefab-parent</artifactId></parent><name>Core</name>";
     private static final String ID = "01234567-89ab-cdef-0123-456789abcdef";
 
     private ReleaseBundleTest() {}
@@ -82,6 +87,20 @@ final class ReleaseBundleTest {
             var checksum = new HashMap<>(good);
             checksum.put(path("prefab-core", ".jar.sha1"), bytes("bad"));
             rejects(manifest, bundle, checksum, "Invalid checksum");
+
+            pomIsRejected(manifest, bundle, good, "prefab-core", PARENT.replace("<name>Core</name>", ""), "has no name");
+            pomIsRejected(manifest, bundle, good, "prefab-core", "<name>Core</name>", "has no url");
+            pomIsRejected(manifest, bundle, good, "prefab-parent", METADATA.replace("licenses", "terms"),
+                    "has no licenses");
+            pomIsRejected(manifest, bundle, good, "prefab-parent", METADATA.replace("developer", "author"),
+                    "has no developers");
+            pomIsRejected(manifest, bundle, good, "prefab-parent", METADATA.replace("<scm>", "<ci>").replace("</scm>", "</ci>"),
+                    "has no scm");
+            pomIsRejected(manifest, bundle, good, "prefab-parent", METADATA + "<version>1.0-SNAPSHOT</version>",
+                    "snapshot version");
+            var malformedPom = new HashMap<>(good);
+            addPayload(malformedPom, path("prefab-core", ".pom"), bytes("<project>"));
+            rejects(manifest, bundle, malformedPom, "Invalid POM XML");
 
             var badPath = new HashMap<>(good);
             badPath.put("../escape", bytes("bad"));
@@ -220,16 +239,29 @@ final class ReleaseBundleTest {
 
     private static Map<String, byte[]> validEntries() throws NoSuchAlgorithmException {
         var entries = new HashMap<String, byte[]>();
-        addPayload(entries, path("prefab-parent", ".pom"));
-        addPayload(entries, path("prefab-core", ".pom"));
+        addPom(entries, "prefab-parent", METADATA);
+        addPom(entries, "prefab-core", PARENT);
         addPayload(entries, path("prefab-core", ".jar"));
         addPayload(entries, path("prefab-core", "-sources.jar"));
         addPayload(entries, path("prefab-core", "-javadoc.jar"));
         return entries;
     }
 
+    private static void addPom(Map<String, byte[]> entries, String artifact, String body)
+            throws NoSuchAlgorithmException {
+        addPayload(entries, path(artifact, ".pom"), pom(body));
+    }
+
+    private static byte[] pom(String body) {
+        return bytes("<project xmlns=\"http://maven.apache.org/POM/4.0.0\">" + body + "</project>");
+    }
+
     private static void addPayload(Map<String, byte[]> entries, String name) throws NoSuchAlgorithmException {
-        byte[] content = bytes("payload for " + name);
+        addPayload(entries, name, bytes("payload for " + name));
+    }
+
+    private static void addPayload(Map<String, byte[]> entries, String name, byte[] content)
+            throws NoSuchAlgorithmException {
         entries.put(name, content);
         entries.put(name + ".asc", bytes("signature"));
         entries.put(name + ".md5", digest(content, "MD5"));
@@ -260,6 +292,13 @@ final class ReleaseBundleTest {
             }
         }
         return output.toByteArray();
+    }
+
+    private static void pomIsRejected(Path manifest, Path bundle, Map<String, byte[]> good, String artifact,
+            String body, String message) throws Exception {
+        var entries = new HashMap<>(good);
+        addPom(entries, artifact, body);
+        rejects(manifest, bundle, entries, message);
     }
 
     private static void rejects(Path manifest, Path bundle, Map<String, byte[]> entries, String message)

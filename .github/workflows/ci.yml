@@ -185,9 +185,6 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
 
-      - name: Build the reactor with release artifacts
-        run: mvn --batch-mode --no-transfer-progress install -P '!development' -DskipTests -Dgpg.skip=true
-
       - name: Test release bundle guard
         run: |
           mkdir -p target/release-tools
@@ -196,8 +193,11 @@ jobs:
           node release/test-github-app-token.mjs
           bash release/test-release-flow.sh
 
-      - name: Verify release-profile documentation artifacts
-        run: python3 .github/scripts/check_release_artifacts.py
+      # Everything a release does before its first push, with a throwaway signing key and without the tests (the
+      # verify jobs ran them): the release-profile build of the whole reactor, the bundle guard (signatures,
+      # checksums, POM metadata) and the source and Javadoc artifacts of every published module.
+      - name: Dry-run the release
+        run: bash release.sh --dry-run --skip-changelog
 
   # The single check that branch protection and reviewers look at: it fails when any job above failed or was
   # cancelled, and passes when jobs were skipped because nothing needed them.

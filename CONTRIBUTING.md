@@ -110,7 +110,7 @@ The workflow hands the Central token to `release.sh` as `MAVEN_USERNAME` and `MA
 `MAVEN_GPG_PASSPHRASE`.
 
 Prefab follows the [Semantic Versioning policy](CHANGELOG.md#versioning-policy). Before each release, add the
-matching `## [x.y.z]` section to `CHANGELOG.md` with non-empty `### Breaking Changes`, `### New Features`, and
+matching `## x.y.z` section to `CHANGELOG.md` with non-empty `### Breaking Changes`, `### New Features`, and
 `### Bug Fixes` categories; use `- None.` to explicitly mark an empty category. `release.sh` validates this section
 before changing versions or creating a tag, and refuses to release if it is missing or incomplete.
 

@@ -27,7 +27,7 @@ validate_changelog_entry() {
     [[ -f "$changelog" ]] || fail "$changelog is required before releasing."
     awk -v version="$version" '
         function is_version_header(line) {
-            return line == "## [" version "]" || index(line, "## [" version "] - ") == 1
+            return line == "## " version || index(line, "## " version " - ") == 1
         }
         /^## / {
             if (in_release) exit
@@ -67,7 +67,7 @@ upgrade_entries() {
         }
         /^## / {
             flush()
-            in_release = ($0 == "## [" version "]" || index($0, "## [" version "] - ") == 1)
+            in_release = ($0 == "## " version || index($0, "## " version " - ") == 1)
             category = ""
             next
         }

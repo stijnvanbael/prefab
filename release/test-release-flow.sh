@@ -241,7 +241,7 @@ if [[ -s "$TRACE" ]]; then
 fi
 
 cat > CHANGELOG.md <<'EOF'
-## [0.13.2]
+## 0.13.2
 
 ### Breaking Changes
 - None.
@@ -271,6 +271,28 @@ cat > CHANGELOG.md <<'EOF'
 - Add a feature.
 
 ### Bug Fixes
+- Fix a bug.
+EOF
+: > "$TRACE"
+if bash release.sh 0.13.3 0.13.4; then
+    echo "Expected a bracketed changelog version to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "Release started with a bracketed changelog version" >&2
+    exit 1
+fi
+
+cat > CHANGELOG.md <<'EOF'
+## 0.13.3
+
+### Breaking Changes
+- None.
+
+### New Features
+- Add a feature.
+
+### Bug Fixes
 EOF
 if bash release.sh 0.13.3 0.13.4; then
     echo "Expected an empty changelog category to fail" >&2
@@ -286,7 +308,7 @@ for entry in \
     "- Rename the thing. Recipe: \`be.appify.prefab.rewrite.DoesNotExist\`" \
     "- Rename the thing. Not automated:"; do
     cat > CHANGELOG.md <<EOF
-## [0.13.3]
+## 0.13.3
 
 ### Breaking Changes
 $entry
@@ -309,7 +331,7 @@ EOF
 done
 
 cat > CHANGELOG.md <<'EOF'
-## [0.13.3] - 2026-12-01
+## 0.13.3 - 2026-12-01
 
 ### Breaking Changes
 - Rename the thing. Recipe: `be.appify.prefab.rewrite.MigrateThing`
@@ -407,7 +429,7 @@ fi
 : > "$TRACE"
 cat >> CHANGELOG.md <<'EOF'
 
-## [0.13.4-rc.1]
+## 0.13.4-rc.1
 
 ### Breaking Changes
 - None.
@@ -418,7 +440,7 @@ cat >> CHANGELOG.md <<'EOF'
 ### Bug Fixes
 - None.
 
-## [0.13.5]
+## 0.13.5
 
 ### Breaking Changes
 - None.
@@ -473,7 +495,7 @@ fi
 
 cat >> CHANGELOG.md <<'EOF'
 
-## [0.13.7]
+## 0.13.7
 
 ### Breaking Changes
 - None.
@@ -484,7 +506,7 @@ cat >> CHANGELOG.md <<'EOF'
 ### Bug Fixes
 - None.
 
-## [0.13.8]
+## 0.13.8
 
 ### Breaking Changes
 - None.
@@ -495,7 +517,7 @@ cat >> CHANGELOG.md <<'EOF'
 ### Bug Fixes
 - None.
 
-## [0.13.9]
+## 0.13.9
 
 ### Breaking Changes
 - None.
@@ -506,7 +528,7 @@ cat >> CHANGELOG.md <<'EOF'
 ### Bug Fixes
 - None.
 
-## [0.13.10]
+## 0.13.10
 
 ### Breaking Changes
 - None.

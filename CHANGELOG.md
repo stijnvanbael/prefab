@@ -47,7 +47,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
   properties, the recipe `be.appify.prefab.rewrite.UpgradePrefab`, `-Aprefab.*` processor options and `prefab.*`
   configuration properties are stable.
 
-## [1.0.0]
+## 1.0.0
 
 ### Breaking Changes
 

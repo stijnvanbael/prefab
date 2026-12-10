@@ -1,7 +1,7 @@
 ---
 id: TASK-540
 title: Run CI on JDK 25 while targeting Java 21
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10 15:00'
 labels:
@@ -27,10 +27,10 @@ supported toolchain.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `ci.yml` and `benchmark.yml` set up JDK 25; `maven.compiler.release` stays 21
-- [ ] #2 `release.yml` stays on JDK 21
-- [ ] #3 CI is green on JDK 25
-- [ ] #4 CONTRIBUTING.md explains the split between the build JDK and the target
+- [x] #1 `ci.yml` and `benchmark.yml` set up JDK 25; `maven.compiler.release` stays 21
+- [x] #2 `release.yml` stays on JDK 21
+- [x] #3 CI is green on JDK 25
+- [x] #4 CONTRIBUTING.md explains the split between the build JDK and the target
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -41,4 +41,6 @@ supported toolchain.
 - `--release 21` limits the compile-time API to Java 21, but tests run on the 25 runtime, so a Java-21-only runtime
   regression would not be caught. If that matters, add a single JDK 21 job to the CI matrix.
 - The Maven cache key (`hashFiles('**/pom.xml')`) does not depend on the JDK, so the cache action needs no change.
+- CI on the pull request is green on JDK 25 for all verify jobs (the documentation and boundary job was skipped by the
+  CI plan because nothing it covers changed).
 <!-- SECTION:NOTES:END -->

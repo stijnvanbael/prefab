@@ -59,7 +59,7 @@ step that fails on new `[WARNING]` lines against a recorded allow-list).
 - [x] #4 Mockito is attached as an agent in Surefire; the dynamic agent warning is gone in every module
 - [x] #5 A guard fails the build or CI when a new compiler warning appears; its allow-list, if any, is empty or justified entry by entry
 - [x] #6 Workflow actions no longer print the Node.js 20 deprecation warning
-- [ ] #7 A full CI run prints fewer than 50 Maven `[WARNING]` lines, recorded in the notes
+- [x] #7 A full CI run prints fewer than 50 Maven `[WARNING]` lines, recorded in the notes
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -72,7 +72,9 @@ Local full-reactor builds on JDK 25 before the change printed 12 Maven `[WARNING
 `clean install -DskipTests` and `clean verify -DskipTests -P '!development'` (Javadoc, sources, japicmp, release
 profile) print **0** `[WARNING]` lines, and the Surefire forks of `core`, `kafka` and `streams-kafka` print neither the
 dynamic-agent nor the class-data-sharing warning. The 547 lines of the spike came from repeating the build three times
-plus the test run; the first CI run on the pull request records the figure for the whole pipeline (AC #7).
+plus the test run; the CI run of the pull request (all 14 jobs, run 48620921463) printed **24** `[WARNING]` lines in total (AC #7): 21 are OpenRewrite's
+"Changes have been made …" report in the upgrade-recipe job, which is the check's intended output, and 3 are Surefire
+lines for the intentionally skipped `CapabilityGapsTest`. No compiler, Javadoc, plugin, JVM or Mockito warning remains.
 
 ### 1. Deprecated for removal
 
@@ -124,6 +126,10 @@ Nothing to change: `actions/create-github-app-token` is already `@v3` and every 
 (`checkout@v7`, `setup-java@v6`, `setup-node@v7`, `upload-artifact@v7`, `cache@v5`) declares `using: node24`.
 
 ### Guard
+
+The switch is the property `maven.compiler.failOnWarning` rather than fixed plugin configuration: `rewrite/verify-showcase-upgrade.sh`
+compiles the showcase of the previous release against the parent under development, its sources trigger a processor
+diagnostic and its pom cannot opt out, so the script turns the property off for that one compile.
 
 The parent POM compiles with `failOnWarning` and `-Xlint:removal` (default lint categories otherwise), for main, test and
 generated sources of every module, with no allow-list. Checked by temporarily reintroducing

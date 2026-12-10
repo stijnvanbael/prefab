@@ -119,7 +119,8 @@ def plan(root, changed, full=False):
             (name for name in sorted(graph, key=len, reverse=True) if path.startswith(name + "/")),
             None,
         )
-        if path in {"pom.xml", ".github/workflows/ci.yml"} or path.startswith((".mvn/", ".github/scripts/")):
+        shared_ci = (".mvn/", ".github/scripts/", ".github/actions/")
+        if path in {"pom.xml", ".github/workflows/ci.yml"} or path.startswith(shared_ci):
             full = True
             reasons.append(f"Shared build or CI change: {path}")
         elif path == "release.sh" or path.startswith("release/") or path == ".github/workflows/release.yml":

@@ -204,7 +204,8 @@ class PlanTest(unittest.TestCase):
 
     def test_shared_build_and_unknown_paths_fail_closed(self):
         for path in ("pom.xml", ".mvn/maven.config", ".github/workflows/ci.yml",
-                     ".github/scripts/ci_plan.py", ".github/workflows/new.yml", "new-build-tool.sh"):
+                     ".github/scripts/ci_plan.py", ".github/actions/maven-cache/action.yml",
+                     ".github/workflows/new.yml", "new-build-tool.sh"):
             with self.subTest(path=path):
                 result = self.scope(path)
                 self.assertTrue(result["full"])

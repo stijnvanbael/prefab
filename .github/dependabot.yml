@@ -1,24 +1,49 @@
 version: 2
 updates:
+  # Every module of the reactor is listed (ci_plan.py reads the same list; test_dependabot.py checks it), so that a new
+  # module is never left out of the updates.
   - package-ecosystem: maven
     directories:
       - /
-      - /async-api
       - /annotation-processor
+      - /api-boundary
+      - /async-api
       - /avro
       - /avro-processor
-      - /backlog/prototypes/task-309
+      - /avro/integration-tests/event-only
+      - /benchmark
+      - /bom
       - /core
+      - /examples/showcase
+      - /examples/showcase-inmemory
+      - /examples/showcase-mongodb
+      - /examples/showcase-pubsub
+      - /examples/showcase-sns-sqs
+      - /examples/showcase-variant-parent
+      - /examples/theme-high-contrast
       - /kafka
+      - /maven-plugin
       - /mongodb
       - /openapi
       - /postgres
       - /pubsub
+      - /rest
+      - /rest/integration-tests/no-rest-application
+      - /rewrite
       - /security
       - /sns-sqs
+      - /starter-mongodb
+      - /starter-postgres
       - /streams
+      - /streams-engine
       - /streams-kafka
+      - /streams-mongodb
+      - /streams-postgres
+      - /streams-pubsub
+      - /streams-sns-sqs
       - /test
+      - /thymeleaf
+      - /backlog/prototypes/task-309
     schedule:
       interval: weekly
       day: monday
@@ -39,7 +64,10 @@ updates:
           - major
 
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows, and the local composite actions, which Dependabot does not find from the root.
+    directories:
+      - /
+      - /.github/actions/maven-cache
     schedule:
       interval: weekly
       day: monday

@@ -6,6 +6,14 @@ from zipfile import ZipFile
 import check_release_artifacts
 
 
+CENTRAL_METADATA = (
+    "<url>https://example.org</url>"
+    "<licenses><license><name>MIT</name></license></licenses>"
+    "<developers><developer><name>Dev</name></developer></developers>"
+    "<scm><url>https://example.org/scm</url></scm>"
+)
+
+
 class ReleaseArtifactTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -13,12 +21,12 @@ class ReleaseArtifactTest(unittest.TestCase):
         self.root = Path(self.temporary.name)
         (self.root / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-            '<version>1.0</version><modules><module>example</module></modules></project>'
+            f'<version>1.0</version>{CENTRAL_METADATA}<modules><module>example</module></modules></project>'
         )
         (self.root / "example" / "target").mkdir(parents=True)
         (self.root / "example" / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-            '<artifactId>example</artifactId></project>'
+            f'<artifactId>example</artifactId>{CENTRAL_METADATA}</project>'
         )
         (self.root / "release").mkdir()
         (self.root / "release" / "central-artifacts.txt").write_text("example jar\n")
@@ -47,6 +55,27 @@ class ReleaseArtifactTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Cannot read release artifact"):
                     check_release_artifacts.verify(self.root)
                 self.jar(classifier, "example/Example.java" if classifier == "sources" else "index.html")
+
+    def test_parentless_module_without_central_metadata_fails(self):
+        (self.root / "example" / "pom.xml").write_text(
+            '<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>example</artifactId></project>'
+        )
+        with self.assertRaisesRegex(ValueError, r"requires url, licenses, developers, scm in example/pom.xml"):
+            check_release_artifacts.verify(self.root)
+
+    def test_module_with_parent_inherits_central_metadata(self):
+        (self.root / "example" / "pom.xml").write_text(
+            '<project xmlns="http://maven.apache.org/POM/4.0.0"><parent/><artifactId>example</artifactId></project>'
+        )
+        check_release_artifacts.verify(self.root)
+
+    def test_root_without_central_metadata_fails(self):
+        (self.root / "pom.xml").write_text(
+            '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+            '<version>1.0</version><modules><module>example</module></modules></project>'
+        )
+        with self.assertRaisesRegex(ValueError, r"requires url, licenses, developers, scm in pom.xml"):
+            check_release_artifacts.verify(self.root)
 
     def test_unknown_published_module_fails(self):
         (self.root / "release" / "central-artifacts.txt").write_text("unknown jar\n")

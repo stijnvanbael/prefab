@@ -15,6 +15,26 @@
     <name>Prefab BOM</name>
     <description>Aligns the versions of all Prefab artifacts; import it in dependencyManagement</description>
 
+    <url>https://github.com/stijnvanbael/prefab</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <name>Stijn Van Bael</name>
+            <url>https://github.com/stijnvanbael</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/stijnvanbael/prefab.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/stijnvanbael/prefab.git</developerConnection>
+        <url>https://github.com/stijnvanbael/prefab</url>
+    </scm>
+
     <properties>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>

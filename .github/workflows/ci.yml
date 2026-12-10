@@ -47,11 +47,37 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build affected modules and prerequisites with release artifacts
+      # Started before the build so the images are local when the tests need them. A failed pull is only reported:
+      # the tests pull what is missing themselves.
+      - name: Pull test container images in the background
         if: steps.scope.outputs.modules != ''
         env:
           MODULES: ${{ steps.scope.outputs.modules }}
-        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -P '!development' -DskipTests -Dgpg.skip=true
+          PULL_LOG: ${{ runner.temp }}/image-pull.log
+        shell: bash
+        run: |
+          if images=$(python3 .github/scripts/ci_images.py "$MODULES"); then
+            echo "$images" > "$RUNNER_TEMP/images.txt"
+            # Image names are restricted to [A-Za-z0-9._/:-] by the script, so they are safe to substitute.
+            setsid nohup xargs -r -P4 -I{} sh -c 'docker pull --quiet {} || echo "Could not pull {}"' \
+              < "$RUNNER_TEMP/images.txt" > "$PULL_LOG" 2>&1 &
+          else
+            echo "::warning::Could not determine the test container images; the tests pull them on demand"
+          fi
+
+      # One build of every module: the release-profile Javadoc and sources made here are what the release check reads,
+      # and the test step below reuses the compiled classes. The whole reactor is built when the release check runs,
+      # because it demands the artifacts of every published module.
+      - name: Build affected modules and prerequisites with release artifacts
+        if: steps.scope.outputs.modules != '' || steps.scope.outputs.release == 'true'
+        env:
+          MODULES: ${{ steps.scope.outputs.modules }}
+          RELEASE: ${{ steps.scope.outputs.release }}
+        shell: bash
+        run: |
+          args=(install -P '!development' -DskipTests -Dgpg.skip=true)
+          if [[ "$RELEASE" != "true" ]]; then args+=(-pl "$MODULES" -am); fi
+          mvn --batch-mode --no-transfer-progress "${args[@]}"
 
       - name: Verify affected modules
         if: steps.scope.outputs.modules != ''
@@ -59,6 +85,11 @@ jobs:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
           MODULES: ${{ steps.scope.outputs.modules }}
         run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
+
+      - name: Show container image pulls
+        if: always() && steps.scope.outputs.modules != ''
+        shell: bash
+        run: cat "$RUNNER_TEMP/image-pull.log" 2>/dev/null || true
 
       - name: Verify the upgrade recipe on the previous release
         if: contains(format(',{0},', steps.scope.outputs.modules), ',rewrite,')
@@ -89,6 +120,4 @@ jobs:
 
       - name: Verify release-profile documentation artifacts
         if: steps.scope.outputs.release == 'true'
-        run: |
-          mvn --batch-mode --no-transfer-progress clean verify -P '!development' -DskipTests -Dgpg.skip=true
-          python3 .github/scripts/check_release_artifacts.py
+        run: python3 .github/scripts/check_release_artifacts.py

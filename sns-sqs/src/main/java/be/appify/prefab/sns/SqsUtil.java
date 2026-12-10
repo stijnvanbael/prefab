@@ -420,8 +420,17 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
-                log.error("Error polling SQS queue [{}]", request.queueName(), e);
+                logPollFailure(active, request, e);
             }
+        }
+    }
+
+    private void logPollFailure(ActiveSubscription active, SqsSubscriptionRequest<?> request, Exception failure) {
+        if (active.poller().isShutdown()) {
+            // The poller is shut down while a long poll is pending; the client reports that as an abort.
+            log.debug("Stopped polling SQS queue [{}]", request.queueName(), failure);
+        } else {
+            log.error("Error polling SQS queue [{}]", request.queueName(), failure);
         }
     }
 
@@ -454,6 +463,18 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     private void stop(ActiveSubscription active) {
         active.poller().shutdownNow();
         active.worker().shutdownNow();
+        awaitTermination(active.poller());
+        awaitTermination(active.worker());
+    }
+
+    private void awaitTermination(ExecutorService executor) {
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("An SQS executor did not terminate within 5 seconds");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
@@ -545,6 +566,14 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                 return null;
             });
         } catch (RetryException e) {
+            // RetryTemplate keeps the thread's interrupt flag when it aborts a back-off, and its exception only carries
+            // the failure of the last attempt, so the flag is the only sign of an interruption.
+            if (Thread.currentThread().isInterrupted()) {
+                // The subscription is stopping or was reset: the message stays on the queue and is redelivered.
+                log.debug("Stopped retrying SQS message [{}] because the subscription was interrupted",
+                        message.messageId(), e);
+                return;
+            }
             // Not rethrown: the message stays on the queue and SQS redelivers it or routes it to the dead-letter
             // queue once its visibility timeout expires. Rethrowing would only skip the rest of the polled batch.
             log.error("Retries exhausted when processing SQS message: {}", message, e);

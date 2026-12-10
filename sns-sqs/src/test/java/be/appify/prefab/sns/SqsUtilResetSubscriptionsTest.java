@@ -1,6 +1,10 @@
 package be.appify.prefab.sns;
 
 import be.appify.prefab.core.messaging.EventRegistry;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -9,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.CreateTopicRequest;
 import software.amazon.awssdk.services.sns.model.CreateTopicResponse;
@@ -26,6 +31,7 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
 import software.amazon.awssdk.services.sqs.model.SetQueueAttributesRequest;
 import software.amazon.awssdk.services.sqs.model.SetQueueAttributesResponse;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -123,6 +129,24 @@ class SqsUtilResetSubscriptionsTest {
 
         second.close();
         assertEquals(java.util.List.of(QUEUE_URL), sqsUtil.interruptInFlightHandlers());
+    }
+
+    @Test
+    void destroyDuringRetryBackOffDoesNotLogAnError() throws Exception {
+        var logger = (Logger) LoggerFactory.getLogger(SqsUtil.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            sqsUtil = subscribeToFailingHandler();
+            assertTrue(firstDelivery.await(5, TimeUnit.SECONDS));
+
+            sqsUtil.destroy();
+
+            assertThat(appender.list).noneMatch(event -> event.getLevel().isGreaterOrEqual(Level.ERROR));
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     private SqsUtil subscribeToFailingHandler() {

@@ -1,7 +1,7 @@
 ---
 id: TASK-471
 title: Make CI builds run faster
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T14:32:46Z'
 updated_date: '2026-12-10 12:30'
@@ -85,3 +85,35 @@ What remains here, with the facts from the spike:
 - [ ] #3 Container-backed tests stay isolated when run in parallel (no shared container names or ports)
 - [ ] #4 `backlog/docs/` describing the CI selection is updated if the workflow structure changes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+### Analysis (2026-12-10)
+
+TASK-531 and TASK-536 are merged and TASK-532 (single reactor build, background image pulls) is on `main`, so the
+baseline is lean. TASK-534 is still open; its gain (fewer variant tests) lands on top of this change.
+
+Options evaluated:
+
+| Option | Result |
+|---|---|
+| Parallel jobs by module group | **Done.** The only option that scales, and it keeps container tests apart (see below). |
+| `mvn -T` in one job | **Rejected.** The container helpers use fixed container names (`TestContainerNameResolver`, `prefab-<type>-<application name>`, `SharedTestContainers`), so two modules with the same application name would fight over one container on one Docker daemon (TASK-356 is still open). Separate runners have separate daemons, which gives the isolation by construction (AC #3). Memory is also shared on one runner. |
+| JUnit parallel execution in the annotation processor | **Rejected.** Measured locally with `junit.jupiter.execution.parallel.enabled=true`, class-level concurrency: `ServiceKeyValidationTest`, `PluralAggregateTest`, `RangeFilterTest`, `GeneratedCodeMarkerTest` and others fail, the processors and the compile-testing harness share static state. |
+| Surefire forks in the annotation processor | **Done** (`forkCount=2`): 770 tests, 85 s to 62 s locally on 4 cores; four forks were slower (71 s) than two. |
+| Reuse containers across modules | Not pursued here: modules run in separate JVMs and only Postgres/SNS/Mongo/Kafka helpers reuse; belongs to TASK-534. |
+| Avoid compiling twice | The prerequisite build skips Javadoc and sources (default `development` profile) and `verify` finds up-to-date classes. The release-profile build (Javadoc, sources) now runs only in the release job, when release inputs changed. |
+
+### Design
+
+- `ci.yml` is split into `plan` (selection, outputs a job matrix), `verify` (matrix, one job per module group),
+  `upgrade-recipe`, `contracts` (documentation and boundary), `release` (release-profile reactor and bundle guards) and
+  `build`, a final job that keeps the `build` check name and fails when any other job failed or was cancelled.
+- `ci_plan.py` assigns the selected modules to groups (`GROUPS`, fallback `other`, so no module is ever dropped) and
+  emits the matrix as the `matrix` output. `test_ci_plan.py` checks that a full run verifies every module exactly once
+  and that every grouped module exists.
+- Each verify job builds only the prerequisites of its own modules (`-pl <group> -am -DskipTests`) instead of waiting for
+  an artifact from another job: no cross-job dependency and no artifact transfer.
+- Modules verified are unchanged: the union of the groups equals the previous `-pl` selection.
+<!-- SECTION:NOTES:END -->

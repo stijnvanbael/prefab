@@ -222,6 +222,50 @@ class PlanTest(unittest.TestCase):
         self.assertEqual("benchmark,streams", self.scope(*paths)["modules"])
 
 
+class MatrixTest(unittest.TestCase):
+    def test_full_run_verifies_every_module_in_exactly_one_group(self):
+        modules = set(ci_plan.reactor(ROOT))
+        entries = ci_plan.matrix(modules)["include"]
+        verified = [module for entry in entries for module in entry["modules"].split(",")]
+        self.assertEqual(modules, set(verified))
+        self.assertEqual(len(verified), len(set(verified)))
+
+    def test_groups_only_name_modules_of_the_reactor(self):
+        members = [module for group in ci_plan.GROUPS.values() for module in group]
+        self.assertEqual([], sorted(set(members) - set(ci_plan.reactor(ROOT))))
+        self.assertEqual(len(members), len(set(members)), "A module is in two groups")
+
+    def test_group_names_are_valid_job_names(self):
+        for name in (*ci_plan.GROUPS, ci_plan.FALLBACK_GROUP):
+            with self.subTest(name=name):
+                self.assertRegex(name, r"^[a-z][a-z-]*$")
+
+    def test_only_groups_with_selected_modules_are_listed(self):
+        self.assertEqual(
+            {"include": [
+                {"group": "messaging", "modules": "kafka,pubsub"},
+                {"group": "processor", "modules": "annotation-processor"},
+            ]},
+            ci_plan.matrix({"pubsub", "annotation-processor", "kafka"}),
+        )
+
+    def test_a_module_without_group_is_still_verified(self):
+        self.assertEqual(
+            {"include": [{"group": "other", "modules": "brand-new"}]},
+            ci_plan.matrix({"brand-new"}),
+        )
+
+    def test_nothing_selected_runs_no_job(self):
+        self.assertEqual({"include": []}, ci_plan.matrix(set()))
+        self.assertEqual({"include": []}, ci_plan.plan(ROOT, [])["matrix"])
+
+    def test_plan_matrix_follows_the_selected_modules(self):
+        result = ci_plan.plan(ROOT, ["annotation-processor/src/main/java/Changed.java"])
+        matrix = ci_plan.matrix(result["modules"].split(","))
+        self.assertEqual(matrix, result["matrix"])
+        self.assertIn("processor", {entry["group"] for entry in matrix["include"]})
+
+
 class ReactorTest(unittest.TestCase):
     def test_parent_and_processor_paths_are_edges(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -310,6 +354,7 @@ class CommandTest(unittest.TestCase):
                 ci_plan.main()
             self.assertIn("full=true\n", output.read_text(encoding="utf-8"))
             self.assertIn("modules=", output.read_text(encoding="utf-8"))
+            self.assertIn('matrix={"include":[{"group":', output.read_text(encoding="utf-8"))
             self.assertIn("Diff history unavailable", summary.read_text(encoding="utf-8"))
 
 

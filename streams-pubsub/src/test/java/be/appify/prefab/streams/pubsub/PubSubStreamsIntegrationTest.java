@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,10 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.gcloud.PubSubEmulatorContainer;
@@ -45,6 +48,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = PubSubStreamsIntegrationTest.Application.class, properties = {
         "spring.application.name=streams-integration",
         "spring.cloud.gcp.project-id=streams-integration",
@@ -54,6 +58,8 @@ class PubSubStreamsIntegrationTest {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
     private static final PubSubEmulatorContainer PUBSUB =
             new PubSubEmulatorContainer("gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators");
+
+    private static ConfigurableApplicationContext context;
 
     @Autowired PubSubUtil util;
     @Autowired PubSubStreamSink sink;
@@ -71,15 +77,25 @@ class PubSubStreamsIntegrationTest {
         registry.add("spring.cloud.gcp.pubsub.emulator-host", PUBSUB::getEmulatorEndpoint);
     }
 
+    @Autowired
+    void captureContext(ConfigurableApplicationContext applicationContext) {
+        context = applicationContext;
+    }
+
     @AfterAll
     static void stopContainers() {
+        // The application uses both containers while it shuts down (pool validation, stream maintenance,
+        // subscribers), so the context closes first instead of in the JVM shutdown hook after the containers are gone.
+        context.close();
         PUBSUB.stop();
         POSTGRES.stop();
     }
 
     @AfterEach
-    void stopOutputSubscribers() {
-        outputSubscribers.forEach(Subscriber::stopAsync);
+    void stopOutputSubscribers() throws Exception {
+        for (var subscriber : outputSubscribers) {
+            subscriber.stopAsync().awaitTerminated(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test

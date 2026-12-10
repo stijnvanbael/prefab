@@ -295,7 +295,9 @@ Configured Kafka, Pub/Sub and SNS/SQS brokers provision all resolved generic top
 startup, including bindings with no handlers and every fan-out target. This requires
 the broker permissions needed to inspect/create those resources. Kafka uses broker
 defaults for partition count and replication factor. Existing ordinary topic provisioning
-is unchanged. This runtime broker setup is independent of infrastructure-as-code generation:
+is unchanged. On Kafka, the source topics of the registered events used by a streams topology are created right
+before Kafka Streams starts, so a cold start on an empty broker does not log `MissingSourceTopicException` and
+rebalance. Internal repartition and changelog topics stay with Kafka Streams. This runtime broker setup is independent of infrastructure-as-code generation:
 Prefab no longer emits Terraform files. The legacy compile-time GCP generator was removed
 in TASK-444, and no replacement provider is included.
 
@@ -1632,8 +1634,10 @@ Behaviour and constraints:
   differs from the topic's records, use a distinct source type and a mapper:
   `globalStore(String name, Class<S> sourceType, Class<V> storeType, Function<S, V> mapper)`. A mapper result of
   `null` removes the key. Stores whose type differs from the source type are serialised as JSON.
-- The store has no changelog topic; on restart it is restored from the source topic. Use a compacted topic, and ensure
-  the source topic exists before Kafka Streams starts (for example, provision it with a `NewTopic` bean).
+- The store has no changelog topic; on restart it is restored from the source topic. Use a compacted topic. On Kafka,
+  Prefab creates the source topic (broker defaults) before Kafka Streams starts, like every other registered source
+  topic; provide a `NewTopic` bean only when the topic needs a specific partition count, replication factor or
+  compaction.
 - A processor reads a global store by returning it from `StreamProcessor.globalStores()`; the framework binds it to the
   processor context. Returning a store
   that was not declared via `globalStore(...)` or `globalStoreFrom(...)` fails fast with an `IllegalArgumentException`.

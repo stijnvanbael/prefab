@@ -2,6 +2,7 @@ package be.appify.prefab.example.showcase.customer;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.Omit;
+import be.appify.prefab.core.annotations.Text;
 import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
@@ -37,7 +38,7 @@ public record Customer(
         @NotBlank @Size(max = 100) String lastName,
         @NotBlank @Email @Size(max = 255) String email,
         boolean active,
-        @Omit String internalNote
+        @Omit @Text String internalNote
 ) {
     private static final EventPublisher<CustomerRegistered> REGISTERED = EventPublisher.bind(CustomerRegistered.class);
     private static final EventPublisher<CustomerDeactivated> DEACTIVATED = EventPublisher.bind(CustomerDeactivated.class);

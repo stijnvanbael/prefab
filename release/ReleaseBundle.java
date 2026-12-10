@@ -4,17 +4,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.CRC32;
 import java.util.zip.ZipFile;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
+import org.w3c.dom.Element;
+import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 final class ReleaseBundle {
     private static final String GROUP_PATH = "be/appify/prefab/";
@@ -23,6 +32,13 @@ final class ReleaseBundle {
             "(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)"
                     + "(?:-(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*)"
                     + "(?:\\.(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*|0|[1-9][0-9]*))*)?");
+    private static final String POM_NAMESPACE = "http://maven.apache.org/POM/4.0.0";
+    /** What Central rejects a deployment for; a POM with a parent in the bundle may inherit all but the name. */
+    private static final Map<String, List<String>> POM_METADATA = Map.of(
+            "url", List.of("url"),
+            "licenses", List.of("licenses", "license"),
+            "developers", List.of("developers", "developer"),
+            "scm", List.of("scm", "url"));
     private static final Map<String, String> CHECKSUMS = Map.of(
             ".md5", "MD5", ".sha1", "SHA-1", ".sha256", "SHA-256", ".sha512", "SHA-512");
 
@@ -65,9 +81,83 @@ final class ReleaseBundle {
                 }
             }
         }
+        verifyPoms(entries, payloads, version);
         System.out.printf("Verified %d files for %d artifacts in %s%n",
                 entries.size(), payloads.size(), bundle);
         return bytes;
+    }
+
+    /** Checks what Central validates in each deployed POM, so that a rejection shows up before anything is pushed. */
+    private static void verifyPoms(Map<String, byte[]> entries, Set<String> payloads, String version) {
+        var problems = new ArrayList<String>();
+        for (String payload : payloads) {
+            if (!payload.endsWith(".pom")) {
+                continue;
+            }
+            Element pom = parsePom(entries.get(payload), payload);
+            if (new String(entries.get(payload), StandardCharsets.UTF_8).contains("-SNAPSHOT")) {
+                problems.add(payload + " refers to a snapshot version");
+            }
+            if (child(pom, "name").isEmpty()) {
+                problems.add(payload + " has no name");
+            }
+            for (var metadata : POM_METADATA.entrySet()) {
+                if (!hasMetadata(pom, metadata.getValue(), entries, version)) {
+                    problems.add(payload + " has no " + metadata.getKey());
+                }
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException("Maven Central requires complete POM metadata: " + sorted(problems));
+        }
+    }
+
+    private static boolean hasMetadata(Element pom, List<String> path, Map<String, byte[]> entries,
+            String version) {
+        Element element = pom;
+        for (String name : path) {
+            element = child(element, name).orElse(null);
+            if (element == null) {
+                return parent(pom, entries, version)
+                        .map(parent -> hasMetadata(parent, path, entries, version))
+                        .orElse(false);
+            }
+        }
+        return true;
+    }
+
+    private static Optional<Element> parent(Element pom, Map<String, byte[]> entries, String version) {
+        return child(pom, "parent")
+                .flatMap(parent -> child(parent, "artifactId"))
+                .map(Element::getTextContent)
+                .map(String::strip)
+                .map(artifact -> GROUP_PATH + artifact + "/" + version + "/" + artifact + "-" + version + ".pom")
+                .filter(entries::containsKey)
+                .map(path -> parsePom(entries.get(path), path));
+    }
+
+    private static Element parsePom(byte[] content, String path) {
+        try {
+            var factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            var builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new DefaultHandler());
+            return builder.parse(new ByteArrayInputStream(content)).getDocumentElement();
+        } catch (ParserConfigurationException | SAXException | IOException e) {
+            throw new IllegalArgumentException("Invalid POM XML: " + path, e);
+        }
+    }
+
+    private static Optional<Element> child(Element parent, String name) {
+        for (var node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element element && element.getLocalName().equals(name)
+                    && POM_NAMESPACE.equals(element.getNamespaceURI())) {
+                return Optional.of(element);
+            }
+        }
+        return Optional.empty();
     }
 
     private static Set<String> expectedPayloads(Path manifest, String version) throws IOException {
@@ -154,7 +244,7 @@ final class ReleaseBundle {
         }
     }
 
-    private static List<String> sorted(Set<String> values) {
+    private static List<String> sorted(Collection<String> values) {
         var result = new ArrayList<>(values);
         result.sort(String::compareTo);
         return result;

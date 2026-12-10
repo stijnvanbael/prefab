@@ -2,7 +2,14 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 <release-version> <next-development-version> [confirmed-central-deployment-id] [--retry-unpublished]" >&2
+    cat >&2 <<EOF
+Usage: $0 [--run-tests] <release-version> <next-development-version> [confirmed-central-deployment-id] [--retry-unpublished]
+       $0 --dry-run [--skip-changelog] [--run-tests] [release-version [next-development-version]]
+
+Without --run-tests the test suite is skipped for a commit whose CI 'build' check succeeded and runs for any other.
+--dry-run builds and verifies the Central bundle with a throwaway signing key and changes nothing outside the
+working tree: it needs no credentials, pushes nothing and restores the versions afterwards.
+EOF
     exit 1
 }
 
@@ -152,6 +159,44 @@ record_publication() {
     printf '%s\t%s\t%s\n' "$version" "$tag_commit" "$deployment_id" >> release/central-publications.tsv
 }
 
+# True when GitHub Actions ran the CI 'build' check on the commit and its latest run succeeded. A lookup that fails,
+# or a check that is missing, pending or failed, counts as "not verified": the release then runs the tests itself.
+ci_build_succeeded() {
+    local commit="$1"
+    local repository="${GITHUB_REPOSITORY:-}"
+    local conclusion
+
+    if [[ -z "$repository" ]]; then
+        repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || return 1
+    fi
+    conclusion=$(GH_TOKEN="${CI_STATUS_TOKEN:-${GH_TOKEN:-}}" gh api -X GET \
+        "repos/$repository/commits/$commit/check-runs" -f check_name=build -f per_page=100 \
+        --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last
+            | (.conclusion // .status) // "none"') || return 1
+    [[ "$conclusion" == success ]] && return 0
+    echo "The latest CI 'build' check of $commit is: $conclusion." >&2
+    return 1
+}
+
+# Sets skip_tests. The release gate stays the CI run of the exact commit being released; --run-tests overrides it.
+decide_tests() {
+    local commit
+    commit=$(git rev-parse HEAD)
+    if [[ "$run_tests" == true ]]; then
+        skip_tests=false
+        echo "Running the test suite: --run-tests was requested."
+    elif [[ "$dry_run" == true ]]; then
+        skip_tests=true
+        echo "Dry run: skipping the test suite, which CI runs separately (use --run-tests to include it)."
+    elif ci_build_succeeded "$commit"; then
+        skip_tests=true
+        echo "Commit $commit has a successful CI 'build' check: not repeating the test suite."
+    else
+        skip_tests=false
+        echo "Commit $commit has no successful CI 'build' check: running the test suite before releasing."
+    fi
+}
+
 compile_release_tools() {
     mkdir -p target/release-tools
     javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java
@@ -294,9 +339,47 @@ stage_release() {
         fail "Could not check build POMs for remaining snapshot versions."
     fi
 
-    mvn --no-transfer-progress clean deploy -P '!development' -DskipUpload=true
+    decide_tests
+    local -a goals=(clean deploy -P '!development' -DskipUpload=true)
+    if [[ "$skip_tests" == true ]]; then
+        goals+=(-DskipTests)
+    fi
+    mvn --no-transfer-progress "${goals[@]}"
     compile_release_tools
     java -cp target/release-tools ReleasePublisher verify "$manifest" "$bundle" "$release_version"
+}
+
+# A throwaway key in a temporary GPG home: Central validates the real signatures after the upload, but everything the
+# bundle guard checks (signature files, checksums, POMs) can be exercised without the release credentials.
+create_dry_run_signing_key() {
+    command -v gpg >/dev/null 2>&1 || fail "gpg is required to build the bundle of a dry run."
+    GNUPGHOME=$(command mktemp -d)
+    export GNUPGHOME
+    MAVEN_GPG_PASSPHRASE=dry-run
+    export MAVEN_GPG_PASSPHRASE
+    gpg --batch --quiet --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" \
+        --quick-generate-key "Prefab release dry run <dry-run@example.invalid>" default default never \
+        || fail "Could not create the signing key for the dry run."
+}
+
+# Everything a release does up to, and excluding, the first push: the release version in the POMs, the bundle, the
+# bundle guard and the documentation artifacts check. Leaves the working tree as it found it.
+dry_run_release() {
+    local current_version
+    [[ -z "$(git status --porcelain)" ]] || fail "Git working tree must be clean for a dry run."
+    current_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
+    dry_run_restore=true
+    create_dry_run_signing_key
+    if [[ "$current_version" == *-SNAPSHOT ]]; then
+        set_prefab_version "$release_version"
+        mapfile -t dry_run_files < <(git diff --name-only)
+    else
+        [[ "$current_version" == "$release_version" ]] \
+            || fail "Current project version must be a snapshot or the requested release version."
+    fi
+    stage_release
+    python3 .github/scripts/check_release_artifacts.py
+    echo "Dry run of release $release_version succeeded: nothing was pushed, tagged or uploaded."
 }
 
 publish_and_record() {
@@ -314,6 +397,33 @@ publish_and_record() {
     create_github_release
 }
 
+dry_run=false
+run_tests=false
+skip_changelog=false
+dry_run_restore=false
+dry_run_files=()
+skip_tests=false
+positional=()
+for argument in "$@"; do
+    case "$argument" in
+        --dry-run) dry_run=true ;;
+        --run-tests) run_tests=true ;;
+        --skip-changelog) skip_changelog=true ;;
+        *) positional+=("$argument") ;;
+    esac
+done
+set -- ${positional[@]+"${positional[@]}"}
+[[ "$skip_changelog" == false || "$dry_run" == true ]] || fail "--skip-changelog is only allowed with --dry-run."
+
+if [[ "$dry_run" == true && "$#" -lt 2 ]]; then
+    # Defaults of the Release workflow: the current version without -SNAPSHOT and the next minor version.
+    current_project_version=$(mvn --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
+    default_release="${1:-${current_project_version%-SNAPSHOT}}"
+    default_base="${default_release%%-*}"
+    IFS=. read -r default_major default_minor _ <<< "$default_base"
+    set -- "$default_release" "$default_major.$((default_minor + 1)).0"
+fi
+
 if [[ "$#" -lt 2 || "$#" -gt 4 ]]; then
     usage
 fi
@@ -325,12 +435,27 @@ retry_unpublished="${4:-}"
 [[ -z "$retry_unpublished" || "$retry_unpublished" == "--retry-unpublished" ]] || usage
 [[ -z "$retry_unpublished" || -z "$confirmed_deployment_id" ]] \
     || fail "A confirmed deployment ID and --retry-unpublished cannot be used together."
+[[ "$dry_run" == false || ( -z "$retry_unpublished" && -z "$confirmed_deployment_id" ) ]] \
+    || fail "A dry run takes no recovery options."
 # The central-publishing plugin aggregates every module into the first module of the reactor, which is the BOM
 # (it has no parent, so it is built before the root POM), not into the root's target directory.
 bundle="bom/target/central-publishing/central-bundle.zip"
 manifest="release/central-artifacts.txt"
 release_notes_file=""
-trap 'if [[ -n "$release_notes_file" ]]; then rm -f -- "$release_notes_file"; fi' EXIT
+cleanup() {
+    if [[ -n "$release_notes_file" ]]; then rm -f -- "$release_notes_file"; fi
+    if [[ "$dry_run_restore" == true ]]; then
+        if [[ -n "${GNUPGHOME:-}" ]]; then
+            gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+            rm -rf -- "$GNUPGHOME"
+        fi
+        # Only what the dry run changed, so that nothing else in the working tree is discarded.
+        if [[ "${#dry_run_files[@]}" -gt 0 ]]; then
+            git checkout --quiet -- "${dry_run_files[@]}" || echo "Could not restore the POM versions." >&2
+        fi
+    fi
+}
+trap cleanup EXIT
 
 validate_version "Release version" "$release_version"
 [[ "$next_development_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
@@ -339,10 +464,18 @@ validate_version "Release version" "$release_version"
     || fail "Release version and next development version must differ."
 [[ -z "$confirmed_deployment_id" || "$confirmed_deployment_id" =~ ^[0-9a-fA-F-]{36}$ ]] \
     || fail "Confirmed Central deployment ID must be a UUID."
-[[ "${MAVEN_USERNAME:-}" =~ [^[:space:]] ]] || fail "MAVEN_USERNAME must contain the Central user token username."
-[[ "${MAVEN_PASSWORD:-}" =~ [^[:space:]] ]] || fail "MAVEN_PASSWORD must contain the Central user token password."
-validate_changelog_entry "$release_version"
-validate_upgrade_recipes "$release_version"
+if [[ "$dry_run" == false ]]; then
+    [[ "${MAVEN_USERNAME:-}" =~ [^[:space:]] ]] || fail "MAVEN_USERNAME must contain the Central user token username."
+    [[ "${MAVEN_PASSWORD:-}" =~ [^[:space:]] ]] || fail "MAVEN_PASSWORD must contain the Central user token password."
+fi
+if [[ "$skip_changelog" == false ]]; then
+    validate_changelog_entry "$release_version"
+    validate_upgrade_recipes "$release_version"
+fi
+if [[ "$dry_run" == true ]]; then
+    dry_run_release
+    exit 0
+fi
 [[ "${GH_TOKEN:-}" =~ [^[:space:]] ]] || fail "GH_TOKEN must be set to create a GitHub Release."
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required to create a GitHub Release."
 

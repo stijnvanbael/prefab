@@ -39,8 +39,11 @@ final class ReleaseBundle {
             "licenses", List.of("licenses", "license"),
             "developers", List.of("developers", "developer"),
             "scm", List.of("scm", "url"));
-    private static final Map<String, String> CHECKSUMS = Map.of(
-            ".md5", "MD5", ".sha1", "SHA-1", ".sha256", "SHA-256", ".sha512", "SHA-512");
+    /**
+     * The checksums Central requires. SHA-256 and SHA-512 are deliberately not allowed: they add two files per
+     * artifact, and the number of files in a release counts against a monthly publishing budget.
+     */
+    private static final Map<String, String> CHECKSUMS = Map.of(".md5", "MD5", ".sha1", "SHA-1");
 
     private ReleaseBundle() {}
 
@@ -59,8 +62,6 @@ final class ReleaseBundle {
             required.add(payload + ".md5");
             required.add(payload + ".sha1");
             allowed.addAll(required);
-            allowed.add(payload + ".sha256");
-            allowed.add(payload + ".sha512");
         }
         var missing = new HashSet<>(required);
         missing.removeAll(entries.keySet());

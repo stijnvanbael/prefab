@@ -108,8 +108,10 @@ publication can outlast an installation token's one-hour lifetime.
 The Release workflow runs `release.sh` on `main`. It builds the full reactor, including showcase variants and the
 benchmark, and stages a signed Central bundle without uploading it. `release/central-artifacts.txt` is the explicit
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
-the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Central validates the signatures
-cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
+the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Every file in a release counts
+against a monthly publishing budget, so the bundle carries only the MD5 and SHA-1 checksums Central requires, and the
+guard rejects SHA-256 and SHA-512 files; each new published artifact adds about six files. Central validates the
+signatures cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
 For release-related changes CI runs the release dry run (below) in its own job: it builds the release bundle of the
 whole reactor without tests and verifies it, including the source and Javadoc JARs of every published module, without
 uploading anything. The dependency-only starters package a small documentation index instead of invoking Javadoc on

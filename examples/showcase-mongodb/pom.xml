@@ -6,7 +6,7 @@
     <parent>
         <groupId>be.appify.prefab</groupId>
         <artifactId>showcase-variant-parent</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.0.0</version>
         <relativePath>../showcase-variant-parent/pom.xml</relativePath>
     </parent>
 

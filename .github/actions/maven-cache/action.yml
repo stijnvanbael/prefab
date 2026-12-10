@@ -1,0 +1,34 @@
+name: Maven dependency cache and download retries
+description: >-
+  Restores and saves the local Maven repository and makes Maven wait out rate limits of Maven Central. Use it after
+  actions/setup-java, which must not enable its own cache.
+
+runs:
+  using: composite
+  steps:
+    # Unlike the cache of actions/setup-java, this one falls back to the most recent cache when no cache matches the
+    # exact key. A changed pom.xml then downloads only the difference instead of the whole dependency tree. Without
+    # that, the first run on main after a pom change is cold on every parallel job at once and Maven Central rate
+    # limits it (HTTP 429). Caches saved on a pull request are not visible to main, so a pull request alone never
+    # shows that cold start. The artifacts of this project are rebuilt by every job and stay out of the cache, so a
+    # stale snapshot is never restored.
+    - name: Cache the local Maven repository
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/be/appify/prefab
+        key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          maven-${{ runner.os }}-
+
+    # Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. That is too short for a
+    # rate limit that many runners share. The wait grows by the interval with every attempt and a retry is dropped
+    # when its wait would exceed intervalMax (5 minutes by default), so this waits 10, 20, ... 80 seconds: 6 minutes
+    # at most, and nothing when the download succeeds.
+    - name: Make Maven wait out rate limits
+      shell: bash
+      run: |
+        retry='-Daether.connector.http.retryHandler.count=8'
+        retry+=' -Daether.connector.http.retryHandler.interval=10000'
+        echo "MAVEN_ARGS=$retry" >> "$GITHUB_ENV"

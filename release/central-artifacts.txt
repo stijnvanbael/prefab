@@ -5,7 +5,7 @@ prefab-annotation-processor jar
 prefab-async-api jar
 prefab-avro jar
 prefab-avro-processor jar
-prefab-core jar
+prefab-core jar tests
 prefab-kafka jar
 prefab-maven-plugin jar
 prefab-mongodb jar

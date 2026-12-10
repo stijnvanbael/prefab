@@ -83,6 +83,38 @@ group, `upgrade-recipe`, `contracts`, `release`, `release-workflow`, `benchmark`
 10 minute limit on the dry-run step. The shared pre-existing weakness (a cache hit that is incomplete for the job) came
 with `cache: maven` and was only hidden because Central answered.
 
+Third step (a request on the pull request): one job that fills the cache before the fan-out, and Maven honoring
+`Retry-After`.
+
+- `Retry-After`: the resolver in Maven 3.9.11 (1.9.24) already honors it. Against a local repository that answered 429
+  with `Retry-After: 7` it waited 7, 7 and 7 seconds instead of its own 1, 2 and 3. The waits of the two failed CI runs
+  (about 40 seconds, and 6 minutes 7 seconds) match the linear back-off exactly, so Maven Central sends no
+  `Retry-After`; there is nothing to configure.
+- `Warm the Maven cache` (job `warm` in `ci.yml`) runs after `plan` and before every Maven job. What it has to run was
+  measured, each time by filling an empty local repository and then verifying the whole reactor with `mvn -o`:
+  `dependency:go-offline` (125 s) fails offline on `com.google.auto:auto-common` (an annotation processor dependency);
+  `install -DskipTests` fails on `surefire-junit-platform`, which Surefire resolves only when it runs tests, also with
+  `-Dtest=NoSuchTest`; `install -DskipTests` followed by `test -pl core` (168 s + 9 s locally, 193 tests in 6 s)
+  verifies the whole reactor offline with the default profile in 54 s. The release profile and `release.sh`
+  (`help`, `versions`, `deploy`, signing plugins) need more, so the release job keeps its own cache.
+- The `Verify` matrix restores the shared cache with `mode: restore` and never saves it, so eleven jobs no longer race
+  to save a cache that holds what only one of them needed. The upgrade recipe, contracts and release jobs also wait for
+  `warm`, and fall back to its cache when their own is cold.
+- Cost: with an exact cache match the job takes the time of a checkout and a cache restore. After a pom change the
+  verify jobs wait for the build of the whole reactor (about 3 minutes) instead of each downloading on its own.
+
+First run of the warm job (head 06cd893): the warm job passed in 68 s and the verify jobs restored its cache with an
+exact hit, but `Verify tooling` failed with a 429 for `jackson-bom:pom:2.22.4` while resolving `prefab-api-boundary`,
+although the warm job had built that module. Cause: Maven records the repository ID of every download in
+`_remote.repositories` and treats an artifact from another ID as "present, but unavailable". Third-party poms (14 files,
+mostly Google BOMs) declare Maven Central a second time with the ID `maven-central`; `jackson-bom-2.22.4.pom` was
+recorded as `>maven-central=`, and a job that builds only some modules asks for `central`, so it downloaded the file
+again. Reproduced offline with the same module list (`install -pl <group> -am`, then `verify -pl <group>`); the whole
+reactor verified offline because there the extra repository is in scope. `-Dmaven.legacyLocalRepo=true` does not
+help in Maven 3.9.11; `-Daether.enhancedLocalRepository.trackingFilename=<unused name>` does, and is now in `MAVEN_ARGS`
+with the retry options. This weakness is as old as the shared cache: it only showed once jobs stopped downloading
+everything themselves.
+
 Not done: the cache is never rotated. It only grows when dependency versions change (about 150 MB now) and GitHub
 evicts caches that are unused for 7 days, so a stale artifact can survive as long as caches keep being restored from
 each other. If the size becomes a problem, add a year-month to the key prefix.

@@ -51,13 +51,49 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then args+=(--full); fi
           python3 .github/scripts/ci_plan.py "${args[@]}"
 
+  # Fills the Maven cache once, before the jobs that run in parallel. A pom change leaves every cache without an exact
+  # match, and a dozen jobs that each download the dependency tree at the same moment get rate limited by Maven
+  # Central (HTTP 429). With an exact match this job does nothing but restore the cache. Without one it builds the
+  # whole reactor, the way the verify jobs do, and runs the tests of one module so that the test provider of Surefire
+  # is downloaded too (it is resolved only when tests run); the cache is saved when the job ends. If that fails, the
+  # jobs that need the cache are skipped and this job is the single failure to look at.
+  warm:
+    name: Warm the Maven cache
+    needs: plan
+    if: >-
+      needs.plan.outputs.modules != '' || needs.plan.outputs.documentation == 'true' ||
+      needs.plan.outputs.boundary == 'true' || needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Cache Maven dependencies
+        id: cache
+        uses: ./.github/actions/maven-cache
+        with:
+          scope: ci
+
+      - name: Download every dependency and plugin
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
+          mvn --batch-mode --no-transfer-progress test -pl core -Dgpg.skip=true
+
   # One job per module group, in parallel (groups: .github/scripts/ci_plan.py). A job runs on its own runner and so on
   # its own Docker daemon, which keeps the container-backed tests of different groups apart: they use fixed container
   # names and must not share a daemon. Each job builds the prerequisites of its own modules, without Javadoc and
   # sources (the release job covers those), so no job waits for another.
   verify:
     name: Verify ${{ matrix.group }}
-    needs: plan
+    needs: [plan, warm]
     if: needs.plan.outputs.modules != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -77,7 +113,8 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: '${{ matrix.group }}'
+          scope: ci
+          mode: restore
 
       # Started before the build so the images are local when the tests need them. A failed pull is only reported:
       # the tests pull what is missing themselves.
@@ -114,7 +151,7 @@ jobs:
 
   upgrade-recipe:
     name: Verify the upgrade recipe
-    needs: plan
+    needs: [plan, warm]
     if: contains(format(',{0},', needs.plan.outputs.modules), ',rewrite,')
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -141,7 +178,7 @@ jobs:
 
   contracts:
     name: Verify documentation and boundary contracts
-    needs: plan
+    needs: [plan, warm]
     if: needs.plan.outputs.documentation == 'true' || needs.plan.outputs.boundary == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -178,7 +215,7 @@ jobs:
   # artifacts of every published module.
   release:
     name: Verify the release inputs
-    needs: plan
+    needs: [plan, warm]
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -216,7 +253,7 @@ jobs:
   # The single check that branch protection and reviewers look at: it fails when any job above failed or was
   # cancelled, and passes when jobs were skipped because nothing needed them.
   build:
-    needs: [plan, verify, upgrade-recipe, contracts, release]
+    needs: [plan, warm, verify, upgrade-recipe, contracts, release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Quiet test logs for every module of this build (TASK-535). The parent POM puts this directory on the test classpath of
+  each module, so plain tests and Spring Boot tests (which pick up logback-test.xml as well) log the same way.
+
+  Only named loggers are lowered. The root logger stays on INFO, so an unexpected exception in a test still shows with
+  its stack trace. Each level can be set back from the command line, for example
+      mvn test -Dlogging.level.org.apache.kafka.common.config.AbstractConfig=INFO
+  Spring Boot applies the same property after loading this file, so it works for both kinds of test.
+-->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Kafka clients, Kafka Streams and the Confluent Avro (de)serializers dump their whole configuration at INFO
+         each time one is created (about 80 lines each). -->
+    <logger name="org.apache.kafka.common.config.AbstractConfig"
+            level="${logging.level.org.apache.kafka.common.config.AbstractConfig:-WARN}"/>
+
+    <!-- Warnings about defaults that a test does not care about. Applications keep them. -->
+    <logger name="org.springdoc.core.events.SpringDocAppInitializer"
+            level="${logging.level.org.springdoc.core.events.SpringDocAppInitializer:-ERROR}"/>
+    <logger name="be.appify.prefab.core.tenant.TenantConfiguration"
+            level="${logging.level.be.appify.prefab.core.tenant.TenantConfiguration:-ERROR}"/>
+    <logger name="org.apache.kafka.streams.processor.internals.StateDirectory"
+            level="${logging.level.org.apache.kafka.streams.processor.internals.StateDirectory:-ERROR}"/>
+    <logger name="org.apache.kafka.streams.processor.internals.InternalTopologyBuilder"
+            level="${logging.level.org.apache.kafka.streams.processor.internals.InternalTopologyBuilder:-ERROR}"/>
+
+    <!-- The test fixtures of the Thymeleaf frontend write `@Valid List<Row>` on purpose: the form screens only follow
+         the nested rows of that form today (TASK-541). Hibernate Validator warns about it for every fixture. -->
+    <logger name="org.hibernate.validator.internal.metadata.aggregated.CascadingMetaDataBuilder"
+            level="${logging.level.org.hibernate.validator.internal.metadata.aggregated.CascadingMetaDataBuilder:-ERROR}"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

@@ -92,15 +92,20 @@ class PlanTest(unittest.TestCase):
         self.assertNotIn("annotation-processor", modules)
 
     def test_test_only_changes_do_not_retest_consumers(self):
-        self.assertEqual({"core"}, self.modules("core/src/test/java/ChangedTest.java"))
-        self.assertEqual({"core"}, self.modules("core/src/test/resources/fixture.json"))
-        self.assertEqual({"core"}, self.modules("core/src/test/resources/fixture.md"))
+        self.assertEqual({"security"}, self.modules("security/src/test/java/ChangedTest.java"))
+        self.assertEqual({"security"}, self.modules("security/src/test/resources/fixture.json"))
+        self.assertEqual({"security"}, self.modules("security/src/test/resources/fixture.md"))
 
     def test_exported_test_jar_changes_include_fixture_consumers(self):
         self.assertEqual(
             {"streams-engine", "streams-kafka", "streams-postgres", "streams-mongodb", "streams-sns-sqs"},
             self.modules("streams-engine/src/test/java/SharedFixture.java"),
         )
+
+    def test_core_test_helper_changes_include_modules_that_use_them(self):
+        modules = self.modules("core/src/test/java/LogCapture.java")
+        self.assertTrue({"core", "kafka", "pubsub", "sns-sqs", "thymeleaf"} <= modules)
+        self.assertNotIn("security", modules)
 
     def test_annotation_processor_changes_verify_generated_consumers(self):
         result = self.scope("annotation-processor/src/main/java/Changed.java")

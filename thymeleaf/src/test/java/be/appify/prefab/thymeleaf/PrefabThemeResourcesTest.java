@@ -3,6 +3,7 @@ package be.appify.prefab.thymeleaf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import be.appify.prefab.core.logging.LogCapture;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -58,16 +59,19 @@ class PrefabThemeResourcesTest {
 
     @Test
     void exposesNothingOutsideTheThreeLocations() {
-        runner.withPropertyValues("prefab.thymeleaf.theme=test-theme").run(context -> {
-            for (var path : new String[]{
-                    "/prefab/theme/templates/prefab/screens/landing.html",
-                    "/prefab/theme/theme.properties",
-                    "/prefab/theme/..%2F..%2Ftemplates%2Fprefab%2Fscreens%2Flanding.html",
-                    "/prefab/theme/%2e%2e/%2e%2e/application.properties",
-                    "/prefab/theme/../theme.properties"}) {
-                assertThat(fetch(context, path).getResponse().getStatus()).as(path).isNotEqualTo(200);
-            }
-        });
+        // Spring warns about each rejected traversal path, which is the point of this test.
+        try (var log = LogCapture.of("org.springframework.web.servlet.resource.ResourceHandlerUtils")) {
+            runner.withPropertyValues("prefab.thymeleaf.theme=test-theme").run(context -> {
+                for (var path : new String[]{
+                        "/prefab/theme/templates/prefab/screens/landing.html",
+                        "/prefab/theme/theme.properties",
+                        "/prefab/theme/..%2F..%2Ftemplates%2Fprefab%2Fscreens%2Flanding.html",
+                        "/prefab/theme/%2e%2e/%2e%2e/application.properties",
+                        "/prefab/theme/../theme.properties"}) {
+                    assertThat(fetch(context, path).getResponse().getStatus()).as(path).isNotEqualTo(200);
+                }
+            });
+        }
     }
 
     private static MvcResult fetch(WebApplicationContext context, String path) throws Exception {

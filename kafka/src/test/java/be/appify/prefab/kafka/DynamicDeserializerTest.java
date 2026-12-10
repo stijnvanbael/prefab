@@ -2,6 +2,7 @@ package be.appify.prefab.kafka;
 
 import be.appify.prefab.avro.format.SchemaRegistrySupport;
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.versioning.EventMigrator;
@@ -9,6 +10,7 @@ import be.appify.prefab.core.annotations.PreviousName;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
@@ -19,6 +21,7 @@ import org.springframework.core.convert.support.GenericConversionService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DynamicDeserializerTest {
 
@@ -58,12 +61,16 @@ class DynamicDeserializerTest {
         var deserializer = createDeserializer(new GenericConversionService(), eventRegistry);
         var genericRecord = recordWithSchema("be.appify.prefab.kafka", "DynamicDeserializerTest_AvroEvent", "value");
 
-        var exception = assertThrows(IllegalArgumentException.class, () -> invokeToEvent(deserializer, genericRecord));
+        try (var log = LogCapture.of(DynamicDeserializer.class)) {
+            var exception = assertThrows(IllegalArgumentException.class,
+                    () -> invokeToEvent(deserializer, genericRecord));
 
-        assertEquals(
-                "No converter registered for GenericRecord to class be.appify.prefab.kafka.DynamicDeserializerTest$AvroEvent",
-                exception.getMessage()
-        );
+            assertEquals(
+                    "No converter registered for GenericRecord to class be.appify.prefab.kafka.DynamicDeserializerTest$AvroEvent",
+                    exception.getMessage()
+            );
+            assertEquals(List.of("Failed to deserialize message from topic [avro-topic]"), log.messages());
+        }
     }
 
     @Test
@@ -100,10 +107,13 @@ class DynamicDeserializerTest {
 
         var payload = "{}".getBytes(StandardCharsets.UTF_8);
 
-        var exception = assertThrows(IllegalArgumentException.class,
-                () -> deserializer.deserialize("json-topic", payload));
+        try (var log = LogCapture.of(DynamicDeserializer.class)) {
+            var exception = assertThrows(IllegalArgumentException.class,
+                    () -> deserializer.deserialize("json-topic", payload));
 
-        assertEquals("No type registered for topic: json-topic", exception.getMessage());
+            assertEquals("No type registered for topic: json-topic", exception.getMessage());
+            assertEquals(List.of("Failed to deserialize message from topic [json-topic]"), log.messages());
+        }
     }
 
     @Test
@@ -170,10 +180,14 @@ class DynamicDeserializerTest {
                  "fields":[{"name":"value","type":"string"},{"name":"required","type":"string"}]}""");
         var deserializer = createDeserializer(evolvedConverters(), eventRegistry);
 
-        var event = (EvolvedEvent) invokeToEvent(deserializer, recordWithSchema("be.appify.prefab.kafka",
-                "DynamicDeserializerTest_EvolvedEvent", "v"));
+        try (var log = LogCapture.of(AvroFormat.class)) {
+            var event = (EvolvedEvent) invokeToEvent(deserializer, recordWithSchema("be.appify.prefab.kafka",
+                    "DynamicDeserializerTest_EvolvedEvent", "v"));
 
-        assertEquals("v", event.value());
+            assertEquals("v", event.value());
+            assertEquals(1, log.messages().size());
+            assertTrue(log.messages().getFirst().contains("converting the message as written"));
+        }
     }
 
     private static ReaderSchema registryWithReaderSchema(Class<?> type, String schema) {

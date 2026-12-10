@@ -4,6 +4,7 @@ import be.appify.prefab.thymeleaf.fixture.application.ArticleService;
 import be.appify.prefab.thymeleaf.fixture.application.BookingService;
 import be.appify.prefab.thymeleaf.fixture.application.CategoryEditorService;
 import be.appify.prefab.thymeleaf.fixture.application.CategoryFormService;
+import be.appify.prefab.thymeleaf.fixture.application.CategoryQuery;
 import be.appify.prefab.thymeleaf.fixture.application.CategoryService;
 import be.appify.prefab.thymeleaf.fixture.application.ProductService;
 import be.appify.prefab.thymeleaf.fixture.application.ProductSummaryService;
@@ -22,7 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -73,6 +76,8 @@ final class ScreenFixture {
             PrefabThemes theme,
             NavigationContributor... contributors
     ) {
+        // An unstubbed mock returns null, which the controller turns into an unexpected failure and a logged error page.
+        Mockito.when(categories.getList(ArgumentMatchers.any(CategoryQuery.class))).thenReturn(new PageImpl<>(List.of()));
         var context = new GenericWebApplicationContext(new MockServletContext());
         context.refresh();
         engine = new SpringTemplateEngine();

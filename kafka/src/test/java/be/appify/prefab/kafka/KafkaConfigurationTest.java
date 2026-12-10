@@ -3,6 +3,7 @@ package be.appify.prefab.kafka;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
@@ -90,7 +91,11 @@ class KafkaConfigurationTest {
         var recoverer = KafkaConfiguration.unknownEventTypeIgnoringRecoverer(dltRecoverer);
         var record = new ConsumerRecord<>("topic", 0, 0L, "key", "value");
 
-        recoverer.accept(record, new UnknownEventTypeException("unknown.Type"));
+        try (var log = LogCapture.of(KafkaConfiguration.class)) {
+            recoverer.accept(record, new UnknownEventTypeException("unknown.Type"));
+
+            assertEquals(List.of("Ignoring Kafka message with unknown event type from topic [topic]"), log.messages());
+        }
 
         verify(dltRecoverer, never()).accept(any(), any());
     }
@@ -121,7 +126,13 @@ class KafkaConfigurationTest {
         record.headers().add(MessageLineageHeaders.MESSAGE_ID, "event-id".getBytes(StandardCharsets.UTF_8));
         record.headers().add(MessageLineageHeaders.CORRELATION_IDS, "origin-id".getBytes(StandardCharsets.UTF_8));
 
-        recoverer.accept(record, null, new IllegalStateException("failed"));
+        try (var log = LogCapture.of(KafkaConfiguration.class)) {
+            recoverer.accept(record, null, new IllegalStateException("failed"));
+
+            assertEquals(List.of(
+                    "Exception processing consumer record with key [key] and value [value]. Sending to DLT topic [app.dlt]."),
+                    log.messages());
+        }
 
         assertNotNull(sent.get());
         assertEquals("app.dlt", sent.get().topic());
@@ -147,7 +158,11 @@ class KafkaConfigurationTest {
                 KafkaHeaders.RECEIVED_PARTITION, 0,
                 KafkaHeaders.OFFSET, 7L);
 
-        recoverer.accept(record, null, new IllegalStateException("failed"));
+        try (var log = LogCapture.of(KafkaConfiguration.class)) {
+            recoverer.accept(record, null, new IllegalStateException("failed"));
+
+            assertEquals(1, log.messages().size());
+        }
 
         var expected = KafkaMessageLineage.withFallbackId(listenerHeaders).get(MessageLineageHeaders.MESSAGE_ID);
         assertEquals(expected, new String(sent.get().headers().lastHeader(MessageLineageHeaders.MESSAGE_ID).value(),

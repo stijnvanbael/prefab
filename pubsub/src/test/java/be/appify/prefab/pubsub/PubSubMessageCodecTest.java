@@ -1,6 +1,7 @@
 package be.appify.prefab.pubsub;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
@@ -132,10 +133,14 @@ class PubSubMessageCodecTest {
                 .putAttributes(PubSubMessageEncoder.TYPE_ATTRIBUTE, "com.example.UnknownEvent")
                 .build();
 
-        var decoded = decoder.decode(new SubscriptionRequest<>("users", "sub", UserCreated.class, e -> {
-        }), unknown);
+        try (var log = LogCapture.of(PubSubMessageDecoder.class)) {
+            var decoded = decoder.decode(new SubscriptionRequest<>("users", "sub", UserCreated.class, e -> {
+            }), unknown);
 
-        assertThat(decoded).isEmpty();
+            assertThat(decoded).isEmpty();
+            assertThat(log.messages()).containsExactly(
+                    "Ignoring Pub/Sub message with unknown event type [com.example.UnknownEvent] on topic [users]");
+        }
     }
 
     @Test

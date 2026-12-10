@@ -22,22 +22,28 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 3
     groups:
+      # One pull request for every minor and patch update across all directories.
       maven-minor-patch:
-        group-by: dependency-name
         patterns:
           - "*"
         update-types:
           - minor
           - patch
+      # Major updates are riskier but still share one pull request, so CI runs once.
+      maven-major:
+        patterns:
+          - "*"
+        update-types:
+          - major
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       github-actions:
         patterns:

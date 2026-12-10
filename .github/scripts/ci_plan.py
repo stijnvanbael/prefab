@@ -12,6 +12,40 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 
+# Selected modules are verified in parallel jobs, one per group. Each job runs on its own runner and so on its own
+# Docker daemon: the container-backed tests use fixed container names (TestContainerNameResolver) and must never
+# share a daemon with another group. Groups are balanced by measured verify time (TASK-530), keep the modules that
+# share containers together, and a module that is in no group still lands in `other`, so it is never skipped.
+GROUPS = {
+    "processor": ["annotation-processor"],
+    "messaging": [
+        "kafka", "pubsub", "sns-sqs", "async-api", "avro", "avro-processor", "avro/integration-tests/event-only",
+    ],
+    "streams": ["streams", "streams-engine", "streams-kafka", "streams-postgres", "streams-mongodb"],
+    "streams-cloud": ["streams-pubsub", "streams-sns-sqs"],
+    "web": ["rest", "rest/integration-tests/no-rest-application", "security", "openapi", "thymeleaf"],
+    "persistence": ["postgres", "mongodb", "starter-postgres", "starter-mongodb", "test"],
+    "showcase": [
+        "examples/showcase", "examples/showcase-variant-parent", "examples/theme-high-contrast",
+        "examples/showcase-inmemory", "examples/showcase-mongodb",
+    ],
+    "showcase-cloud": ["examples/showcase-pubsub", "examples/showcase-sns-sqs"],
+    "tooling": ["core", "bom", "maven-plugin", "rewrite", "benchmark", "api-boundary"],
+}
+FALLBACK_GROUP = "other"
+
+
+def matrix(modules):
+    """Split the selected modules into the job matrix of the verify step: one entry per non-empty group."""
+    owners = {module: name for name, members in GROUPS.items() for module in members}
+    grouped = {}
+    for module in sorted(module for module in modules if module):
+        grouped.setdefault(owners.get(module, FALLBACK_GROUP), []).append(module)
+    return {"include": [
+        {"group": name, "modules": ",".join(members)}
+        for name, members in sorted(grouped.items())
+    ]}
+
 
 def reactor(root, test_artifacts=False):
     """Read reactor edges, including parents, test dependencies and processor paths."""
@@ -129,6 +163,7 @@ def plan(root, changed, full=False):
     return {
         "full": full,
         "modules": ",".join(sorted(modules)),
+        "matrix": matrix(modules),
         "documentation": (documentation or full) and "benchmark" not in modules,
         # The boundary check reads docs, examples and benchmark tasks, so it must run for each of them, also when
         # the benchmark module suppresses the documentation checks. Selecting api-boundary already runs it.
@@ -178,6 +213,7 @@ def main():
             for key in ("modules", "documentation", "boundary", "release", "full"):
                 value = result[key]
                 file.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
+            file.write(f"matrix={json.dumps(result['matrix'], separators=(',', ':'))}\n")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write("## Verification scope\n\n```json\n" + json.dumps(result, indent=2) + "\n```\n")

@@ -15,8 +15,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  # Decides what to verify. Every other job only runs what this one selected.
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      modules: ${{ steps.scope.outputs.modules }}
+      matrix: ${{ steps.scope.outputs.matrix }}
+      documentation: ${{ steps.scope.outputs.documentation }}
+      boundary: ${{ steps.scope.outputs.boundary }}
+      release: ${{ steps.scope.outputs.release }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,8 +47,24 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then args+=(--full); fi
           python3 .github/scripts/ci_plan.py "${args[@]}"
 
+  # One job per module group, in parallel (groups: .github/scripts/ci_plan.py). A job runs on its own runner and so on
+  # its own Docker daemon, which keeps the container-backed tests of different groups apart: they use fixed container
+  # names and must not share a daemon. Each job builds the prerequisites of its own modules, without Javadoc and
+  # sources (the release job covers those), so no job waits for another.
+  verify:
+    name: Verify ${{ matrix.group }}
+    needs: plan
+    if: needs.plan.outputs.modules != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Set up JDK 21
-        if: steps.scope.outputs.modules != '' || steps.scope.outputs.documentation == 'true' || steps.scope.outputs.boundary == 'true' || steps.scope.outputs.release == 'true'
         uses: actions/setup-java@v6
         with:
           java-version: '21'
@@ -50,9 +74,8 @@ jobs:
       # Started before the build so the images are local when the tests need them. A failed pull is only reported:
       # the tests pull what is missing themselves.
       - name: Pull test container images in the background
-        if: steps.scope.outputs.modules != ''
         env:
-          MODULES: ${{ steps.scope.outputs.modules }}
+          MODULES: ${{ matrix.modules }}
           PULL_LOG: ${{ runner.temp }}/image-pull.log
         shell: bash
         run: |
@@ -65,52 +88,99 @@ jobs:
             echo "::warning::Could not determine the test container images; the tests pull them on demand"
           fi
 
-      # One build of every module: the release-profile Javadoc and sources made here are what the release check reads,
-      # and the test step below reuses the compiled classes. The whole reactor is built when the release check runs,
-      # because it demands the artifacts of every published module.
-      - name: Build affected modules and prerequisites with release artifacts
-        if: steps.scope.outputs.modules != '' || steps.scope.outputs.release == 'true'
+      - name: Build prerequisites
         env:
-          MODULES: ${{ steps.scope.outputs.modules }}
-          RELEASE: ${{ steps.scope.outputs.release }}
-        shell: bash
-        run: |
-          args=(install -P '!development' -DskipTests -Dgpg.skip=true)
-          if [[ "$RELEASE" != "true" ]]; then args+=(-pl "$MODULES" -am); fi
-          mvn --batch-mode --no-transfer-progress "${args[@]}"
+          MODULES: ${{ matrix.modules }}
+        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
 
-      - name: Verify affected modules
-        if: steps.scope.outputs.modules != ''
+      - name: Verify modules
         env:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
-          MODULES: ${{ steps.scope.outputs.modules }}
+          MODULES: ${{ matrix.modules }}
         run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
 
       - name: Show container image pulls
-        if: always() && steps.scope.outputs.modules != ''
+        if: always()
         shell: bash
         run: cat "$RUNNER_TEMP/image-pull.log" 2>/dev/null || true
 
+  upgrade-recipe:
+    name: Verify the upgrade recipe
+    needs: plan
+    if: contains(format(',{0},', needs.plan.outputs.modules), ',rewrite,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The script reads the release tags from the git history.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
       - name: Verify the upgrade recipe on the previous release
-        if: contains(format(',{0},', steps.scope.outputs.modules), ',rewrite,')
         run: rewrite/verify-showcase-upgrade.sh
 
+  contracts:
+    name: Verify documentation and boundary contracts
+    needs: plan
+    if: needs.plan.outputs.documentation == 'true' || needs.plan.outputs.boundary == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
       - name: Verify documentation contracts
-        if: steps.scope.outputs.documentation == 'true'
+        if: needs.plan.outputs.documentation == 'true'
         run: >-
-          mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark
+          mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark -am
           -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest,AgentGuidanceBundleTest,AgentGuidanceInstallerTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
       - name: Verify that application-facing material uses application-facing types only
-        if: steps.scope.outputs.boundary == 'true'
+        if: needs.plan.outputs.boundary == 'true'
         run: >-
           mvn --batch-mode --no-transfer-progress test -pl api-boundary -am
           -Dtest=ApplicationFacingMaterialTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
+  # The release-profile Javadoc and sources of the whole reactor are what the release check reads: it demands the
+  # artifacts of every published module.
+  release:
+    name: Verify the release inputs
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build the reactor with release artifacts
+        run: mvn --batch-mode --no-transfer-progress install -P '!development' -DskipTests -Dgpg.skip=true
+
       - name: Test release bundle guard
-        if: steps.scope.outputs.release == 'true'
         run: |
           mkdir -p target/release-tools
           javac -d target/release-tools release/ReleaseBundle.java release/ReleasePublisher.java release/ReleaseBundleTest.java
@@ -119,5 +189,20 @@ jobs:
           bash release/test-release-flow.sh
 
       - name: Verify release-profile documentation artifacts
-        if: steps.scope.outputs.release == 'true'
         run: python3 .github/scripts/check_release_artifacts.py
+
+  # The single check that branch protection and reviewers look at: it fails when any job above failed or was
+  # cancelled, and passes when jobs were skipped because nothing needed them.
+  build:
+    needs: [plan, verify, upgrade-recipe, contracts, release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of all jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        shell: bash
+        run: |
+          echo "Job results: $RESULTS"
+          if [[ "$RESULTS" == *failure* || "$RESULTS" == *cancelled* ]]; then exit 1; fi

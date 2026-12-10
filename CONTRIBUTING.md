@@ -180,16 +180,26 @@ and affected modules for broader changes; include downstream consumers when prod
 without running their tests when required. Do not run full-reactor tests for documentation, instructions or isolated
 module changes. Shared build changes or genuinely cross-cutting impact can justify a full run.
 
-CI keeps the `build` check on every PR and push to `main`, but selects verification using
-`.github/scripts/ci_plan.py`. It reads reactor dependencies (including parents and processor paths), expands production
-changes to downstream modules, and includes showcase variants that copy changed showcase sources/tests. Test-only changes
-stay in their module unless those tests are shared (copied showcase tests or exported test JARs). Prerequisites are installed with tests skipped before affected modules
-are verified. Documentation changes run the recipe/workspace contract tests, while contributor-only changes skip Maven.
-Release guards run for release inputs; root build configuration, CI selector changes, missing diff history and unknown
-paths conservatively trigger full verification. Superseded runs on the same ref are cancelled. Start the CI workflow
-manually for an explicit full run; the Release workflow still builds the full release reactor.
+CI selects verification using `.github/scripts/ci_plan.py`. It reads reactor dependencies (including parents and
+processor paths), expands production changes to downstream modules, and includes showcase variants that copy changed
+showcase sources/tests. Test-only changes stay in their module unless those tests are shared (copied showcase tests or
+exported test JARs). Documentation changes run the recipe/workspace contract tests, while contributor-only changes skip
+Maven. Release guards run for release inputs; root build configuration, CI selector changes, missing diff history and
+unknown paths conservatively trigger full verification. Superseded runs on the same ref are cancelled. Start the CI
+workflow manually for an explicit full run; the Release workflow still builds the full release reactor.
 
-While the build runs, CI pulls the container images the selected modules' tests start in the background
+The selected modules are verified in parallel jobs (`Verify <group>`), one per module group. The groups are listed in
+`GROUPS` in `ci_plan.py`, balanced by measured test time; a module that is in no group runs in the group `other`, so a
+new module is never skipped. Each job builds the prerequisites of its own modules with tests skipped and then verifies
+them. Every job runs on its own runner and therefore on its own Docker daemon, which keeps the container-backed tests
+apart: they use fixed container names (see `TestContainerNameResolver`) and must not run in parallel on one daemon, so
+do not use `mvn -T` for them. When you add a module, add it to the group whose containers it shares, or to a group with
+little test time. Separate jobs verify the upgrade recipe, the documentation and boundary contracts, and the release
+inputs (the release-profile Javadoc and sources of the whole reactor). The `build` job at the end is the single check
+to require on a pull request: it fails when any of those jobs failed or was cancelled and passes when they were skipped
+because nothing needed them.
+
+While the build runs, each verify job pulls the container images its modules' tests start in the background
 (`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new
 image needs no change there). A failed pull is only reported; the tests pull what is missing themselves.
 

@@ -81,6 +81,7 @@
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.failOnWarning>true</maven.compiler.failOnWarning>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <prefab.version>1.1.0-SNAPSHOT</prefab.version>
 
@@ -367,13 +368,15 @@
                     removal breaks with the next upgrade, so it fails the build now. The default lint categories apply,
                     including "removal"; plain deprecations are tracked in TASK-542.
                     Generated sources are compiled with the same settings, so the processors must emit clean code.
+                    The switch is a property (maven.compiler.failOnWarning, set below) so that a build of older sources
+                    against this parent can turn it off: rewrite/verify-showcase-upgrade.sh compiles the showcase of the
+                    previous release, whose own pom cannot opt out.
                 -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
                     <configuration>
                         <showWarnings>true</showWarnings>
-                        <failOnWarning>true</failOnWarning>
                         <compilerArgs>
                             <arg>-Xlint:removal</arg>
                         </compilerArgs>

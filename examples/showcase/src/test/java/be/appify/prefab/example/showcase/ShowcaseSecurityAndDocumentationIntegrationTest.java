@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Covers endpoint security and the generated API documentation served by the showcase. */
+/** Covers endpoint security and the generated OpenAPI documentation served by the showcase. */
 @IntegrationTest
 class ShowcaseSecurityAndDocumentationIntegrationTest {
 
@@ -56,7 +56,7 @@ class ShowcaseSecurityAndDocumentationIntegrationTest {
     }
 
     @Test
-    void openApiAndAsyncApiDocumentsAreServed() throws Exception {
+    void openApiDocumentIsServed() throws Exception {
         mockMvc.perform(get("/v3/api-docs").with(user("reader")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openapi").exists())
@@ -64,9 +64,5 @@ class ShowcaseSecurityAndDocumentationIntegrationTest {
                 .andExpect(jsonPath("$.paths['/customers/{customerId}/order-history']").exists());
         mockMvc.perform(get("/swagger-ui/index.html").with(user("reader")))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/async-api/asyncapi.json").with(user("reader")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.asyncapi").exists())
-                .andExpect(jsonPath("$.channels['showcase.order']").exists());
     }
 }

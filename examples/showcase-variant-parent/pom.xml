@@ -319,4 +319,42 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Variants prove their own technology, so they skip the showcase tests whose outcome cannot differ between
+            technologies: request validation, security rules, the OpenAPI document and pure unit tests. Those run once,
+            in showcase. A test that is not listed runs on every variant, so a new test proves its feature everywhere
+            until it is added here. Run the complete suite on a variant with -Dshowcase.all-tests=true.
+            See "Which tests run where" in examples/README.md.
+        -->
+        <profile>
+            <id>technology-dependent-tests-only</id>
+            <activation>
+                <property>
+                    <name>!showcase.all-tests</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/*$*</exclude>
+                                <exclude>**/capability/CapabilityConditionTest.java</exclude>
+                                <exclude>**/capability/VariantCapabilitiesTest.java</exclude>
+                                <exclude>**/capability/CoverageMatrixTest.java</exclude>
+                                <exclude>**/customer/CustomerRegisteredMigrationTest.java</exclude>
+                                <exclude>**/invoicing/InvoiceTest.java</exclude>
+                                <exclude>**/catalog/ProductValidationIntegrationTest.java</exclude>
+                                <exclude>**/showcase/ShowcaseSecurityAndDocumentationIntegrationTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

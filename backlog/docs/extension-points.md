@@ -724,7 +724,10 @@ the runtime artifacts `prefab-core`, `prefab-test`, `prefab-streams`, `prefab-st
 `prefab-security` and `prefab-avro`. It compares the API tier with the newest release before the current version, and
 fails on a binary-incompatible change: a removed type or member, a changed signature or return type, a narrowed
 visibility, a removed supertype and so on. A source-only change (a new default method, a new type) does not fail.
-Generated-code support, incubating and internal types never do. A module without an earlier release is not compared.
+Generated-code support, incubating and internal types never do. A module whose baseline cannot be resolved fails the
+build, so a lost baseline is never skipped silently. A module that is published for the first time sets
+`<ignoreMissingOldVersion>true</ignoreMissingOldVersion>` in its own `japicmp-maven-plugin` configuration until its
+first release exists, and removes the override afterwards.
 
 Each module selects its API tier in its own `japicmp-maven-plugin` configuration:
 

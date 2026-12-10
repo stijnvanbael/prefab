@@ -1,7 +1,7 @@
 ---
 id: TASK-544
 title: Keep the Central release bundle within the monthly file budget
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10 10:00'
 updated_date: '2026-12-10 10:00'
@@ -30,8 +30,16 @@ Levers, in order of effort:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The release bundle contains only the checksums Central requires (MD5 and SHA-1).
-- [ ] #2 The bundle guard rejects SHA-256 and SHA-512 files, so the budget cannot silently regress.
-- [ ] #3 A release dry run confirms the file count of the bundle.
-- [ ] #4 CONTRIBUTING.md explains the budget.
+- [x] #1 The release bundle contains only the checksums Central requires (MD5 and SHA-1).
+- [x] #2 The bundle guard rejects SHA-256 and SHA-512 files, so the budget cannot silently regress.
+- [x] #3 A release dry run confirms the file count of the bundle.
+- [x] #4 CONTRIBUTING.md explains the budget.
 <!-- AC:END -->
+
+## Implementation Notes
+
+- Set `<checksums>required</checksums>` on `central-publishing-maven-plugin` in the root and BOM POMs (the BOM is the first reactor module and so holds the aggregated bundle).
+- `ReleaseBundle` no longer allows `.sha256` / `.sha512`, so a regression fails the release guard; `ReleaseBundleTest` covers it.
+- Release dry run of 1.1.0: 436 files for 109 payloads (was 6 per payload, about 654). The bundle holds exactly the 28 artifacts of `release/central-artifacts.txt`; showcases, the benchmark, api-boundary and integration-test modules are not in it (their Central plugin execution is disabled or `maven.deploy.skip` is set).
+- With 436 files a release plus a full hotfix is 872, under 1000. Merging modules or dropping the `tests` JARs would save about 6 files per payload but is a breaking change and was not needed.
+- Internal release tooling change: no public behaviour change, so no cheat sheet, recipe, benchmark or upgrade recipe updates.

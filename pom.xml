@@ -117,6 +117,13 @@
             </dependency>
             <dependency>
                 <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-core</artifactId>
+                <version>${prefab.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
                 <artifactId>prefab-postgres</artifactId>
                 <version>${prefab.version}</version>
             </dependency>
@@ -315,6 +322,20 @@
                             <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
                             <includeExclusively>true</includeExclusively>
                         </parameter>
+                    </configuration>
+                </plugin>
+                <!--
+                    Quiet test logs (TASK-535). The shared Logback configuration of the tests lives in one place,
+                    .mvn/test-logging/logback-test.xml, and is put on the test classpath of every module here. The
+                    directory is found through the .mvn marker of the root project, also when Maven runs in a module.
+                -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <additionalClasspathElements>
+                            <additionalClasspathElement>${maven.multiModuleProjectDirectory}/.mvn/test-logging</additionalClasspathElement>
+                        </additionalClasspathElements>
                     </configuration>
                 </plugin>
                 <plugin>

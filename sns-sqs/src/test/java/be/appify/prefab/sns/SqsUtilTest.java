@@ -6,6 +6,10 @@ import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.versioning.EventMigrator;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.CreateTopicRequest;
@@ -110,6 +115,35 @@ class SqsUtilTest {
         sqsUtil.ensureTopicExists(topic, fifo);
 
         verify(snsClient).createTopic(argThat((CreateTopicRequest request) -> request.name().equals(expectedName)));
+    }
+
+    @Test
+    void sanitizedNamesAreLoggedOncePerNameAndNeverAsWarnings() {
+        var snsClient = mock(SnsClient.class);
+        when(snsClient.createTopic(any(CreateTopicRequest.class))).thenReturn(
+                CreateTopicResponse.builder().topicArn("arn:aws:sns:us-east-1:000000000000:topic").build());
+        var sqsUtil = new SqsUtil(
+                "app", "", 5, 1000, 30000, 1.5, snsClient, UNUSED_SQS_CLIENT, UNUSED_SQS_DESERIALIZER,
+                new EventRegistry());
+        var logger = (Logger) LoggerFactory.getLogger(SqsUtil.class);
+        var previousLevel = logger.getLevel();
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            sqsUtil.ensureTopicExists("showcase.order", true);
+            sqsUtil.ensureTopicExists("showcase.order", true);
+            sqsUtil.ensureTopicExists("orders", false);
+
+            assertThat(appender.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
+                assertThat(event.getFormattedMessage()).contains("[showcase.order.fifo]", "[showcase-order.fifo]");
+            });
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
     }
 
     @Test

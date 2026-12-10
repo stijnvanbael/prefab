@@ -70,6 +70,7 @@ public final class InProcessPrefabStreams implements PrefabStreams {
     private static final Duration MEMBER_HEARTBEAT = Duration.ofSeconds(3);
     private static final Duration SCHEDULE_LEASE = Duration.ofSeconds(30);
     private static final Duration MAINTENANCE_INTERVAL = Duration.ofMillis(250);
+    private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(5);
     private static final System.Logger LOGGER = System.getLogger(InProcessPrefabStreams.class.getName());
 
     private final StreamSource source;
@@ -100,6 +101,7 @@ public final class InProcessPrefabStreams implements PrefabStreams {
     private final AtomicInteger relayRequests = new AtomicInteger();
     private final ThreadLocal<StreamStateRepository.Transaction> activeTransaction = new ThreadLocal<>();
     private final AtomicBoolean started = new AtomicBoolean();
+    private volatile boolean stopping;
     private volatile ExecutorService punctuationWorkers;
     private volatile String groupId;
     private volatile String topologyId;
@@ -404,6 +406,7 @@ public final class InProcessPrefabStreams implements PrefabStreams {
         var subscriptions = new ArrayList<StreamSource.Subscription>();
         ScheduledExecutorService maintenance = null;
         ExecutorService workers = null;
+        stopping = false;
         try {
             var routes = List.copyOf(declaredRoutes);
             var globals = snapshotGlobalDeclarations();
@@ -695,7 +698,23 @@ public final class InProcessPrefabStreams implements PrefabStreams {
                 relayOutbox();
             }
         } catch (RuntimeException failure) {
-            LOGGER.log(System.Logger.Level.ERROR, "Streams engine maintenance failed", failure);
+            if (stopping) {
+                LOGGER.log(System.Logger.Level.DEBUG, "Streams engine maintenance interrupted by shutdown", failure);
+            } else {
+                LOGGER.log(System.Logger.Level.ERROR, "Streams engine maintenance failed", failure);
+            }
+        }
+    }
+
+    private static void stopAndAwait(ExecutorService executor) {
+        executor.shutdownNow();
+        try {
+            if (!executor.awaitTermination(SHUTDOWN_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+                LOGGER.log(System.Logger.Level.WARNING,
+                        "Streams engine tasks did not stop within {0}", SHUTDOWN_TIMEOUT);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -1014,10 +1033,13 @@ public final class InProcessPrefabStreams implements PrefabStreams {
         @Override
         public void close() {
             if (closed.compareAndSet(false, true)) {
+                stopping = true;
                 try {
+                    // Maintenance and workers use the repository, so they stop before the subscriptions and the
+                    // membership are released, and a run that is already in flight is awaited.
+                    stopAndAwait(maintenance);
+                    stopAndAwait(workers);
                     subscriptions.forEach(StreamSource.Subscription::close);
-                    maintenance.shutdownNow();
-                    workers.shutdownNow();
                     repository.removeMember(groupId, memberId);
                 } finally {
                     activeSchedules.clear();

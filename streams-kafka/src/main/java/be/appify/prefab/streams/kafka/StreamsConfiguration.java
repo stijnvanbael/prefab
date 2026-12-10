@@ -24,6 +24,8 @@ import org.springframework.core.convert.ConversionService;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
 import org.springframework.kafka.config.KafkaStreamsConfiguration;
 import org.springframework.kafka.annotation.KafkaStreamsDefaultConfiguration;
+import org.springframework.kafka.config.StreamsBuilderFactoryBeanConfigurer;
+import org.springframework.kafka.core.KafkaAdmin;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Kafka-backed baseline streams DSL wiring. */
@@ -74,6 +76,19 @@ public class StreamsConfiguration {
     @Bean
     KafkaTopicResolver kafkaTopicResolver(EventRegistry eventRegistry) {
         return new KafkaTopicResolver(eventRegistry);
+    }
+
+    /**
+     * Creates the registered source topics before the streams start, so a cold start on an empty broker does not
+     * log a missing-source-topic error and rebalance.
+     */
+    @Bean
+    StreamsBuilderFactoryBeanConfigurer sourceTopicProvisioning(
+            ObjectProvider<KafkaAdmin> admin,
+            KafkaTopicResolver topicResolver
+    ) {
+        return factoryBean -> admin.ifAvailable(kafkaAdmin -> factoryBean.setInfrastructureCustomizer(
+                new SourceTopicProvisioner(kafkaAdmin, topicResolver::hasSerializationForTopic)));
     }
 
     @Bean

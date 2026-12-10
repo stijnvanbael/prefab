@@ -26,9 +26,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.junit.jupiter.api.AfterAll;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.AfterAllCallback;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -37,6 +40,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.gcloud.PubSubEmulatorContainer;
@@ -45,6 +49,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+// Declared before the Spring extension, so its after-all callback runs after Spring has closed the context.
+@ExtendWith(PubSubStreamsIntegrationTest.StopContainers.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = PubSubStreamsIntegrationTest.Application.class, properties = {
         "spring.application.name=streams-integration",
         "spring.cloud.gcp.project-id=streams-integration",
@@ -71,15 +78,23 @@ class PubSubStreamsIntegrationTest {
         registry.add("spring.cloud.gcp.pubsub.emulator-host", PUBSUB::getEmulatorEndpoint);
     }
 
-    @AfterAll
-    static void stopContainers() {
-        PUBSUB.stop();
-        POSTGRES.stop();
+    /**
+     * The application uses both containers while it shuts down (pool validation, stream maintenance, subscribers), so
+     * they stop only after the context is closed, instead of the context closing in the JVM shutdown hook afterwards.
+     */
+    static class StopContainers implements AfterAllCallback {
+        @Override
+        public void afterAll(ExtensionContext extensionContext) {
+            PUBSUB.stop();
+            POSTGRES.stop();
+        }
     }
 
     @AfterEach
-    void stopOutputSubscribers() {
-        outputSubscribers.forEach(Subscriber::stopAsync);
+    void stopOutputSubscribers() throws Exception {
+        for (var subscriber : outputSubscribers) {
+            subscriber.stopAsync().awaitTerminated(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test

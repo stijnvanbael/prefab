@@ -10,13 +10,21 @@ import be.appify.prefab.streams.StreamKeyEncoding;
 import be.appify.prefab.streams.engine.StreamMessage;
 import be.appify.prefab.streams.engine.StreamSource;
 import be.appify.prefab.streams.tracing.MessageTracing;
+import com.google.cloud.pubsub.v1.Subscriber;
 import com.google.pubsub.v1.PubsubMessage;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ResolvableType;
 
 final class PubSubStreamSource implements StreamSource {
+    private static final Logger log = LoggerFactory.getLogger(PubSubStreamSource.class);
+    private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(5);
     static final String EVENT_TIME = "prefab-event-time";
     static final String TOMBSTONE = "prefab-tombstone";
     private final String application;
@@ -46,7 +54,17 @@ final class PubSubStreamSource implements StreamSource {
         var request = SubscriptionRequest.raw(binding.topic(), application + ".streams." + binding.name(),
                 message -> consume(binding, handler, message));
         var subscriber = util.subscribeWithHandle(request);
-        return subscriber::stopAsync;
+        return () -> stop(subscriber);
+    }
+
+    /** Waits for in-flight messages, so the engine is not closed underneath a handler that still uses it. */
+    private static void stop(Subscriber subscriber) {
+        subscriber.stopAsync();
+        try {
+            subscriber.awaitTerminated(SHUTDOWN_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        } catch (TimeoutException | IllegalStateException e) {
+            log.warn("Pub/Sub subscriber [{}] did not stop cleanly", subscriber.getSubscriptionNameString(), e);
+        }
     }
 
     private void consume(SourceBinding binding, MessageHandler handler, PubsubMessage message) {

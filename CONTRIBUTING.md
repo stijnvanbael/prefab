@@ -95,11 +95,10 @@ benchmark, and stages a signed Central bundle without uploading it. `release/cen
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
 the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Central validates the signatures
 cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
-CI builds affected modules and their prerequisites once, with the development profile disabled (so with sources and
-Javadoc), before running their tests; the test step reuses those classes. For release-related changes that one build
-covers the complete reactor, and CI then verifies the source and Javadoc JARs it produced for every published module,
-without building again, running tests or uploading artifacts. The dependency-only starters package a small
-documentation index instead of invoking Javadoc on their package-only sources.
+For release-related changes CI runs the release dry run (below) in its own job: it builds the release bundle of the
+whole reactor without tests and verifies it, including the source and Javadoc JARs of every published module, without
+uploading anything. The dependency-only starters package a small documentation index instead of invoking Javadoc on
+their package-only sources.
 
 Configure these repository secrets for publishing. The workflow checks them, together with the App settings above,
 before it does anything else.
@@ -136,6 +135,27 @@ coordinates; the script checks the deployment's state, not its contents. Failed 
 be resolved in the Central Portal before recovery. Never publish a GitHub Release for an unconfirmed deployment or
 republish an already released GAV. If staging
 or the guard fails before the push, inspect the working-tree version edits and correct the cause before trying again.
+
+**Tests in a release.** CI already ran the tests of the commit being released, so `release.sh` does not repeat them
+when the latest CI `build` check of that commit (GitHub Actions, looked up through the check-runs API with the
+workflow's `github.token`, hence `checks: read`) succeeded: it builds the bundle with `-DskipTests`. For a commit CI
+never saw, or whose check is missing, still running, failed or unreadable, the script says so and runs the full test
+suite before it pushes anything. Dispatch the workflow with **Run tests** (or pass `--run-tests`) to force the full run
+anyway. This relies on CI's affected-module selection on `main`: if a release must be verified by every module's tests
+(for example after a long series of changes that CI each verified in part), force the run. The Central wait is
+unaffected.
+
+**Dry run.** `bash release.sh --dry-run [--skip-changelog] [release-version [next-development-version]]` (or the
+workflow's **Dry run** input) does everything a release does before its first push, in this order: validates the
+changelog and upgrade recipes (unless `--skip-changelog`, which CI uses because the section is written at release time),
+sets the release version, builds the signed bundle with a throwaway GPG key in a temporary keyring, runs
+`ReleasePublisher verify`, and runs `.github/scripts/check_release_artifacts.py`. It needs no credentials and no
+`main` checkout, never pushes, tags or uploads, skips the tests unless `--run-tests` is given, and restores the POM
+versions afterwards (the working tree must be clean). The bundle guard checks the signatures and checksums of every
+artifact, the source and Javadoc JARs, and in each deployed POM the name, URL, licenses, developers and SCM (a POM may
+inherit all but the name from a parent in the bundle) and the absence of snapshot references. Central validates the
+signatures cryptographically after the upload, which only the real key can show. CI runs the dry run when a change
+touches `release.sh`, `release/`, the release workflow, or any POM. It takes about 4.5 minutes without the tests.
 
 The workflow pushes the release commit to `main` before creating and pushing the tag. A rejected main push therefore
 does not reserve the release number: correct the App installation or bypass configuration and rerun with the same
@@ -186,7 +206,7 @@ showcase sources/tests. Test-only changes stay in their module unless those test
 exported test JARs). Documentation changes run the recipe/workspace contract tests, while contributor-only changes skip
 Maven. Release guards run for release inputs; root build configuration, CI selector changes, missing diff history and
 unknown paths conservatively trigger full verification. Superseded runs on the same ref are cancelled. Start the CI
-workflow manually for an explicit full run; the Release workflow still builds the full release reactor.
+workflow manually for an explicit full run; the Release workflow still builds the full release reactor, without its tests when CI already verified the commit.
 
 The selected modules are verified in parallel jobs (`Verify <group>`), one per module group. The groups are listed in
 `GROUPS` in `ci_plan.py`, balanced by measured test time; a module that is in no group runs in the group `other`, so a
@@ -195,7 +215,7 @@ them. Every job runs on its own runner and therefore on its own Docker daemon, w
 apart: they use fixed container names (see `TestContainerNameResolver`) and must not run in parallel on one daemon, so
 do not use `mvn -T` for them. When you add a module, add it to the group whose containers it shares, or to a group with
 little test time. Separate jobs verify the upgrade recipe, the documentation and boundary contracts, and the release
-inputs (the release-profile Javadoc and sources of the whole reactor). The `build` job at the end is the single check
+inputs (the release dry run of the whole reactor). The `build` job at the end is the single check
 to require on a pull request: it fails when any of those jobs failed or was cancelled and passes when they were skipped
 because nothing needed them.
 

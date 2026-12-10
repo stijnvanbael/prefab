@@ -104,7 +104,10 @@ case "$1" in
             esac
         done
         ;;
-    diff) exit 1 ;;
+    diff)
+        [[ " $* " != *" --name-only "* ]] || { echo bom/pom.xml; exit 0; }
+        exit 1
+        ;;
     cat-file)
         [[ -f CHANGELOG.md ]]
         ;;
@@ -783,7 +786,7 @@ grep -q '^gpg --batch .*--quick-generate-key' "$TRACE"
 build=$(grep -n 'clean deploy' "$TRACE" | cut -d: -f1)
 verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
 artifacts=$(grep -n '^python3 .github/scripts/check_release_artifacts.py' "$TRACE" | cut -d: -f1)
-restore=$(grep -n '^git checkout --quiet -- \.$' "$TRACE" | cut -d: -f1)
+restore=$(grep -n '^git checkout --quiet -- bom/pom.xml$' "$TRACE" | cut -d: -f1)
 if ! (( build < verify && verify < artifacts && artifacts < restore )); then
     echo "The dry run did not build, verify, check the artifacts and restore the working tree in order" >&2
     exit 1
@@ -815,7 +818,7 @@ for failure in FAIL_VERIFY FAIL_ARTIFACTS FAIL_GPG; do
         echo "A dry run that failed with $failure changed refs or published" >&2
         exit 1
     fi
-    if [[ "$failure" != FAIL_GPG ]]; then grep -q '^git checkout --quiet -- \.$' "$TRACE"; fi
+    if [[ "$failure" != FAIL_GPG ]]; then grep -q '^git checkout --quiet -- bom/pom.xml$' "$TRACE"; fi
 done
 
 reset_push_fixture 0.13.14

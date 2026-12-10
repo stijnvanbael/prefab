@@ -372,6 +372,7 @@ dry_run_release() {
     create_dry_run_signing_key
     if [[ "$current_version" == *-SNAPSHOT ]]; then
         set_prefab_version "$release_version"
+        mapfile -t dry_run_files < <(git diff --name-only)
     else
         [[ "$current_version" == "$release_version" ]] \
             || fail "Current project version must be a snapshot or the requested release version."
@@ -400,6 +401,7 @@ dry_run=false
 run_tests=false
 skip_changelog=false
 dry_run_restore=false
+dry_run_files=()
 skip_tests=false
 positional=()
 for argument in "$@"; do
@@ -447,7 +449,10 @@ cleanup() {
             gpgconf --kill gpg-agent >/dev/null 2>&1 || true
             rm -rf -- "$GNUPGHOME"
         fi
-        git checkout --quiet -- . || echo "Could not restore the POM versions." >&2
+        # Only what the dry run changed, so that nothing else in the working tree is discarded.
+        if [[ "${#dry_run_files[@]}" -gt 0 ]]; then
+            git checkout --quiet -- "${dry_run_files[@]}" || echo "Could not restore the POM versions." >&2
+        fi
     fi
 }
 trap cleanup EXIT

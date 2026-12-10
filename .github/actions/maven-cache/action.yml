@@ -3,6 +3,13 @@ description: >-
   Restores and saves the local Maven repository and makes Maven wait out rate limits of Maven Central. Use it after
   actions/setup-java, which must not enable its own cache.
 
+inputs:
+  scope:
+    description: >-
+      The kind of job. Jobs of one kind need the same artifacts and share a cache; other kinds use a cache of their own,
+      because the job that saves first would otherwise decide what every other job finds in the cache.
+    required: true
+
 runs:
   using: composite
   steps:
@@ -19,18 +26,20 @@ runs:
         path: |
           ~/.m2/repository
           !~/.m2/repository/be/appify/prefab
-        key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('**/pom.xml') }}
         restore-keys: |
+          maven-${{ runner.os }}-${{ inputs.scope }}-
           maven-${{ runner.os }}-
           setup-java-${{ runner.os }}-x64-maven-
 
-    # Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. That is too short for a
-    # rate limit that many runners share. The wait grows by the interval with every attempt and a retry is dropped
-    # when its wait would exceed intervalMax (5 minutes by default), so this waits 10, 20, ... 80 seconds: 6 minutes
-    # at most, and nothing when the download succeeds. It keeps the options actions/setup-java already put in MAVEN_ARGS.
+    # Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. This allows 4 retries,
+    # waiting 10, 20, 30 and 40 seconds. The wait grows by the interval with every attempt, is repeated for every
+    # artifact that is blocked and shows no output, so a longer window turns a block of Maven Central into a job that
+    # hangs silently: a window of 6 minutes was tried and was not enough to outlast the block anyway. A warm cache is
+    # what prevents the downloads. The options that actions/setup-java put in MAVEN_ARGS are kept.
     - name: Make Maven wait out rate limits
       shell: bash
       run: |
-        retry='-Daether.connector.http.retryHandler.count=8'
+        retry='-Daether.connector.http.retryHandler.count=4'
         retry+=' -Daether.connector.http.retryHandler.interval=10000'
         echo "MAVEN_ARGS=${MAVEN_ARGS:+$MAVEN_ARGS }$retry" >> "$GITHUB_ENV"

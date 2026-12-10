@@ -72,6 +72,8 @@ jobs:
 
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
+        with:
+          scope: '${{ matrix.group }}'
 
       # Started before the build so the images are local when the tests need them. A failed pull is only reported:
       # the tests pull what is missing themselves.
@@ -127,6 +129,8 @@ jobs:
 
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
+        with:
+          scope: upgrade-recipe
 
       - name: Verify the upgrade recipe on the previous release
         run: rewrite/verify-showcase-upgrade.sh
@@ -149,6 +153,8 @@ jobs:
 
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
+        with:
+          scope: contracts
 
       - name: Verify documentation contracts
         if: needs.plan.outputs.documentation == 'true'
@@ -184,6 +190,8 @@ jobs:
 
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
+        with:
+          scope: release
 
       - name: Test release bundle guard
         run: |
@@ -196,7 +204,9 @@ jobs:
       # Everything a release does before its first push, with a throwaway signing key and without the tests (the
       # verify jobs ran them): the release-profile build of the whole reactor, the bundle guard (signatures,
       # checksums, POM metadata) and the source and Javadoc artifacts of every published module.
+      # Takes about 4 minutes. The limit keeps a stuck download from holding the job for the whole job timeout.
       - name: Dry-run the release
+        timeout-minutes: 10
         run: bash release.sh --dry-run --skip-changelog
 
   # The single check that branch protection and reviewers look at: it fails when any job above failed or was

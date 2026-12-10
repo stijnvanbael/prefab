@@ -42,7 +42,7 @@ by luck; every later run restored a cache saved by the pull request itself, a ca
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A changed `pom.xml` no longer makes every CI job download the whole dependency tree: the most recent cache is restored as a fallback
-- [x] #2 Maven waits out a Maven Central rate limit (HTTP 429) for minutes instead of 30 seconds, in every workflow that builds with Maven
+- [x] #2 Maven waits a little longer than before for a Maven Central rate limit (HTTP 429) in every workflow that builds with Maven, without hanging a job for minutes per artifact
 - [x] #3 The CI selector treats a change of the shared action as a shared CI change (full verification), covered by a test
 - [x] #4 The contributor documentation describes the cache and the retries
 <!-- AC:END -->
@@ -53,14 +53,15 @@ by luck; every later run restored a cache saved by the pull request itself, a ca
 Both changes live in one local composite action, `.github/actions/maven-cache`, used by every job that builds with
 Maven in `ci.yml`, `release.yml` and `benchmark.yml` (after `actions/setup-java`, which no longer enables a cache):
 
-- `actions/cache` for `~/.m2/repository` with key `maven-<os>-<hash of all poms>` and `restore-keys: maven-<os>-`. A
+- `actions/cache` for `~/.m2/repository` with key `maven-<os>-<scope>-<hash of all poms>` and `restore-keys` for the
+  same scope and then any scope (see the second run below). A
   pom change restores the most recent cache and saves a new one at the end of the job, so only the difference is
   downloaded. The artifacts of this project (`be/appify/prefab`) are excluded: every job rebuilds them, and a restored
   stale snapshot must never be used. The upgrade recipe downloads the released Prefab artifacts it needs from Central.
-- `MAVEN_ARGS` with `aether.connector.http.retryHandler.count=8` and `.interval=10000`. The resolver's default
+- `MAVEN_ARGS` with `aether.connector.http.retryHandler.count=4` and `.interval=10000` (first version: 8, see below). The resolver's default
   `serviceUnavailable` list is already `429,503`. Measured against a local repository that always answers 429 (Maven
   3.9.11, resolver 1.9.24): the default makes 4 attempts waiting 5, 10 and 15 seconds; with the settings above the wait
-  grows by one interval per attempt (10, 20, ... 80 seconds, 6 minutes in total). `intervalMax` is a limit, not a cap:
+  grows by one interval per attempt (10, 20, 30 and 40 seconds). `intervalMax` is a limit, not a cap:
   a retry whose wait would exceed it is dropped, so it is left at its default of 5 minutes.
 
 First pull request run (head 721d3ee) failed in `Verify web` with the same 429: Maven waited 6 minutes 7 seconds (the
@@ -71,6 +72,16 @@ the switch itself is warm, on the pull request and on the first `main` run. That
 `be/appify/prefab` snapshots from the old cache. Every job rebuilds what it uses with `-am`, as it did before, and the
 cache saved afterwards excludes them. The action also appends to `MAVEN_ARGS` instead of replacing it, to keep the
 `-ntp` option `actions/setup-java` sets.
+
+Second pull request run (head c870992): `Verify the release inputs` hung in `Dry-run the release` for 20 minutes until
+the job timeout (the step takes about 4 minutes) and printed nothing. The cache was an exact hit, but it had been saved
+by `Verify streams` alone (all 11 jobs share one key and the first to finish saves; the others log "Unable to reserve
+cache"). It lacked the plugins of the release profile, so Maven had to download them, silently (`-q`, `-ntp`) and, with
+Central still throttling, once per blocked artifact with the 6 minute window above. The live log of a running job
+cannot be read, so the 429 itself is inferred, not seen. Changes: one cache per job kind (`scope` input: the module
+group, `upgrade-recipe`, `contracts`, `release`, `release-workflow`, `benchmark`), a retry window of 4 retries, and a
+10 minute limit on the dry-run step. The shared pre-existing weakness (a cache hit that is incomplete for the job) came
+with `cache: maven` and was only hidden because Central answered.
 
 Not done: the cache is never rotated. It only grows when dependency versions change (about 150 MB now) and GitHub
 evicts caches that are unused for 7 days, so a stale artifact can survive as long as caches keep being restored from

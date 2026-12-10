@@ -87,6 +87,8 @@ jobs:
 
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
+        with:
+          scope: release-workflow
 
       - name: Resolve versions
         id: versions

@@ -47,11 +47,11 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build affected modules and prerequisites without tests
+      - name: Build affected modules and prerequisites with release artifacts
         if: steps.scope.outputs.modules != ''
         env:
           MODULES: ${{ steps.scope.outputs.modules }}
-        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
+        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -P '!development' -DskipTests -Dgpg.skip=true
 
       - name: Verify affected modules
         if: steps.scope.outputs.modules != ''
@@ -86,3 +86,9 @@ jobs:
           java -cp target/release-tools ReleaseBundleTest
           node release/test-github-app-token.mjs
           bash release/test-release-flow.sh
+
+      - name: Verify release-profile documentation artifacts
+        if: steps.scope.outputs.release == 'true'
+        run: |
+          mvn --batch-mode --no-transfer-progress clean verify -P '!development' -DskipTests -Dgpg.skip=true
+          python3 .github/scripts/check_release_artifacts.py

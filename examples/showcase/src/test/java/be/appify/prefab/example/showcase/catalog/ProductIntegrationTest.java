@@ -59,6 +59,13 @@ class ProductIntegrationTest {
     }
 
     @Test
+    void createProduct_givenPriceWithinThePrecision_isStoredExactly() throws Exception {
+        var productId = products.createProduct("Grinder", null, "Brewtech", coffee, new BigDecimal("99999999.99"));
+
+        assertThat(products.getProductById(productId).price()).isEqualByComparingTo("99999999.99");
+    }
+
+    @Test
     void describe_givenNewNameAndDescription_replacesThem() throws Exception {
         var productId = products.createProduct("Grinder", null, "Brewtech", coffee, new BigDecimal("99.00"));
 

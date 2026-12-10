@@ -1,6 +1,6 @@
 # Exact amounts and big numbers
 
-**Budget:** 750 tokens. **Verified example:** [Product price](../../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java) and its [validation test](../../../examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductValidationIntegrationTest.java).
+**Budget:** 750 tokens. **Verified example:** [Product price](../../../examples/showcase/src/main/java/be/appify/prefab/example/showcase/catalog/Product.java) and its [validation test](../../../examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductValidationIntegrationTest.java) and [round-trip test](../../../examples/showcase/src/test/java/be/appify/prefab/example/showcase/catalog/ProductIntegrationTest.java) (`createProduct_givenPriceWithinThePrecision_isStoredExactly`).
 
 Use `BigDecimal` for money and every exact amount, and `BigInteger` for whole numbers beyond `long`. Declare the limits once with `@Decimal(precision, scale)`; never use `double` or `float` for money.
 

@@ -42,10 +42,9 @@ final class ReleaseBundleTest {
             byte[] validated = ReleaseBundle.validate(manifest, bundle, VERSION);
             assertTrue(Arrays.equals(validated, Files.readAllBytes(bundle)), "verified bytes differ");
 
-            var requiredChecksums = new HashMap<>(good);
-            requiredChecksums.keySet().removeIf(name -> name.endsWith(".sha256") || name.endsWith(".sha512"));
-            Files.write(bundle, zip(requiredChecksums));
-            ReleaseBundle.validate(manifest, bundle, VERSION);
+            var extraChecksum = new HashMap<>(good);
+            extraChecksum.put(path("prefab-core", ".jar.sha256"), digest(bytes("x"), "SHA-256"));
+            rejects(manifest, bundle, extraChecksum, "unexpected=");
 
             var windowsPaths = new HashMap<String, byte[]>();
             good.forEach((name, content) -> windowsPaths.put(name.replace('/', '\\'), content));
@@ -266,8 +265,6 @@ final class ReleaseBundleTest {
         entries.put(name + ".asc", bytes("signature"));
         entries.put(name + ".md5", digest(content, "MD5"));
         entries.put(name + ".sha1", digest(content, "SHA-1"));
-        entries.put(name + ".sha256", digest(content, "SHA-256"));
-        entries.put(name + ".sha512", digest(content, "SHA-512"));
     }
 
     private static byte[] digest(byte[] content, String algorithm) throws NoSuchAlgorithmException {

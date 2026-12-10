@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
@@ -15,6 +16,28 @@
     <name>Prefab Parent</name>
     <version>1.0.0</version>
     <packaging>pom</packaging>
+
+    <url>https://github.com/stijnvanbael/prefab</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <name>Stijn Van Bael</name>
+            <url>https://github.com/stijnvanbael</url>
+        </developer>
+    </developers>
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/stijnvanbael/prefab.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/stijnvanbael/prefab.git</developerConnection>
+        <url>https://github.com/stijnvanbael/prefab</url>
+    </scm>
     <modules>
         <module>bom</module>
         <module>core</module>

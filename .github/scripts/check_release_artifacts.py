@@ -12,13 +12,34 @@ ROOT = Path(__file__).resolve().parents[2]
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 
 
+CENTRAL_METADATA = {
+    "url": "m:url",
+    "licenses": "m:licenses/m:license",
+    "developers": "m:developers/m:developer",
+    "scm": "m:scm/m:url",
+}
+
+
+def verify_central_metadata(root, directory):
+    """Central rejects a deployment whose POM lacks this metadata; a POM with a parent may inherit it."""
+    pom_file = root / directory / "pom.xml"
+    pom = ET.parse(pom_file).getroot()
+    if directory != "." and pom.find("m:parent", NS) is not None:
+        return
+    missing = [name for name, path in CENTRAL_METADATA.items() if pom.find(path, NS) is None]
+    if missing:
+        raise ValueError(f"Maven Central requires {', '.join(missing)} in {pom_file.relative_to(root)}")
+
+
 def verify(root):
     version = ET.parse(root / "pom.xml").getroot().findtext("m:version", namespaces=NS)
     if not version:
         raise ValueError("Root project version is missing")
 
+    verify_central_metadata(root, ".")
     projects = {}
     for directory in ci_plan.reactor(root):
+        verify_central_metadata(root, directory)
         pom = ET.parse(root / directory / "pom.xml").getroot()
         artifact = pom.findtext("m:artifactId", namespaces=NS)
         if artifact in projects:

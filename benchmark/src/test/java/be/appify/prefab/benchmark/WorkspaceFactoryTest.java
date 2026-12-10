@@ -29,6 +29,9 @@ class WorkspaceFactoryTest {
                 .contains("<artifactId>prefab-starter-postgres</artifactId>")
                 .doesNotContain("<artifactId>prefab-core</artifactId>", "<artifactId>prefab-rest</artifactId>");
         assertThat(pom.split("\\$\\{prefab\\.version}", -1)).as("only the BOM import carries the version").hasSize(2);
+        assertThat(Files.readString(workspace.resolve("src/main/resources/config/application.yml")))
+                .doesNotContain("@@")
+                .contains("require-authentication: true", "public-api: true");
         assertThat(workspace.resolve("src/main/java/com/example/catalog/Book.java")).exists();
         assertThat(workspace.resolve("src/main/java/com/example/Application.java")).exists();
         assertThat(workspace.resolve("docs/prefab/annotation-reference.md")).exists();
@@ -54,6 +57,8 @@ class WorkspaceFactoryTest {
         assertThat(Files.readString(workspace.resolve("src/main/java/com/example/shop/ordering/Order.java")))
                 .isEqualTo(Files.readString(task.starter().resolve("src/main/java/com/example/shop/ordering/Order.java")));
         assertThat(Files.readString(workspace.resolve("src/main/resources/application.yml"))).doesNotContain("@@");
+        assertThat(Files.readString(workspace.resolve("src/main/resources/config/application.yml")))
+                .contains("require-authentication: true", "public-api: false");
         assertThat(git.changesSince(WorkspaceFactory.STARTER_TAG)).isEmpty();
     }
 

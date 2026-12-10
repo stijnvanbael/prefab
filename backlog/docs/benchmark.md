@@ -176,7 +176,8 @@ brownfield tasks take longer: they allow 40 to 45 minutes and 150 turns.
 ## How an attempt works
 
 1. **Workspace.** The harness copies `benchmark/template` (a standalone Spring Boot + Prefab Maven project with the
-   REST frontend), overlays
+   REST frontend, in strict security mode: `prefab.security.require-authentication=true`, with
+   `prefab.security.public-api=true` only for tasks without the `security` module), overlays
    the task's base application (`benchmark/apps/<base>/project`, brownfield tasks only) and then the task's
    `starter/`, applies the context setup, and commits the result to a fresh git repository outside the Prefab
    checkout.

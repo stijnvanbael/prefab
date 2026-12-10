@@ -1,0 +1,2 @@
+# Test classes that may exceed the duration budget of ci_summary.py (30 s by default).
+# One entry per line, "fully.qualified.ClassName: reason". An entry without a reason is rejected.

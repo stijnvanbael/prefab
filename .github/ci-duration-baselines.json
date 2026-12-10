@@ -1,0 +1,11 @@
+{
+  "processor": 65,
+  "messaging": 80,
+  "streams": 45,
+  "streams-cloud": 70,
+  "web": 65,
+  "persistence": 75,
+  "showcase": 90,
+  "showcase-cloud": 85,
+  "tooling": 45
+}

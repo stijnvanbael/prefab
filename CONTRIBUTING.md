@@ -69,7 +69,8 @@ annotation-processor/src/main/java/be/appify/prefab/processor/
 ## Building the Project
 
 **Prerequisites:** Java 21+, Maven 3.9+, Docker (required only for integration tests). CI builds on JDK 25 with
-`maven.compiler.release=21`, so any JDK from 21 up works locally and the output stays Java 21 compatible.
+`maven.compiler.release=21`, so any JDK from 21 up works locally and the output stays Java 21 compatible. The supported
+JDK range and what CI verifies on which JDK are in `backlog/decisions/decision-028`.
 
 ```bash
 # Full build — skips integration tests
@@ -258,6 +259,30 @@ its own; a job that runs in parallel with many others should restore the cache t
 While the build runs, each verify job pulls the container images its modules' tests start in the background
 (`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new
 image needs no change there). A failed pull is only reported; the tests pull what is missing themselves.
+
+### Reading the CI output
+
+The verify jobs keep the Maven log short: `-Dmaven.test.redirectTestOutputToFile=true` sends what a test prints to
+`target/surefire-reports/<class>-output.txt`, so the log holds the results, the failures and their stack traces.
+
+- **A failed job uploads its Surefire reports** as the artifact `surefire-reports-<group>` (7 days), with the XML,
+  text and `-output.txt` file of every test class. Download it from the run page when the log does not explain a
+  failure. Run `mvn -Dmaven.test.redirectTestOutputToFile=true ...` locally to get the same layout.
+- **The job summary** (bottom of the run page, per `Verify <group>` job) lists the module durations from the Reactor
+  Summary, the ten slowest test classes, the number of container starts and of Maven warnings. It is written by
+  `.github/scripts/ci_summary.py` (tests: `test_ci_summary.py`); run it on a local log to preview:
+  `mvn verify ... | tee verify.log; python3 .github/scripts/ci_summary.py --log verify.log`.
+- **The duration budget:** a test class that takes more than 30 s produces a `Slow test class` annotation on the run.
+  Make it faster (stub the slow dependency, start a container once, do not wait for a timeout), or add it to
+  `.github/ci-duration-allowlist.txt` as `fully.qualified.ClassName: reason`; an entry without a reason is rejected.
+  A run that takes more than 50 % longer than its last known time (`.github/ci-duration-baselines.json`, seconds of
+  the Maven run per group) produces a `Slow run` annotation; update the baseline when a change makes the run slower on
+  purpose or faster for good. The checks only annotate for now; `--strict` makes them fail the step once they have
+  proved stable.
+- **JDK coverage:** see decision-028. The required checks run on JDK 25; the job `Test the annotation processor on
+  JDK 21` is an extra, non-required check of the minimum supported JDK.
+- **Dependabot** lists every module of the reactor (`test_dependabot.py` fails when a new module is missing) and the
+  local composite actions.
 
 Check or preview CI selection without Maven (Python 3.10+):
 

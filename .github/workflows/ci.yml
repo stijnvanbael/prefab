@@ -2,7 +2,8 @@ name: CI
 
 # CI compiles and tests on JDK 25 for speed and to catch forward-compatibility problems early, while
 # maven.compiler.release=21 keeps the bytecode and the API level at the supported minimum (Java 21). The release
-# workflow still builds with JDK 21 so published artifacts come from the minimum supported toolchain.
+# workflow still builds with JDK 21 so published artifacts come from the minimum supported toolchain. The cache job and
+# one extra job also run on JDK 21 (decision-028).
 
 on:
   push:
@@ -138,16 +139,83 @@ jobs:
           MODULES: ${{ matrix.modules }}
         run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
 
+      # The output of the tests goes to files (target/surefire-reports/*-output.txt), so this log holds the results and
+      # the failures only. The reports are uploaded when the job fails. The log is also kept for the job summary.
       - name: Verify modules
+        shell: bash
         env:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
           MODULES: ${{ matrix.modules }}
-        run: mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true
+        run: |
+          mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true \
+            -Dmaven.test.redirectTestOutputToFile=true 2>&1 | tee "$RUNNER_TEMP/verify.log"
+
+      # Module durations, the slowest test classes and the duration guard (.github/scripts/ci_summary.py). It only
+      # annotates for now; --strict makes it fail.
+      - name: Summarise the run
+        if: always()
+        env:
+          GROUP: ${{ matrix.group }}
+        run: >-
+          python3 .github/scripts/ci_summary.py --log "$RUNNER_TEMP/verify.log"
+          --title "Verify $GROUP" --group "$GROUP"
+
+      - name: Upload the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-${{ matrix.group }}
+          path: '**/target/surefire-reports'
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Show container image pulls
         if: always()
         shell: bash
         run: cat "$RUNNER_TEMP/image-pull.log" 2>/dev/null || true
+
+  # The code is compiled for Java 21 and the verify jobs run it on JDK 25, so the tests of the annotation processor
+  # also run on the oldest supported JDK, where the processor runs in the compiler of every application. The whole
+  # reactor is compiled on JDK 21 by the cache job above. This job is not part of `build`: it runs beside the verify
+  # jobs, takes as long as the shortest of them and does not hold up the required check (TASK-538, decision-028).
+  jdk-minimum:
+    name: Test the annotation processor on JDK 21
+    needs: [plan, warm]
+    if: contains(format(',{0},', needs.plan.outputs.modules), ',annotation-processor,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Cache Maven dependencies
+        uses: ./.github/actions/maven-cache
+        with:
+          scope: ci
+          mode: restore
+
+      - name: Build prerequisites
+        run: mvn --batch-mode --no-transfer-progress install -pl annotation-processor -am -DskipTests -Dgpg.skip=true
+
+      - name: Test the annotation processor
+        run: >-
+          mvn --batch-mode --no-transfer-progress test -pl annotation-processor -Dgpg.skip=true
+          -Dmaven.test.redirectTestOutputToFile=true
+
+      - name: Upload the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-jdk-21
+          path: '**/target/surefire-reports'
+          retention-days: 7
+          if-no-files-found: ignore
 
   upgrade-recipe:
     name: Verify the upgrade recipe

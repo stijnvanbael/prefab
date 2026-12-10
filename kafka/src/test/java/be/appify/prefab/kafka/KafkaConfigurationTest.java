@@ -22,6 +22,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.kafka.support.SendResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -113,7 +114,7 @@ class KafkaConfigurationTest {
         var sent = new AtomicReference<ProducerRecord<Object, Object>>();
         when(template.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
             sent.set(invocation.getArgument(0));
-            return new CompletableFuture<>();
+            return completedSend();
         });
         var recoverer = configuration.deadLetterPublishingRecoverer(template, "app", "", new MessageLineage(true));
         var record = new ConsumerRecord<>("topic", 0, 7L, "key", "value");
@@ -137,7 +138,7 @@ class KafkaConfigurationTest {
         var sent = new AtomicReference<ProducerRecord<Object, Object>>();
         when(template.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
             sent.set(invocation.getArgument(0));
-            return new CompletableFuture<>();
+            return completedSend();
         });
         var recoverer = configuration.deadLetterPublishingRecoverer(template, "app", "", new MessageLineage(true));
         var record = new ConsumerRecord<>("topic", 0, 7L, "key", "value");
@@ -195,6 +196,12 @@ class KafkaConfigurationTest {
         headers.add(EventVersions.EVENT_VERSION_HEADER, "2.0.0".getBytes(StandardCharsets.UTF_8));
         assertEquals(new UserCreated("Ada"), deserializer.deserialize("users", headers,
                 "{\"fullName\":\"Ada\"}".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    // A future that never completes makes DeadLetterPublishingRecoverer wait for its 30 s send timeout.
+    @SuppressWarnings("unchecked")
+    private static CompletableFuture<SendResult<Object, Object>> completedSend() {
+        return CompletableFuture.completedFuture(mock(SendResult.class));
     }
 
     @Event(topic = "users", version = "2.0.0")

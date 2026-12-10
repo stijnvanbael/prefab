@@ -34,7 +34,8 @@ echo "git $*" >> "$TRACE"
 case "$1" in
     grep) exec "$REAL_GIT" "$@" ;;
     branch) echo main ;;
-    status) ;;
+    status) [[ "${DIRTY_TREE:-false}" != true ]] || echo " M pom.xml" ;;
+    checkout) ;;
     fetch) cat "$REMOTE_HEAD_FILE" > "$TRACKING_HEAD_FILE" ;;
     add) ;;
     commit)
@@ -174,9 +175,26 @@ case "$*" in
 esac
 EOF
 
+cat > "$work/bin/gpg" <<'EOF'
+#!/usr/bin/env bash
+echo "gpg $*" >> "$TRACE"
+[[ "${FAIL_GPG:-false}" != true ]]
+EOF
+
+cat > "$work/bin/python3" <<'EOF'
+#!/usr/bin/env bash
+echo "python3 $*" >> "$TRACE"
+[[ "${FAIL_ARTIFACTS:-false}" != true ]]
+EOF
+
 cat > "$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-echo "gh $*" >> "$TRACE"
+echo "gh ${*//$'\n'/ }" >> "$TRACE"
+if [[ "$1" == api ]]; then
+    [[ "${FAIL_CI_LOOKUP:-false}" != true ]] || exit 1
+    echo "${CI_CONCLUSION:-success}"
+    exit 0
+fi
 if [[ "$1 $2" == "release view" ]]; then
     release="$3"
     if grep -Fxq "$release" "$RELEASES_FILE"; then
@@ -201,13 +219,15 @@ if [[ "$1 $2" == "release create" ]]; then
 fi
 EOF
 
-chmod +x "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/bin/gh"
+chmod +x "$work/bin/git" "$work/bin/mvn" "$work/bin/javac" "$work/bin/java" "$work/bin/gh" "$work/bin/gpg" \
+    "$work/bin/python3"
 export PATH="$work/bin:$PATH"
 export TRACE="$work/trace" VERSION_FILE="$work/version"
 export LOCAL_TAGS_FILE="$work/local-tags" REMOTE_TAGS_FILE="$work/remote-tags"
 export HEAD_FILE="$work/head" REMOTE_HEAD_FILE="$work/remote-head" TRACKING_HEAD_FILE="$work/tracking-head"
 export COMMIT_SEQUENCE_FILE="$work/commit-sequence"
 export RELEASES_FILE="$work/releases" NOTES_CAPTURE="$work/notes"
+export GITHUB_REPOSITORY=example/prefab
 export MAVEN_USERNAME='test-user' MAVEN_PASSWORD='test-password' GH_TOKEN='test-token'
 : > "$TRACE"
 : > "$LOCAL_TAGS_FILE"
@@ -402,6 +422,11 @@ if ! (( verify < release_commit && release_commit < tag && release_commit < main
     cat "$TRACE" >&2
     exit 1
 fi
+grep -Eq '^gh api -X GET repos/example/prefab/commits/main-sha/check-runs -f check_name=build ' "$TRACE"
+grep -Eq '^mvn .*clean deploy .*-DskipTests' "$TRACE" || {
+    echo "A commit with a successful CI build check still ran its tests" >&2
+    exit 1
+}
 grep -Fq 'Add the release notes fixture.' "$NOTES_CAPTURE"
 grep -Fq '`be.appify.prefab:prefab-core:0.13.3`' "$NOTES_CAPTURE"
 if ! grep -Fq '`be.appify.prefab:prefab-streams-engine:0.13.3` (classifier: `tests`)' "$NOTES_CAPTURE"; then
@@ -696,4 +721,120 @@ if grep -Eq 'ReleasePublisher confirm|^git tag |^git push origin refs/tags/|^git
 fi
 grep -Fxq $'0.13.9\trelease-head\t01234567-89ab-cdef-0123-456789abcdef' \
     release/central-publications.tsv
+for version in 0.13.11 0.13.12 0.13.13 0.13.14; do
+    printf '\n## %s\n\n### Breaking Changes\n- None.\n\n### New Features\n- Test the CI gate.\n\n### Bug Fixes\n- None.\n' \
+        "$version" >> CHANGELOG.md
+done
+export FAIL_MAIN_PUSH=false FAIL_TAG_PUSH=false FAIL_UPLOAD=false FAIL_GH_CREATE=false FAIL_VERIFY=false
+export MOVE_REMOTE_MAIN_ON_LOOKUP=false STALE_BOM=false
+
+# Only a commit with a successful CI build check skips the tests; every other state, and a failed lookup, runs them.
+release_deploy_line() {
+    grep -E '^mvn .*clean deploy' "$TRACE"
+}
+reset_push_fixture 0.13.11
+CI_CONCLUSION=success bash release.sh 0.13.11 0.13.12
+[[ "$(release_deploy_line)" == *' -DskipTests'* ]] || { echo "Green CI did not skip the tests" >&2; exit 1; }
+
+for conclusion in failure in_progress none; do
+    reset_push_fixture 0.13.12
+    rm -f -- "$work/gate-output"
+    CI_CONCLUSION=$conclusion bash release.sh 0.13.12 0.13.13 >"$work/gate-output" 2>&1
+    if [[ "$(release_deploy_line)" == *' -DskipTests'* ]]; then
+        echo "A CI build check in state $conclusion skipped the tests" >&2
+        exit 1
+    fi
+    grep -Fq "running the test suite before releasing" "$work/gate-output"
+    # The next iteration releases the same version again: forget the first publication.
+    sed -i '/^0\.13\.12\t/d' release/central-publications.tsv
+    sed -i '/^0\.13\.12$/d' "$RELEASES_FILE"
+done
+
+reset_push_fixture 0.13.12
+FAIL_CI_LOOKUP=true bash release.sh 0.13.12 0.13.13
+if [[ "$(release_deploy_line)" == *' -DskipTests'* ]]; then
+    echo "An unreadable CI build check skipped the tests" >&2
+    exit 1
+fi
+
+reset_push_fixture 0.13.13
+CI_CONCLUSION=success bash release.sh --run-tests 0.13.13 0.13.14
+if [[ "$(release_deploy_line)" == *' -DskipTests'* ]] || grep -q '^gh api' "$TRACE"; then
+    echo "--run-tests did not force the full test run" >&2
+    exit 1
+fi
+
+# A dry run builds and verifies the bundle without credentials, without pushing and with the versions restored.
+dry_run() {
+    env -u MAVEN_USERNAME -u MAVEN_PASSWORD -u GH_TOKEN bash release.sh --dry-run "$@"
+}
+reset_push_fixture 0.13.14
+dry_run --skip-changelog
+grep -q 'versions:set .* -DnewVersion=0.13.14 ' "$TRACE" || {
+    echo "The dry run did not default to the current version without -SNAPSHOT" >&2
+    exit 1
+}
+[[ "$(release_deploy_line)" == *' -DskipTests'* ]] || { echo "The dry run ran the tests" >&2; exit 1; }
+if grep -Eq '^gh |^git (commit|tag|push|fetch)|ReleasePublisher upload' "$TRACE"; then
+    echo "The dry run pushed, tagged, uploaded or called GitHub" >&2
+    exit 1
+fi
+grep -q '^gpg --batch .*--quick-generate-key' "$TRACE"
+build=$(grep -n 'clean deploy' "$TRACE" | cut -d: -f1)
+verify=$(grep -n 'ReleasePublisher verify' "$TRACE" | cut -d: -f1)
+artifacts=$(grep -n '^python3 .github/scripts/check_release_artifacts.py' "$TRACE" | cut -d: -f1)
+restore=$(grep -n '^git checkout --quiet -- \.$' "$TRACE" | cut -d: -f1)
+if ! (( build < verify && verify < artifacts && artifacts < restore )); then
+    echo "The dry run did not build, verify, check the artifacts and restore the working tree in order" >&2
+    exit 1
+fi
+
+reset_push_fixture 0.13.14
+dry_run 0.13.14 0.13.15
+CI_CONCLUSION=failure dry_run --run-tests --skip-changelog 0.13.14 0.13.15
+[[ "$(release_deploy_line | tail -n 1)" != *' -DskipTests'* ]] || { echo "--run-tests was ignored by the dry run" >&2; exit 1; }
+
+: > "$TRACE"
+if dry_run 0.13.15 0.13.16; then
+    echo "Expected a dry run without a changelog entry to fail" >&2
+    exit 1
+fi
+if [[ -s "$TRACE" ]]; then
+    echo "A dry run started despite a missing changelog entry" >&2
+    exit 1
+fi
+
+for failure in FAIL_VERIFY FAIL_ARTIFACTS FAIL_GPG; do
+    reset_push_fixture 0.13.14
+    if env "$failure=true" env -u MAVEN_USERNAME -u MAVEN_PASSWORD -u GH_TOKEN \
+            bash release.sh --dry-run --skip-changelog 0.13.14 0.13.15; then
+        echo "Expected the dry run to fail with $failure" >&2
+        exit 1
+    fi
+    if grep -Eq '^git (commit|tag|push)|ReleasePublisher upload|^gh ' "$TRACE"; then
+        echo "A dry run that failed with $failure changed refs or published" >&2
+        exit 1
+    fi
+    if [[ "$failure" != FAIL_GPG ]]; then grep -q '^git checkout --quiet -- \.$' "$TRACE"; fi
+done
+
+reset_push_fixture 0.13.14
+if env DIRTY_TREE=true env -u MAVEN_USERNAME -u MAVEN_PASSWORD -u GH_TOKEN \
+        bash release.sh --dry-run --skip-changelog 0.13.14 0.13.15; then
+    echo "Expected a dry run on a dirty working tree to fail" >&2
+    exit 1
+fi
+if grep -Eq 'clean deploy|versions:set|^git checkout' "$TRACE"; then
+    echo "A dry run changed a dirty working tree" >&2
+    exit 1
+fi
+
+if bash release.sh --skip-changelog 0.13.14 0.13.15; then
+    echo "Expected --skip-changelog without --dry-run to fail" >&2
+    exit 1
+fi
+if dry_run --skip-changelog 0.13.14 0.13.15 "" --retry-unpublished; then
+    echo "Expected a dry run with recovery options to fail" >&2
+    exit 1
+fi
 echo "Release flow tests passed"

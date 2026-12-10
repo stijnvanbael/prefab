@@ -88,4 +88,7 @@ Upgrade trial findings (AC #2):
   the upgrade. `MigrateEventPublishing` (run by `UpgradePrefab`) now binds an `EventPublisher` field per event type
   and drops `implements PublishesEvents`. `DomainEventDispatcher.publish`, injected publishers and events of a
   generic or unknown static type stay in the `Not automated` row of `upgrading.md`. Verify on the next trial.
+- Release notes for developers: `readme.md` has a short "What's new in 1.0.0" section (the most important changes,
+  each linking to the matching reference doc, plus the upgrade guide). The changelog stays the complete list. Replace
+  the section with the next release's highlights when 1.1 ships, and keep older notes in the changelog.
 <!-- SECTION:NOTES:END -->

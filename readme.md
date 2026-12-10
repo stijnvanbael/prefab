@@ -12,6 +12,37 @@ generated artefacts, configuration, and extension points.
 Prefab reduces repetitive scaffolding; it does not replace domain design or application architecture. Your team still
 owns business rules, integrations that fall outside the supported modules, and production operations.
 
+## What's new in 1.0.0
+
+1.0.0 is the first release under the full [compatibility policy](backlog/docs/compatibility.md): within 1.x, an
+upgrade needs no source changes. The [changelog](CHANGELOG.md#100) lists everything; these are the changes that matter
+most when you build with Prefab.
+
+- **A stable API you can see.** Every public type is marked `@PrefabApi`, `@Incubating`, `@GeneratedCodeSupport` or
+  `@PrefabInternal`, and the build compares the API with the previous release. Depend on the first two only. The
+  Thymeleaf frontend is incubating and may still change in a minor release. See
+  [compatibility tiers](backlog/docs/extension-points.md#813-compatibility-tiers).
+- **Modules you opt into.** REST (`prefab-rest`), Avro (`prefab-avro`) and the Kafka, Pub/Sub and SNS/SQS runtimes
+  (`prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs`) moved out of `prefab-core`, with their packages moved to match.
+  Import `prefab-bom` and use `prefab-starter-postgres` or `prefab-starter-mongodb` to get started. See the
+  [module overview](backlog/docs/modules.md).
+- **One way to do things.** Deprecated APIs are gone: publish events through a bound `EventPublisher<E>`, choose a
+  serialization with `@Event(format = ...)`, and declare REST routes with `@RestEndpoint`. Create/update pairs,
+  polymorphic requests and service keys are declared explicitly instead of inferred from routes. See the
+  [event publishing guide](backlog/docs/feature-guides.md#72-event-publishing).
+- **Behaviour changes to check.** Generated delete services throw `NotFoundException` for a missing aggregate,
+  `Double` and `Float` fields are generated as `DOUBLE PRECISION` and `REAL`, and Pub/Sub subscriptions and SQS queues
+  include the application name. A mismatch between the runtime and generated code now fails at startup with a clear
+  report ([troubleshooting](backlog/docs/troubleshooting.md#startup-failure-code-generated-by-another-prefab-version)).
+- **New capabilities.** `@Decimal` for exact `BigDecimal` and `BigInteger` columns
+  ([reference](backlog/docs/annotation-reference.md#decimal)), `x-prefab-*` metadata in the generated
+  [OpenAPI document](backlog/docs/generated-artefacts.md#openapi-vendor-extensions), opt-in Micrometer
+  [observations](backlog/docs/extension-points.md#89-generated-operation-observations), and generated Thymeleaf screens
+  (incubating).
+- **Upgrade tooling.** `prefab-rewrite` migrates most breaking changes from 0.13 for you, and `prefab-maven-plugin`
+  installs agent guidance that matches your Prefab version. Run the recipe before you edit anything by hand: see
+  [Upgrading Prefab](backlog/docs/upgrading.md), which also lists the changes that need a manual step.
+
 ## Capabilities in the current source
 
 This inventory describes functionality implemented in this repository, not a promise that every item is included in

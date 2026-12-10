@@ -1,5 +1,6 @@
 package be.appify.prefab.pubsub;
 
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.messaging.EventRegistry;
 import com.google.cloud.pubsub.v1.Subscriber;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -38,6 +41,18 @@ class PubSubUtilConsumeTest {
 
     private final PubSubAdmin admin = mock(PubSubAdmin.class);
     private final PubSubSubscriberTemplate subscriberTemplate = mock(PubSubSubscriberTemplate.class);
+    private LogCapture log;
+
+    // Every test here makes a consumer fail on purpose; the failures are logged by design and kept out of the build log.
+    @BeforeEach
+    void captureLogs() {
+        log = LogCapture.of(PubSubUtil.class);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        log.close();
+    }
 
     private PubSubUtil pubSubUtil(int maxRetries) {
         when(admin.getTopic(anyString())).thenReturn(Topic.getDefaultInstance());
@@ -90,6 +105,7 @@ class PubSubUtilConsumeTest {
         assertThatCode(() -> receiver.accept(message)).doesNotThrowAnyException();
 
         assertThat(calls.get()).isEqualTo(3); // initial attempt + 2 retries
+        assertThat(log.messages()).isNotEmpty().last().asString().startsWith("Retries exhausted");
         verify(message, never()).ack();
         verify(message, times(1)).nack(); // handed back to Pub/Sub for redelivery + dead-letter
     }
@@ -157,6 +173,7 @@ class PubSubUtilConsumeTest {
         assertThatCode(() -> receiver.accept(message)).doesNotThrowAnyException();
 
         assertThat(calls.get()).isEqualTo(1); // consumer success is not re-run
+        assertThat(log.messages()).singleElement().asString().startsWith("Could not acknowledge Pub/Sub message");
         verify(message, times(1)).ack();
         verify(message, never()).nack();
     }
@@ -185,6 +202,8 @@ class PubSubUtilConsumeTest {
         when(message.nack()).thenThrow(new IllegalStateException("nack transport failed"));
 
         assertThatCode(() -> receiver.accept(message)).doesNotThrowAnyException();
+
+        assertThat(log.messages()).anyMatch(text -> text.startsWith("Could not negatively acknowledge Pub/Sub message"));
     }
 
     @Test

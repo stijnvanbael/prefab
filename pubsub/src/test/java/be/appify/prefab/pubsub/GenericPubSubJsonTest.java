@@ -1,6 +1,7 @@
 package be.appify.prefab.pubsub;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.EventType;
@@ -177,7 +178,11 @@ class GenericPubSubJsonTest {
         var message = mock(BasicAcknowledgeablePubsubMessage.class);
         when(message.getPubsubMessage()).thenReturn(PubsubMessage.getDefaultInstance());
 
-        assertThatCode(() -> callback.getValue().accept(message)).doesNotThrowAnyException();
+        try (var log = LogCapture.of(PubSubUtil.class)) {
+            assertThatCode(() -> callback.getValue().accept(message)).doesNotThrowAnyException();
+
+            assertThat(log.messages()).anyMatch(text -> text.startsWith("Retries exhausted"));
+        }
 
         verify(message, never()).ack();
         verify(message).nack();

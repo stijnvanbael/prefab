@@ -1,6 +1,7 @@
 package be.appify.prefab.kafka;
 
 import be.appify.prefab.core.format.JsonFormat;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.PublishTo;
@@ -88,9 +89,13 @@ class GenericJsonEventTest {
     @Test
     void rejectsMissingIdentityRatherThanBindingToRawClass() {
         var deserializer = deserializer();
-        assertThatThrownBy(() -> deserializer.deserialize("customers", new RecordHeaders(),
-                "{\"id\":\"id\",\"payload\":{\"name\":\"Alice\"}}".getBytes(StandardCharsets.UTF_8)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("prefab-event-type");
+        try (var log = LogCapture.of(DynamicDeserializer.class)) {
+            assertThatThrownBy(() -> deserializer.deserialize("customers", new RecordHeaders(),
+                    "{\"id\":\"id\",\"payload\":{\"name\":\"Alice\"}}".getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("prefab-event-type");
+
+            assertThat(log.messages()).containsExactly("Failed to deserialize message from topic [customers]");
+        }
     }
 
     @Test

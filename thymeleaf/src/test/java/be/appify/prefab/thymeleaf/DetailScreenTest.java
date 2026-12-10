@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import be.appify.prefab.core.domain.Binary;
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.thymeleaf.fixture.Category;
 import be.appify.prefab.thymeleaf.fixture.Product;
@@ -159,10 +160,13 @@ class DetailScreenTest {
     void rendersAnErrorScreenWithoutRevealingTheCauseOfAnUnexpectedFailure() throws Exception {
         when(fixture.products.getById("p-1")).thenThrow(new IllegalStateException("jdbc:postgresql://secret-host"));
 
-        var result = perform("/ui/products/p-1");
+        try (var log = LogCapture.of(ScreenExceptionHandler.class)) {
+            var result = perform("/ui/products/p-1");
 
-        assertThat(result.getResponse().getStatus()).isEqualTo(500);
-        assertThat(content(result)).contains("Something went wrong").doesNotContain("secret-host");
+            assertThat(result.getResponse().getStatus()).isEqualTo(500);
+            assertThat(content(result)).contains("Something went wrong").doesNotContain("secret-host");
+            assertThat(log.messages()).containsExactly("Screen request failed");
+        }
     }
 
     @Test

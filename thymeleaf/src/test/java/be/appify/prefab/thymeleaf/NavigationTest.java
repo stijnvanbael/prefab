@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import be.appify.prefab.core.logging.LogCapture;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -83,10 +84,14 @@ class NavigationTest {
 
     @Test
     void showsAnEntryOnceWhenTwoContributorsUseTheSameKey() {
-        var navigation = navigation(settings(List.of(), Map.of()), PRODUCTS,
-                NavigationEntry.of("products", "Other products", "/other"));
+        try (var log = LogCapture.of(Navigation.class)) {
+            var navigation = navigation(settings(List.of(), Map.of()), PRODUCTS,
+                    NavigationEntry.of("products", "Other products", "/other"));
 
-        assertThat(labels(navigation.groups("/ui"), "")).containsExactly("Products");
+            assertThat(labels(navigation.groups("/ui"), "")).containsExactly("Products");
+            assertThat(log.messages()).containsExactly(
+                    "Navigation entry 'products' is contributed more than once; the first one is shown");
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package be.appify.prefab.sns;
 
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -49,6 +52,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SqsUtilTest {
+
+    private LogCapture log;
+
+    // Several tests make a consumer fail on purpose; SqsUtil logs it by design and the build log stays free of it.
+    @BeforeEach
+    void captureLogs() {
+        log = LogCapture.of(SqsUtil.class);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        log.close();
+    }
     private static final SnsClient UNUSED_SNS_CLIENT = null;
     private static final SqsAsyncClient UNUSED_SQS_CLIENT = null;
     private static final SqsDeserializer UNUSED_SQS_DESERIALIZER = null;
@@ -300,6 +316,7 @@ class SqsUtilTest {
         assertDoesNotThrow(() ->
                 sqsUtil.processMessage(request, "queue-url", message("body", "1700000000000", "group-7")));
 
+        assertTrue(log.messages().getLast().startsWith("Retries exhausted when processing SQS message"));
         verify(sqsClient, never()).deleteMessage(any(DeleteMessageRequest.class));
     }
 

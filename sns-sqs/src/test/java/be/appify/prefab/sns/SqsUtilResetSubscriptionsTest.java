@@ -1,5 +1,6 @@
 package be.appify.prefab.sns;
 
+import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.messaging.EventRegistry;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -12,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.services.sns.SnsClient;
@@ -49,7 +51,21 @@ import static org.mockito.Mockito.when;
  * report the queues to purge and keep polling, without touching production retry/dead-letter behavior.
  */
 class SqsUtilResetSubscriptionsTest {
+
     private static final String QUEUE_URL = "http://localhost/000000000000/queue";
+
+    private LogCapture log;
+
+    // A poison message is handled on purpose; SqsUtil logs each failed attempt by design.
+    @BeforeEach
+    void captureLogs() {
+        log = LogCapture.of(SqsUtil.class);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        log.close();
+    }
 
     private final SqsAsyncClient sqsClient = mock(SqsAsyncClient.class);
     private final SnsClient snsClient = mock(SnsClient.class);

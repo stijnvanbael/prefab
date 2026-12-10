@@ -95,8 +95,19 @@ benchmark, and stages a signed Central bundle without uploading it. `release/cen
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
 the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Central validates the signatures
 cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
-`MAVEN_USERNAME` and `MAVEN_PASSWORD` must contain the Central user token; the existing GPG signing credentials must
-also be configured.
+
+Configure these repository secrets for publishing. The workflow checks them, together with the App settings above,
+before it does anything else.
+
+| Secret             | Content                                                                    |
+|--------------------|----------------------------------------------------------------------------|
+| `CENTRAL_USERNAME` | Username of a Central Portal user token                                    |
+| `CENTRAL_PASSWORD` | Password of that user token                                                |
+| `GPG_PRIVATE_KEY`  | ASCII-armored private signing key; its public key must be on a key server  |
+| `GPG_PASSPHRASE`   | Passphrase of that key                                                     |
+
+The workflow hands the Central token to `release.sh` as `MAVEN_USERNAME` and `MAVEN_PASSWORD`, and the passphrase as
+`MAVEN_GPG_PASSPHRASE`.
 
 Prefab follows the [Semantic Versioning policy](CHANGELOG.md#versioning-policy). Before each release, add the
 matching `## [x.y.z]` section to `CHANGELOG.md` with non-empty `### Breaking Changes`, `### New Features`, and

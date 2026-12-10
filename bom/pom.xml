@@ -188,6 +188,8 @@
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>central</publishingServerId>
+                    <!-- MD5 and SHA-1 are what Central requires; SHA-256 and SHA-512 would add two files per artifact. -->
+                    <checksums>required</checksums>
                 </configuration>
             </plugin>
         </plugins>

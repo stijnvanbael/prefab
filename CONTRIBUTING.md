@@ -95,10 +95,11 @@ benchmark, and stages a signed Central bundle without uploading it. `release/cen
 allowlist of published coordinates and classifiers. Before the script commits or pushes a release tag, the guard checks
 the complete ZIP, nonempty signature files, source and Javadoc JARs, and checksums. Central validates the signatures
 cryptographically after upload. The script rechecks and uploads those exact ZIP bytes using the Central Publisher API.
-For release-related changes CI also builds the complete reactor with the development profile disabled and verifies the
-source and Javadoc JARs for every published module, without running tests or uploading artifacts. The dependency-only
-starters package a small documentation index instead of invoking Javadoc on their package-only sources. For other
-changes, CI builds affected modules and their prerequisites with the release profile before running their tests.
+CI builds affected modules and their prerequisites once, with the development profile disabled (so with sources and
+Javadoc), before running their tests; the test step reuses those classes. For release-related changes that one build
+covers the complete reactor, and CI then verifies the source and Javadoc JARs it produced for every published module,
+without building again, running tests or uploading artifacts. The dependency-only starters package a small
+documentation index instead of invoking Javadoc on their package-only sources.
 
 Configure these repository secrets for publishing. The workflow checks them, together with the App settings above,
 before it does anything else.
@@ -187,6 +188,10 @@ are verified. Documentation changes run the recipe/workspace contract tests, whi
 Release guards run for release inputs; root build configuration, CI selector changes, missing diff history and unknown
 paths conservatively trigger full verification. Superseded runs on the same ref are cancelled. Start the CI workflow
 manually for an explicit full run; the Release workflow still builds the full release reactor.
+
+While the build runs, CI pulls the container images the selected modules' tests start in the background
+(`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new
+image needs no change there). A failed pull is only reported; the tests pull what is missing themselves.
 
 Check or preview CI selection without Maven (Python 3.10+):
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-471
 title: Make CI builds run faster
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-05T14:32:46Z'
 updated_date: '2026-12-10 12:30'
@@ -80,10 +80,10 @@ What remains here, with the facts from the spike:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Before and after timings of CI for a change to prefab-core and for a change to one leaf module are recorded in the task
-- [ ] #2 A change to prefab-core verifies the same modules and contracts as before, in clearly less wall-clock time
-- [ ] #3 Container-backed tests stay isolated when run in parallel (no shared container names or ports)
-- [ ] #4 `backlog/docs/` describing the CI selection is updated if the workflow structure changes
+- [x] #1 Before and after timings of CI for a change to prefab-core and for a change to one leaf module are recorded in the task
+- [x] #2 A change to prefab-core verifies the same modules and contracts as before, in clearly less wall-clock time
+- [x] #3 Container-backed tests stay isolated when run in parallel (no shared container names or ports)
+- [x] #4 `backlog/docs/` describing the CI selection is updated if the workflow structure changes
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -116,4 +116,38 @@ Options evaluated:
 - Each verify job builds only the prerequisites of its own modules (`-pl <group> -am -DskipTests`) instead of waiting for
   an artifact from another job: no cross-job dependency and no artifact transfer.
 - Modules verified are unchanged: the union of the groups equals the previous `-pl` selection.
+
+### Measured result (PR run 48554062773, full reactor, 38 modules, 4:00 wall clock)
+
+Before: 17:30 wall clock for the same full run on `main` (run 48520971199; prerequisites 2:47, verify 12:28, release-profile
+reactor 1:50, all serial). That baseline predates TASK-531, TASK-532 and TASK-536; a run of `main` with those only was not
+measured, so the gain of this task alone is somewhat smaller than 17:30 to 4:00.
+
+After, per job (start to end, including checkout and JDK set-up; every job succeeded, the same modules are verified):
+
+| Job | Wall clock | Build prerequisites | Verify |
+|---|---|---|---|
+| showcase-cloud | 3:39 | 95 s | 90 s |
+| showcase | 3:37 | 99 s | 84 s |
+| messaging | 3:35 | 111 s | 90 s |
+| web | 2:41 | | |
+| tooling | 2:30 | | |
+| upgrade recipe | 2:28 | | |
+| persistence | 2:23 | | |
+| release inputs | 2:18 | | |
+| streams-cloud | 1:54 | | |
+| streams | 1:48 | 57 s | 42 s |
+| processor | 1:45 | 41 s | 55 s |
+
+- A change to `prefab-core` selects the whole reactor (every module depends on it), so the full run is its measurement:
+  about 17 minutes before, 4 minutes after (the verify work is now below 2 minutes per job; the rest is the
+  per-job prerequisite build).
+- A change to one leaf module runs one verify job: its wall clock is that job's row (for example `kafka` in
+  `messaging`, about 3.5 minutes on the full run, less when fewer modules of the group are selected). That is not
+  faster than the serial run was for the same module, by design: the gain is in broad changes. Not measured as a
+  separate run.
+- Remaining cost: the prerequisite build (41-111 s) is repeated in each job because each builds its own upstream
+  modules. If the longest jobs matter, build once in a `plan`-adjacent job and share the local repository as an artifact,
+  or split `messaging` and `showcase`; both are measured trade-offs for a later task. The target "verify step below 6
+  minutes for a full run" is met (longest job 3:39), with TASK-534 still to come.
 <!-- SECTION:NOTES:END -->

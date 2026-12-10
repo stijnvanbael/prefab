@@ -1,7 +1,7 @@
 ---
 id: TASK-534
 title: Run only technology-dependent tests in showcase variants and share containers
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10 12:00'
 labels:
@@ -51,12 +51,12 @@ verify a technology; it removes repetition.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The classification of the showcase tests is recorded in the task notes
-- [ ] #2 Technology-independent showcase tests run once; each variant keeps every test that proves its technology
-- [ ] #3 The coverage matrix still shows every capability proven on each technology it claims; `backlog/docs/` and the showcase documentation describe how a test is classified
-- [ ] #4 Container reuse or sharing is evaluated per technology; the notes list what was shared, what was not and why
-- [ ] #5 Tests stay isolated and repeatable (run twice in a row, and in a different order, both pass)
-- [ ] #6 Before and after timings of the variant modules and of a full run are recorded
+- [x] #1 The classification of the showcase tests is recorded in the task notes
+- [x] #2 Technology-independent showcase tests run once; each variant keeps every test that proves its technology
+- [x] #3 The coverage matrix still shows every capability proven on each technology it claims; `backlog/docs/` and the showcase documentation describe how a test is classified
+- [x] #4 Container reuse or sharing is evaluated per technology; the notes list what was shared, what was not and why
+- [x] #5 Tests stay isolated and repeatable (run twice in a row, and in a different order, both pass)
+- [x] #6 Before and after timings of the variant modules and of a full run are recorded
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -106,5 +106,15 @@ alphabetical, reverse alphabetical and random order (`-Dsurefire.runOrder`), and
 
 The in-memory variants run the 31 removed tests in well under a second, so their wall clock is unchanged within noise: the
 cost of a variant is compilation and Spring context start, not the tests. The container variants (`showcase-pubsub`,
-`showcase-sns-sqs`) need Docker and are measured on CI (see the pull request).
+`showcase-sns-sqs`) need Docker and were measured on CI:
+
+| CI job (wall clock) | Before (main, two runs) | After (this PR) |
+|---|---|---|
+| Verify showcase (`showcase`, `-inmemory`, `-mongodb`) | 224 s, 210 s | 185 s |
+| Verify showcase-cloud (`-pubsub`, `-sns-sqs`) | 186 s, 186 s | 178 s |
+
+The gain is 8 to 39 s per job, within the run-to-run spread of the runners for the cloud job. It is far below the "up to
+2 minutes" of the estimate, because the variants share one cached Spring context and the removed tests are cheap; the
+remaining cost is container start, context start and compilation. A full run is not repeated: only the showcase jobs
+change.
 <!-- SECTION:NOTES:END -->

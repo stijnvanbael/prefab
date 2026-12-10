@@ -35,7 +35,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -65,6 +67,7 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     private final SqsDeserializer sqsDeserializer;
     private final SqsMessageDecoder decoder;
     private final RetryTemplate retryTemplate;
+    private final Set<String> sanitizedNames = ConcurrentHashMap.newKeySet();
     private final List<ActiveSubscription> activeSubscriptions = new CopyOnWriteArrayList<>();
     private final EventRegistry eventRegistry;
 
@@ -347,9 +350,11 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     private String sanitized(String name, boolean fifo, String resource) {
         var stem = fifo ? name.substring(0, name.length() - ".fifo".length()) : name;
         var sanitizedName = stem.replaceAll("[^a-zA-Z0-9_-]", "-") + (fifo ? ".fifo" : "");
-        if (!sanitizedName.equals(name)) {
-            log.warn("{} name [{}] contains invalid characters and was sanitized to [{}]", resource, name,
-                    sanitizedName);
+        if (!sanitizedName.equals(name) && sanitizedNames.add(name)) {
+            // Dots are Prefab's own naming convention and the mapping is stable for existing deployments, so this is
+            // a diagnostic, not something a user can act on. Logged once per name.
+            log.debug("{} name [{}] contains characters that SNS and SQS do not allow and was sanitized to [{}]",
+                    resource, name, sanitizedName);
         }
         return sanitizedName;
     }

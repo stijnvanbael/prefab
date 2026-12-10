@@ -45,7 +45,10 @@ therefore Postgres + Kafka code; a variant cannot reuse it.
      takes seconds. The shared IntelliJ run configurations in `.run/` (`Showcase tests (<stack>)`) run that goal
      before launch and then run every showcase test with the variant's classpath.
    - Tests are written once and run on every variant. `@IntegrationTest` already selects Testcontainers from the
-     classpath, so they need no per-variant code.
+     classpath, so they need no per-variant code. Tests whose outcome cannot differ between technologies (request
+     validation, security rules, the OpenAPI document, pure unit tests) are tagged `@TechnologyIndependent` and run
+     once, in `showcase`: the variants exclude that JUnit tag (TASK-534). Untagged is the default, so a new test proves
+     its feature on every technology.
 3. **Configuration is per variant.** Only Java sources are copied; every variant owns its complete configuration.
    Technology-neutral resources are copied the same way: the Avro schemas of the Avro slice (`src/avro/resources`,
    TASK-337.07) are copied into the variant and added as a resource root before compiling, because the annotation
@@ -71,7 +74,7 @@ therefore Postgres + Kafka code; a variant cannot reuse it.
 
 ## Consequences
 
-- Adding a technology is a pom plus configuration; every showcase test immediately runs on it.
+- Adding a technology is a pom plus configuration; every technology-dependent showcase test immediately runs on it.
 - Showcase sources are compiled once per variant, so the build takes longer.
 - In an IDE, sources are edited in `examples/showcase`; the copies under a variant's `target/` are generated sources.
   Running a test from its file runs it on the reference stack; the `.run/` configurations run the suite on a variant.

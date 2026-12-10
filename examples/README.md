@@ -9,8 +9,9 @@ that works and why.
 ## What the showcase shows
 
 Most feature integration tests use generated test clients as usage examples. Security and documentation tests use
-MockMvc directly to exercise authentication and the served documents. Tests run on every variant (see
-[Technology coverage](#technology-coverage)).
+MockMvc directly to exercise authentication and the served documents. Tests that prove a technology run on every
+variant; tests that do not depend on one run once, in `showcase` (see
+[Which tests run where](#which-tests-run-where)).
 
 ### Catalog: REST
 
@@ -23,7 +24,7 @@ Sources in [`catalog`](showcase/src/main/java/be/appify/prefab/example/showcase/
 | Default authenticated reads and `@Security` role/authority checks on catalog writes | `Product`, `Category` | `ShowcaseSecurityAndDocumentationIntegrationTest` |
 | Customer-owned order history; direct order reads are admin-only | `CustomerOrderHistoryAccessController`, `Order`, `OrderOverview` | `CustomerOrderHistoryIntegrationTest` |
 | Jakarta Validation, `@ContentType`, `@FileSize` | `Product`, `Category`, `Promotion` | `ProductValidationIntegrationTest` |
-| `@Decimal` precision and scale of a `BigDecimal` | `Product.price` | `ProductValidationIntegrationTest` |
+| `@Decimal` precision and scale of a `BigDecimal` | `Product.price` | `ProductValidationIntegrationTest` (rejected), `ProductIntegrationTest` (stored exactly) |
 | `@GetList` with `@Filter` (equality, range, full text), paging, `@SortOrder` | `Product`, `Category` | `ProductListIntegrationTest`, `CategoryIntegrationTest` |
 | `@Text` (unbounded column) | `Product.description` | `ProductIntegrationTest` |
 | `@Autocomplete` | `Product.brand`, `Category.name` | `AutocompleteIntegrationTest` |
@@ -168,7 +169,7 @@ unsupported:
 
 | Symbol | Meaning |
 |:---:|---|
-| ✅ | supported, covered by the showcase tests |
+| ✅ | supported, proven by the tests that run on that technology (`SECURITY` and `OPENAPI` have no technology-specific code and are proven once, in `showcase`) |
 | ❌ | gap, linked to the backlog task that tracks it |
 
 `CoverageMatrixTest` fails when this table differs from the capability files. On a mismatch it prints the expected
@@ -189,6 +190,37 @@ table, so after changing a capability file, paste that between the markers.
 | OPENAPI | ✅ | ✅ | ✅ | ✅ | ✅ |
 | ASYNCAPI | ✅ | ✅ | ✅ | ✅ | ✅ |
 <!-- coverage-matrix:end -->
+
+### Which tests run where
+
+A variant exists to prove that persistence, messaging and streams work on its technology, so it does not repeat tests
+whose outcome is the same on every technology. Every showcase test is classified:
+
+- **Technology-dependent** (the default): it stores or queries aggregates, publishes or handles events, runs a
+  topology, reads generated infrastructure, declares `@RequiresCapability` or checks something that differs per
+  platform (the AsyncAPI document, the `@Decimal` round trip). It runs in `showcase` and on every variant.
+- **Technology-independent**: its assertions cannot differ between technologies, because the request is rejected before
+  it reaches a repository or a broker, the code under test is a pure function, or the code sits on the web layer. It
+  runs once, in `showcase`.
+
+| Technology-independent class | Why |
+|---|---|
+| `ProductValidationIntegrationTest` | Jakarta Validation, `@ContentType`, `@FileSize` and `@Decimal` limits reject requests before storage |
+| `ShowcaseSecurityAndDocumentationIntegrationTest` | Security rules and the OpenAPI document are web-layer behaviour (`SECURITY`, `OPENAPI`) |
+| `InvoiceTest`, `CustomerRegisteredMigrationTest` | Plain unit tests of domain logic and an event migration |
+| `CapabilityConditionTest`, `VariantCapabilitiesTest`, `CoverageMatrixTest` | Unit tests of the capability mechanism; the matrix test reads every variant's file |
+
+The list lives in the `technology-dependent-tests-only` profile of `showcase-variant-parent/pom.xml` as Surefire
+`excludes`. A test that is not listed runs on every variant, so a new test proves its feature on every technology until
+someone decides it need not. Classify at class level and keep a class dependent when one of its tests reads back stored
+data, queries, publishes or handles an event (split the test out instead, as `ShowcaseAsyncApiIntegrationTest` is split
+from the security test). Showcase tests that ship as examples to application projects carry no marker for this reason.
+
+To run the complete suite on a variant, for example before changing the classification:
+
+```bash
+mvn -f examples/showcase-pubsub verify -Dshowcase.all-tests=true
+```
 
 ### Test infrastructure
 

@@ -68,8 +68,11 @@ if grep -q "<version>$previous</version>" "$app/pom.xml"; then
 fi
 
 # Clean first: the recipe run compiled against the previous release, and its generated types must not leak in.
+# The release was compiled without the warning guard of the parent (failOnWarning); processor diagnostics about its
+# sources, such as column length hints, are advice for the application and not a failure of the upgrade.
 echo "Compiling the upgraded $example against $current."
-mvn --batch-mode --no-transfer-progress -f "$app/pom.xml" -Dgpg.skip=true clean test-compile
+mvn --batch-mode --no-transfer-progress -f "$app/pom.xml" -Dgpg.skip=true -Dmaven.compiler.failOnWarning=false \
+    clean test-compile
 
 echo "Running the recipe again; an upgraded application must not change."
 git -C "$work" add --all

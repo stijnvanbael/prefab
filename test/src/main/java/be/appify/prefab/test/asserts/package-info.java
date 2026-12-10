@@ -1,5 +1,5 @@
 /**
- * Tier: API. See {@link be.appify.prefab.core.api}.
+ * Tier: API. See {@code be.appify.prefab.core.api}.
  */
 @PrefabApi
 package be.appify.prefab.test.asserts;

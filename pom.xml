@@ -81,6 +81,7 @@
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.failOnWarning>true</maven.compiler.failOnWarning>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <prefab.version>1.1.0-SNAPSHOT</prefab.version>
 
@@ -249,6 +250,18 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+    <dependencies>
+        <!--
+            Mockito is attached to the test JVM as a Java agent (see maven-surefire-plugin below, TASK-537). The agent
+            jar is located through this dependency, so every module declares it, also the few that never use Mockito:
+            they would otherwise have no jar to point -javaagent at. Test scope: nothing reaches a runtime classpath.
+        -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
     <build>
         <pluginManagement>
             <plugins>
@@ -295,7 +308,8 @@
                     Binary compatibility of the API tier (decision-020, TASK-367, TASK-456). A module opts in by declaring
                     this plugin with the filter that selects its API tier. It compares those types with the newest
                     release before this version (japicmp resolves the range "(,project.version)" and ignores snapshots)
-                    and fails on a binary-incompatible change. A module that has no earlier release is not compared.
+                    and fails on a binary-incompatible change. A module that has no earlier release must say so with
+                    ignoreMissingOldVersion in its own configuration; every other module fails when its baseline is missing.
                     The filter is the module's own, never inherited: the processor selects @PrefabApi by annotation, the
                     runtime artifacts by package and type name, because japicmp applies an annotation found on a
                     package-info to all subpackages and lets an exclude win over a type marker (RuntimeApiCompatibilityTest).
@@ -319,7 +333,13 @@
                         <parameter>
                             <onlyBinaryIncompatible>true</onlyBinaryIncompatible>
                             <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
-                            <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+                            <!--
+                                A module that has a release must keep its baseline: when the previous release cannot be
+                                resolved the build fails instead of silently skipping the comparison (TASK-537). A module
+                                that is published for the first time sets this to true in its own pom until its first
+                                release exists, and removes the override afterwards.
+                            -->
+                            <ignoreMissingOldVersion>false</ignoreMissingOldVersion>
                             <includeExclusively>true</includeExclusively>
                         </parameter>
                     </configuration>
@@ -328,14 +348,38 @@
                     Quiet test logs (TASK-535). The shared Logback configuration of the tests lives in one place,
                     .mvn/test-logging/logback-test.xml, and is put on the test classpath of every module here. The
                     directory is found through the .mvn marker of the root project, also when Maven runs in a module.
+
+                    Mockito is attached as a Java agent from the start of the JVM (TASK-537). Mockito's inline mock maker
+                    otherwise loads its agent dynamically, which the JDK warns about on every fork and will refuse by
+                    default in a future release. The path comes from the dependency:properties execution below.
                 -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
+                        <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
                         <additionalClasspathElements>
                             <additionalClasspathElement>${maven.multiModuleProjectDirectory}/.mvn/test-logging</additionalClasspathElement>
                         </additionalClasspathElements>
+                    </configuration>
+                </plugin>
+                <!--
+                    No compiler warning may reach the build (TASK-537): an API that Spring or a library deprecates for
+                    removal breaks with the next upgrade, so it fails the build now. The default lint categories apply,
+                    including "removal"; plain deprecations are tracked in TASK-542.
+                    Generated sources are compiled with the same settings, so the processors must emit clean code.
+                    The switch is a property (maven.compiler.failOnWarning, set below) so that a build of older sources
+                    against this parent can turn it off: rewrite/verify-showcase-upgrade.sh compiles the showcase of the
+                    previous release, whose own pom cannot opt out.
+                -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <showWarnings>true</showWarnings>
+                        <compilerArgs>
+                            <arg>-Xlint:removal</arg>
+                        </compilerArgs>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -371,6 +415,18 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>mockito-agent-path</id>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>

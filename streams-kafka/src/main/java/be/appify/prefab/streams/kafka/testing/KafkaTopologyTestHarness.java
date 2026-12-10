@@ -23,6 +23,7 @@ import java.util.ServiceLoader;
 import org.apache.kafka.streams.StreamsBuilder;
 import org.apache.kafka.streams.StreamsConfig;
 import org.apache.kafka.streams.TopologyTestDriver;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
@@ -106,7 +107,7 @@ public final class KafkaTopologyTestHarness implements TopologyTestHarness {
                         deserializer,
                         JsonMapper.builder().findAndAddModules().build(),
                         conversionService,
-                        kafkaProperties.buildProducerProperties(),
+                        KafkaConfigBuilder.of(kafkaProperties).producer().build(),
                         tracing ? TracingConfig.withTracing() : TracingConfig.disabled()),
                 eventRegistry,
                 appId);

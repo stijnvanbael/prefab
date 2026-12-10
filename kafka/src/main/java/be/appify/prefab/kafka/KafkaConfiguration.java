@@ -32,6 +32,7 @@ import org.springframework.boot.kafka.autoconfigure.ConcurrentKafkaListenerConta
 import org.springframework.boot.kafka.autoconfigure.DefaultKafkaConsumerFactoryCustomizer;
 import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer;
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -103,7 +104,7 @@ public class KafkaConfiguration {
             @Value("${spring.application.name}") String applicationName,
             @Value("${kafka.transactions.enabled:true}") boolean transactionsEnabled
     ) {
-        var properties = kafkaProperties.buildProducerProperties();
+        var properties = KafkaConfigBuilder.of(kafkaProperties).producer().build();
         properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, connectionDetails.getProducer().getBootstrapServers());
 
         var factory = new DefaultKafkaProducerFactory<>(properties, serializer, serializer);
@@ -164,7 +165,7 @@ public class KafkaConfiguration {
             DynamicDeserializer dynamicDeserializer,
             @Value("${spring.application.name}") String applicationName
     ) {
-        var properties = kafkaProperties.buildConsumerProperties();
+        var properties = KafkaConfigBuilder.of(kafkaProperties).consumer().build();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, connectionDetails.getConsumer().getBootstrapServers());
         properties.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         properties.putIfAbsent(ConsumerConfig.GROUP_ID_CONFIG, applicationName);

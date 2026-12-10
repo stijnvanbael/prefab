@@ -3,6 +3,7 @@ package be.appify.prefab.test.kafka;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.mock.env.MockEnvironment;
@@ -24,7 +25,7 @@ class KafkaTestAutoConfigurationTest {
     void testConsumerPropertiesDefaultToEarliest() {
         var kafkaProperties = new KafkaProperties();
 
-        var consumerProps = kafkaProperties.buildConsumerProperties();
+        var consumerProps = KafkaConfigBuilder.of(kafkaProperties).consumer().build();
         // mirrors KafkaTestAutoConfiguration.testConsumerFactory
         consumerProps.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 
@@ -37,7 +38,7 @@ class KafkaTestAutoConfigurationTest {
         var kafkaProperties = new KafkaProperties();
         kafkaProperties.getConsumer().getProperties().put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
 
-        var consumerProps = kafkaProperties.buildConsumerProperties();
+        var consumerProps = KafkaConfigBuilder.of(kafkaProperties).consumer().build();
         consumerProps.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 
         assertEquals("latest", consumerProps.get(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG));

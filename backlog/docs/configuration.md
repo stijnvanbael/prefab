@@ -132,15 +132,17 @@ No `prefab-avro-processor` dependency is needed just to resolve settings.
 
 ```java
 var settings = SchemaRegistrySupport.resolve(
-        kafkaProperties.getProperties(), kafkaProperties.buildStreamsProperties());
+        kafkaProperties.getProperties(), KafkaConfigBuilder.of(kafkaProperties).streams().build());
 var serde = new GenericAvroSerde();
 serde.configure(settings, false); // true for an Avro key
 ```
 
-Imports: `be.appify.prefab.avro.format.SchemaRegistrySupport` and
-`io.confluent.kafka.streams.serdes.avro.GenericAvroSerde`. `kafkaProperties` is Spring Boot's
-`org.springframework.boot.kafka.autoconfigure.KafkaProperties`. Use `getStreams().getProperties()` instead of
-`buildStreamsProperties()` when only custom serde options are needed. Producer and consumer clients use their
+Imports: `be.appify.prefab.avro.format.SchemaRegistrySupport`,
+`io.confluent.kafka.streams.serdes.avro.GenericAvroSerde` and Spring Boot's
+`org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder`. `kafkaProperties` is Spring Boot's
+`org.springframework.boot.kafka.autoconfigure.KafkaProperties`; its `buildStreamsProperties()` is deprecated for
+removal, so build the client configuration with `KafkaConfigBuilder`. Use `getStreams().getProperties()` instead of
+`KafkaConfigBuilder.of(kafkaProperties).streams().build()` when only custom serde options are needed. Producer and consumer clients use their
 respective maps. `resolve(clientProperties)` accepts an already merged configuration.
 
 The resolver and Prefab's `AvroFormat` share this precedence contract:

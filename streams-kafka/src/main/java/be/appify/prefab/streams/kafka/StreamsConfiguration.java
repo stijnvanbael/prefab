@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.annotation.Bean;
@@ -117,7 +118,7 @@ public class StreamsConfiguration {
                 deserializer,
                 jsonMapper,
                 conversionService,
-                kafkaProperties.buildProducerProperties(),
+                KafkaConfigBuilder.of(kafkaProperties).producer().build(),
                 tracingConfig);
     }
 

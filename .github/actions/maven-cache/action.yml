@@ -11,7 +11,8 @@ runs:
     # that, the first run on main after a pom change is cold on every parallel job at once and Maven Central rate
     # limits it (HTTP 429). Caches saved on a pull request are not visible to main, so a pull request alone never
     # shows that cold start. The artifacts of this project are rebuilt by every job and stay out of the cache, so a
-    # stale snapshot is never restored.
+    # stale snapshot is never restored. The second restore key is the cache that actions/setup-java used before this
+    # action existed. Without it, the first run after the switch has no cache at all, on every parallel job.
     - name: Cache the local Maven repository
       uses: actions/cache@v5
       with:
@@ -21,14 +22,15 @@ runs:
         key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
         restore-keys: |
           maven-${{ runner.os }}-
+          setup-java-${{ runner.os }}-x64-maven-
 
     # Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. That is too short for a
     # rate limit that many runners share. The wait grows by the interval with every attempt and a retry is dropped
     # when its wait would exceed intervalMax (5 minutes by default), so this waits 10, 20, ... 80 seconds: 6 minutes
-    # at most, and nothing when the download succeeds.
+    # at most, and nothing when the download succeeds. It keeps the options actions/setup-java already put in MAVEN_ARGS.
     - name: Make Maven wait out rate limits
       shell: bash
       run: |
         retry='-Daether.connector.http.retryHandler.count=8'
         retry+=' -Daether.connector.http.retryHandler.interval=10000'
-        echo "MAVEN_ARGS=$retry" >> "$GITHUB_ENV"
+        echo "MAVEN_ARGS=${MAVEN_ARGS:+$MAVEN_ARGS }$retry" >> "$GITHUB_ENV"

@@ -63,6 +63,15 @@ Maven in `ci.yml`, `release.yml` and `benchmark.yml` (after `actions/setup-java`
   grows by one interval per attempt (10, 20, ... 80 seconds, 6 minutes in total). `intervalMax` is a limit, not a cap:
   a retry whose wait would exceed it is dropped, so it is left at its default of 5 minutes.
 
+First pull request run (head 721d3ee) failed in `Verify web` with the same 429: Maven waited 6 minutes 7 seconds (the
+whole retry window) and then gave up, so a block of Central can outlast the retries and only a warm cache avoids it.
+That run was cold because the new key prefix `maven-Linux-` had never been saved, while the caches of `actions/setup-java`
+(`setup-java-Linux-x64-maven-`) existed on `main`. The action therefore also lists that prefix in `restore-keys`, so
+the switch itself is warm, on the pull request and on the first `main` run. That one restore can bring back stale
+`be/appify/prefab` snapshots from the old cache. Every job rebuilds what it uses with `-am`, as it did before, and the
+cache saved afterwards excludes them. The action also appends to `MAVEN_ARGS` instead of replacing it, to keep the
+`-ntp` option `actions/setup-java` sets.
+
 Not done: the cache is never rotated. It only grows when dependency versions change (about 150 MB now) and GitHub
 evicts caches that are unused for 7 days, so a stale artifact can survive as long as caches keep being restored from
 each other. If the size becomes a problem, add a year-month to the key prefix.

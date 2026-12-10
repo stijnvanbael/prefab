@@ -199,6 +199,14 @@ inputs (the release-profile Javadoc and sources of the whole reactor). The `buil
 to require on a pull request: it fails when any of those jobs failed or was cancelled and passes when they were skipped
 because nothing needed them.
 
+Every job that builds with Maven uses the local action `.github/actions/maven-cache` instead of the cache of
+`actions/setup-java`. It caches `~/.m2/repository` under a key that contains a hash of all `pom.xml` files and falls
+back to the most recent cache, so a changed pom downloads only the difference. Without a fallback, the first run on
+`main` after a pom change is cold on every parallel job at once and Maven Central rate limits it (HTTP 429); caches of
+a pull request are not visible to `main`, so the pull request alone never shows this. The artifacts of Prefab itself
+are not cached. The action also sets `MAVEN_ARGS` so that Maven retries a rate limited download 8 times, waiting 10,
+20, ... 80 seconds. Use it, and not `cache: maven`, in a new job or workflow.
+
 While the build runs, each verify job pulls the container images its modules' tests start in the background
 (`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new
 image needs no change there). A failed pull is only reported; the tests pull what is missing themselves.

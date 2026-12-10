@@ -1,7 +1,9 @@
 from contextlib import redirect_stdout
 import io
+import os
 from pathlib import Path
 import tempfile
+from unittest import mock
 import unittest
 
 import ci_summary
@@ -40,7 +42,8 @@ class SummaryTest(unittest.TestCase):
 
     def run_main(self, *argv):
         out = io.StringIO()
-        with redirect_stdout(out):
+        environment = {key: value for key, value in os.environ.items() if key != "GITHUB_STEP_SUMMARY"}
+        with mock.patch.dict(os.environ, environment, clear=True), redirect_stdout(out):
             code = ci_summary.main(["--root", str(self.root), "--allowlist", str(self.root / "allow.txt"),
                                     "--baselines", str(self.root / "base.json"), *argv])
         return code, out.getvalue()
@@ -109,6 +112,17 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("`a.Test2`", output)
         self.assertNotIn("`a.Test1`", output)
         self.assertIn("Maven warnings: **2**", output)
+
+    def test_summary_is_appended_to_the_github_step_summary_file(self):
+        self.report("m", "a.One", 1)
+        target = self.root / "step-summary.md"
+        target.write_text("earlier step\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(target)}), redirect_stdout(io.StringIO()):
+            ci_summary.main(["--root", str(self.root), "--allowlist", str(self.root / "allow.txt"),
+                             "--baselines", str(self.root / "base.json"), "--title", "Verify web"])
+        written = target.read_text(encoding="utf-8")
+        self.assertTrue(written.startswith("earlier step\n"))
+        self.assertIn("### Verify web", written)
 
     def test_slow_class_is_annotated_but_does_not_fail(self):
         self.report("m", "a.Slow", 31)

@@ -100,10 +100,10 @@ Make a release cheaper and fail earlier, without weakening what gates it:
 ### Timing (AC #5)
 
 - Before (release of 1.0.0, from TASK-530): build and test part 12 min 09 s (`clean deploy` with the full suite).
-- After: the same build without tests measured 4 min 26 s locally in the dry run (Javadoc and sources of 38 modules,
-  signing, japicmp); CI measured 2 min 47 s for the comparable prerequisite install. Expect roughly 3-4.5 min, so a
-  release drops from ~29 to ~21 min with the unchanged 17 min Central wait. The first real release records the actual
-  figure in its run; a failed Central validation no longer repeats tests, and cheap failures surface in the PR.
+- After: the same build without tests (Javadoc and sources of 38 modules, signing, japicmp, bundle guard) took
+  3 min 04 s in the CI dry-run step of this PR (4 min 26 s of Maven time locally). A release therefore drops from
+  ~29 to ~20 min with the unchanged ~17 min Central wait; the first real release records its own figure. A failed
+  Central validation no longer repeats the tests, and cheap failures now surface in the PR.
 
 No public behaviour of the framework changed (internal release tooling), so no reference docs, cheat sheet, recipe,
 benchmark or changelog entries are needed.

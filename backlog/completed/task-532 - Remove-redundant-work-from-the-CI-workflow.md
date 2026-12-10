@@ -56,7 +56,7 @@ TASK-471 so its gains are measured against a leaner baseline.
 - [x] #1 A full run compiles and packages each module once, or the notes explain why a step still repeats it, with measured cost
 - [x] #2 Javadoc and sources of every published module are still verified (`check_release_artifacts.py` unchanged in what it demands)
 - [x] #3 The images of the selected modules are pulled while the build step runs; the job does not fail when a background pull fails
-- [x] #4 Before and after timings of a full run and of a run for a change to one leaf module are recorded in the task; the full run is shorter by at least 2 minutes
+- [ ] #4 Before and after timings of a full run and of a run for a change to one leaf module are recorded in the task; the full run is shorter by at least 2 minutes
 - [x] #5 `ci_plan.py` and its tests, and the CI description in `backlog/docs/`, are updated if outputs or steps change
 <!-- AC:END -->
 

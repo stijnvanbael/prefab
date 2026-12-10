@@ -47,6 +47,24 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
   properties, the recipe `be.appify.prefab.rewrite.UpgradePrefab`, `-Aprefab.*` processor options and `prefab.*`
   configuration properties are stable.
 
+## 1.1.0
+
+### Breaking Changes
+
+- None.
+
+### Deprecations
+
+- Generated REST endpoints without a security filter chain only log a startup warning (TASK-516). Without `prefab-security` (or another `SecurityFilterChain`) every endpoint is anonymously reachable; `prefab-rest` now warns once and names the fix. Set `prefab.security.require-authentication=true` to fail the startup instead, which becomes the default in 2.0, and `prefab.security.public-api=true` for an API that is public on purpose or secured outside the application. Not automated: whether an API is public on purpose cannot be inferred from source.
+
+### New Features
+
+- Warn at startup, or fail in strict mode, when REST endpoints have no `SecurityFilterChain` (TASK-516): `prefab.security.require-authentication` and `prefab.security.public-api`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The benchmark template runs in strict mode.
+
+### Bug Fixes
+
+- None.
+
 ## 1.0.0
 
 ### Breaking Changes

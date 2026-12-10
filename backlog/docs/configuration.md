@@ -23,6 +23,8 @@
 | `prefab.streams.inbox-retention`        | `7d`    | Prefab Streams on Pub/Sub and SNS/SQS: how long processed message IDs are remembered for deduplication |
 | `prefab.streams.state.initialize-schema` | `always` | Prefab Streams on Postgres and MongoDB: `always` creates the state tables or collections on start, `never` leaves them to the application |
 | `prefab.streams.sns-sqs.visibility-timeout` | `2m` | Prefab Streams on SNS/SQS: visibility timeout of the source queues; between 1 second and 12 hours |
+| `prefab.security.require-authentication` | `false` | `prefab-rest`: `true` fails the startup when the application has REST endpoints and no `SecurityFilterChain`; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.public-api`            | `false` | `prefab-rest`: `true` declares that the endpoints are anonymously reachable on purpose or secured outside the application, and silences the warning and the strict-mode failure |
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
 | `prefab.openapi.version`                | `1.0.0` | `prefab-openapi`: API version of the generated OpenAPI document |

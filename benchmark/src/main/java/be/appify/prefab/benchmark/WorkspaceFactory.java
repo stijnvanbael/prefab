@@ -41,6 +41,7 @@ final class WorkspaceFactory {
         }
         render(directory.resolve("pom.xml"), task);
         render(directory.resolve("src/main/resources/application.yml"), task);
+        render(directory.resolve("src/main/resources/config/application.yml"), task);
         context.applyTo(paths, directory);
         var git = new Git(directory, log);
         git.init();
@@ -59,6 +60,7 @@ final class WorkspaceFactory {
                 .replace("@@SPRING_BOOT_VERSION@@", versions.springBoot())
                 .replace("@@PREFAB_VERSION@@", versions.prefab())
                 .replace("@@JAVA_VERSION@@", versions.java())
+                .replace("@@PUBLIC_API@@", String.valueOf(!task.modules().contains(PrefabModule.SECURITY)))
                 .replace("@@ARTIFACT_ID@@", task.id())
                 .replace("@@NAME@@", task.title())
                 .replace("@@STARTER_DEPENDENCIES@@", hasStarter ? "" : PrefabModule.coreDependenciesXml())

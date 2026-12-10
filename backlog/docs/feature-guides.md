@@ -2280,6 +2280,20 @@ security filter chain may still require authentication. To make an endpoint anon
 filter chain with a suitable `HttpSecurityCustomizer` matcher as well. Customizer request matchers are applied before
 Prefab's default `anyRequest().authenticated()` fallback.
 
+**Missing security.** Without `prefab-security` every generated endpoint is anonymously reachable. At startup,
+`prefab-rest` checks whether the application has REST controllers and a Spring Security `SecurityFilterChain` (from
+`prefab-security`, from Spring Boot's auto-configuration or from the application). If there are endpoints and no chain,
+it logs one warning that names the fix. Set `prefab.security.require-authentication=true` to fail the startup with a
+`FailureAnalyzer` report instead; this strict mode becomes the default in 2.0. An application that is public on purpose,
+or secured outside Spring Security (a gateway, for example), declares that with `prefab.security.public-api=true`,
+which silences both. The check does not inspect which paths a chain matches.
+
+```yaml
+prefab:
+  security:
+    require-authentication: true   # fail the startup when endpoints have no security filter chain
+```
+
 The catch-all API chain is named `rootSecurityFilterChain`, whether Prefab or the
 application supplies it. To replace Prefab's default, declare your own
 `SecurityFilterChain` bean with that name. Existing replacements named

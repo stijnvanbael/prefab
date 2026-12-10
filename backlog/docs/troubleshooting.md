@@ -52,6 +52,7 @@ specified`), so Prefab has no report for that. Set `spring.datasource.url`, `spr
 | `prefab-mongodb`  | `prefab-mongodb needs MongoDB beans`                               | Spring Boot's MongoDB auto-configuration is missing. Do not exclude it; set `spring.mongodb.uri`.                                                       |
 | `prefab-mongodb`  | `The application could not connect to MongoDB within the server selection timeout` | MongoDB is down or unreachable. Check the host, port and credentials in `spring.mongodb.uri`. The report never prints them.            |
 | `prefab-mongodb`  | `The MongoDB connection string in spring.mongodb.uri is invalid`   | Use `mongodb://[user:password@]host[:port]/<database>` or `mongodb+srv://…`, and percent-encode special characters in credentials.                       |
+| `prefab-rest`     | `The application has REST endpoints that anyone can call without authenticating` | No `SecurityFilterChain` protects the endpoints. Add `prefab-security`, or define a chain, or set `prefab.security.public-api=true` if the API is public on purpose. It is a warning unless `prefab.security.require-authentication=true`. |
 | `prefab-security` | `prefab-security validates bearer tokens as JWTs`                  | There is no `JwtDecoder`. Set `spring.security.oauth2.resourceserver.jwt.issuer-uri` or `…jwk-set-uri`, or define a `JwtDecoder` bean.                  |
 
 Kafka needs no property for its broker: Spring Boot defaults `spring.kafka.bootstrap-servers` to `localhost:9092`.

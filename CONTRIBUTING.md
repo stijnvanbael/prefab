@@ -79,6 +79,19 @@ mvn install -DskipTests
 mvn verify
 ```
 
+### Test logs
+
+The test log is meant to show failures, so expected output is kept out of it. One shared configuration,
+`.mvn/test-logging/logback-test.xml`, lowers a few named loggers for every module (Kafka and Avro configuration dumps,
+start-up warnings about defaults a test does not care about). The root logger stays on INFO, so an unexpected exception
+still prints with its stack trace. Set a logger back from the command line when you need it, for example
+`mvn test -Dlogging.level.org.apache.kafka.common.config.AbstractConfig=INFO`.
+
+A test that makes the code under test log an error on purpose captures that logger with `LogCapture` (the test-jar of
+`prefab-core`), asserts the message where it carries meaning and keeps the output out of the build log. Silence one
+logger for one test, never a whole module. The showcase configures `error.handling` so that a client error (4xx) is one
+warning line and only a server error (5xx) writes a stack trace, so tests that send invalid requests stay quiet.
+
 ### Preparing a Maven Central release
 
 The Release workflow uses a dedicated GitHub App installation token, not `GITHUB_TOKEN`, for its pushes and

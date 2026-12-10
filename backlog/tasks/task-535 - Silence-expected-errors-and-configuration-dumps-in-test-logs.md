@@ -1,7 +1,7 @@
 ---
 id: TASK-535
 title: Silence expected errors and configuration dumps in test logs
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10 12:00'
 labels:
@@ -47,9 +47,78 @@ output (see TASK-538 for reports as artifacts).
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The log of a full CI run is below 15,000 lines, measured on the same selection as the baseline of 70,223 lines
-- [ ] #2 No expected 4xx response writes a stack trace in tests; a 5xx or unexpected exception still does
-- [ ] #3 The configuration dumps are gone from the log at the default level; they can be turned back on with a logger property
+- [x] #2 No expected 4xx response writes a stack trace in tests; a 5xx or unexpected exception still does
+- [x] #3 The configuration dumps are gone from the log at the default level; they can be turned back on with a logger property
 - [ ] #4 Each failure-injection test either asserts its log output or silences its logger for that test only
-- [ ] #5 The configuration lives in one shared place; the notes record the decision on shipping quiet defaults to applications, and if shipped, the docs, cheat sheet, recipe and benchmark updates are part of the change
-- [ ] #6 A deliberately broken test still shows its stack trace and logs in the CI output
+- [x] #5 The configuration lives in one shared place; the notes record the decision on shipping quiet defaults to applications, and if shipped, the docs, cheat sheet, recipe and benchmark updates are part of the change
+- [x] #6 A deliberately broken test still shows its stack trace and logs in the CI output
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+### Analysis
+
+- **Configuration dumps.** The logger is `org.apache.kafka.common.config.AbstractConfig`, not `io.confluent.kafka.serializers`:
+  the Confluent `KafkaAvro(De)SerializerConfig` classes extend the Kafka `AbstractConfig`, which does the logging, as do
+  `ConsumerConfig`, `ProducerConfig`, `AdminClientConfig` and `StreamsConfig`. One logger at WARN silences all of them.
+- **101 serializer instances.** The count is test driven: most are `new DynamicSerializer/DynamicDeserializer` calls in plain
+  unit tests (`kafka`, `test`, `avro`). An application creates one of each per context, so there is nothing to cache or
+  share in production code.
+- **Plain tests ignore `logging.level.*`.** Spring Boot only applies those properties after a `SpringApplication` has started
+  in the forked JVM, and a module such as `avro` never starts one: it runs with Logback's built-in default (root at DEBUG).
+  Surefire `systemPropertyVariables` therefore silenced `kafka` but not `avro`. A Logback file on the test classpath covers
+  both kinds of test, and Spring Boot picks `logback-test.xml` up as well.
+- **error-handling-spring-boot-starter 5.2.0** (checked against the jar and its configuration metadata):
+  `error.handling.exception-logging` is `NO_LOGGING`, `MESSAGE_ONLY` (default) or `WITH_STACKTRACE`;
+  `error.handling.full-stacktrace-http-statuses` takes exact codes or the wildcards `50x` and `5xx`;
+  `error.handling.full-stacktrace-classes` selects by exception type; `error.handling.log-levels.<status>` sets the level
+  (`404`, `40x`, `4xx`). A status that is not listed for stack traces falls back to `exception-logging`.
+- **A fixture hid unexpected failures.** Four tests of `ShellScreenTest` rendered `/ui/categories` with an unstubbed mock, so the
+  controller threw a `NullPointerException`, the error page rendered and the tests only looked at the shell markup. The
+  fixture now stubs the list. The stack traces were a real signal, not expected output.
+
+### Decisions
+
+- **One shared place:** `.mvn/test-logging/logback-test.xml`. The parent POM adds the directory to the test classpath of
+  every module with Surefire `additionalClasspathElements` (`${maven.multiModuleProjectDirectory}`, found through the `.mvn`
+  marker, also when Maven runs inside a module). Only named loggers are lowered; the root logger stays on INFO. Each level
+  can be set back with `-Dlogging.level.<logger>=INFO` (the file reads that property; Spring Boot applies it as well).
+- **Showcase recommendation changed.** The showcase variants and `benchmark/apps/shop-2` now set `exception-logging:
+  MESSAGE_ONLY`, `full-stacktrace-http-statuses: 5xx` and `log-levels.4xx: WARN`. A client error is one warning line, a
+  server error keeps its stack trace at ERROR. `WITH_STACKTRACE` is no longer recommended: readers and the benchmark copy
+  this file, and a stack trace for every 400 or 404 buries the failures that matter. No cheat sheet, recipe or benchmark
+  entry mentions the property, so none needed a change. `ErrorLoggingConfigurationTest` (showcase, runs in every variant)
+  pins the behaviour: a 404 is one WARN line without throwable, a 500 is an ERROR with its stack trace.
+- **Not shipped to applications.** `prefab-test` does not carry quiet defaults. Which loggers are noisy depends on the
+  application's stack, a shipped `logback-test.xml` would replace the logging setup of every application that uses
+  `prefab-test`, and it is public behaviour that would need reference docs, cheat sheet, recipe, benchmark and changelog
+  updates. Applications that want it copy the 4xx/5xx setting from the showcase and lower loggers with `logging.level.*`.
+  Revisit if the benchmark shows agents struggling with noisy test output.
+- **`LogCapture`** (test-jar of `prefab-core`, `be.appify.prefab.core.logging`) captures one logger for one test, keeps its
+  events out of the console and restores the logger on close. Failure-injection tests use it and assert the message where
+  it carries meaning: `KafkaConfigurationTest`, `DynamicDeserializerTest`, `GenericJsonEventTest`, `PubSubUtilConsumeTest`,
+  `GenericPubSubJsonTest`, `PubSubMessageCodecTest`, `SqsUtilTest`, `SqsUtilResetSubscriptionsTest`, `DetailScreenTest`,
+  `NavigationTest`, `PrefabThemeResourcesTest`. The start-up diagnostics tests already assert the captured output.
+- **HV000271** ("`@Valid` on a container is deprecated") comes from the Thymeleaf fixtures. Moving the annotation to the type
+  argument breaks the nested-row error links of the form screens, so the logger is lowered in the shared file and the
+  support is tracked in TASK-541.
+
+### Measurements (local, container-free modules)
+
+| Module | Before | After |
+|---|---|---|
+| `kafka` | 7,297 lines, 80 configuration dumps | 148 lines, 0 dumps |
+| `avro` | 24 configuration dumps | 0 dumps (and back with `-Dlogging.level.org.apache.kafka.common.config.AbstractConfig=INFO`) |
+| `pubsub` | ~1,800 lines of retries and stack traces | quiet |
+| `thymeleaf` | 5 stack traces, 3 warnings, 6 HV000271 warnings | quiet |
+| `showcase-inmemory` | 11 ERROR events with stack traces | WARN lines without stack traces, 0 frames |
+
+A deliberately failing test still prints its log event with stack trace and its assertion failure (checked in `avro`).
+
+### Still to verify in CI
+
+The Testcontainers-backed modules cannot pull their images here. The full-run log length (criterion #1), the SNS/SQS and
+Pub/Sub retries interrupted at shutdown, and `ProductOptimisticLockingIntegrationTest` need the CI log of this pull request;
+the numbers go here when it has run.
+<!-- SECTION:NOTES:END -->

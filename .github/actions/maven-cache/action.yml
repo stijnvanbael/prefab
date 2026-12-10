@@ -9,6 +9,16 @@ inputs:
       The kind of job. Jobs of one kind need the same artifacts and share a cache; other kinds use a cache of their own,
       because the job that saves first would otherwise decide what every other job finds in the cache.
     required: true
+  mode:
+    description: >-
+      "save" restores the cache and saves it at the end of the job when no cache matched the exact key. "restore" only
+      restores it: for jobs that run in parallel with others of their kind and must not compete to save it.
+    default: save
+
+outputs:
+  cache-hit:
+    description: "true when a cache matched the exact key, so a job that fills the cache has nothing to do."
+    value: ${{ steps.save.outputs.cache-hit || steps.restore.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -21,7 +31,23 @@ runs:
     # stale snapshot is never restored. The second restore key is the cache that actions/setup-java used before this
     # action existed. Without it, the first run after the switch has no cache at all, on every parallel job.
     - name: Cache the local Maven repository
+      id: save
+      if: inputs.mode == 'save'
       uses: actions/cache@v5
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/be/appify/prefab
+        key: maven-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          maven-${{ runner.os }}-${{ inputs.scope }}-
+          maven-${{ runner.os }}-
+          setup-java-${{ runner.os }}-x64-maven-
+
+    - name: Restore the local Maven repository
+      id: restore
+      if: inputs.mode == 'restore'
+      uses: actions/cache/restore@v5
       with:
         path: |
           ~/.m2/repository

@@ -220,16 +220,22 @@ to require on a pull request: it fails when any of those jobs failed or was canc
 because nothing needed them.
 
 Every job that builds with Maven uses the local action `.github/actions/maven-cache` instead of the cache of
-`actions/setup-java`. It caches `~/.m2/repository` under a key made of the job kind (`scope`: the module group for the
-`Verify` jobs, a fixed name for the others) and a hash of all `pom.xml` files, and falls back to the most recent cache
-of the same kind, then of any kind. A changed pom therefore downloads only the difference. Without the fallback, the
-first run on `main` after a pom change is cold on every parallel job at once and Maven Central rate limits it
-(HTTP 429); caches of a pull request are not visible to `main`, so the pull request alone never shows this. The kinds
-have separate caches because the job that saves first decides what a shared cache contains: the release inputs need
-plugins that no `Verify` job downloads. The artifacts of Prefab itself are not cached. The action also sets
-`MAVEN_ARGS` so that Maven retries a rate limited download 4 times, waiting 10, 20, 30 and 40 seconds; a longer window
-only makes a blocked build hang silently. Use the action, and not `cache: maven`, in a new job or workflow, with a
-`scope` of its own.
+`actions/setup-java`. It caches `~/.m2/repository` under a key made of the job kind (`scope`) and a hash of all
+`pom.xml` files, and falls back to the most recent cache of the same kind, then of any kind, so a changed pom downloads
+only the difference. The artifacts of Prefab itself are not cached. It also sets `MAVEN_ARGS` so that Maven retries a
+rate limited download 4 times, waiting 10, 20, 30 and 40 seconds; Maven already honors a `Retry-After` header, but
+Maven Central does not send one, and a longer window only makes a blocked build hang silently.
+
+The first run after a pom change used to be cold on every parallel job at once, and Maven Central rate limits that
+(HTTP 429); caches of a pull request are not visible to `main`, so the pull request alone never shows it. The job
+`Warm the Maven cache` therefore runs first in `ci.yml`. With an exact cache match it only restores the cache and
+ends. Without one it builds the whole reactor the way the verify jobs do and runs the tests of `core`, which makes
+Maven download the Surefire test provider (resolved only when tests run), and saves the cache. `dependency:go-offline`
+is not enough: it misses annotation processor dependencies. The `Verify` jobs restore that cache (`mode: restore`) and
+never save it. The other jobs need other artifacts (release plugins, the OpenRewrite recipe) and keep a cache of their
+own (`scope`), which they fall back to the shared one from. If the warm job fails, the jobs behind it are skipped and it
+is the single failure to look at. Use the action, and not `cache: maven`, in a new job or workflow, with a `scope` of
+its own; a job that runs in parallel with many others should restore the cache that a job before it filled.
 
 While the build runs, each verify job pulls the container images its modules' tests start in the background
 (`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new

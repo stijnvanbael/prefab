@@ -224,7 +224,11 @@ Every job that builds with Maven uses the local action `.github/actions/maven-ca
 `pom.xml` files, and falls back to the most recent cache of the same kind, then of any kind, so a changed pom downloads
 only the difference. The artifacts of Prefab itself are not cached. It also sets `MAVEN_ARGS` so that Maven retries a
 rate limited download 4 times, waiting 10, 20, 30 and 40 seconds; Maven already honors a `Retry-After` header, but
-Maven Central does not send one, and a longer window only makes a blocked build hang silently.
+Maven Central does not send one, and a longer window only makes a blocked build hang silently. It sets
+`aether.enhancedLocalRepository.trackingFilename` to a name that does not exist, so Maven ignores which repository ID an
+artifact was downloaded from: third-party poms declare Maven Central a second time as `maven-central`, and an artifact
+cached under that ID is otherwise "present, but unavailable" to a job that builds only some modules, which then
+downloads it again.
 
 The first run after a pom change used to be cold on every parallel job at once, and Maven Central rate limits that
 (HTTP 429); caches of a pull request are not visible to `main`, so the pull request alone never shows it. The job

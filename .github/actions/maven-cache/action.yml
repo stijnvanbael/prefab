@@ -58,14 +58,26 @@ runs:
           maven-${{ runner.os }}-
           setup-java-${{ runner.os }}-x64-maven-
 
-    # Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. This allows 4 retries,
-    # waiting 10, 20, 30 and 40 seconds. The wait grows by the interval with every attempt, is repeated for every
-    # artifact that is blocked and shows no output, so a longer window turns a block of Maven Central into a job that
-    # hangs silently: a window of 6 minutes was tried and was not enough to outlast the block anyway. A warm cache is
-    # what prevents the downloads. The options that actions/setup-java put in MAVEN_ARGS are kept.
-    - name: Make Maven wait out rate limits
+    # Maven options for every job that uses the cache.
+    #
+    # Rate limits: Maven already retries a 429 or 503 answer, but only 3 times, waiting 5, 10 and 15 seconds. This
+    # allows 4 retries, waiting 10, 20, 30 and 40 seconds. The wait grows by the interval with every attempt, is
+    # repeated for every artifact that is blocked and shows no output, so a longer window turns a block of Maven Central
+    # into a job that hangs silently: a window of 6 minutes was tried and was not enough to outlast the block anyway.
+    # Maven already honors a Retry-After header, but Maven Central does not send one. A warm cache is what prevents the
+    # downloads.
+    #
+    # Tracking: Maven records the repository ID an artifact came from and refuses to use it from another one ("present,
+    # but unavailable"), then downloads it again. Third-party poms (Google's BOMs) declare a repository with the ID
+    # maven-central for the same Maven Central, so a jackson-bom downloaded while the whole reactor was built was
+    # unavailable to a job that builds only some modules, and that job went back to Maven Central. A renamed tracking
+    # file makes Maven ignore the recorded IDs, which is what jobs that share a cache need.
+    #
+    # The options that actions/setup-java put in MAVEN_ARGS are kept.
+    - name: Configure Maven for the shared cache
       shell: bash
       run: |
-        retry='-Daether.connector.http.retryHandler.count=4'
-        retry+=' -Daether.connector.http.retryHandler.interval=10000'
-        echo "MAVEN_ARGS=${MAVEN_ARGS:+$MAVEN_ARGS }$retry" >> "$GITHUB_ENV"
+        options='-Daether.connector.http.retryHandler.count=4'
+        options+=' -Daether.connector.http.retryHandler.interval=10000'
+        options+=' -Daether.enhancedLocalRepository.trackingFilename=no-repository-tracking'
+        echo "MAVEN_ARGS=${MAVEN_ARGS:+$MAVEN_ARGS }$options" >> "$GITHUB_ENV"

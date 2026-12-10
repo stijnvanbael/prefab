@@ -4,5 +4,10 @@ spring:
   profiles:
     default: local
 
+# A client error (4xx) is not a fault of the application: log one warning line. A server error (5xx) keeps its
+# stack trace at ERROR.
 error.handling:
-  exception-logging: WITH_STACKTRACE
+  exception-logging: MESSAGE_ONLY
+  full-stacktrace-http-statuses: 5xx
+  log-levels:
+    4xx: WARN

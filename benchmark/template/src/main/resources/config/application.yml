@@ -1,7 +1,8 @@
 # Loaded next to application.yml, so a task's own application.yml cannot drop it. Every benchmark application runs in
 # strict mode: generated endpoints without a security filter chain fail the startup. Tasks without the security module
-# declare that their API is public, as a real application has to.
+# declare that their API is public, as a real application has to. A JWT resource server must also name its audience.
 prefab:
   security:
     require-authentication: true
+    require-audience: true
     public-api: @@PUBLIC_API@@

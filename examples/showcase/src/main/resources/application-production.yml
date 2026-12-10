@@ -1,0 +1,13 @@
+# Production profile: Prefab's default JWT resource server. The identity provider is configured per environment.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SHOWCASE_ISSUER_URI}
+          # Reject tokens that the same identity provider issued for other applications.
+          audiences: prefab-showcase
+
+prefab:
+  security:
+    require-audience: true

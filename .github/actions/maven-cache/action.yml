@@ -33,7 +33,7 @@ runs:
     - name: Cache the local Maven repository
       id: save
       if: inputs.mode == 'save'
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: |
           ~/.m2/repository
@@ -47,7 +47,7 @@ runs:
     - name: Restore the local Maven repository
       id: restore
       if: inputs.mode == 'restore'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.m2/repository

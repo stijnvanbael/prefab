@@ -146,7 +146,7 @@ applications, without imposing a generated facade or changing the contract of ex
 | G1 | Authorization is frontend-owned: each server-side frontend enforces operation `Access`; direct service calls are trusted and handwritten adapters authorize themselves | Resolved by this decision; TASK-424 rejected |
 | G2 | `@Valid` on service parameters is inert (service not `@Validated`); `@ContentType` / `@FileSize` checked by Spring MVC only | TASK-425 |
 | G3 | `belongsToParent` guard runs in controllers before get by id, update, delete, download and stream | TASK-426 |
-| G4 | Default sort of `getList(Pageable, ...)` comes from `@SortDefault` on the controller; page size capped by Spring Data web only | TASK-427 |
+| G4 | Default sort of `getList(Pageable, ...)` comes from `@SortDefault` on the controller; page size capped by Spring Data web only | Resolved by TASK-427: the service applies the default sort, the `prefab.list.max-page-size` cap and the sortable response fields |
 | G5 | `<Aggregate>Response` and the aggregate-to-response mapping generated in `infrastructure.http` | Decided here: representation is frontend-owned; the model carries the result fields from `responseFields()` (TASK-430) |
 | G6 | Request records hold `MultipartFile` for `Binary` parameters; the service stores them | TASK-428 |
 | G7 | Push streaming writes to the `SseEmitter` registry from the service | TASK-428 |

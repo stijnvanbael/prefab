@@ -93,15 +93,15 @@ class OmitFieldTest {
     }
 
     @Test
-    void listServiceRejectsSortingByOmittedFields() {
+    void listServiceOnlyAllowsSortingByResponseFieldsAndNeverByOmittedFields() {
         assertThat(user).succeeded();
         assertThat(user).generatedSourceFile("test.omit.application.UserService")
                 .contentsAsUtf8String()
-                .contains("SortRestrictions.rejectSortBy(pageable, Set.of(\"passwordHash\", \"apiKey\"))");
+                .contains("Set.of(\"email\", \"id\", \"version\")");
     }
 
     @Test
-    void aggregateWithoutOmittedFieldsHasNoSortGuard() {
+    void aggregateWithoutOmittedFieldsAllowsSortingByAllFields() {
         var compilation = compile("test.omit.Note", """
                 package test.omit;
 
@@ -118,7 +118,7 @@ class OmitFieldTest {
         assertThat(compilation).succeeded();
         assertThat(compilation).generatedSourceFile("test.omit.application.NoteService")
                 .contentsAsUtf8String()
-                .doesNotContain("SortRestrictions");
+                .contains("Set.of(\"id\", \"title\", \"version\")");
     }
 
     @Test
@@ -165,9 +165,10 @@ class OmitFieldTest {
                 .contentsAsUtf8String();
         response.contains("String name");
         response.doesNotContain("pin");
-        assertThat(compilation).generatedSourceFile("test.omit.application.AccountService")
-                .contentsAsUtf8String()
-                .contains("SortRestrictions.rejectSortBy(pageable, Set.of(\"pin\"))");
+        var service = assertThat(compilation).generatedSourceFile("test.omit.application.AccountService")
+                .contentsAsUtf8String();
+        service.contains("Set.of(\"company\", \"id\", \"name\", \"version\")");
+        service.doesNotContain("\"pin\"");
     }
 
     @Test

@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.ViewOf;
+import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.core.view.ViewAssembler;
 import be.appify.prefab.core.view.ViewContext;
@@ -324,6 +325,11 @@ final class ViewWriter {
                     .addStatement("this.assembler = assembler")
                     .addStatement("this.tenantContextProvider = tenantContextProvider");
         }
+        if (model.getList() != null) {
+            type.addField(FieldSpec.builder(ListPaging.class, "listPaging", PRIVATE, Modifier.FINAL).build());
+            constructor.addParameter(ListPaging.class, "listPaging")
+                    .addStatement("this.listPaging = listPaging");
+        }
         type.addMethod(constructor.build());
 
         var viewType = model.view().type().asTypeName();
@@ -362,13 +368,15 @@ final class ViewWriter {
                     .build();
             var getList = MethodSpec.methodBuilder("getList")
                     .addModifiers(PUBLIC)
-                    .addParameter(Pageable.class, "pageable")
+                    .addParameter(Pageable.class, "requested")
                     .addParameter(Principal.class, "principal")
                     .addParameters(model.filters().stream()
                             .map(filter -> ParameterSpec.builder(
                                     GetListUtil.filterParameterType(filter), filter.parameterName()).build())
                             .toList())
                     .returns(ParameterizedTypeName.get(ClassName.get(Page.class), viewType))
+                    .addStatement("var pageable = listPaging.resolve(requested, $L, $T.of($L))",
+                            GetListUtil.defaultSort(model.getList()), Set.class, sortableProperties(model))
                     .addStatement("var page = $L", aggregateListCall);
             if (model.mapping().kind() == MappingKind.ASSEMBLER) {
                 getList.addStatement("var views = assembler.assemble(page.getContent(), $L)", viewContext())
@@ -385,6 +393,20 @@ final class ViewWriter {
         }
         new JavaFileWriter(context.processingEnvironment(), "application")
                 .writeFile(model.view().packageName(), serviceType.simpleName(), type.build());
+    }
+
+    /**
+     * The order of a result reveals the values it is ordered by, so a client may only sort a view by a field of the
+     * view that is also a response field of the aggregate, which does the sorting.
+     */
+    private static CodeBlock sortableProperties(ViewModel model) {
+        var aggregateFields = model.aggregate().responseFields().stream().map(VariableManifest::name).toList();
+        return model.view().fields().stream()
+                .map(VariableManifest::name)
+                .filter(aggregateFields::contains)
+                .sorted()
+                .map(name -> CodeBlock.of("$S", name))
+                .collect(CodeBlock.joining(", "));
     }
 
     private static CodeBlock viewContext() {

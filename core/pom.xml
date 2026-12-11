@@ -193,6 +193,7 @@
                         <exclude>be.appify.prefab.core.domain.DomainEventDispatcher</exclude>
                         <exclude>be.appify.prefab.core.domain.DomainEventPublisher</exclude>
                         <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
+                        <exclude>be.appify.prefab.core.service.ListPaging</exclude>
                         <!-- Incubating although in an API package: it configures the Thymeleaf screens (TASK-465) -->
                         <exclude>be.appify.prefab.core.annotations.ScreenField</exclude>
                         <!--

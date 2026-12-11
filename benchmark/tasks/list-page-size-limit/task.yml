@@ -1,0 +1,7 @@
+title: Limit the page size of product lists
+category: lists
+modules: [postgres]
+notes: >
+  Spring Data web already caps the page size of HTTP requests (spring.data.web.pageable.max-page-size), so the
+  hidden test also calls the generated ProductService directly, which only Prefab's own limit
+  (prefab.list.max-page-size) covers.

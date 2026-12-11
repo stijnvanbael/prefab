@@ -1,6 +1,7 @@
 package be.appify.prefab.thymeleaf;
 
 import be.appify.prefab.core.owner.OwnerContextProvider;
+import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.thymeleaf.fixture.Note;
 import be.appify.prefab.thymeleaf.fixture.application.NoteRepository;
@@ -77,7 +78,7 @@ class OwnerScreenTest {
         beanFactory.registerSingleton("screenAuthorization", ScreenAuthorization.allowAll());
         var authorizations = beanFactory.getBeanProvider(ScreenAuthorization.class);
         var forms = new Forms(views, new ReferenceChoices(List::of), Optional.empty());
-        var controller = new NoteScreenController(new NoteService(owners, repository), views, authorizations,
+        var controller = new NoteScreenController(new NoteService(owners, repository, new ListPaging(2000)), views, authorizations,
                 new ChildSections(List::of), forms);
         var properties = new PrefabThymeleafProperties("Application", "/ui", "default", List.of(), true,
                 new PrefabThymeleafProperties.Navigation(List.of(), java.util.Map.of()));

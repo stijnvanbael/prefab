@@ -10,27 +10,43 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SortRestrictionsTest {
-    private static final Set<String> RESTRICTED = Set.of("passwordHash");
+    private static final Set<String> SORTABLE = Set.of("email", "address");
 
     @Test
-    void rejectsSortByRestrictedProperty() {
+    void rejectsSortByPropertyThatIsNotSortable() {
         var pageable = PageRequest.of(0, 10, Sort.by("email", "passwordHash"));
 
-        assertThatThrownBy(() -> SortRestrictions.rejectSortBy(pageable, RESTRICTED))
+        assertThatThrownBy(() -> SortRestrictions.requireSortableBy(pageable, SORTABLE))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Sorting by 'passwordHash' is not supported");
     }
 
     @Test
-    void allowsSortByOtherProperties() {
+    void allowsSortBySortableProperties() {
         var pageable = PageRequest.of(0, 10, Sort.by("email"));
 
-        assertThatCode(() -> SortRestrictions.rejectSortBy(pageable, RESTRICTED)).doesNotThrowAnyException();
+        assertThatCode(() -> SortRestrictions.requireSortableBy(pageable, SORTABLE)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void allowsNestedPropertyOfSortableProperty() {
+        var pageable = PageRequest.of(0, 10, Sort.by("address.city"));
+
+        assertThatCode(() -> SortRestrictions.requireSortableBy(pageable, SORTABLE)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsNestedPropertyOfPropertyThatIsNotSortable() {
+        var pageable = PageRequest.of(0, 10, Sort.by("profile.secret"));
+
+        assertThatThrownBy(() -> SortRestrictions.requireSortableBy(pageable, SORTABLE))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Sorting by 'profile.secret' is not supported");
     }
 
     @Test
     void allowsUnsortedRequests() {
-        assertThatCode(() -> SortRestrictions.rejectSortBy(PageRequest.of(0, 10), RESTRICTED))
+        assertThatCode(() -> SortRestrictions.requireSortableBy(PageRequest.of(0, 10), SORTABLE))
                 .doesNotThrowAnyException();
     }
 }

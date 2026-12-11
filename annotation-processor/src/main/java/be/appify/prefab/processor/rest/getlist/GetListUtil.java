@@ -2,12 +2,15 @@ package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.annotations.operation.Filters;
+import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.annotations.operation.SortOrder;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
 import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.TypeName;
 
 import java.util.LinkedHashMap;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.springframework.data.domain.Sort;
 
 public class GetListUtil {
     private static final Set<String> RANGE_COMPARABLE_TYPES = Set.of(
@@ -22,6 +26,25 @@ public class GetListUtil {
             "java.lang.Double", "java.math.BigDecimal", "java.math.BigInteger", "java.time.Instant",
             "java.time.LocalDate", "java.time.LocalDateTime", "java.time.LocalTime", "java.time.OffsetDateTime",
             "java.time.ZonedDateTime");
+
+    /**
+     * The sort that applies to a list operation when the client did not ask for one.
+     *
+     * @param getList the list operation
+     * @return an expression yielding the {@code Sort}
+     */
+    public static CodeBlock defaultSort(GetList getList) {
+        if (getList.sorted().length == 0) {
+            return CodeBlock.of("$T.unsorted()", Sort.class);
+        }
+        return CodeBlock.of("$T.by($L)", Sort.class, Stream.of(getList.sorted())
+                .map(order -> CodeBlock.of("new $T($T.$L, $S)",
+                        Sort.Order.class,
+                        Sort.Direction.class,
+                        order.direction() == SortOrder.Direction.ASCENDING ? "ASC" : "DESC",
+                        order.property()))
+                .collect(CodeBlock.joining(", ")));
+    }
 
     public static List<FilterManifest> filterPropertiesOf(ClassManifest manifest) {
         var declared = declaredFiltersOf(manifest);

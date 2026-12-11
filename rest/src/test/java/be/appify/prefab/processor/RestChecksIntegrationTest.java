@@ -185,11 +185,36 @@ class RestChecksIntegrationTest {
         var generated = assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/checks/OrderSecurityConformanceTest.java")
                 .contentsAsUtf8String();
-        generated.contains("assertEndpointSecurity(\"POST\", \"/orders\", false, \"\", \"\")");
-        generated.contains("assertEndpointSecurity(\"GET\", \"/orders/conformance-test-id\", false, \"\", \"\")");
-        generated.contains("Anonymous request to secured endpoint");
+        generated.contains("assertEndpointSecurity(\"POST\", \"/orders\", false, false, \"\", \"\")");
+        generated.contains(
+                "assertEndpointSecurity(\"GET\", \"/orders/conformance-test-id\", false, false, \"\", \"\")");
+        generated.contains("requires authentication but is reachable anonymously. Fix:");
         generated.contains("@IntegrationTest\n");
         generated.doesNotContain("prefab.test.containers");
+    }
+
+    @Test
+    void securityConformanceDistinguishesDeclaredPublicFromUndeclaredAnonymousEndpoints() {
+        var source = AGGREGATE.formatted("@Aggregate")
+                .replace("@GetById\n", "@GetById(security = @be.appify.prefab.core.annotations.operation.Security"
+                        + "(publicAccess = true))\n")
+                .replace("@GetList\n", "@GetList(security = @be.appify.prefab.core.annotations.operation.Security"
+                        + "(enabled = false))\n");
+        var compilation = javac().withProcessors(new PrefabProcessor())
+                .compile(
+                        JavaFileObjects.forSourceString("be.appify.prefab.test.IntegrationTest", INTEGRATION_TEST),
+                        JavaFileObjects.forSourceString("test.checks.Order", source));
+
+        assertThat(compilation).succeeded();
+        var generated = assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "test/checks/OrderSecurityConformanceTest.java")
+                .contentsAsUtf8String();
+        generated.contains(
+                "assertEndpointSecurity(\"GET\", \"/orders/conformance-test-id\", true, true, \"\", \"\")");
+        generated.contains("assertEndpointSecurity(\"GET\", \"/orders\", true, false, \"\", \"\")");
+        generated.contains("was declared public with @Security(publicAccess = true), but it was rejected");
+        generated.contains("is reachable anonymously but is not declared public");
+        generated.contains("Fix: if the endpoint is public on purpose, set @Security(publicAccess = true)");
     }
 
     @Test

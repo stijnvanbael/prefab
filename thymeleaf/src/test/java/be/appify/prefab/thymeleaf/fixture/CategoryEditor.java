@@ -19,7 +19,7 @@ public class CategoryEditor implements ViewCommands<Category> {
      * @param request the new name
      */
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/rename")
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public void rename(String id, @Valid Rename request) {
     }
 
@@ -28,7 +28,7 @@ public class CategoryEditor implements ViewCommands<Category> {
      *
      * @param id the category
      */
-    @Delete(security = @Security(enabled = false))
+    @Delete(security = @Security(publicAccess = true))
     public void remove(String id) {
     }
 

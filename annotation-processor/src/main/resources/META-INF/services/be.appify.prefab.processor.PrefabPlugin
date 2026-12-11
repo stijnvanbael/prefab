@@ -24,3 +24,4 @@ be.appify.prefab.processor.rest.stream.StreamPlugin
 be.appify.prefab.processor.agent.AgentContextPlugin
 be.appify.prefab.processor.handwritten.HandWrittenCodePlugin
 be.appify.prefab.processor.format.JsonFormatPlugin
+be.appify.prefab.processor.security.SecurityReportPlugin

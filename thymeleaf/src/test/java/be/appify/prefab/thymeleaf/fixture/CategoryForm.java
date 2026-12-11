@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 /** A create form of its own for a category: the view decides what a person fills in. */
 @ViewOf(Category.class)
-@Create(security = @Security(enabled = false))
+@Create(security = @Security(publicAccess = true))
 public record CategoryForm(@NotBlank @Size(max = 40) String name) {
 
     /**

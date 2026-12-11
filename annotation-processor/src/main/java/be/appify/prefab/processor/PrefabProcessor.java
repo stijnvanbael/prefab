@@ -393,6 +393,24 @@ public class PrefabProcessor extends AbstractProcessor {
                             + "Suggested fix: remove either the authority() or role() attribute from @Security",
                     element);
         }
+        if (security.publicAccess() && (!security.authority().isBlank() || !security.role().isBlank())) {
+            processingEnv.getMessager().printMessage(
+                    Diagnostic.Kind.ERROR,
+                    "[@Security] " + element.getSimpleName() + ": publicAccess = true cannot be combined with "
+                            + "authority or role, because a public endpoint requires neither.\n"
+                            + "Suggested fix: remove authority() and role(), or remove publicAccess",
+                    element);
+        }
+        if (!security.enabled() && !security.publicAccess()) {
+            processingEnv.getMessager().printMessage(
+                    Diagnostic.Kind.WARNING,
+                    "[@Security] " + element.getSimpleName() + ": enabled = false removes the authorization rule "
+                            + "but does not declare the endpoint public, so the generated security conformance test "
+                            + "fails when it is reachable anonymously.\n"
+                            + "Suggested fix: replace enabled = false with publicAccess = true if the endpoint is "
+                            + "public on purpose, or remove it to require authentication",
+                    element);
+        }
     }
 
     private boolean hasAvscAnnotations(PrefabContext context) {

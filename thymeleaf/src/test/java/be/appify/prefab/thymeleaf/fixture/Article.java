@@ -23,8 +23,8 @@ import org.springframework.data.annotation.Version;
 
 /** Uses every operator of {@code @Filter} once, to check that the list screen offers an input for each of them. */
 @Aggregate
-@GetById(security = @Security(enabled = false))
-@GetList(security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
+@GetList(security = @Security(publicAccess = true))
 public record Article(
         @Id Reference<Article> id,
         @Version long version,
@@ -37,7 +37,7 @@ public record Article(
         @Filter(operator = GREATER_THAN) @Filter(operator = LESS_THAN) Integer rating,
         @Filter(operator = GREATER_THAN_OR_EQUAL) @Filter(operator = LESS_THAN_OR_EQUAL) LocalDate published
 ) {
-    @Create(security = @Security(enabled = false))
+    @Create(security = @Security(publicAccess = true))
     public Article(String title, String slug, String author, String code, Status status, Boolean featured,
             Integer rating, LocalDate published) {
         this(Reference.create(), 0L, title, slug, author, code, status, featured, rating, published);

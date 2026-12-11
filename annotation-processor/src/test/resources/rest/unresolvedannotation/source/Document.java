@@ -13,7 +13,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
 @Aggregate
-@GetById(security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
 @Generate(plugin = MotherPlugin.class, enabled = false)
 @Generate(plugin = AssertionPlugin.class, enabled = false)
 @Generate(plugin = DbMigrationPlugin.class, enabled = false)

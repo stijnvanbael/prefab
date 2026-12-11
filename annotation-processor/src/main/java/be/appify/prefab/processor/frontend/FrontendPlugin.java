@@ -98,6 +98,18 @@ public interface FrontendPlugin extends PrefabPlugin {
     }
 
     /**
+     * Describes where this frontend makes operations reachable from outside, so that the security report
+     * ({@code target/prefab/security-report.md}) lists each operation's method and path next to its access rule.
+     * Frontends that have no method and path to report keep the default.
+     *
+     * @param aggregates the aggregates that have at least one operation this frontend exposes, sorted by name
+     * @return one route per exposed operation that has one, in any order
+     */
+    default List<ExposedRoute> routes(List<ExposedOperations> aggregates) {
+        return List.of();
+    }
+
+    /**
      * Contributes the section of the per-project agent context file (decision-016, "Documentation and agent
      * context") that describes what this frontend exposes: "REST endpoints", "MCP tools", "GraphQL fields" or
      * "Screens".

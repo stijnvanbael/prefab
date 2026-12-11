@@ -63,6 +63,16 @@ class AgentContextPluginTest {
     }
 
     @Test
+    void pointsToTheSecurityReport() throws IOException {
+        var markdown = contextOf(compile());
+
+        assertThat(markdown)
+                .contains("## Security report")
+                .contains("`target/prefab/security-report.md`")
+                .contains("`@Security(publicAccess = true)`");
+    }
+
+    @Test
     void listsCapabilitiesPresentOnTheClasspathAndOmitsTheOthers() throws IOException {
         var markdown = contextOf(compile());
 

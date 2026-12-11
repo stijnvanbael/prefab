@@ -74,9 +74,9 @@ final class RestSecurityConformanceWriter {
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(JUNIT_TEST)
                 .addException(Exception.class)
-                .addStatement("assertEndpointSecurity($S, $S, $L, $S, $S)",
+                .addStatement("assertEndpointSecurity($S, $S, $L, $L, $S, $S)",
                         endpoint.method(), endpoint.path().replaceAll("\\{[^}]+}", "conformance-test-id"),
-                        !access.secured(), access.role(), access.authority())
+                        access.anonymous(), access.declaredPublic(), access.role(), access.authority())
                 .build();
     }
 
@@ -86,20 +86,34 @@ final class RestSecurityConformanceWriter {
                 .addParameter(String.class, "httpMethod")
                 .addParameter(String.class, "path")
                 .addParameter(boolean.class, "anonymousAllowed")
+                .addParameter(boolean.class, "declaredPublic")
                 .addParameter(String.class, "role")
                 .addParameter(String.class, "authority")
                 .addException(Exception.class)
                 .addStatement("var request = $T.request($T.valueOf(httpMethod), path)",
                         MOCK_MVC_REQUEST_BUILDERS, HttpMethod.class)
                 .addStatement("var anonymousStatus = mockMvc.perform(request).andReturn().getResponse().getStatus()")
-                .beginControlFlow("if (anonymousAllowed)")
+                .beginControlFlow("if (declaredPublic)")
                 .addStatement("$T.assertThat(anonymousStatus).as($S, httpMethod, path).isNotIn(401, 403)",
                         ASSERTIONS,
-                        "Anonymous request to %s %s was declared public; a competing SecurityFilterChain may be blocking it")
+                        "Anonymous request to %s %s was declared public with @Security(publicAccess = true), but it was "
+                                + "rejected. Fix: permit the route in an HttpSecurityCustomizer, or remove publicAccess "
+                                + "if the endpoint should require authentication")
+                .nextControlFlow("else if (anonymousAllowed)")
+                .addStatement("$T.assertThat(anonymousStatus).as($S, httpMethod, path).isIn(401, 403)",
+                        ASSERTIONS,
+                        "Endpoint %s %s is reachable anonymously but is not declared public: its @Security has "
+                                + "enabled = false without publicAccess = true. Fix: if the endpoint is public on "
+                                + "purpose, set @Security(publicAccess = true); otherwise remove the permit rule that "
+                                + "opens the route (HttpSecurityCustomizer or a competing SecurityFilterChain) and the "
+                                + "enabled = false attribute")
                 .nextControlFlow("else")
                 .addStatement("$T.assertThat(anonymousStatus).as($S, httpMethod, path).isIn(401, 403)",
                         ASSERTIONS,
-                        "Anonymous request to secured endpoint %s %s should be rejected")
+                        "Endpoint %s %s requires authentication but is reachable anonymously. Fix: remove the permit "
+                                + "rule that opens the route (HttpSecurityCustomizer or a competing "
+                                + "SecurityFilterChain), or declare the endpoint public on purpose with "
+                                + "@Security(publicAccess = true)")
                 .endControlFlow()
                 .addStatement("var user = $T.user($S)", SECURITY_REQUEST_POST_PROCESSORS, "prefab-conformance");
         method.beginControlFlow("if (!authority.isBlank())")

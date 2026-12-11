@@ -1,0 +1,8 @@
+title: Open the API documentation only for local development
+category: security
+modules: [postgres, security, openapi]
+notes: >
+  The OpenAPI document and Swagger UI require authentication by default; prefab.security.public-docs=true opens
+  them anonymously and belongs in a profile file (application-local.yml), never in application.yml. The hidden
+  tests check that the default profile still answers 401, that the local profile serves the documents anonymously
+  and that the rest of the API (and Actuator beyond health) stays protected in both. TASK-521.

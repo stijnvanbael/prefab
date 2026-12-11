@@ -2,6 +2,7 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.processor.frontend.ExposedOperations;
+import be.appify.prefab.processor.frontend.ExposedRoute;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.frontend.FrontendPolicy;
 import be.appify.prefab.processor.handwritten.HandWrittenControllerCheck;
@@ -85,6 +86,14 @@ public class RestFrontendPlugin implements FrontendPlugin {
     @Override
     public void writeConformanceTests(List<ExposedOperations> aggregates) {
         new RestSecurityConformanceWriter(context, writtenConformanceTests).write(aggregates);
+    }
+
+    @Override
+    public List<ExposedRoute> routes(List<ExposedOperations> aggregates) {
+        return aggregates.stream()
+                .flatMap(exposed -> RestEndpoints.of(exposed).stream())
+                .map(endpoint -> new ExposedRoute(endpoint.operation(), endpoint.method(), endpoint.path()))
+                .toList();
     }
 
     @Override

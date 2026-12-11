@@ -56,4 +56,34 @@ class SecurityGenerationTest {
         assertThat(compilation).hadErrorContaining("only one of authority or role can be specified");
     }
 
+    @Test
+    void publicAccessGeneratesPermitAllWithoutAWarning() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/security/source/Document.java"));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation).hadWarningCount(0);
+    }
+
+    @Test
+    void enabledFalseAloneStillCompilesButWarnsThatItDoesNotDeclareThePublicEndpoint() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/security/legacypublic/source/LegacyDocument.java"));
+
+        assertThat(compilation).succeeded();
+        assertThat(compilation).hadWarningContaining("enabled = false removes the authorization rule");
+        assertThat(compilation).hadWarningContaining("publicAccess = true");
+    }
+
+    @Test
+    void publicAccessCannotBeCombinedWithARoleOrAuthority() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/security/invalidpublic/source/InvalidPublicDocument.java"));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("publicAccess = true cannot be combined with authority or role");
+    }
 }

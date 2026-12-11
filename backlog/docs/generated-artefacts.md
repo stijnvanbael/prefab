@@ -642,6 +642,8 @@ The location is stable and lives outside `target/classes`, so the file is never 
   "REST endpoints" lists method and path per operation, including downloads, streams and autocompletes; other
   frontends contribute "MCP tools", "GraphQL fields" or "Screens". Operations that only select another frontend, or
   are `Exposure.INTERNAL`, do not appear in the REST section.
+- **Security report**: a pointer to `target/prefab/security-report.md` (see [Security report](#security-report))
+  and the rule for making an endpoint public (`@Security(publicAccess = true)`).
 - **Generated conformance tests**: when `prefab-test` is on the test classpath, the endpoint security and event
   serialization tests generated for the model, including the distinction between application wiring and standalone
   format checks, with the per-type opt-out.
@@ -738,11 +740,24 @@ A finding means Prefab already covers the code: delete it and change the annotat
 
 ## 6.14 Generated Conformance Tests
 
+### Security report
+
+Every compilation that contains aggregates also writes `target/prefab/security-report.md` (`security-report-test.md`
+for test sources), next to the agent context. It lists every aggregate operation: aggregate, operation, HTTP method and
+path (from the REST frontend; `-` when no frontend reports a route), access rule (`authenticated`, `role X`,
+`authority X`, `public`, or `anonymous, not declared public`), whether it is reachable anonymously, and the frontends
+that expose it, followed by a count of the operations reachable without authentication. The file is sorted and has no
+timestamps, so a diff shows exactly which endpoints became public. It covers aggregate operations, not view
+operations. Disable it with `-Aprefab.plugin.securityreport.enabled=false`.
+
 When `prefab-test` is on the test classpath, the annotation processor generates test-source checks in
 `target/prefab-test-sources/`:
 
 - With `prefab-rest` on the annotation processor path, `{Aggregate}SecurityConformanceTest` checks anonymous and
-  authenticated access for every public REST endpoint.
+  authenticated access for every public REST endpoint. An endpoint declared with `@Security(publicAccess = true)` must
+  be reachable anonymously; every other endpoint, including one with only `@Security(enabled = false)`, must reject an
+  anonymous request with 401 or 403. A failure names the endpoint and the fix (declare `publicAccess = true`, or remove
+  the permit rule that opens the route).
 For each event binding, Prefab generates only one of the following tests. It looks for a Spring Boot configuration
 visible to the Java compiler, starting in the event's package and walking up to its parent packages. It does not
 look for applications that are present only on the test runtime classpath. Run a clean build after adding, removing,

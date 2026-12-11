@@ -577,6 +577,7 @@ Implement `be.appify.prefab.processor.frontend.FrontendPlugin` (a `PrefabPlugin`
 | `checkHandWrittenTypes(List<TypeElement>, List<ExposedOperations>)` | Check original source types against this frontend's exposed adapters; called by `HandWrittenCodePlugin` for aggregates enabled for that plugin |
 | `writeConformanceTests(List<ExposedOperations>)` | Generate frontend conformance tests for aggregates enabled for `ConformanceTestPlugin` and not opted out with `conformanceTest = false`, in its output-target scope |
 | `agentContextSection(List<ExposedOperations>)` | The frontend's section of the agent context ("REST endpoints", "MCP tools", ...) |
+| `routes(List<ExposedOperations>)` | The method and path (`ExposedRoute`) at which the frontend makes each operation reachable, listed in the security report |
 
 `Frontends.of(context)` (or `PrefabContext.frontends()`) answers which operations a frontend exposes (selection rules
 in the [annotation reference](annotation-reference.md#frontend-selection)). Every frontend must enforce `Access` from the

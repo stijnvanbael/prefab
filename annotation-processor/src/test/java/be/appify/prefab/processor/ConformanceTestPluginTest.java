@@ -285,11 +285,11 @@ class ConformanceTestPluginTest {
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceSecurityConformanceTest.java")
                 .contentsAsUtf8String()
-                .contains("Anonymous request to secured endpoint");
+                .contains("requires authentication but is reachable anonymously");
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceSecurityConformanceTest.java")
                 .contentsAsUtf8String()
-                .contains("assertEndpointSecurity(\"POST\", \"/invoices\", false, \"\", \"\")");
+                .contains("assertEndpointSecurity(\"POST\", \"/invoices\", false, false, \"\", \"\")");
         assertThat(compilation)
                 .generatedFile(StandardLocation.CLASS_OUTPUT, "test/conformance/InvoiceSecurityConformanceTest.java")
                 .contentsAsUtf8String()

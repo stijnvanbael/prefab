@@ -12,14 +12,14 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
 @Aggregate
-@GetById(security = @Security(enabled = false))
-@GetList(sorted = @SortOrder(property = "name"), security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
+@GetList(sorted = @SortOrder(property = "name"), security = @Security(publicAccess = true))
 public record Category(
         @Id Reference<Category> id,
         @Version long version,
         @NotBlank String name
 ) {
-    @Create(security = @Security(enabled = false))
+    @Create(security = @Security(publicAccess = true))
     public Category(@NotBlank String name) {
         this(Reference.create(), 0L, name);
     }

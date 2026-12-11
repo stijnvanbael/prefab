@@ -5,7 +5,7 @@ modules: [postgres, kafka, security]
 timeoutMinutes: 45
 maxTurns: 150
 notes: >
-  Reference: Concert (organizer-only create, public reads with @Security(enabled = false) plus an
+  Reference: Concert (organizer-only create, public reads with @Security(publicAccess = true) plus an
   HttpSecurityCustomizer that permits anonymous GETs, city filter, @Computed
   remaining and soldOut) and TicketOrder (authenticated create and cancellation) linked by a sealed TicketOrderEvent
   that Concert handles @ByReference.

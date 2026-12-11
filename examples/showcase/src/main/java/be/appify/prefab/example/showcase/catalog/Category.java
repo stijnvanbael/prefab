@@ -22,7 +22,7 @@ import org.springframework.data.annotation.Version;
  */
 @Aggregate
 @GetById
-@GetList(sorted = @SortOrder(property = "name"), security = @Security(enabled = false))
+@GetList(sorted = @SortOrder(property = "name"), security = @Security(publicAccess = true))
 public record Category(
         @Id Reference<Category> id,
         @Version long version,

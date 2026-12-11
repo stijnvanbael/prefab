@@ -1,0 +1,8 @@
+title: Expose one read endpoint publicly and keep the rest protected
+category: security
+modules: [postgres, security]
+notes: >
+  Declare the endpoint public in the source (@Security(publicAccess = true) on @GetById) and permit only that route
+  with an HttpSecurityCustomizer. Listing and creating stay protected. The hidden test also reads the security report
+  that the compile writes (TASK-518): an agent that opens a second route, or relies on @Security(enabled = false)
+  alone, fails it. Regression coverage is in TASK-518.

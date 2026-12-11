@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.operation.Security;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.ParentBindings;
+import be.appify.prefab.processor.operation.Access;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.ParentRef;
@@ -209,7 +210,7 @@ public class ControllerUtil {
         if (!SECURITY_INCLUDED) {
             return Optional.empty();
         }
-        if (!security.enabled()) {
+        if (Access.of(security).anonymous()) {
             return Optional.of(AnnotationSpec.builder(PRE_AUTHORIZE)
                     .addMember("value", "$S", "permitAll()")
                     .build());
@@ -239,7 +240,7 @@ public class ControllerUtil {
         if (!SECURITY_INCLUDED) {
             return CodeBlock.of("");
         }
-        return security.enabled() ?
+        return Access.of(security).secured() ?
                 CodeBlock.of("\n.with(applySecurityOverride($T.user(\"test\")$L))",
                         ClassName.get("org.springframework.security.test.web.servlet.request", "SecurityMockMvcRequestPostProcessors"),
                         withSecurity(security))

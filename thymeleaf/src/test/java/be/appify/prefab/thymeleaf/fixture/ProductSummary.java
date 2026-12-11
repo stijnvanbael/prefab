@@ -8,8 +8,8 @@ import be.appify.prefab.core.service.Reference;
 import java.math.BigDecimal;
 
 @ViewOf(Product.class)
-@GetList(security = @Security(enabled = false))
-@GetById(security = @Security(enabled = false))
+@GetList(security = @Security(publicAccess = true))
+@GetById(security = @Security(publicAccess = true))
 public record ProductSummary(Reference<Product> product, String name, BigDecimal price) {
     public ProductSummary(Product product) {
         this(product.id(), product.name(), product.price());

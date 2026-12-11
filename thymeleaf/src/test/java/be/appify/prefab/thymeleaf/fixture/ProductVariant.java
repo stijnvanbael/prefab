@@ -16,8 +16,8 @@ import org.springframework.data.annotation.Version;
 
 @Aggregate
 @DisplayField("sku")
-@GetById(security = @Security(enabled = false))
-@GetList(sorted = @SortOrder(property = "sku"), security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
+@GetList(sorted = @SortOrder(property = "sku"), security = @Security(publicAccess = true))
 public record ProductVariant(
         @Id Reference<ProductVariant> id,
         @Version long version,
@@ -25,7 +25,7 @@ public record ProductVariant(
         @NotBlank String sku,
         @NotBlank String label
 ) {
-    @Create(security = @Security(enabled = false))
+    @Create(security = @Security(publicAccess = true))
     public ProductVariant(@NotNull Reference<Product> product, @NotBlank String sku, @NotBlank String label) {
         this(Reference.create(), 0L, product, sku, label);
     }

@@ -33,7 +33,7 @@ import org.springframework.data.annotation.Version;
 @Aggregate
 @GetById(security = @Security(role = "CATALOG_READER"))
 @GetList(sorted = @SortOrder(property = "name"), security = @Security(role = "CATALOG_READER"))
-@Delete(security = @Security(enabled = false))
+@Delete(security = @Security(publicAccess = true))
 public record Product(
         @Id Reference<Product> id,
         @Version long version,
@@ -54,7 +54,7 @@ public record Product(
         this(Reference.create(), 0L, name, brand, category, price, null, null);
     }
 
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public Product rename(@NotBlank @Size(max = 80) String name, @NotBlank String brand) {
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }
@@ -66,13 +66,13 @@ public record Product(
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/clear-note")
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public Product clearNote() {
         return new Product(id, version, name, brand, category, price, image, null);
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/image")
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public Product changeImage(@NotNull @ContentType({"image/png", "image/jpeg"}) @FileSize(max = 1024) Binary image) {
         return new Product(id, version, name, brand, category, price, image, internalNote);
     }

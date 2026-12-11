@@ -28,9 +28,9 @@ import java.util.List;
 /** Has every kind of input a form offers: nested records, lists, enums, dates and a file. */
 @Aggregate
 @DisplayField("guest")
-@GetById(security = @Security(enabled = false))
-@GetList(security = @Security(enabled = false))
-@Delete(security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
+@GetList(security = @Security(publicAccess = true))
+@Delete(security = @Security(publicAccess = true))
 public record Booking(
         @Id Reference<Booking> id,
         @Version long version,
@@ -45,7 +45,7 @@ public record Booking(
         @Nullable Binary passport,
         boolean vegetarian
 ) {
-    @Create(security = @Security(enabled = false))
+    @Create(security = @Security(publicAccess = true))
     public Booking(
             @NotBlank @Size(max = 60) String guest,
             @Email String email,
@@ -61,14 +61,14 @@ public record Booking(
                 vegetarian);
     }
 
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public Booking reschedule(@NotNull LocalDate arrival, @Nullable LocalDateTime checkIn) {
         return new Booking(id, version, guest, email, priority, arrival, checkIn, address, tags, rooms, passport,
                 vegetarian);
     }
 
     @be.appify.prefab.core.annotations.rest.RestEndpoint(operation = be.appify.prefab.core.annotations.operation.Update.class, path = "/confirm")
-    @Update(security = @Security(enabled = false))
+    @Update(security = @Security(publicAccess = true))
     public Booking confirm() {
         return this;
     }

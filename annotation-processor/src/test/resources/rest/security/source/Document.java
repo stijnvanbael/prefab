@@ -21,7 +21,7 @@ import org.springframework.data.annotation.Version;
 
 @Aggregate
 @GetById(security = @Security(role = "READER"))
-@GetList(security = @Security(enabled = false))
+@GetList(security = @Security(publicAccess = true))
 @Generate(plugin = MotherPlugin.class, enabled = false)
 @Generate(plugin = AssertionPlugin.class, enabled = false)
 @Generate(plugin = DbMigrationPlugin.class, enabled = false)

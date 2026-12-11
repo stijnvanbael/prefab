@@ -78,6 +78,7 @@ final class AgentContextRenderer {
         appendAggregates(out, manifests, polymorphicManifests, operations, active);
         appendFrontends(out, operations);
         appendConformanceTests(out);
+        appendSecurityReport(out);
         appendEvents(out);
         appendConfiguration(out, active);
         appendLocalVerification(out);
@@ -92,6 +93,18 @@ final class AgentContextRenderer {
                 .append("tests honor `prefab.test.containers` and use the active platform codec; otherwise standalone JSON/Avro tests ")
                 .append("check formats, not application or broker wiring. ")
                 .append("Opt out per aggregate or event with `conformanceTest = false` on `@Aggregate` or `@Event`.\n\n");
+    }
+
+    private static void appendSecurityReport(StringBuilder out) {
+        out.append("## Security report\n\n")
+                .append("`target/prefab/security-report.md` lists every operation with its method, path, access rule ")
+                .append("and frontends, and marks the ones anyone can call without authenticating. Read it to ")
+                .append("check which endpoints are public. Make an endpoint public only on purpose, with ")
+                .append("`@Security(publicAccess = true)` on its operation annotation plus a permit rule in an ")
+                .append("`HttpSecurityCustomizer`; `@Security(enabled = false)` alone does not declare it public. ")
+                .append("The generated security conformance test fails for an endpoint that is reachable ")
+                .append("anonymously without that declaration, so never change an endpoint to public just to ")
+                .append("make a failing test pass.\n\n");
     }
 
     private boolean isActive(Capability capability) {

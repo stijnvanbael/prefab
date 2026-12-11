@@ -1402,8 +1402,8 @@ class AggregateRestIntegrationTest {
     @Test
     void polymorphicUnionRejectsConflictingExposedSecurityRules() {
         var source = POLYMORPHIC_SOURCE.formatted(
-                "", "security = @Security(enabled = false)",
-                "security = @Security(enabled = false)", "", "");
+                "", "security = @Security(publicAccess = true)",
+                "security = @Security(publicAccess = true)", "", "");
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(JavaFileObjects.forSourceString("test.polymorphic.Shape", source));
 
@@ -1416,7 +1416,7 @@ class AggregateRestIntegrationTest {
         var source = POLYMORPHIC_SOURCE.formatted(
                 "exposure = Exposure.INTERNAL",
                 "exposure = Exposure.PUBLIC", "exposure = Exposure.PUBLIC",
-                "security = @Security(enabled = false)", "security = @Security(enabled = false)");
+                "security = @Security(publicAccess = true)", "security = @Security(publicAccess = true)");
         var compilation = javac().withProcessors(new PrefabProcessor())
                 .compile(JavaFileObjects.forSourceString("test.polymorphic.Shape", source));
 
@@ -1429,8 +1429,8 @@ class AggregateRestIntegrationTest {
         ServiceLoader.load(PrefabPlugin.class).forEach(plugins::add);
         plugins.removeIf(plugin -> plugin instanceof FrontendPlugin frontend && frontend.id().equals(Frontend.REST));
         var source = POLYMORPHIC_SOURCE.formatted(
-                "", "security = @Security(enabled = false)",
-                "security = @Security(enabled = false)", "", "");
+                "", "security = @Security(publicAccess = true)",
+                "security = @Security(publicAccess = true)", "", "");
         var compilation = javac().withProcessors(new PrefabProcessor(plugins))
                 .compile(JavaFileObjects.forSourceString("test.polymorphic.Shape", source));
 

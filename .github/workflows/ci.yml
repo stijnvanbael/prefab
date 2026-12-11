@@ -86,17 +86,33 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # The scope carries a version because the key is only a hash of the poms: a cache saved by an older version of
+      # these steps would be an exact hit and the missing downloads would never be made. Raise it when they change.
       - name: Cache Maven dependencies
         id: cache
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci
+          scope: ci-v2
 
       - name: Download every dependency and plugin
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl core,avro-processor -Dgpg.skip=true
+
+      # What release.sh needs on top: the plugins of the release build, which runs `clean deploy` (sources, Javadoc,
+      # signing, bundle), and the versions and help plugins it calls by prefix. The BOM has no parent, so Maven picks
+      # the newest versions plugin for it from the repository metadata instead of the version the Spring Boot parent
+      # manages: it needs its own run. `versions:set-property` is what resolves the plugins that the benchmark module
+      # declares, and runs last because it edits the poms of this throwaway checkout. The release job restores this
+      # cache instead of keeping one of its own, which only a successful run could create (TASK-548).
+      - name: Download the release tooling
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress -P '!development' clean deploy -DskipTests -DskipUpload=true -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress versions:help help:evaluate -Dexpression=project.version -q -DforceStdout
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress -f bom/pom.xml versions:help
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress versions:set-property -Dproperty=prefab.version -DnewVersion=0 -DgenerateBackupPoms=false
 
   # One job per module group, in parallel (groups: .github/scripts/ci_plan.py). A job runs on its own runner and so on
   # its own Docker daemon, which keeps the container-backed tests of different groups apart: they use fixed container
@@ -129,7 +145,7 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci
+          scope: ci-v2
           mode: restore
 
       # Started before the build so the images are local when the tests need them. A failed pull is only reported:
@@ -219,7 +235,7 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci
+          scope: ci-v2
           mode: restore
 
       - name: Build prerequisites
@@ -339,7 +355,8 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: release
+          scope: ci-v2
+          mode: restore
 
       - name: Test release bundle guard
         run: |

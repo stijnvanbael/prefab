@@ -254,9 +254,16 @@ ends. Without one it builds the whole reactor the way the verify jobs do and run
 `avro-processor`, which makes Maven download the Surefire test provider (resolved only when tests run), and saves the
 cache. `avro-processor` is there because Surefire adds `junit-vintage-engine` to the provider of a module with JUnit 4
 on its test classpath, and only that module's run downloads it. `dependency:go-offline` is not enough: it misses
-annotation processor dependencies. The `Verify` jobs restore that cache (`mode: restore`) and
-never save it. The other jobs need other artifacts (release plugins, the OpenRewrite recipe) and keep a cache of their
-own (`scope`), which they fall back to the shared one from. If the warm job fails, the jobs behind it are skipped and it
+annotation processor dependencies. The same job downloads the tooling of `release.sh`: the release-profile build
+(`clean deploy -P '!development'`, which runs the source, Javadoc and signing plugins), the `versions` and `help` plugins
+and, in a run of its own, the `versions` plugin of the BOM. The BOM has no parent, so Maven resolves the newest
+version of that plugin from the repository metadata instead of the one the Spring Boot parent manages. The `Verify`
+jobs and `Verify the release inputs` restore that cache (`mode: restore`) and never save it: the release job used to
+keep a cache of its own that only a successful run saved, so while it failed on a cold cache it never got one. The
+scope of the shared cache carries a version (`ci-v2`) because the key is only a hash of the poms, and an older cache
+would be an exact hit that lacks new downloads: raise it when the warm steps change. The other jobs need other
+artifacts (the OpenRewrite recipe) and keep a cache of their own (`scope`), which they fall back to the most recent
+cache of any kind from. If the warm job fails, the jobs behind it are skipped and it
 is the single failure to look at. Use the action, and not `cache: maven`, in a new job or workflow, with a `scope` of
 its own; a job that runs in parallel with many others should restore the cache that a job before it filled.
 

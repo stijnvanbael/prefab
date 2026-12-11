@@ -1,7 +1,7 @@
 ---
 id: TASK-519
 title: Restrict records to their owner
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-09 12:00'
 labels:
@@ -27,11 +27,11 @@ on create, and apply it as a query predicate before filtering, paging and counti
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An owner field is set from the authenticated principal on create and cannot be set through request records
-- [ ] #2 Get, list, search, autocomplete, update, delete and views apply the owner predicate before paging and counting; another principal's record answers 404, never 403, so record existence is not revealed
-- [ ] #3 A configurable role or authority bypasses owner scoping; ownership composes with tenant scoping and `@Security`
-- [ ] #4 Postgres and MongoDB are covered; tests show two principals and an administrator on REST and Thymeleaf
-- [ ] #5 TASK-322 is updated to record this slice; annotation reference, feature guide, cheat sheet, recipe and a benchmark task are added
+- [x] #1 An owner field is set from the authenticated principal on create and cannot be set through request records
+- [x] #2 Get, list, search, autocomplete, update, delete and views apply the owner predicate before paging and counting; another principal's record answers 404, never 403, so record existence is not revealed
+- [x] #3 A configurable role or authority bypasses owner scoping; ownership composes with tenant scoping and `@Security`
+- [x] #4 Postgres and MongoDB are covered; tests show two principals and an administrator on REST and Thymeleaf
+- [x] #5 TASK-322 is updated to record this slice; annotation reference, feature guide, cheat sheet, recipe and a benchmark task are added
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -147,4 +147,34 @@ behaviour fix and belongs in the changelog.
 3. How should event handlers and scheduled work act on owned aggregates (system scope, or explicit owner in the event)?
 4. Fix the autocomplete tenant leak here or as a separate security task? (Recommended: separate task, first, since it is
    an existing vulnerability.)
+
+### Implementation (2026-12-11)
+
+Delivered as one slice (core contract, plugin, all service writers, autocomplete, docs). Decisions are in
+decision-029. Choices I made on the open questions above, as the owner had not answered them: bypass is per annotation
+plus the global property; event handlers and scheduled work are unscoped through the repository, and an aggregate that a
+handler creates takes its owner from the event; `@Owner` on a polymorphic hierarchy is a compile error; the tenant
+autocomplete leak was fixed here, not separately.
+
+**Code.** `@Owner`, `OwnerScope`, `OwnerContextProvider`, `OwnerRequiredException` and `OwnerConfiguration` in
+`prefab-core`; `OwnerSecurityConfiguration` and a `401` handler in `prefab-security`; `OwnerPlugin` and `OwnerScoping`
+in the annotation processor, with owner branches in the create, create-or-update, get-by-id, get-list, update, delete and
+autocomplete writers. List uses Query by Example with a null owner meaning "no predicate" and a denied scope short-
+circuiting to an empty page. Autocomplete takes scope parameters (`scope0`, `scope1`) for tenant and owner in JDBC SQL,
+the MongoDB pipeline and the in-memory backend. `DbMigrationWriter` indexes the owner column.
+
+**Behaviour fixes found on the way (changelog):** autocomplete had no tenant predicate; asynchronous update had no tenant
+filter.
+
+**Verification.** `OwnerPluginTest` (19), core, security and in-memory backend unit tests, `OwnerScreenTest` on the
+real generated service (Thymeleaf), the full annotation-processor, Thymeleaf, rest, security and core suites,
+`WishlistOwnerIntegrationTest` in the in-memory showcase (13 tests: alice, bob, administrator, anonymous), the
+benchmark task `security-owner-scoped-records` (reference passes, starter fails), and the recipe, workspace and
+guidance tests. The generated autocomplete SQL was run on a local PostgreSQL 16. Not run locally: Docker-based
+PostgreSQL and MongoDB showcase variants (they compile; CI runs them) and the MongoDB `$expr` autocomplete pipeline.
+
+**Known limits (documented in the feature guide).** `AggregateParameterPlugin` loads aggregates passed by id without the
+owner scope; event handlers and `@ByReference` handlers are unscoped; `PUT` create-or-update with a client-chosen id on a
+foreign record answers 404; an `@Owner` `Reference` field is only verified on the REST service and Query by Example
+paths. Follow-ups: TASK-546 (owner scope for aggregate parameters).
 <!-- SECTION:NOTES:END -->

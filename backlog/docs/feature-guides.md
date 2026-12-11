@@ -2047,7 +2047,8 @@ Tips:
 
 ## 7.17 Autocomplete Endpoints
 
-`@Autocomplete` generates a `GET` endpoint that returns distinct field values matching a query term.
+`@Autocomplete` generates a `GET` endpoint that returns distinct field values matching a query term. A query longer than
+`prefab.input.max-search-length` characters (default 256) is rejected with `400` ([request limits](configuration.md#request-limits)).
 Two orthogonal attributes control the matching behaviour:
 
 | Attribute       | Controls                 | Default                     |
@@ -2373,6 +2374,33 @@ spring:
 prefab:
   security:
     require-audience: true             # fail the startup when no audience is configured
+```
+
+**Request rates and input sizes.** Prefab limits what one client can ask of a generated application, so that a script
+cannot enumerate records, guess credentials or make the database work much harder than a person would. The properties are in
+the [configuration reference](configuration.md#request-limits).
+
+- *Rate limit* (`prefab-rest`, opt-in in 1.x): with `prefab.rate-limit.enabled=true` each client gets
+  `prefab.rate-limit.capacity` requests (default 100) per `prefab.rate-limit.refill-period` (default one minute). A client is
+  the authenticated principal or, when anonymous, the remote address. A request over the limit answers
+  `429 Too Many Requests` with a `Retry-After` header and the body `{"code":"TOO_MANY_REQUESTS",...}`. The in-memory limiter
+  counts per instance; register a `RateLimiter` bean to share the count between instances.
+- *Text length* (every frontend): the generated services reject a search, filter or autocomplete text of more than
+  `prefab.input.max-search-length` characters (default 256) with `400 Bad Request`. A type-ahead search builds a regular
+  expression that grows with its text, so the limit bounds the cost of one search. It covers full-text, type-ahead and
+  filter parameters of `@GetList` and the `query` of `@Autocomplete`, in the REST controllers and in the services that other
+  frontends and your code call.
+- *Body size* (`prefab-rest`): a request body larger than `prefab.request.max-body-size` (default 10 MB) answers
+  `413 Content Too Large`; multipart requests follow `spring.servlet.multipart.*`.
+
+```yaml
+prefab:
+  rate-limit:
+    enabled: true
+    capacity: 60
+    refill-period: 1m
+  input:
+    max-search-length: 100
 ```
 
 The catch-all API chain is named `rootSecurityFilterChain`, whether Prefab or the

@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import static be.appify.prefab.example.showcase.capability.Capability.FULL_TEXT_SEARCH;
 import static be.appify.prefab.example.showcase.capability.Capability.RANGE_FILTER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** {@code @GetList} on products: filters, paging and sorting. */
 @IntegrationTest
@@ -152,6 +153,14 @@ class ProductListIntegrationTest {
         var pressly = products.findProducts(Pageable.unpaged(), "coffee", "Pressly", null, null, null);
 
         assertThat(names(pressly)).containsExactly("French press");
+    }
+
+    @Test
+    void findProducts_givenTextLongerThanTheMaximum_answersBadRequest() {
+        var tooLong = "x".repeat(257);
+
+        assertThatThrownBy(() -> products.findProducts(Pageable.unpaged(), null, tooLong, null, null, null))
+                .hasMessageContaining("but was:<400>");
     }
 
     private static List<String> names(PrefabPage<ProductResponse> page) {

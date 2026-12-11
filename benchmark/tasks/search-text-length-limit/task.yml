@@ -1,0 +1,7 @@
+title: Limit the length of search text in product lists
+category: lists
+modules: [postgres]
+notes: >
+  Nothing but Prefab's own limit (prefab.input.max-search-length) stops a long filter text, so the hidden test calls
+  the generated ProductService directly as well as the HTTP endpoint. The reference assumes the parameters of
+  ProductService#getList follow the declaration order of the filtered components (name, category).

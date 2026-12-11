@@ -180,6 +180,8 @@
                         <include>be.appify.prefab.core.format.Wire</include>
                         <include>be.appify.prefab.core.messaging.EventRegistry</include>
                         <include>be.appify.prefab.core.messaging.EventRegistryCustomizer</include>
+                        <include>be.appify.prefab.core.owner.OwnerContextProvider</include>
+                        <include>be.appify.prefab.core.owner.OwnerScope</include>
                         <include>be.appify.prefab.core.spring.EnablePrefab</include>
                         <include>be.appify.prefab.core.spring.PrefabPage</include>
                         <include>be.appify.prefab.core.tenant.TenantContextProvider</include>

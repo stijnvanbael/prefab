@@ -1,5 +1,7 @@
 package be.appify.prefab.core.owner;
 
+import be.appify.prefab.core.api.CallOnly;
+import be.appify.prefab.core.api.PrefabApi;
 import java.util.Optional;
 
 /**
@@ -8,6 +10,8 @@ import java.util.Optional;
  * <p>Generated services resolve the scope once per operation. {@link #none()} is the safe default: it applies when
  * the principal is anonymous or cannot be resolved.</p>
  */
+@PrefabApi
+@CallOnly
 public sealed interface OwnerScope {
 
     /**

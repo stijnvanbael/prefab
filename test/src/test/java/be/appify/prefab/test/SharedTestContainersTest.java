@@ -2,9 +2,12 @@ package be.appify.prefab.test;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.github.dockerjava.api.command.CreateContainerCmd;
+import org.mockito.ArgumentCaptor;
 import org.testcontainers.containers.GenericContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,6 +89,46 @@ class SharedTestContainersTest {
         SharedTestContainers.getOrStart(name, removals::incrementAndGet, SharedTestContainersTest::runningContainer);
 
         verify(container, never()).stop();
+    }
+
+    @Test
+    @DisplayName("named_givenDifferentNames_labelsEachContainerWithItsOwnName")
+    @SuppressWarnings("rawtypes")
+    void named_givenDifferentNames_labelsEachContainerWithItsOwnName() {
+        var first = mock(GenericContainer.class);
+        var second = mock(GenericContainer.class);
+
+        SharedTestContainers.named(first, "slot_1");
+        SharedTestContainers.named(second, "slot_2");
+
+        verify(first).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_1");
+        verify(second).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
+        verify(first, never()).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
+    }
+
+    @Test
+    @DisplayName("named_givenName_appliesItAsDockerName")
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void named_givenName_appliesItAsDockerName() {
+        var container = mock(GenericContainer.class);
+        var modifier = ArgumentCaptor.forClass(Consumer.class);
+
+        SharedTestContainers.named(container, "slot_1");
+        verify(container).withCreateContainerCmdModifier(modifier.capture());
+        var command = mock(CreateContainerCmd.class);
+        modifier.getValue().accept(command);
+
+        verify(command).withName("slot_1");
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenContainer_namesItAfterTheRegistryKey")
+    @SuppressWarnings("rawtypes")
+    void getOrStart_givenContainer_namesItAfterTheRegistryKey() {
+        var container = SharedTestContainers.getOrStart(name, removals::incrementAndGet,
+                SharedTestContainersTest::runningContainer);
+
+        verify(container).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, name);
     }
 
     @SuppressWarnings("rawtypes")

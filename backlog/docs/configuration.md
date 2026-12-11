@@ -384,6 +384,11 @@ Postgres, Kafka, Schema Registry, LocalStack and MongoDB containers are register
 every cached context gets the container that is already running. Such a shared container is not stopped when one
 context is closed; Testcontainers' resource reaper removes it when the JVM ends (unless reuse is enabled).
 
+Every shared container also carries the label `prefab.test.container-name=<name>`. Testcontainers decides whether it
+can reuse a running container from a hash of its configuration, which ignores the Docker name. The label makes the name
+part of that hash, so builds that configure different names (two projects, two worktrees or parallel CI jobs on one
+Docker daemon) never reuse, or remove, each other's containers.
+
 ### Configuration Properties
 
 Each container name can be customized via a `prefab.test.*` property. If not set, the default name is used.
@@ -431,7 +436,7 @@ that is not shorter than the initial one).
 
 1. **Debugging**: Use `docker ps` to easily identify which container belongs to which application.
 2. **Log Inspection**: Tail container logs by a human-readable name instead of a random ID.
-3. **Container Reuse**: Testcontainers reuses containers across test runs when the reuse flag is enabled and the container name matches.
+3. **Container Reuse**: Testcontainers reuses containers across test runs when the reuse flag is enabled and the configuration, including the container name, matches.
 4. **Multi-app Testing**: Run multiple applications' test suites on the same machine and clearly distinguish their containers.
 
 ### Programmatic Container Access

@@ -19,6 +19,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Every Maven step runs through .github/scripts/ci_retry.py. A download that Maven Central refuses (HTTP 429, 5xx, a
+# dropped connection) says nothing about the change, so the step runs again after a wait and the job stays in progress.
+# When three attempts fail that way the run is cancelled instead of failed, which needs the actions: write permission
+# and the token in CI_RETRY_TOKEN (the script keeps it away from the command it runs). Any other failure fails as usual.
+
 jobs:
   # Decides what to verify. Every other job only runs what this one selected.
   plan:
@@ -66,6 +71,11 @@ jobs:
       needs.plan.outputs.boundary == 'true' || needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -85,8 +95,8 @@ jobs:
       - name: Download every dependency and plugin
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
-          mvn --batch-mode --no-transfer-progress test -pl core -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl core,avro-processor -Dgpg.skip=true
 
   # One job per module group, in parallel (groups: .github/scripts/ci_plan.py). A job runs on its own runner and so on
   # its own Docker daemon, which keeps the container-backed tests of different groups apart: they use fixed container
@@ -98,6 +108,11 @@ jobs:
     if: needs.plan.outputs.modules != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -137,7 +152,8 @@ jobs:
       - name: Build prerequisites
         env:
           MODULES: ${{ matrix.modules }}
-        run: mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
+        run: >-
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -pl "$MODULES" -am -DskipTests -Dgpg.skip=true
 
       # The output of the tests goes to files (target/surefire-reports/*-output.txt), so this log holds the results and
       # the failures only. The reports are uploaded when the job fails. The log is also kept for the job summary.
@@ -147,8 +163,9 @@ jobs:
           TESTCONTAINERS_REUSE_ENABLE: 'true'
           MODULES: ${{ matrix.modules }}
         run: |
-          mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true \
-            -Dmaven.test.redirectTestOutputToFile=true 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          python3 .github/scripts/ci_retry.py --cancel-run --log "$RUNNER_TEMP/verify.log" -- \
+            mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true \
+            -Dmaven.test.redirectTestOutputToFile=true
 
       # Module durations, the slowest test classes and the duration guard (.github/scripts/ci_summary.py). It only
       # annotates for now; --strict makes it fail.
@@ -184,6 +201,11 @@ jobs:
     if: contains(format(',{0},', needs.plan.outputs.modules), ',annotation-processor,')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -201,11 +223,13 @@ jobs:
           mode: restore
 
       - name: Build prerequisites
-        run: mvn --batch-mode --no-transfer-progress install -pl annotation-processor -am -DskipTests -Dgpg.skip=true
+        run: >-
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -pl annotation-processor -am -DskipTests
+          -Dgpg.skip=true
 
       - name: Test the annotation processor
         run: >-
-          mvn --batch-mode --no-transfer-progress test -pl annotation-processor -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl annotation-processor -Dgpg.skip=true
           -Dmaven.test.redirectTestOutputToFile=true
 
       - name: Upload the test reports of a failed run
@@ -223,6 +247,11 @@ jobs:
     if: contains(format(',{0},', needs.plan.outputs.modules), ',rewrite,')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     steps:
       # The script reads the release tags from the git history.
       - name: Checkout
@@ -242,7 +271,7 @@ jobs:
           scope: upgrade-recipe
 
       - name: Verify the upgrade recipe on the previous release
-        run: rewrite/verify-showcase-upgrade.sh
+        run: python3 .github/scripts/ci_retry.py --cancel-run -- rewrite/verify-showcase-upgrade.sh
 
   contracts:
     name: Verify documentation and boundary contracts
@@ -250,6 +279,11 @@ jobs:
     if: needs.plan.outputs.documentation == 'true' || needs.plan.outputs.boundary == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -268,14 +302,14 @@ jobs:
       - name: Verify documentation contracts
         if: needs.plan.outputs.documentation == 'true'
         run: >-
-          mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark -am
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl maven-plugin,benchmark -am
           -Dtest=RecipeDocumentationTest,WorkspaceFactoryTest,AgentGuidanceBundleTest,AgentGuidanceInstallerTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
       - name: Verify that application-facing material uses application-facing types only
         if: needs.plan.outputs.boundary == 'true'
         run: >-
-          mvn --batch-mode --no-transfer-progress test -pl api-boundary -am
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl api-boundary -am
           -Dtest=ApplicationFacingMaterialTest
           -Dsurefire.failIfNoSpecifiedTests=false -Dgpg.skip=true
 
@@ -287,6 +321,11 @@ jobs:
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI_RETRY_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -316,13 +355,15 @@ jobs:
       # Takes about 4 minutes. The limit keeps a stuck download from holding the job for the whole job timeout.
       - name: Dry-run the release
         timeout-minutes: 10
-        run: bash release.sh --dry-run --skip-changelog
+        run: python3 .github/scripts/ci_retry.py --cancel-run -- bash release.sh --dry-run --skip-changelog
 
   # The single check that branch protection and reviewers look at: it fails when any job above failed or was
-  # cancelled, and passes when jobs were skipped because nothing needed them.
+  # cancelled, and passes when jobs were skipped because nothing needed them. A cancelled run (a newer push, or a
+  # Maven Central that did not answer, see ci_retry.py) is not a failure: this job is skipped then, so the check shows
+  # as cancelled instead of failed.
   build:
     needs: [plan, warm, verify, upgrade-recipe, contracts, release]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

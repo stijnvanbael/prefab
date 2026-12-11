@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BomTest {
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
     private static final Pattern ARTIFACT_ID = Pattern.compile("<artifactId>(prefab-[a-z-]+)</artifactId>");
+    private static final Pattern DEPENDENCY = Pattern.compile(
+            "<dependency>\\s*<groupId>([^<]+)</groupId>\\s*<artifactId>[^<]+</artifactId>\\s*"
+                    + "<version>([^<]+)</version>\\s*</dependency>");
 
     /** Published artifacts an application never declares as a dependency. */
     private static final Set<String> NOT_DEPENDENCIES = Set.of("prefab-parent", "prefab-bom", "prefab-maven-plugin", "prefab-rewrite");
@@ -44,13 +47,20 @@ class BomTest {
     }
 
     @Test
-    void usesTheProjectVersionForEveryArtifact() {
-        var versions = Pattern.compile("<version>([^<]+)</version>").matcher(managementSection(ROOT.resolve("bom/pom.xml")))
-                .results()
-                .map(match -> match.group(1))
-                .toList();
+    void usesTheProjectVersionOnlyForPrefabArtifacts() {
+        var dependencies = managedDependencies(ROOT.resolve("bom/pom.xml"));
 
-        assertThat(versions).isNotEmpty().allMatch("${project.version}"::equals);
+        assertThat(dependencies.stream()
+                .filter(dependency -> dependency.groupId().equals("be.appify.prefab"))
+                .map(ManagedDependency::version)
+                .toList())
+                .isNotEmpty()
+                .containsOnly("${project.version}");
+        assertThat(dependencies.stream()
+                .filter(dependency -> !dependency.groupId().equals("be.appify.prefab"))
+                .map(ManagedDependency::version)
+                .toList())
+                .doesNotContain("${project.version}");
     }
 
     private static TreeSet<String> managedArtifacts(Path pom) {
@@ -59,9 +69,18 @@ class BomTest {
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
+    private static List<ManagedDependency> managedDependencies(Path pom) {
+        return DEPENDENCY.matcher(managementSection(pom)).results()
+                .map(match -> new ManagedDependency(match.group(1), match.group(2)))
+                .toList();
+    }
+
     private static String managementSection(Path pom) {
         var content = read(pom);
         return content.substring(content.indexOf("<dependencyManagement>"), content.indexOf("</dependencyManagement>"));
+    }
+
+    private record ManagedDependency(String groupId, String version) {
     }
 
     private static List<String> lines(Path file) {

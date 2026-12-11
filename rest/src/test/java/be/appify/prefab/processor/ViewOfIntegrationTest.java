@@ -52,6 +52,10 @@ class ViewOfIntegrationTest {
                 .contentsAsUtf8String()
                 .contains("itemService.getList(pageable, name)");
         assertThat(compilation)
+                .generatedSourceFile("test.view.application.ItemSummaryService")
+                .contentsAsUtf8String()
+                .contains("var pageable = listPaging.resolve(requested, Sort.unsorted(), Set.of(\"name\"))");
+        assertThat(compilation)
                 .generatedSourceFile("test.view.infrastructure.http.ItemSummaryController")
                 .contentsAsUtf8String()
                 .contains("service.getList(pageable, principal, name)");
@@ -282,7 +286,7 @@ class ViewOfIntegrationTest {
         assertThat(compilation)
                 .generatedSourceFile("test.internal.application.ItemService")
                 .contentsAsUtf8String()
-                .contains("getList(Pageable pageable)");
+                .contains("getList(Pageable requested)");
         org.assertj.core.api.Assertions.assertThat(
                 compilation.generatedSourceFile("test.internal.infrastructure.http.ItemController")).isEmpty();
         org.assertj.core.api.Assertions.assertThat(

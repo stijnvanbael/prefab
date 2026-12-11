@@ -105,6 +105,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Pass a separate operation key to a service | Name a `String` parameter of a standalone `@Create`/`@Update` like a `{placeholder}` of its `@RestEndpoint` path: it becomes a key without annotation. Add `@ServiceKey` for a key sent in the body, and in polymorphic, `@RequestGroup` and `@CreateOrUpdate` operations, where a placeholder is a shared request field |
 | Filter a list by a field | `@Filter` on the field (`operator = EQUAL`, `STARTS_WITH`, range operators, `FULL_TEXT`) |
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
+| Limit how many rows a list page returns | Nothing to write: set `prefab.list.max-page-size` (default `2000`). The generated service cuts a larger request back to it, for every frontend; do not add `@PageableDefault` or a check to a controller |
 | Autocomplete / type-ahead | `@Autocomplete` |
 | A read-only derived value in responses | `@Computed` on a public no-arg method |
 | Keep a stored field (password hash, internal score) out of every response | `@Omit` on the field; clients can't filter, sort or send it either (`@Omit(writeOnly = true)` lets clients send it) |

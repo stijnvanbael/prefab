@@ -154,7 +154,7 @@ class PolymorphicRestWriterTest {
         content.contains("public String createCircle(@Valid CreateShapeRequest.CreateCircleRequest request)");
         content.contains("public String createRectangle(@Valid CreateShapeRequest.CreateRectangleRequest request)");
         content.contains("public Optional<Shape> getById(String id)");
-        content.contains("public Page<Shape> getList(Pageable pageable)");
+        content.contains("public Page<Shape> getList(Pageable requested)");
         content.contains("shapeRepository.findById(id).orElseThrow(() -> new NotFoundException(");
         content.contains("shapeRepository.deleteById(id)");
     }

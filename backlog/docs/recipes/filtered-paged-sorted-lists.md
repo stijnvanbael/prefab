@@ -7,6 +7,7 @@ Add `@GetList` to the aggregate. Put `@Filter` on each queryable component; use 
 **Rules**
 - Filter properties must be aggregate fields; use `Reference<T>` for aggregate references.
 - Use range operators on comparable values and equality for exact matches.
+- The service applies the default sort and caps the page size (`prefab.list.max-page-size`); never add either to a controller.
 - Verify page content, total count, and explicit-sort precedence in tests.
 
 **Common mistake:** hand-building pagination or assuming a default sort overrides a client-supplied sort. Use generated list support and test both cases.

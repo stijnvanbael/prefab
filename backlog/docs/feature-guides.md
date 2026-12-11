@@ -86,6 +86,9 @@ See the [`@Update` reference](annotation-reference.md#update) for migration deta
 To get a stable order (and stable paging), declare a default sort order on `@GetList`:
 `@GetList(sorted = @SortOrder(property = "name"))`. It applies only when the request has no `sort` parameter;
 an explicit `?sort=price,desc` replaces it entirely. It combines with filters, paging, tenant and parent.
+The generated service applies the default sort itself, so it holds for every frontend and for code that calls the
+service directly. The service also caps the page size at `prefab.list.max-page-size` and rejects a sort on a property
+that is not a field of the response with `400`; see the [list rules](annotation-reference.md#getlist).
 
 ### Nullability annotations
 

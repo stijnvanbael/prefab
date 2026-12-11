@@ -2,8 +2,7 @@ package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.annotations.operation.GetList;
-import be.appify.prefab.core.annotations.operation.SortOrder;
-import be.appify.prefab.core.service.SortRestrictions;
+import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.AggregateManifest;
@@ -37,10 +36,12 @@ import static org.apache.commons.text.WordUtils.capitalize;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
 class GetListServiceWriter {
-    MethodSpec getListMethod(AggregateManifest manifest) {
+    private static final String REQUESTED_PAGEABLE = "requested";
+
+    MethodSpec getListMethod(AggregateManifest manifest, GetList getList) {
         var method = MethodSpec.methodBuilder("getList")
                 .addModifiers(Modifier.PUBLIC)
-                .addParameter(Pageable.class, "pageable");
+                .addParameter(Pageable.class, REQUESTED_PAGEABLE);
         manifest.parent().ifPresent(parent -> method.addParameter(String.class,
                 uncapitalize(parent.name()) + "Id"));
         var filterProperties = filterPropertiesOf(manifest);
@@ -48,7 +49,9 @@ class GetListServiceWriter {
                 method.addParameter(filterParamType(filter), filter.parameterName()));
         TypeName typeName = manifest.type().asTypeName();
         method.returns(ParameterizedTypeName.get(ClassName.get(Page.class), typeName));
-        rejectSortByOmittedFields(method, manifest.omittedFieldNames());
+        resolvePaging(method, GetListUtil.defaultSort(getList), Stream.concat(
+                manifest.responseFields().stream().map(VariableManifest::name),
+                GetListUtil.searchSortProperties(manifest).stream()).toList());
         var tenantField = manifest.tenantIdField();
         if (!filterProperties.isEmpty()) {
             if (tenantField.isEmpty()) {
@@ -300,14 +303,14 @@ class GetListServiceWriter {
                 : CodeBlock.of(field.name());
     }
 
-    MethodSpec getListByQueryMethod(AggregateManifest manifest, GetList getList) {
+    MethodSpec getListByQueryMethod(AggregateManifest manifest) {
         var queryType = GetListQueryWriter.queryType(manifest);
         var method = MethodSpec.methodBuilder("getList")
                 .addModifiers(Modifier.PUBLIC)
                 .addParameter(queryType, "query")
                 .returns(ParameterizedTypeName.get(ClassName.get(Page.class), manifest.type().asTypeName()));
-        method.addStatement("var pageable = $T.of(query.page(), query.pageSize(), query.sort().orElse($L))",
-                PageRequest.class, defaultSort(getList));
+        method.addStatement("var pageable = $T.of(query.page(), query.pageSize(), query.sort().orElse($T.unsorted()))",
+                PageRequest.class, Sort.class);
         var arguments = Stream.concat(
                         manifest.parent().stream().map(parent -> CodeBlock.of(
                                 "query.$N().orElseThrow(() -> new $T($S))",
@@ -324,27 +327,19 @@ class GetListServiceWriter {
     }
 
     /**
-     * The order of a result reveals the values it is ordered by, so a client must not be able to sort by a field that
-     * is omitted from responses. The guard sits in the service, so it holds for every frontend.
+     * Applies the rules of a list operation to the requested paging: the order of a result reveals the values it is
+     * ordered by, so a client may only sort by a field that is part of the response; an empty sort becomes the default
+     * sort of the operation; and the page size is capped. The rules sit in the service, so they hold for every
+     * frontend.
      */
-    private static void rejectSortByOmittedFields(MethodSpec.Builder method, List<String> omittedFieldNames) {
-        if (!omittedFieldNames.isEmpty()) {
-            method.addStatement("$T.rejectSortBy(pageable, $T.of($L))", SortRestrictions.class, Set.class,
-                    omittedFieldNames.stream().map(name -> CodeBlock.of("$S", name)).collect(CodeBlock.joining(", ")));
-        }
-    }
-
-    private static CodeBlock defaultSort(GetList getList) {
-        if (getList.sorted().length == 0) {
-            return CodeBlock.of("$T.unsorted()", Sort.class);
-        }
-        return CodeBlock.of("$T.by($L)", Sort.class, Stream.of(getList.sorted())
-                .map(order -> CodeBlock.of("new $T($T.$L, $S)",
-                        Sort.Order.class,
-                        Sort.Direction.class,
-                        order.direction() == SortOrder.Direction.ASCENDING ? "ASC" : "DESC",
-                        order.property()))
-                .collect(CodeBlock.joining(", ")));
+    private static void resolvePaging(
+            MethodSpec.Builder method,
+            CodeBlock defaultSort,
+            List<String> sortableProperties
+    ) {
+        method.addStatement("var pageable = listPaging.resolve($N, $L, $T.of($L))", REQUESTED_PAGEABLE, defaultSort,
+                Set.class, sortableProperties.stream().distinct().sorted()
+                        .map(name -> CodeBlock.of("$S", name)).collect(CodeBlock.joining(", ")));
     }
 
     static TypeName filterParamType(GetListUtil.FilterManifest filter) {
@@ -456,7 +451,7 @@ class GetListServiceWriter {
         };
     }
 
-    MethodSpec getListMethod(PolymorphicAggregateManifest manifest) {
+    MethodSpec getListMethod(PolymorphicAggregateManifest manifest, GetList getList) {
         TypeName typeName = manifest.type().asTypeName();
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
         var method = MethodSpec.methodBuilder("getList")
@@ -464,11 +459,10 @@ class GetListServiceWriter {
                 .returns(ParameterizedTypeName.get(ClassName.get(Page.class), typeName));
         manifest.parent().ifPresent(parent ->
                 method.addParameter(String.class, uncapitalize(parent.name()) + "Id"));
-        method.addParameter(Pageable.class, "pageable");
-        rejectSortByOmittedFields(method, manifest.subtypes().stream()
-                .flatMap(subtype -> subtype.omittedFieldNames().stream())
-                .distinct()
-                .toList());
+        method.addParameter(Pageable.class, REQUESTED_PAGEABLE);
+        resolvePaging(method, GetListUtil.defaultSort(getList),
+                manifest.subtypes().stream().flatMap(subtype -> subtype.responseFields().stream())
+                        .map(VariableManifest::name).toList());
         method.addStatement("log.debug($S)", "Getting " + manifest.plural());
         manifest.parent().ifPresentOrElse(
                 parent -> method.addStatement("return $N.findBy$N($NId, pageable)",

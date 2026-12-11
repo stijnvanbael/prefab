@@ -63,11 +63,12 @@ class GetListQueryTest {
     }
 
     @Test
-    void serviceOverloadAppliesDefaultSortWhenNoSortIsGiven() throws Exception {
+    void defaultSortIsAppliedByTheListMethodsForBothOverloads() throws Exception {
         var service = source(sortCompilation, "rest.defaultsort.application.NoteService");
 
-        assertContains(service, "query.sort().orElse(Sort.by(new Sort.Order(Sort.Direction.ASC, \"author\"), "
-                + "new Sort.Order(Sort.Direction.DESC, \"title\")))");
+        assertContains(service, "listPaging.resolve(requested, Sort.by(new Sort.Order(Sort.Direction.ASC, "
+                + "\"author\"), new Sort.Order(Sort.Direction.DESC, \"title\")), Set.of(");
+        assertContains(service, "return getList(pageable");
     }
 
     @Test

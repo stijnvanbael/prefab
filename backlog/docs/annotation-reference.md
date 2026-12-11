@@ -486,7 +486,7 @@ Exposes a paginated list endpoint. Combine with `@Filter` on fields to enable fi
 |---------------|---------------|-------------|------------------------------------------------------------------------------------------------------|
 | `exposure` | `Exposure`  | `Exposure.INHERIT` | Aggregate-operation exposure override. |
 | `security`    | `@Security`   | `@Security` | Security settings.                                                                                   |
-| `sorted` | `SortOrder[]` | `{}`        | Sort applied when the request has no `sort` parameter. An explicit `sort` parameter replaces it entirely. Unknown properties are a compile error. |
+| `sorted` | `SortOrder[]` | `{}`        | Sort applied when the request has no sort, by the generated service for every frontend. An explicit `sort` parameter replaces it entirely. Unknown properties are a compile error. |
 | `frontends` | `String[]` | `{}` | Ids of the frontends that expose this operation, such as `Frontend.REST` or `Frontend.MCP`; replaces the aggregate's selection. See [Frontend selection](#frontend-selection). |
 
 ```java
@@ -589,6 +589,17 @@ An id that no frontend on the annotation processor path declares is a compile er
 (for example `prefab-mcp` for `"mcp"`), so a typo or a missing dependency never silently hides an operation. An
 invalid value of a `prefab.frontend.<id>.default` option is a compile error too. `@Generate(plugin = ..., enabled =
 false)` keeps working as the coarse per-aggregate switch.
+
+**List rules in the service:** the generated `getList(Pageable, ...)` of an aggregate, of a `@ViewOf` view and of a
+polymorphic aggregate applies these rules itself, so every frontend and every caller of the service gets them, not only
+REST: (1) a request without a sort gets the `@GetList(sorted = …)` order of the aggregate (of the view for a view);
+(2) a sort on a property that is not a field of the response (an `@Omit` field, a `@Computed` value, an unknown name,
+or a view property the aggregate does not have) is rejected with `400 Bad Request` (`BadRequestException`), except
+`relevance` on a list with a full-text `@Filter`; a nested property such as `address.city` is allowed when `address` is a
+response field; (3) the page size is capped at
+`prefab.list.max-page-size` (default: `spring.data.web.pageable.max-page-size`, which is `2000` unless you changed it,
+so REST clients see no difference). A larger request is cut back to the cap, as Spring Data web does, and an unpaged
+request gets the first page of the cap. `getList(<Aggregate>Query)` goes through the same method.
 
 **Programmatic queries:** for every `@GetList` aggregate Prefab also generates an `<Aggregate>Query` class (in the
 `application` package) and a `getList(<Aggregate>Query)` overload on the service. The builder has `page` (zero-based,

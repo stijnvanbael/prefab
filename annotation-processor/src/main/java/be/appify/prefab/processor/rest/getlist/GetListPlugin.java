@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
@@ -38,10 +39,20 @@ public class GetListPlugin extends RestOperationPlugin {
             return Set.of();
         }
         var filters = filterPropertiesOf(manifest);
+        var listPaging = ClassName.get(ListPaging.class);
         if (!fullTextFiltersOf(filters).isEmpty()) {
-            return Set.of(ClassName.get(FullTextQueryExecutor.class));
+            return Set.of(listPaging, ClassName.get(FullTextQueryExecutor.class));
         }
-        return rangeFiltersOf(filters).isEmpty() ? Set.of() : Set.of(ClassName.get(RangeQueryExecutor.class));
+        return rangeFiltersOf(filters).isEmpty()
+                ? Set.of(listPaging)
+                : Set.of(listPaging, ClassName.get(RangeQueryExecutor.class));
+    }
+
+    @Override
+    public Set<TypeName> getPolymorphicServiceDependencies(PolymorphicAggregateManifest manifest) {
+        return manifest.annotationsOfType(GetList.class).isEmpty()
+                ? Set.of()
+                : Set.of(ClassName.get(ListPaging.class));
     }
 
     @Override
@@ -49,9 +60,9 @@ public class GetListPlugin extends RestOperationPlugin {
         getListAnnotation(manifest).ifPresent(getList -> {
             if (filtersAreValid(manifest)) {
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
-                        serviceWriter.getListMethod(manifest), manifest.simpleName()));
+                        serviceWriter.getListMethod(manifest, getList), manifest.simpleName()));
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
-                        serviceWriter.getListByQueryMethod(manifest, getList), manifest.simpleName()));
+                        serviceWriter.getListByQueryMethod(manifest), manifest.simpleName()));
             }
         });
     }
@@ -174,9 +185,9 @@ public class GetListPlugin extends RestOperationPlugin {
 
     @Override
     public void writePolymorphicService(PolymorphicAggregateManifest manifest, TypeSpec.Builder builder) {
-        manifest.annotationsOfType(GetList.class).stream().findFirst().ifPresent(ignored ->
+        manifest.annotationsOfType(GetList.class).stream().findFirst().ifPresent(getList ->
                 builder.addMethod(ObservationCodeWriter.serviceMethod(context(),
-                        serviceWriter.getListMethod(manifest), manifest.simpleName())));
+                        serviceWriter.getListMethod(manifest, getList), manifest.simpleName())));
     }
 
     @Override

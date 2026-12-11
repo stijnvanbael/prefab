@@ -55,8 +55,11 @@ already removes the slot's containers by name before and after each attempt, whi
 `benchmark.md` is updated.
 
 **Tests.** `SharedTestContainersTest`: different names give different labels, the Docker name is still applied, and
-`getOrStart` names the container after its registry key. Not verified against a real Docker daemon (none available
-where this was implemented): the hash behaviour was reasoned from Testcontainers' start path.
+`getOrStart` names the container after its registry key. `PostgresContainerNameIsolationIntegrationTest` (Docker)
+enables reuse, starts Postgres under two different names and asserts two different container IDs. Verified on a real
+Docker daemon, including that it catches the bug: with the label removed from `SharedTestContainers.named`, the two
+names share one container and the test fails; with it, they do not. `PostgresContainerSharingIntegrationTest` still
+passes. The Docker images were pulled through a registry mirror because Docker Hub rate limited the sandbox.
 
 **Docs.** `configuration.md` ("Container Names and Reuse"), `benchmark.md`, changelog (bug fix). Internal test-support
 change: no annotation, generated artefact or public API change, so no cheat sheet, recipe or new benchmark task.

@@ -44,8 +44,7 @@ public class PostgresTestAutoConfiguration {
                 .withDatabaseName("postgres")
                 .withUsername("postgres")
                 .withPassword("postgres")
-                .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
+                .withReuse(true));
     }
 
     @Bean

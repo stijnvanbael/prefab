@@ -51,8 +51,7 @@ public class MongoDbTestAutoConfiguration {
         var containerName = TestContainerNameResolver.resolveSharedContainerName(
                 propertyResolver, "mongodb", "prefab.test.mongodb.container-name");
         return SharedTestContainers.getOrStart(containerName, MONGO_IMAGE, () -> new MongoDBContainer(DockerImageName.parse(MONGO_IMAGE))
-                .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
+                .withReuse(true));
     }
 
     /**

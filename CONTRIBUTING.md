@@ -251,7 +251,9 @@ The first run after a pom change used to be cold on every parallel job at once, 
 (HTTP 429); caches of a pull request are not visible to `main`, so the pull request alone never shows it. The job
 `Warm the Maven cache` therefore runs first in `ci.yml`. With an exact cache match it only restores the cache and
 ends. Without one it builds the whole reactor the way the verify jobs do and runs the tests of `core` and
-`avro-processor`, which makes Maven download the Surefire test provider (resolved only when tests run), and saves the
+`avro-processor`, which makes Maven download the Surefire test provider (resolved only when tests run), and the integration
+test of `rest/integration-tests/no-rest-application`, whose Failsafe version (3.5.4) needs a provider of its own (test
+failures are ignored there: only the download matters), and saves the
 cache. `avro-processor` is there because Surefire adds `junit-vintage-engine` to the provider of a module with JUnit 4
 on its test classpath, and only that module's run downloads it. `dependency:go-offline` is not enough: it misses
 annotation processor dependencies. The same job downloads the tooling of `release.sh`: the release-profile build
@@ -260,7 +262,7 @@ and, in a run of its own, the `versions` plugin of the BOM. The BOM has no paren
 version of that plugin from the repository metadata instead of the one the Spring Boot parent manages. The `Verify`
 jobs and `Verify the release inputs` restore that cache (`mode: restore`) and never save it: the release job used to
 keep a cache of its own that only a successful run saved, so while it failed on a cold cache it never got one. The
-scope of the shared cache carries a version (`ci-v2`) because the key is only a hash of the poms, and an older cache
+scope of the shared cache carries a version (`ci-v3`) because the key is only a hash of the poms, and an older cache
 would be an exact hit that lacks new downloads: raise it when the warm steps change. The other jobs need other
 artifacts (the OpenRewrite recipe) and keep a cache of their own (`scope`), which they fall back to the most recent
 cache of any kind from. If the warm job fails, the jobs behind it are skipped and it

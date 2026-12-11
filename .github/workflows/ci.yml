@@ -92,13 +92,14 @@ jobs:
         id: cache
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci-v2
+          scope: ci-v3
 
       - name: Download every dependency and plugin
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl core,avro-processor -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress verify -pl rest/integration-tests/no-rest-application -Dgpg.skip=true -Dmaven.test.failure.ignore=true
 
       # What release.sh needs on top: the plugins of the release build, which runs `clean deploy` (sources, Javadoc,
       # signing, bundle), and the versions and help plugins it calls by prefix. The BOM has no parent, so Maven picks
@@ -145,7 +146,7 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci-v2
+          scope: ci-v3
           mode: restore
 
       # Started before the build so the images are local when the tests need them. A failed pull is only reported:
@@ -235,7 +236,7 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci-v2
+          scope: ci-v3
           mode: restore
 
       - name: Build prerequisites
@@ -355,7 +356,7 @@ jobs:
       - name: Cache Maven dependencies
         uses: ./.github/actions/maven-cache
         with:
-          scope: ci-v2
+          scope: ci-v3
           mode: restore
 
       - name: Test release bundle guard

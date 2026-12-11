@@ -20,7 +20,8 @@ class RecipeDocumentationTest {
             PATHS.repository().resolve("rewrite/src/test/java"),
             PATHS.repository().resolve("thymeleaf/src/test/java"),
             PATHS.repository().resolve("examples/theme-high-contrast/src/test/java"),
-            PATHS.repository().resolve("annotation-processor/src/test/resources/tenant/project/source"));
+            PATHS.repository().resolve("annotation-processor/src/test/resources/tenant/project/source"),
+            PATHS.repository().resolve("annotation-processor/src/test/resources/owner/note/source"));
 
     @Test
     void everyRecipeStaysWithinBudgetAndLinksToBuildVerifiedJavaSources() throws Exception {

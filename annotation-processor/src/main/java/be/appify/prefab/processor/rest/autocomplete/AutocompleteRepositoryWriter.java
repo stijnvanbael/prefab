@@ -30,29 +30,46 @@ class AutocompleteRepositoryWriter {
 
     List<MethodSpec> autocompleteMethods(ClassManifest manifest) {
         var tableName = toSnakeCase(manifest.simpleName());
+        var scope = AutocompleteScope.of(manifest);
         return manifest.fields().stream()
                 .map(field -> field.getAnnotation(Autocomplete.class)
                         .map(annotation -> autocompleteMethod(
                                 field.name(),
                                 tableName,
                                 annotation.value().scanMode(),
-                                annotation.value().matchStrategy())))
+                                annotation.value().matchStrategy(),
+                                scope)))
                 .flatMap(java.util.Optional::stream)
                 .toList();
     }
 
     static MethodSpec autocompleteJdbcMethod(String fieldName, String tableName, ScanMode scanMode, MatchStrategy matchStrategy) {
+        return autocompleteJdbcMethod(fieldName, tableName, scanMode, matchStrategy, new AutocompleteScope(List.of()));
+    }
+
+    static MethodSpec autocompleteMongoMethod(String fieldName, ScanMode scanMode, MatchStrategy matchStrategy) {
+        return autocompleteMongoMethod(fieldName, scanMode, matchStrategy, new AutocompleteScope(List.of()));
+    }
+
+    static MethodSpec autocompleteJdbcMethod(
+            String fieldName,
+            String tableName,
+            ScanMode scanMode,
+            MatchStrategy matchStrategy,
+            AutocompleteScope scope
+    ) {
         var methodName = methodNameFor(fieldName);
         var columnName = quoted(toSnakeCase(fieldName));
         var table = quoted(tableName);
         var whereClause = buildJdbcWhereClause(columnName, scanMode, matchStrategy);
         var sql = "SELECT DISTINCT " + columnName + " FROM " + table + " WHERE " + whereClause
+                + scope.jdbcConditions()
                 + " ORDER BY " + columnName
                 + " LIMIT :limit OFFSET :offset";
 
-        return MethodSpec.methodBuilder(methodName)
+        var method = MethodSpec.methodBuilder(methodName)
                 .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                .addAnnotation(metadata(fieldName, scanMode, matchStrategy))
+                .addAnnotation(metadata(fieldName, scanMode, matchStrategy, scope))
                 .addAnnotation(AnnotationSpec.builder(
                                 ClassName.get("org.springframework.data.jdbc.repository.query", "Query"))
                         .addMember("value", "$S", sql)
@@ -61,7 +78,12 @@ class AutocompleteRepositoryWriter {
                         .addAnnotation(AnnotationSpec.builder(Param.class)
                                 .addMember("value", "$S", "query")
                                 .build())
-                        .build())
+                        .build());
+        scope.parameterNames().forEach(name -> method.addParameter(
+                com.palantir.javapoet.ParameterSpec.builder(String.class, name)
+                        .addAnnotation(AnnotationSpec.builder(Param.class).addMember("value", "$S", name).build())
+                        .build()));
+        return method
                 .addParameter(com.palantir.javapoet.ParameterSpec.builder(int.class, "limit")
                         .addAnnotation(AnnotationSpec.builder(Param.class)
                                 .addMember("value", "$S", "limit")
@@ -76,32 +98,54 @@ class AutocompleteRepositoryWriter {
                 .build();
     }
 
-    static MethodSpec autocompleteMongoMethod(String fieldName, ScanMode scanMode, MatchStrategy matchStrategy) {
+    static MethodSpec autocompleteMongoMethod(
+            String fieldName,
+            ScanMode scanMode,
+            MatchStrategy matchStrategy,
+            AutocompleteScope scope
+    ) {
         var methodName = methodNameFor(fieldName);
-        var matchStage = buildMongoMatchStage(fieldName, scanMode, matchStrategy);
-        var groupStage = "{ '$group': { '_id': '$" + fieldName + "' } }";
-        var sortStage = "{ '$sort': { '_id': 1 } }";
+        var stages = new ArrayList<String>();
+        stages.add(buildMongoMatchStage(fieldName, scanMode, matchStrategy));
+        stages.addAll(scope.mongoStages());
+        stages.add("{ '$group': { '_id': '$" + fieldName + "' } }");
+        stages.add("{ '$sort': { '_id': 1 } }");
+        var pipeline = stages.stream()
+                .map(stage -> com.palantir.javapoet.CodeBlock.of("$S", stage))
+                .collect(com.palantir.javapoet.CodeBlock.joining(", "));
 
-        return MethodSpec.methodBuilder(methodName)
+        var method = MethodSpec.methodBuilder(methodName)
                 .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                .addAnnotation(metadata(fieldName, scanMode, matchStrategy))
+                .addAnnotation(metadata(fieldName, scanMode, matchStrategy, scope))
                 .addAnnotation(AnnotationSpec.builder(
                                 ClassName.get("org.springframework.data.mongodb.repository", "Aggregation"))
-                        .addMember("pipeline", "{$S, $S, $S}", matchStage, groupStage, sortStage)
+                        .addMember("pipeline", "{$L}", pipeline)
                         .build())
-                .addParameter(String.class, "query")
+                .addParameter(String.class, "query");
+        scope.parameterNames().forEach(name -> method.addParameter(String.class, name));
+        return method
                 .addParameter(Pageable.class, "pageable")
                 .returns(ParameterizedTypeName.get(List.class, String.class))
                 .build();
     }
 
     // The runtime copy of the @Autocomplete settings, which have source retention, for backends that cannot run the query
-    private static AnnotationSpec metadata(String fieldName, ScanMode scanMode, MatchStrategy matchStrategy) {
-        return AnnotationSpec.builder(AutocompleteQuery.class)
+    private static AnnotationSpec metadata(
+            String fieldName,
+            ScanMode scanMode,
+            MatchStrategy matchStrategy,
+            AutocompleteScope scope
+    ) {
+        var metadata = AnnotationSpec.builder(AutocompleteQuery.class)
                 .addMember("property", "$S", fieldName)
                 .addMember("scanMode", "$T.$L", ScanMode.class, scanMode.name())
-                .addMember("matchStrategy", "$T.$L", MatchStrategy.class, matchStrategy.name())
-                .build();
+                .addMember("matchStrategy", "$T.$L", MatchStrategy.class, matchStrategy.name());
+        if (!scope.isEmpty()) {
+            metadata.addMember("scope", "{$L}", scope.properties().stream()
+                    .map(property -> com.palantir.javapoet.CodeBlock.of("$S", property))
+                    .collect(com.palantir.javapoet.CodeBlock.joining(", ")));
+        }
+        return metadata.build();
     }
 
     // --- query shape builders ---
@@ -166,17 +210,25 @@ class AutocompleteRepositoryWriter {
 
     // --- delegation ---
 
-    private MethodSpec autocompleteMethod(String fieldName, String tableName, ScanMode scanMode, MatchStrategy matchStrategy) {
+    private MethodSpec autocompleteMethod(
+            String fieldName,
+            String tableName,
+            ScanMode scanMode,
+            MatchStrategy matchStrategy,
+            AutocompleteScope scope
+    ) {
         if (JDBC_INCLUDED) {
-            return autocompleteJdbcMethod(fieldName, tableName, scanMode, matchStrategy);
+            return autocompleteJdbcMethod(fieldName, tableName, scanMode, matchStrategy, scope);
         }
         if (MONGO_INCLUDED) {
-            return autocompleteMongoMethod(fieldName, scanMode, matchStrategy);
+            return autocompleteMongoMethod(fieldName, scanMode, matchStrategy, scope);
         }
-        return MethodSpec.methodBuilder(methodNameFor(fieldName))
+        var method = MethodSpec.methodBuilder(methodNameFor(fieldName))
                 .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                .addAnnotation(metadata(fieldName, scanMode, matchStrategy))
-                .addParameter(String.class, "query")
+                .addAnnotation(metadata(fieldName, scanMode, matchStrategy, scope))
+                .addParameter(String.class, "query");
+        scope.parameterNames().forEach(name -> method.addParameter(String.class, name));
+        return method
                 .addParameter(Pageable.class, "pageable")
                 .returns(ParameterizedTypeName.get(List.class, String.class))
                 .build();

@@ -6,6 +6,7 @@ import be.appify.prefab.core.annotations.DbRename;
 import be.appify.prefab.core.annotations.Indexed;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.processor.rest.getlist.FullTextFields;
+import be.appify.prefab.core.annotations.Owner;
 import be.appify.prefab.core.annotations.TenantId;
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import be.appify.prefab.core.annotations.operation.Filter;
@@ -475,7 +476,7 @@ class DbMigrationWriter {
         } else if (FullTextFields.isOnlyFullText(field)) {
             return List.of();
         } else if (field.hasAnnotation(Filter.class) || field.hasAnnotation(Filters.class)
-                || field.hasAnnotation(TenantId.class)) {
+                || field.hasAnnotation(TenantId.class) || field.hasAnnotation(Owner.class)) {
             return List.of(Index.of(tableName, columnName, false));
         }
         return List.of();

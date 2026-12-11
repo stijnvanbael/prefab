@@ -57,6 +57,14 @@ copy:
     to: annotation-processor/src/test/resources/tenant/project/source/Project.java
   - from: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java
     to: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java
+  - from: annotation-processor/src/test/resources/owner/note/source/Note.java
+    to: annotation-processor/src/test/resources/owner/note/source/Note.java
+  - from: examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/WishlistItem.java
+    to: examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/WishlistItem.java
+  - from: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/WishlistOwnerIntegrationTest.java
+    to: examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/WishlistOwnerIntegrationTest.java
+  - from: annotation-processor/src/test/java/be/appify/prefab/processor/owner/OwnerPluginTest.java
+    to: annotation-processor/src/test/java/be/appify/prefab/processor/owner/OwnerPluginTest.java
   - from: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java
     to: annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java
   - from: thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Product.java

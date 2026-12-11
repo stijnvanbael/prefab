@@ -85,7 +85,7 @@ public class ThymeleafFrontendPlugin implements FrontendPlugin {
                 breadcrumbs follow the `@Parent` path of the URL.
                 - Generated screen handlers enforce each operation's `@Security`; links and actions are omitted when \
                 the current user lacks access. List, detail, reference-choice and child-section data come from the \
-                generated service, which remains responsible for tenant scoping.
+                generated service, which remains responsible for tenant and owner scoping.
                 - With `prefab-security`, browser screens use session-based form login and CSRF-protected forms; the \
                 stateless bearer-token API chain is unchanged.
                 - Group, order, rename or hide a link with `prefab.thymeleaf.navigation.items.<plural>.{group,order,label,hidden}` \

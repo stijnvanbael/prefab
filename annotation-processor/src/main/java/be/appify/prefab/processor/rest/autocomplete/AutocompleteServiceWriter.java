@@ -1,13 +1,17 @@
 package be.appify.prefab.processor.rest.autocomplete;
 
+import be.appify.prefab.core.annotations.Owner;
+import be.appify.prefab.core.annotations.TenantId;
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import be.appify.prefab.core.annotations.operation.MatchStrategy;
 import be.appify.prefab.processor.ClassManifest;
 import com.palantir.javapoet.ClassName;
+import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.ParameterizedTypeName;
 
 import javax.lang.model.element.Modifier;
+import java.util.ArrayList;
 import java.util.List;
 
 import static be.appify.prefab.processor.CaseUtil.toPascalCase;
@@ -55,24 +59,45 @@ class AutocompleteServiceWriter {
                         .returns(returnType)
                         .addStatement("log.debug($S, $T.class.getSimpleName(), $S)",
                                 "Autocompleting {} by {}", manifest.className(), fieldName)
+                        .addCode(denyEmptyScope(manifest))
                         .addStatement("$T offset = (long) page * limit", long.class)
                         .addStatement("return $L",
-                                repositoryCall(repositoryName, methodName, annotation.matchStrategy()))
+                                repositoryCall(repositoryName, methodName, annotation.matchStrategy(),
+                                        scopeArguments(manifest)))
                         .build());
     }
 
-    private String repositoryCall(String repositoryName, String methodName, MatchStrategy matchStrategy) {
+    /** An owner that may reach no record is suggested nothing, without asking the database. */
+    private static CodeBlock denyEmptyScope(ClassManifest manifest) {
+        return manifest.fields().stream().anyMatch(field -> field.hasAnnotation(Owner.class))
+                ? CodeBlock.of("if (ownerScope().isDenied()) {\n    return $T.of();\n}\n", List.class)
+                : CodeBlock.of("");
+    }
+
+    /** The arguments that restrict the query to the current tenant and owner, in the order of the scope parameters. */
+    private static String scopeArguments(ClassManifest manifest) {
+        var arguments = new ArrayList<String>();
+        if (manifest.fields().stream().anyMatch(field -> field.hasAnnotation(TenantId.class))) {
+            arguments.add("tenantContextProvider.currentTenantId().orElse(null)");
+        }
+        if (manifest.fields().stream().anyMatch(field -> field.hasAnnotation(Owner.class))) {
+            arguments.add("ownerScope().restrictedTo().orElse(null)");
+        }
+        return arguments.isEmpty() ? "" : String.join(", ", arguments) + ", ";
+    }
+
+    private String repositoryCall(String repositoryName, String methodName, MatchStrategy matchStrategy, String scope) {
         if (JDBC_INCLUDED) {
-            return repositoryName + "." + methodName + "(query, limit, offset)";
+            return repositoryName + "." + methodName + "(query, " + scope + "limit, offset)";
         }
         if (MONGO_INCLUDED) {
             var regexQuery = AutocompleteRepositoryWriter.isFullText(matchStrategy)
                     ? "be.appify.prefab.core.util.TypeaheadQuery.valueRegex(query)"
                     : "query";
-            return repositoryName + "." + methodName + "(" + regexQuery + ", "
+            return repositoryName + "." + methodName + "(" + regexQuery + ", " + scope
                     + "org.springframework.data.domain.PageRequest.of(page, limit))";
         }
-        return repositoryName + "." + methodName + "(query, "
+        return repositoryName + "." + methodName + "(query, " + scope
                 + "org.springframework.data.domain.PageRequest.of(page, limit))";
     }
 

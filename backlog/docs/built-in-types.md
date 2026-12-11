@@ -235,6 +235,43 @@ public class JwtTenantContextProvider implements TenantContextProvider {
 
 ---
 
+## `OwnerContextProvider`
+
+**Package:** `be.appify.prefab.core.owner`
+
+Strategy interface for resolving the owner of a record, for aggregates with an `@Owner` field.
+
+```java
+public interface OwnerContextProvider {
+    Optional<String> currentOwnerId();            // empty: anonymous or unknown, nothing is visible
+    default Set<String> currentAuthorities() { return Set.of(); }
+    default Set<String> bypassAuthorities() { return Set.of(); }
+    default OwnerScope scope(Collection<String> aggregateBypassAuthorities) { ... }
+}
+```
+
+**Default:** with `prefab-security`, the Spring Security authentication name of an authenticated, non-anonymous
+principal, its authorities, and the authorities of the property `prefab.security.owner.bypass-authorities`
+(comma separated, for example `ROLE_ADMIN`). Without `prefab-security` a fallback bean resolves no owner, so owned
+records are invisible and cannot be created. `OwnerScope` is `all()`, `only(ownerId)` or `none()`.
+
+**Override:**
+
+```java
+@Component
+public class JwtOwnerContextProvider implements OwnerContextProvider {
+    @Override
+    public Optional<String> currentOwnerId() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth instanceof JwtAuthenticationToken jwt
+                ? Optional.ofNullable(jwt.getToken().getSubject())
+                : Optional.empty();
+    }
+}
+```
+
+---
+
 ## `EventPublisher`
 
 **Package:** `be.appify.prefab.core.domain`

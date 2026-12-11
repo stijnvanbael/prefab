@@ -1,5 +1,6 @@
 package be.appify.prefab.processor.rest.getlist;
 
+import be.appify.prefab.core.annotations.Owner;
 import be.appify.prefab.processor.ClassManifest;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.MethodSpec;
@@ -18,7 +19,8 @@ import static be.appify.prefab.processor.rest.getlist.GetListUtil.filterProperti
 class GetListRepositoryWriter {
     Optional<MethodSpec> getListMethod(ClassManifest manifest) {
         var filterProperties = filterPropertiesOf(manifest);
-        if (!filterProperties.isEmpty()) {
+        // An owner-scoped list is always a query by example, even without filters, so the owner is one more matcher.
+        if (!filterProperties.isEmpty() || hasOwner(manifest)) {
             var method = MethodSpec.methodBuilder("findAll")
                     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                     .addParameter(ParameterSpec.builder(
@@ -31,6 +33,10 @@ class GetListRepositoryWriter {
                     .build());
         }
         return Optional.empty();
+    }
+
+    private static boolean hasOwner(ClassManifest manifest) {
+        return manifest.fields().stream().anyMatch(field -> field.hasAnnotation(Owner.class));
     }
 
     private ParameterizedTypeName pageOf(TypeName typeName) {

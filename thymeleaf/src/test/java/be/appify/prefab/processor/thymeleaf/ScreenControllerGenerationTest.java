@@ -263,7 +263,7 @@ class ScreenControllerGenerationTest {
                         "prefab.thymeleaf.navigation.items.<plural>")
                 .contains(
                         "Generated screen handlers enforce each operation's `@Security`",
-                        "generated service, which remains responsible for tenant scoping",
+                        "generated service, which remains responsible for tenant and owner scoping",
                         "CSRF-protected forms; the stateless bearer-token API chain is unchanged")
                 .contains(
                         "### Customize generated screen templates", "widgets/fields/<type>/<field-path>.html",

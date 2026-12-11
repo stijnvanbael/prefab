@@ -10,6 +10,7 @@ import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.owner.OwnerScoping;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -17,7 +18,6 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -61,8 +61,12 @@ class GetListServiceWriter {
             method.addStatement("log.debug($S, $T.class.getSimpleName())", "Getting {}", manifest.className());
         }
         var repositoryName = uncapitalize(manifest.simpleName()) + "Repository";
+        method.addCode(OwnerScoping.denyEmptyScope(manifest));
+        var scope = ScopeFields.of(manifest);
         if (!rangeFiltersOf(filterProperties).isEmpty() || !fullTextFiltersOf(filterProperties).isEmpty()) {
-            findWithExecutor(manifest, method, filterProperties, tenantField);
+            findWithExecutor(manifest, method, filterProperties, scope);
+        } else if (manifest.ownerField().isPresent()) {
+            findWithScope(manifest, method, repositoryName, filterProperties, scope);
         } else if (tenantField.isPresent()) {
             findWithTenant(manifest, method, repositoryName, filterProperties, tenantField.get());
         } else if (filterProperties.isEmpty()) {
@@ -80,15 +84,13 @@ class GetListServiceWriter {
             AggregateManifest manifest,
             MethodSpec.Builder method,
             List<GetListUtil.FilterManifest> filters,
-            Optional<VariableManifest> tenantField
+            ScopeFields scope
     ) {
         var exampleFilters = exampleFiltersOf(filters);
-        var fields = tenantField
-                .map(tenant -> fieldsWithTenant(manifest, exampleFilters, tenant))
-                .orElseGet(() -> fields(manifest, exampleFilters));
-        var ignorePaths = tenantField
-                .map(tenant -> ignorePathsWithTenant(manifest, exampleFilters, tenant))
-                .orElseGet(() -> ignorePaths(manifest, exampleFilters));
+        var fields = scope.isEmpty()
+                ? fields(manifest, exampleFilters)
+                : fieldsWithScope(manifest, exampleFilters, scope);
+        var ignorePaths = ignorePathsExcluding(manifest, exampleFilters, scope.names());
         var fullText = fullTextFiltersOf(filters).stream().findFirst();
         method.addStatement("""
                         return $N.findAll(
@@ -107,7 +109,7 @@ class GetListServiceWriter {
                 ExampleMatcher.class,
                 ignorePaths,
                 filterMatchers(exampleFilters),
-                tenantField.map(GetListServiceWriter::tenantMatcher).orElse(CodeBlock.of("")),
+                scopeMatchers(scope),
                 parentMatcher(manifest),
                 fullText.map(filter -> CodeBlock.of("$L, $L", fullTextCondition(filter),
                                 rangeConditions(rangeFiltersOf(filters))))
@@ -151,6 +153,33 @@ class GetListServiceWriter {
                         range.operator().name(),
                         range.parameterName()))
                 .collect(CodeBlock.joining(", ")));
+    }
+
+    private void findWithScope(
+            AggregateManifest manifest,
+            MethodSpec.Builder method,
+            String repositoryName,
+            List<GetListUtil.FilterManifest> filters,
+            ScopeFields scope
+    ) {
+        method.addStatement("""
+                        return $N.findAll(
+                            $T.of(new $T($L),
+                                $T.matchingAll()
+                                    $L
+                                    $L
+                                    $L
+                                    $L),
+                                pageable)""",
+                repositoryName,
+                Example.class,
+                manifest.className(),
+                fieldsWithScope(manifest, filters, scope),
+                ExampleMatcher.class,
+                ignorePathsExcluding(manifest, filters, scope.names()),
+                filterMatchers(filters),
+                scopeMatchers(scope),
+                parentMatcher(manifest));
     }
 
     private void findWithTenant(
@@ -204,11 +233,11 @@ class GetListServiceWriter {
                 repositoryName,
                 Example.class,
                 manifest.className(),
-                fieldsWithTenant(manifest, filters, tenantField),
+                fieldsWithScope(manifest, filters, ScopeFields.tenant(tenantField)),
                 ExampleMatcher.class,
-                ignorePathsWithTenant(manifest, filters, tenantField),
+                ignorePathsExcluding(manifest, filters, Set.of(tenantField.name())),
                 filterMatchers(filters),
-                tenantMatcher(tenantField),
+                scopeMatchers(ScopeFields.tenant(tenantField)),
                 parentMatcher(manifest));
     }
 
@@ -246,15 +275,15 @@ class GetListServiceWriter {
                 .collect(CodeBlock.joining(", "));
     }
 
-    private CodeBlock fieldsWithTenant(
+    private CodeBlock fieldsWithScope(
             AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
-            VariableManifest tenantField
+            ScopeFields scope
     ) {
         return manifest.fields().stream()
                 .map(field -> {
-                    if (field.name().equals(tenantField.name())) {
-                        return CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)");
+                    if (scope.values().containsKey(field.name())) {
+                        return scope.values().get(field.name());
                     }
                     if (filters.stream().anyMatch(f -> f.field().name().equals(field.name()))) {
                         return filterField(field);
@@ -336,25 +365,17 @@ class GetListServiceWriter {
     }
 
     private static CodeBlock ignorePaths(AggregateManifest manifest, List<GetListUtil.FilterManifest> filters) {
-        return ignorePathsExcluding(manifest, filters, null);
-    }
-
-    private static CodeBlock ignorePathsWithTenant(
-            AggregateManifest manifest,
-            List<GetListUtil.FilterManifest> filters,
-            VariableManifest tenantField
-    ) {
-        return ignorePathsExcluding(manifest, filters, tenantField.name());
+        return ignorePathsExcluding(manifest, filters, Set.of());
     }
 
     private static CodeBlock ignorePathsExcluding(
             AggregateManifest manifest,
             List<GetListUtil.FilterManifest> filters,
-            String excludedFieldName
+            Set<String> excludedFieldNames
     ) {
         return CodeBlock.of(".withIgnorePaths($L)", manifest.fields().stream()
                 .filter(field -> isFiltered(manifest, filters, field)
-                        && !field.name().equals(excludedFieldName))
+                        && !excludedFieldNames.contains(field.name()))
                 .map(field -> "\"" + field.name() + "\"")
                 .collect(Collectors.joining(", ")));
     }
@@ -369,10 +390,13 @@ class GetListServiceWriter {
                 .collect(CodeBlock.joining("\n"));
     }
 
-    private static CodeBlock tenantMatcher(VariableManifest tenantField) {
-        return CodeBlock.of(".withMatcher($S, $T.caseSensitive().exact())",
-                tenantField.name(),
-                ExampleMatcher.GenericPropertyMatchers.class);
+    private static CodeBlock scopeMatchers(ScopeFields scope) {
+        return scope.names().stream()
+                .sorted()
+                .map(name -> CodeBlock.of(".withMatcher($S, $T.caseSensitive().exact())",
+                        name,
+                        ExampleMatcher.GenericPropertyMatchers.class))
+                .collect(CodeBlock.joining("\n"));
     }
 
     private static CodeBlock parentMatcher(AggregateManifest manifest) {

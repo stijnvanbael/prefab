@@ -104,6 +104,10 @@
                         <include>examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/LocalApplicationSmokeTest.java</include>
                         <include>annotation-processor/src/test/resources/tenant/project/source/Project.java</include>
                         <include>annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java</include>
+                        <include>annotation-processor/src/test/resources/owner/note/source/Note.java</include>
+                        <include>examples/showcase/src/main/java/be/appify/prefab/example/showcase/customer/WishlistItem.java</include>
+                        <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/customer/WishlistOwnerIntegrationTest.java</include>
+                        <include>annotation-processor/src/test/java/be/appify/prefab/processor/owner/OwnerPluginTest.java</include>
                         <include>annotation-processor/src/test/java/be/appify/prefab/processor/FrontendContractTest.java</include>
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/fixture/Product.java</include>
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/ListScreenTest.java</include>

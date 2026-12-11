@@ -1,0 +1,6 @@
+title: Records that only their owner can see
+category: security
+modules: [postgres, security]
+notes: >
+  Reference: Note carries @Owner(bypassAuthorities = "ROLE_ADMIN") on its shopper field. The owner is the
+  authenticated principal's name, never a request field; another user's note answers 404; an administrator sees all.

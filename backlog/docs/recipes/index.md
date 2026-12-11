@@ -28,6 +28,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Upgrade to a new Prefab version | [Upgrade Prefab](upgrade-prefab.md) |
 | Run the app locally without infrastructure | [Run an application locally](run-app-locally.md) |
 | Scope data to a tenant | [Multi-tenancy](multi-tenancy.md) |
+| Let each user see only their own records | [Owner-scoped records](owner-scoped-records.md) |
 | Upload or download binary data | [Binary fields](binary-fields.md) |
 | Track who created or changed an aggregate | [Audit fields](audit-fields.md) |
 | Keep a stored field out of responses | [Keep a field out of responses](omit-response-fields.md) |

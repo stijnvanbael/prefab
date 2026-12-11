@@ -33,7 +33,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Persistence and migrations | `@DbColumn`, `@DbRename`, `@DbDefaultValue`, `@DbDocument`, `@DbMigration(enabled)`, `@CustomType` | `PrefabPlugin.dataTypeOf`; manual `V{n}__*.sql` migrations ([database migrations](database-migrations.md)) | Applied generated migrations are immutable |
 | Messaging and serialization | `@Event(topic, platform, format, publishTo, version, compatibility)`, `-Aprefab.events.format`, `@EventHandlerConfig`, `prefab.dlt.*` ([configuration](configuration.md)) | `EventRegistryCustomizer` (§8.5), event `Migration` beans, Kafka producer/consumer factory customizers, `ContainerCustomizer`, `CommonErrorHandler` | `SerializationFormatPlugin` is internal, not plugin API (§8.10); new brokers need a provider SPI (TASK-180) |
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; an application bean named `rootSecurityFilterChain` to replace the default API chain | Field and row policies are planned (TASK-322) |
-| Tenancy and audit | `@TenantId`, audit fields | `TenantContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
+| Tenancy, ownership and audit | `@TenantId`, `@Owner`, audit fields | `TenantContextProvider` (§8.4), `OwnerContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
 | Observability | `prefab.streams.tracing.*` for streams | Spring Boot HTTP and Kafka container observations via the beans above | Generated services and consumers only log; TASK-366 |
 
@@ -175,6 +175,7 @@ The following plugins are included in `prefab-annotation-processor`:
 | `BinaryPlugin`                   | `Binary` fields + `@Download`                             |
 | `AggregateParameterPlugin`       | Handles `@Aggregate`-typed method parameters              |
 | `TenantPlugin`                   | `@TenantId` → tenant filtering code                       |
+| `OwnerPlugin`                    | `@Owner` → owner scoping code (`ownerScope()` in the service) |
 | `AuditPlugin`                    | Audit field population code                               |
 | `MotherPlugin`                   | Test object mother generation                             |
 | `RestFrontendPlugin`             | The `rest` frontend: id, default policy, "REST endpoints" agent context section |
@@ -242,6 +243,11 @@ Implement and register as a `@Bean` to integrate audit with your authentication 
 
 Implement and register as a `@Component` or `@Bean` to provide the tenant ID. See
 [Built-in Types — TenantContextProvider](built-in-types.md#tenantcontextprovider).
+
+`OwnerContextProvider` resolves the owner for `@Owner` aggregates. With `prefab-security` the default uses the
+authenticated principal and needs no bean; register your own to take the owner from another claim. See
+[Built-in Types — OwnerContextProvider](built-in-types.md#ownercontextprovider). Plugin authors scope custom
+operations with the `ownerScope()` method that `OwnerPlugin` adds to the generated service.
 
 ---
 

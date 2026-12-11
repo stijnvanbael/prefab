@@ -64,10 +64,12 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 - Warn at startup, or fail in strict mode, when REST endpoints have no `SecurityFilterChain` (TASK-516): `prefab.security.require-authentication` and `prefab.security.public-api`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The benchmark template runs in strict mode.
 - Warn at startup, or fail in strict mode, when the JWT resource server does not validate the audience of access tokens (TASK-517): `prefab.security.require-audience`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The showcase's `production` profile and the benchmark security tasks configure an audience.
 - Report anonymously reachable endpoints (TASK-518): `@Security(publicAccess = true)` declares an endpoint public on purpose; every compilation writes `target/prefab/security-report.md`, a deterministic list of every aggregate operation with its method, path, access rule and frontends that marks the operations anyone can call without authenticating; the generated security conformance test fails for an anonymously reachable endpoint that is not declared public and names the fix. `FrontendPlugin.routes(...)` lets a frontend contribute its routes to the report. `Access` gains a `declaredPublic` component (the three-argument constructor stays).
+- Restrict records to their owner (TASK-519): `@Owner` marks the field that holds the owner, generated services stamp it from the `OwnerContextProvider` (the authenticated user with `prefab-security`) and scope get, list, update, delete and autocomplete to it. The scope is fail-closed, a foreign record answers `404`, and `@Owner(bypassAuthorities)` or `prefab.security.owner.bypass-authorities` lets chosen authorities see every record. Documented in the [feature guide](backlog/docs/feature-guides.md#owner-scoped-records) and the [`@Owner` reference](backlog/docs/annotation-reference.md#owner); see decision-029.
 
 ### Bug Fixes
 
-- None.
+- Autocomplete values are scoped to the current tenant (TASK-519). Before, the distinct values of an `@Autocomplete` field of a `@TenantId` aggregate came from all tenants. `@AutocompleteQuery` gains a `scope` attribute that names the leading scope parameters of a custom query method.
+- An asynchronous update (`@AsyncCommit`) of a `@TenantId` aggregate only finds records of the current tenant (TASK-519), as the synchronous update does.
 
 ## 1.0.0
 

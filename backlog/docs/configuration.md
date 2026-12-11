@@ -26,6 +26,7 @@
 | `prefab.security.require-authentication` | `false` | `prefab-rest`: `true` fails the startup when the application has REST endpoints and no `SecurityFilterChain`; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
 | `prefab.security.public-api`            | `false` | `prefab-rest`: `true` declares that the endpoints are anonymously reachable on purpose or secured outside the application, and silences the warning and the strict-mode failure |
 | `prefab.security.require-audience`      | `false` | `prefab-security`: `true` fails the startup when the JWT resource server uses Spring Boot's decoder and `spring.security.oauth2.resourceserver.jwt.audiences` is empty; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.owner.bypass-authorities` | none | `prefab-security`: comma-separated authorities (for example `ROLE_ADMIN`) that see the records of every owner of an `@Owner` aggregate, in addition to `@Owner(bypassAuthorities)`; anyone else only sees their own records ([feature guide](feature-guides.md#owner-scoped-records)) |
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
 | `prefab.openapi.version`                | `1.0.0` | `prefab-openapi`: API version of the generated OpenAPI document |
@@ -273,6 +274,7 @@ Auto-configurations (all gated on `PrefabCoreConfiguration`):
 - `AuditConfiguration` – registers default `AuditContextProvider`
 - `PrefabRegistryConfiguration` – `EventRegistry` populated from `EventRegistryCustomizer` beans
 - `TenantConfiguration` – default no-op `TenantContextProvider`
+- `OwnerConfiguration` – fallback `OwnerContextProvider` that resolves no owner; `prefab-security` registers one based on the Spring Security authentication
 - `KafkaConfiguration` – Kafka serializer/deserializer (if Kafka is on classpath)
 - `PubSubConfiguration` – Pub/Sub support (if GCP library is on classpath)
 - `SnsConfiguration` – SNS/SQS support (if AWS library is on classpath)

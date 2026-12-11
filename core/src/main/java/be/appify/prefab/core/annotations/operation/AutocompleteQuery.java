@@ -36,4 +36,12 @@ public @interface AutocompleteQuery {
      * @return the match strategy.
      */
     MatchStrategy matchStrategy();
+
+    /**
+     * The properties that scope the values to the current tenant and owner, in the order of the scope parameters that
+     * follow the query. A {@code null} scope value leaves the property unrestricted.
+     *
+     * @return the scope property names, empty for an aggregate without tenant or owner.
+     */
+    String[] scope() default {};
 }

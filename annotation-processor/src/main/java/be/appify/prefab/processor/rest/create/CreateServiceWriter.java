@@ -5,6 +5,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
+import be.appify.prefab.processor.owner.OwnerScoping;
 import be.appify.prefab.processor.operation.ServiceKeys;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
@@ -29,8 +30,10 @@ public class CreateServiceWriter {
                 .addStatement("log.debug($S, $T.class.getSimpleName())", "Creating new {}", manifest.className());
         addConstructorArgs(method, manifest, manifest.simpleName(), manifest.packageName(), manifest.type().asTypeName(),
                 manifest.fields(), constructor, context);
-        tenantField.ifPresent(tf -> method.addStatement("aggregate = new $T($L)",
-                manifest.type().asTypeName(), reconstructionArgs(manifest, tf)));
+        if (tenantField.isPresent() || manifest.ownerField().isPresent()) {
+            method.addStatement("aggregate = new $T($L)",
+                    manifest.type().asTypeName(), reconstructionArgs(manifest));
+        }
         addAuditForCreate(method, manifest);
         return saveAndReturnId(method, manifest.simpleName(), manifest.idField().map(VariableManifest::name).orElse("id"),
                 manifest.idField().filter(f -> f.type().isSingleValueType())
@@ -204,11 +207,20 @@ public class CreateServiceWriter {
         }
     }
 
-    private static CodeBlock reconstructionArgs(AggregateManifest manifest, VariableManifest tenantField) {
+    /** Reconstructs the aggregate with the server-side scope fields (tenant, owner) filled in. */
+    public static CodeBlock reconstructionArgs(AggregateManifest manifest) {
+        var tenantName = manifest.tenantIdField().map(VariableManifest::name);
+        var ownerField = manifest.ownerField();
         return manifest.fields().stream()
-                .map(field -> field.name().equals(tenantField.name())
-                        ? CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)")
-                        : CodeBlock.of("aggregate.$N()", field.name()))
+                .map(field -> {
+                    if (tenantName.filter(field.name()::equals).isPresent()) {
+                        return CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)");
+                    }
+                    if (ownerField.filter(owner -> owner.name().equals(field.name())).isPresent()) {
+                        return OwnerScoping.newOwnerValue(field);
+                    }
+                    return CodeBlock.of("aggregate.$N()", field.name());
+                })
                 .collect(CodeBlock.joining(", "));
     }
 

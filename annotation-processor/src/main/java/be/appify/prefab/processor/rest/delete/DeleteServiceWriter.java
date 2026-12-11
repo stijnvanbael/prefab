@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.delete;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.processor.owner.OwnerScoping;
 import com.palantir.javapoet.MethodSpec;
 
 import javax.lang.model.element.ExecutableElement;
@@ -26,14 +27,16 @@ class DeleteServiceWriter {
                     """
                             $N.findById(id)
                                     .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
-                                            || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
+                                            || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))$L
                                     .orElseThrow(() -> new $T($S + id))""",
-                    repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
+                    repositoryName, tf.name(), OwnerScoping.filter(manifest, "aggregate"), NotFoundException.class,
+                    manifest.simpleName() + " with id ");
         } else {
             method.addStatement(
-                    "$N.findById(id)"
+                    "$N.findById(id)$L"
                             + ".orElseThrow(() -> new $T($S + id))",
-                    repositoryName, NotFoundException.class, manifest.simpleName() + " with id ");
+                    repositoryName, OwnerScoping.filter(manifest, "aggregate"), NotFoundException.class,
+                    manifest.simpleName() + " with id ");
         }
         method.addStatement("$N.deleteById(id)", repositoryName);
         return method.build();
@@ -54,15 +57,17 @@ class DeleteServiceWriter {
                     """
                             var aggregate = $N.findById(id)
                                     .filter(found -> tenantContextProvider.currentTenantId().isEmpty()
-                                            || found.$N().equals(tenantContextProvider.currentTenantId().get()))
+                                            || found.$N().equals(tenantContextProvider.currentTenantId().get()))$L
                                     .orElseThrow(() -> new $T($S + id))""",
-                    repositoryName, tf.name(), NotFoundException.class, manifest.simpleName() + " with id ");
+                    repositoryName, tf.name(), OwnerScoping.filter(manifest, "found"), NotFoundException.class,
+                    manifest.simpleName() + " with id ");
             builder.addStatement("aggregate.$N()", method.getSimpleName());
         } else {
             builder.addStatement(
-                    "var aggregate = $N.findById(id)"
+                    "var aggregate = $N.findById(id)$L"
                             + ".orElseThrow(() -> new $T($S + id))",
-                    repositoryName, NotFoundException.class, manifest.simpleName() + " with id ");
+                    repositoryName, OwnerScoping.filter(manifest, "found"), NotFoundException.class,
+                    manifest.simpleName() + " with id ");
             builder.addStatement("aggregate.$N()", method.getSimpleName());
         }
         builder.addStatement("$N.deleteById(id)", repositoryName);

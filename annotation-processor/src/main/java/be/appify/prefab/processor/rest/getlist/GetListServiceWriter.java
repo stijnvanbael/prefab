@@ -49,7 +49,9 @@ class GetListServiceWriter {
                 method.addParameter(filterParamType(filter), filter.parameterName()));
         TypeName typeName = manifest.type().asTypeName();
         method.returns(ParameterizedTypeName.get(ClassName.get(Page.class), typeName));
-        resolvePaging(method, GetListUtil.defaultSort(getList), manifest.responseFields());
+        resolvePaging(method, GetListUtil.defaultSort(getList), Stream.concat(
+                manifest.responseFields().stream().map(VariableManifest::name),
+                GetListUtil.searchSortProperties(manifest).stream()).toList());
         var tenantField = manifest.tenantIdField();
         if (!filterProperties.isEmpty()) {
             if (tenantField.isEmpty()) {
@@ -333,10 +335,10 @@ class GetListServiceWriter {
     private static void resolvePaging(
             MethodSpec.Builder method,
             CodeBlock defaultSort,
-            List<VariableManifest> responseFields
+            List<String> sortableProperties
     ) {
         method.addStatement("var pageable = listPaging.resolve($N, $L, $T.of($L))", REQUESTED_PAGEABLE, defaultSort,
-                Set.class, responseFields.stream().map(VariableManifest::name).distinct().sorted()
+                Set.class, sortableProperties.stream().distinct().sorted()
                         .map(name -> CodeBlock.of("$S", name)).collect(CodeBlock.joining(", ")));
     }
 
@@ -459,7 +461,8 @@ class GetListServiceWriter {
                 method.addParameter(String.class, uncapitalize(parent.name()) + "Id"));
         method.addParameter(Pageable.class, REQUESTED_PAGEABLE);
         resolvePaging(method, GetListUtil.defaultSort(getList),
-                manifest.subtypes().stream().flatMap(subtype -> subtype.responseFields().stream()).toList());
+                manifest.subtypes().stream().flatMap(subtype -> subtype.responseFields().stream())
+                        .map(VariableManifest::name).toList());
         method.addStatement("log.debug($S)", "Getting " + manifest.plural());
         manifest.parent().ifPresentOrElse(
                 parent -> method.addStatement("return $N.findBy$N($NId, pageable)",

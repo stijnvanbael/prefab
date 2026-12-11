@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.annotations.operation.Filters;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.AnnotationManifest;
 import be.appify.prefab.processor.ClassManifest;
@@ -44,6 +45,18 @@ public class GetListUtil {
                         order.direction() == SortOrder.Direction.ASCENDING ? "ASC" : "DESC",
                         order.property()))
                 .collect(CodeBlock.joining(", ")));
+    }
+
+    /**
+     * The sort properties of a list that are not fields: a full-text search can be ordered by its relevance.
+     *
+     * @param manifest the aggregate that is listed
+     * @return the names of the extra sortable properties, empty without a full-text filter
+     */
+    public static List<String> searchSortProperties(ClassManifest manifest) {
+        return fullTextFiltersOf(filterPropertiesOf(manifest)).isEmpty()
+                ? List.of()
+                : List.of(FullTextCondition.RELEVANCE);
     }
 
     public static List<FilterManifest> filterPropertiesOf(ClassManifest manifest) {

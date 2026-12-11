@@ -50,6 +50,20 @@ class FullTextFilterTest {
     }
 
     @Test
+    void serviceAllowsSortingByRelevanceOfTheSearch() throws Exception {
+        var service = source(articleCompilation, "rest.fulltextfilter.application.ArticleService");
+
+        assertContains(service, "\"relevance\"");
+    }
+
+    @Test
+    void serviceDoesNotAllowSortingByRelevanceWithoutAFullTextFilter() throws Exception {
+        var service = source(compile("rest/defaultsort/source/Note.java"), "rest.defaultsort.application.NoteService");
+
+        assertDoesNotContain(service, "\"relevance\"");
+    }
+
+    @Test
     void serviceSearchesAllFieldsAndCombinesWithExampleAndRanges() throws Exception {
         var service = source(articleCompilation, "rest.fulltextfilter.application.ArticleService");
 

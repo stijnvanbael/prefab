@@ -52,6 +52,8 @@ service rule here too.
 - Sortable properties are the response fields (`responseFields()`, so `@Omit` and `@Computed` are excluded); a view
   sorts by the view fields that the aggregate has too. This replaces the blacklist of omitted fields from TASK-042: a
   sort on an unknown property is now `400` instead of a database error.
+- A list with a full-text `@Filter` also accepts the synthetic sort property `relevance` (`FullTextCondition.RELEVANCE`),
+  which is not a field; CI caught this in `ProductListIntegrationTest`.
 - The REST controllers keep their `@SortDefault`, so the OpenAPI document and REST behaviour are unchanged. Behaviour
   change: a view without `@GetList(sorted)` now gets the default sort of its aggregate.
 - `ListPaging` is a constructor dependency of the services, so `OwnerScreenTest` passes one where it builds a service by

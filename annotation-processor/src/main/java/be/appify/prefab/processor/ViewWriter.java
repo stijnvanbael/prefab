@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -397,13 +398,13 @@ final class ViewWriter {
 
     /**
      * The order of a result reveals the values it is ordered by, so a client may only sort a view by a field of the
-     * view that is also a response field of the aggregate, which does the sorting.
+     * view that is also a response field of the aggregate, which does the sorting, or by the relevance of a search.
      */
     private static CodeBlock sortableProperties(ViewModel model) {
         var aggregateFields = model.aggregate().responseFields().stream().map(VariableManifest::name).toList();
-        return model.view().fields().stream()
-                .map(VariableManifest::name)
-                .filter(aggregateFields::contains)
+        return Stream.concat(
+                        model.view().fields().stream().map(VariableManifest::name).filter(aggregateFields::contains),
+                        GetListUtil.searchSortProperties(model.aggregate()).stream())
                 .sorted()
                 .map(name -> CodeBlock.of("$S", name))
                 .collect(CodeBlock.joining(", "));

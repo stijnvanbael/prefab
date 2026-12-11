@@ -594,8 +594,9 @@ false)` keeps working as the coarse per-aggregate switch.
 polymorphic aggregate applies these rules itself, so every frontend and every caller of the service gets them, not only
 REST: (1) a request without a sort gets the `@GetList(sorted = …)` order of the aggregate (of the view for a view);
 (2) a sort on a property that is not a field of the response (an `@Omit` field, a `@Computed` value, an unknown name,
-or a view property the aggregate does not have) is rejected with `400 Bad Request` (`BadRequestException`), and a nested
-property such as `address.city` is allowed when `address` is a response field; (3) the page size is capped at
+or a view property the aggregate does not have) is rejected with `400 Bad Request` (`BadRequestException`), except
+`relevance` on a list with a full-text `@Filter`; a nested property such as `address.city` is allowed when `address` is a
+response field; (3) the page size is capped at
 `prefab.list.max-page-size` (default: `spring.data.web.pageable.max-page-size`, which is `2000` unless you changed it,
 so REST clients see no difference). A larger request is cut back to the cap, as Spring Data web does, and an unpaged
 request gets the first page of the cap. `getList(<Aggregate>Query)` goes through the same method.

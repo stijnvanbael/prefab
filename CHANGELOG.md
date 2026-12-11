@@ -72,6 +72,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Bug Fixes
 
+- `prefab-test` no longer reuses a test container that another build started under a different `prefab.test.*.container-name` (TASK-356). Testcontainers matches reusable containers by a hash that ignores the Docker name, so two projects, worktrees or parallel jobs with different names shared one container and removed it from under each other. Every shared container now carries a `prefab.test.container-name` label, which makes the name part of that hash. A container left running by an earlier version is not matched once; remove it or let it be replaced.
 - Sorting a generated list by a property that does not exist answers `400 Bad Request` instead of a database error (TASK-427).
 - Autocomplete values are scoped to the current tenant (TASK-519). Before, the distinct values of an `@Autocomplete` field of a `@TenantId` aggregate came from all tenants. `@AutocompleteQuery` gains a `scope` attribute that names the leading scope parameters of a custom query method.
 - An asynchronous update (`@AsyncCommit`) of a `@TenantId` aggregate only finds records of the current tenant (TASK-519), as the synchronous update does.

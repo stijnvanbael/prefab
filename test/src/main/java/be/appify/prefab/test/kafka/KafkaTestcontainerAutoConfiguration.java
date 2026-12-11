@@ -59,8 +59,7 @@ public class KafkaTestcontainerAutoConfiguration {
                 .withNetwork(kafkaNetwork)
                 .withNetworkAliases("kafka")
                 .withListener("0.0.0.0:9095", () -> "kafka:9095")
-                .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
+                .withReuse(true));
     }
 
     @Bean(destroyMethod = "")
@@ -78,8 +77,7 @@ public class KafkaTestcontainerAutoConfiguration {
                 .withEnv("SCHEMA_REGISTRY_HOST_NAME", "schema-registry")
                 .withEnv("SCHEMA_REGISTRY_LISTENERS", "http://0.0.0.0:8081")
                 .waitingFor(Wait.forHttp("/subjects").forStatusCode(200))
-                .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
+                .withReuse(true));
     }
 
     @Bean

@@ -98,6 +98,15 @@ jobs:
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -DskipTests -Dgpg.skip=true
           python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress test -pl core,avro-processor -Dgpg.skip=true
 
+      # What release.sh needs on top: the plugins of the release build (sources, Javadoc, signing, bundle) and the
+      # versions and help plugins it calls by prefix. The release job restores this cache instead of keeping one of its
+      # own, which only a successful run could create (TASK-548).
+      - name: Download the release tooling
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress -P '!development' deploy -DskipTests -DskipUpload=true -Dgpg.skip=true
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress versions:help help:evaluate -Dexpression=project.version -q -DforceStdout
+
   # One job per module group, in parallel (groups: .github/scripts/ci_plan.py). A job runs on its own runner and so on
   # its own Docker daemon, which keeps the container-backed tests of different groups apart: they use fixed container
   # names and must not share a daemon. Each job builds the prerequisites of its own modules, without Javadoc and

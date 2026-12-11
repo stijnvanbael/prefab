@@ -1,1 +1,3 @@
 be.appify.prefab.rest.PrefabRestAutoConfiguration
+be.appify.prefab.rest.RateLimitWebConfiguration
+be.appify.prefab.rest.RequestBodyLimitConfiguration

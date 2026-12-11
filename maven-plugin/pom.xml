@@ -102,6 +102,7 @@
                         <include>examples/showcase/src/test/java/be/appify/prefab/example/showcase/ShowcaseSecurityAndDocumentationIntegrationTest.java</include>
                         <include>examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/ShowcaseLocalDemoData.java</include>
                         <include>examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/LocalApplicationSmokeTest.java</include>
+                        <include>examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/ListServiceRulesTest.java</include>
                         <include>annotation-processor/src/test/resources/tenant/project/source/Project.java</include>
                         <include>annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java</include>
                         <include>annotation-processor/src/test/resources/owner/note/source/Note.java</include>

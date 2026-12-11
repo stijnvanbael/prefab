@@ -16,6 +16,11 @@
 | `prefab.dlt.retries.backoff-multiplier` | `1.5`   | Default exponential backoff multiplier                         |
 | `prefab.dlt.non-retryable-exceptions`   | —       | Kafka: comma-separated fully qualified exception class names that are dead-lettered without retries, in addition to the built-in ones (`$` for nested classes). An unknown class fails the startup |
 | `prefab.list.max-page-size`             | `spring.data.web.pageable.max-page-size`, `2000` | Largest page size of a generated list (`getList` of an aggregate or view, for every frontend). A larger request gets a page of this size, an unpaged request gets the first page of this size; REST clients meet the same limit as before. Must be at least 1 ([list rules](annotation-reference.md#getlist)) |
+| `prefab.input.max-search-length`         | `256`   | Largest number of characters of a search, filter or autocomplete text in a generated service, for every frontend. A longer text answers `400 Bad Request` (`BadRequestException`). Covers every text parameter of `@GetList` (full-text, type-ahead and filters on text or reference fields) and the `query` of `@Autocomplete`. Must be at least 1 ([request limits](#request-limits)) |
+| `prefab.rate-limit.enabled`             | `false` | `prefab-rest`: `true` limits the requests per client to the REST endpoints of the application. A client is the authenticated principal, or the remote address of an anonymous request. Off by default in 1.x, planned to be on in 2.0 ([request limits](#request-limits)) |
+| `prefab.rate-limit.capacity`            | `100`   | `prefab-rest`: the burst size of a client, and the requests it may make per refill period. Must be at least 1 |
+| `prefab.rate-limit.refill-period`       | `1m`    | `prefab-rest`: the time in which an empty bucket fills up again (`30s`, `1m`, `PT1M`). Must be positive |
+| `prefab.request.max-body-size`          | `10MB`  | `prefab-rest`: largest request body, other than multipart, that the application reads (`512KB`, `10MB`). A larger `Content-Length` answers `413 Content Too Large`. Spring has no limit for a JSON body. Must be positive ([request limits](#request-limits)) |
 | `prefab.full-text.language`             | `simple` | Application-wide default language of full-text `@Filter`s; the name of a built-in PostgreSQL text search configuration (`english`, `french`, …). Also available as the annotation processor option `-Aprefab.fullText.language` |
 | `prefab.streams.processing-guarantee`   | `at_least_once` | Kafka Streams: `at_least_once` or `exactly_once_v2` ([exactly-once processing](feature-guides.md#exactly-once-processing-and-event-deduplication)) |
 | `spring.kafka.streams.properties[processing.exception.handler.global.enabled]` | `true` | Use Kafka Streams' configured processing exception handler for global stores, matching the Kafka Streams 5.0 default. Set to `false` to retain the Kafka Streams 4.x behavior. |
@@ -60,6 +65,40 @@ failure never surfaces as an uncaught exception in an unrelated thread or test. 
 dead-letter: an event that can never succeed is redelivered for as long as the context runs.
 
 ---
+
+### Request limits
+
+Prefab bounds what one client can ask of a generated application. Which limit applies depends on what is limited:
+
+| What | Limit | Default | Answer when exceeded |
+|---|---|---|---|
+| Requests per client | `prefab.rate-limit.enabled`, `capacity`, `refill-period` | off; with `enabled=true` 100 per minute | `429 Too Many Requests` with `Retry-After` (seconds) |
+| Search, filter and autocomplete text | `prefab.input.max-search-length` | 256 characters | `400 Bad Request` |
+| Page size of a list | `prefab.list.max-page-size` | `2000` | the page is cut back to the maximum |
+| Body of a request (JSON and other non-multipart) | `prefab.request.max-body-size` | 10 MB | `413 Content Too Large` (`400` for a body without `Content-Length` that grows past the limit) |
+| One uploaded file | `spring.servlet.multipart.max-file-size` | 1 MB (Spring Boot) | `413` |
+| A whole multipart request | `spring.servlet.multipart.max-request-size` | 10 MB (Spring Boot) | `413` |
+| A form post | `server.tomcat.max-http-form-post-size` | 2 MB (Tomcat) | the form is not parsed |
+| Request headers | `server.max-http-request-header-size` | 8 KB (Spring Boot) | `431` |
+| Size of one `@Binary` field | `@FileSize` on the field | none | `400` (validation) |
+
+The first four rows are Prefab's: Spring has no equivalent, or none that every frontend shares. The rest is Spring's, listed so
+that the limits of an application are in one place; raise `spring.servlet.multipart.*` before you accept larger uploads.
+Jackson's own limits stay in force for JSON: strings up to 20 million characters and nesting up to 500 levels.
+
+**Rate limit.** With `prefab.rate-limit.enabled=true`, every request to a REST controller of the application (generated or
+hand-written; not Actuator, OpenAPI or error endpoints) takes one token from the bucket of its client. A bucket holds
+`capacity` tokens and gets `capacity` tokens back per `refill-period`, so a client can burst and then sustain
+`capacity / refill-period`. The client is the authenticated principal (`user:<name>`) or, for an anonymous request, the
+remote address (`ip:<address>`). The limit applies after the security filter chain, so it counts requests that reached
+an endpoint: a request that fails authentication never gets there, and brute-force protection of a login or token
+endpoint belongs in the identity provider or a gateway. Behind a proxy or load balancer set
+`server.forward-headers-strategy` so that the remote address is the address of the client.
+
+The default limiter counts in the memory of one instance (`InMemoryRateLimiter`): with N instances a client may make N times
+the capacity. To share the count, register a `RateLimiter` bean (for example one backed by Bucket4j and Redis), which
+replaces the in-memory limiter; `prefab.rate-limit.capacity` and `refill-period` are then yours to read. The limiter is
+off by default because a default that rejects legitimate traffic breaks a running application; 2.0 turns it on (decision-030).
 
 ## Annotation Processor Options
 

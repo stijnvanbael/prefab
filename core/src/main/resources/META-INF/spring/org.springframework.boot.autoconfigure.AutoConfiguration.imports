@@ -5,3 +5,5 @@ be.appify.prefab.core.format.FormatConfiguration
 be.appify.prefab.core.tenant.TenantConfiguration
 be.appify.prefab.core.owner.OwnerConfiguration
 be.appify.prefab.core.internal.ListPagingConfiguration
+be.appify.prefab.core.internal.InputLimitsConfiguration
+be.appify.prefab.core.ratelimit.RateLimitConfiguration

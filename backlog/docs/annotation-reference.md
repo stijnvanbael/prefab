@@ -601,6 +601,11 @@ response field; (3) the page size is capped at
 so REST clients see no difference). A larger request is cut back to the cap, as Spring Data web does, and an unpaged
 request gets the first page of the cap. `getList(<Aggregate>Query)` goes through the same method.
 
+**Text limits in the service:** the same method rejects a text parameter longer than `prefab.input.max-search-length`
+characters (default 256) with `400 Bad Request`: the full-text parameter, type-ahead included, and every other
+`@Filter` that takes text, including the id of a reference. Range filters are not text and are not checked. See the
+[request limits](configuration.md#request-limits).
+
 **Programmatic queries:** for every `@GetList` aggregate Prefab also generates an `<Aggregate>Query` class (in the
 `application` package) and a `getList(<Aggregate>Query)` overload on the service. The builder has `page` (zero-based,
 default `0`), `pageSize` (default `20`) and `sort` (default: the `@GetList(sorted = …)` order), plus one method per

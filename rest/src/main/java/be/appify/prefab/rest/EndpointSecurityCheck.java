@@ -65,7 +65,7 @@ class EndpointSecurityCheck implements SmartInitializingSingleton {
                 .anyMatch(type -> type != null && !isFrameworkType(type));
     }
 
-    private static boolean isFrameworkType(Class<?> type) {
+    static boolean isFrameworkType(Class<?> type) {
         return FRAMEWORK_PACKAGES.stream().anyMatch(type.getName()::startsWith);
     }
 

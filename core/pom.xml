@@ -182,6 +182,8 @@
                         <include>be.appify.prefab.core.messaging.EventRegistryCustomizer</include>
                         <include>be.appify.prefab.core.owner.OwnerContextProvider</include>
                         <include>be.appify.prefab.core.owner.OwnerScope</include>
+                        <include>be.appify.prefab.core.ratelimit.RateLimitDecision</include>
+                        <include>be.appify.prefab.core.ratelimit.RateLimiter</include>
                         <include>be.appify.prefab.core.spring.EnablePrefab</include>
                         <include>be.appify.prefab.core.spring.PrefabPage</include>
                         <include>be.appify.prefab.core.tenant.TenantContextProvider</include>
@@ -194,6 +196,7 @@
                         <exclude>be.appify.prefab.core.domain.DomainEventPublisher</exclude>
                         <exclude>be.appify.prefab.core.service.SortRestrictions</exclude>
                         <exclude>be.appify.prefab.core.service.ListPaging</exclude>
+                        <exclude>be.appify.prefab.core.service.InputLimits</exclude>
                         <!-- Incubating although in an API package: it configures the Thymeleaf screens (TASK-465) -->
                         <exclude>be.appify.prefab.core.annotations.ScreenField</exclude>
                         <!--

@@ -53,6 +53,8 @@ copy:
     to: examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/ShowcaseLocalDemoData.java
   - from: examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/LocalApplicationSmokeTest.java
     to: examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/LocalApplicationSmokeTest.java
+  - from: examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/ListServiceRulesTest.java
+    to: examples/showcase-inmemory/src/test/java/be/appify/prefab/example/showcase/ListServiceRulesTest.java
   - from: annotation-processor/src/test/resources/tenant/project/source/Project.java
     to: annotation-processor/src/test/resources/tenant/project/source/Project.java
   - from: annotation-processor/src/test/java/be/appify/prefab/processor/tenant/TenantPluginTest.java

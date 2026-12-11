@@ -50,6 +50,16 @@ class FullTextFilterTest {
     }
 
     @Test
+    void serviceLimitsTheLengthOfEveryTextParameterButNotOfARange() throws Exception {
+        var service = source(articleCompilation, "rest.fulltextfilter.application.ArticleService");
+
+        assertContains(service, "InputLimits inputLimits");
+        assertContains(service, "inputLimits.requireSearchText(\"query\", query);");
+        assertContains(service, "inputLimits.requireSearchText(\"category\", category);");
+        assertDoesNotContain(service, "requireSearchText(\"priceGreaterThan\"");
+    }
+
+    @Test
     void serviceAllowsSortingByRelevanceOfTheSearch() throws Exception {
         var service = source(articleCompilation, "rest.fulltextfilter.application.ArticleService");
 

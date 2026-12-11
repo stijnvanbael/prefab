@@ -118,4 +118,18 @@ class AutocompletePluginTest {
         Assertions.assertTrue(clientSource.contains("queryParam(\"limit\", String.valueOf(pageable.getPageSize()))"));
     }
 
+
+    @Test
+    void autocompleteServiceLimitsTheLengthOfTheQuery() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/autocomplete/source/Product.java"));
+
+        assertThat(compilation).succeeded();
+
+        var service = assertThat(compilation).generatedSourceFile("rest.autocomplete.application.ProductService")
+                .contentsAsUtf8String();
+        service.contains("InputLimits inputLimits");
+        service.contains("inputLimits.requireSearchText(\"query\", query);");
+    }
 }

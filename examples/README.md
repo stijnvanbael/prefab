@@ -82,8 +82,9 @@ its own event handler. No event names a messaging platform, so the same sources 
 | `@EventHandlerConfig` (concurrency, retries) | `StockLevel` | `StockLevelIntegrationTest` |
 | Event versioning: `@Event(version)`, `@EventMigration` and a snapshot record | `CustomerRegistered`, `CustomerRegisteredV1`, `CustomerRegisteredMigration` | `CustomerRegisteredMigrationTest` |
 | `@ViewOf` aggregate-bound view model | `OrderOverview` | `OrderOverviewIntegrationTest` |
+| `@Owner` records only their owner can see, administrator bypass | `WishlistItem` | `WishlistOwnerIntegrationTest` |
 
-Not shown: `@TenantId`. Tenant isolation needs a `TenantContextProvider` and a tenant on every request, which would
+Not shown: `@TenantId` (`@Owner` is shown above). Tenant isolation needs a `TenantContextProvider` and a tenant on every request, which would
 touch every other showcase test; the technique is covered by the annotation processor tests.
 A `@Multicast` fails (and dead-letters) when its query finds no aggregates, so the showcase only targets aggregates
 that exist, see TASK-365.

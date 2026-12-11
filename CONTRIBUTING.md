@@ -250,13 +250,32 @@ downloads it again.
 The first run after a pom change used to be cold on every parallel job at once, and Maven Central rate limits that
 (HTTP 429); caches of a pull request are not visible to `main`, so the pull request alone never shows it. The job
 `Warm the Maven cache` therefore runs first in `ci.yml`. With an exact cache match it only restores the cache and
-ends. Without one it builds the whole reactor the way the verify jobs do and runs the tests of `core`, which makes
-Maven download the Surefire test provider (resolved only when tests run), and saves the cache. `dependency:go-offline`
-is not enough: it misses annotation processor dependencies. The `Verify` jobs restore that cache (`mode: restore`) and
+ends. Without one it builds the whole reactor the way the verify jobs do and runs the tests of `core` and
+`avro-processor`, which makes Maven download the Surefire test provider (resolved only when tests run), and saves the
+cache. `avro-processor` is there because Surefire adds `junit-vintage-engine` to the provider of a module with JUnit 4
+on its test classpath, and only that module's run downloads it. `dependency:go-offline` is not enough: it misses
+annotation processor dependencies. The `Verify` jobs restore that cache (`mode: restore`) and
 never save it. The other jobs need other artifacts (release plugins, the OpenRewrite recipe) and keep a cache of their
 own (`scope`), which they fall back to the shared one from. If the warm job fails, the jobs behind it are skipped and it
 is the single failure to look at. Use the action, and not `cache: maven`, in a new job or workflow, with a `scope` of
 its own; a job that runs in parallel with many others should restore the cache that a job before it filled.
+
+A warm cache lowers the chance of a rate limit but cannot remove it, and a refused download says nothing about the
+change under test. Every Maven step in `ci.yml` therefore runs through `.github/scripts/ci_retry.py`, so such a failure
+is never a red check:
+
+- A step that failed on a *download problem* (an `[ERROR]` line of Maven about a failed transfer with HTTP 429, 502-504,
+  a timeout or a dropped connection as the cause) runs again after 60 and then 120 seconds, and the job stays in
+  progress. Maven continues at the module that failed (`-rf`), so finished modules are not built again; other commands
+  start over. The log (`--log`) holds every attempt, and the job summary only the modules of the last one.
+- When all 3 attempts failed that way, the script cancels the workflow run through the API and the check shows as
+  cancelled. The `build` job is skipped on a cancelled run (`if: !cancelled()`), like on a run that a newer push
+  replaced. Re-run the run when Maven Central answers again. Without the token, or when GitHub refuses (a pull request
+  from a fork has a read-only token), the step fails as before.
+- Every other failure, a compile error or a failing test, ends the step at once with its own exit code. A warning about
+  a download that Maven retried and then got never counts.
+- The jobs that use the script have `actions: write` (to cancel) and pass the token as `CI_RETRY_TOKEN`, which the script
+  removes from the environment of the command it runs. Use the script for every new Maven step in `ci.yml`.
 
 While the build runs, each verify job pulls the container images its modules' tests start in the background
 (`.github/scripts/ci_images.py` reads them from the Java sources of those modules and their dependencies, so a new

@@ -11,8 +11,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 
 @Aggregate
-@GetById(security = @Security(enabled = false))
-@GetList(security = @Security(enabled = false))
+@GetById(security = @Security(publicAccess = true))
+@GetList(security = @Security(publicAccess = true))
 public record Article(
         @Id Reference<Article> id,
         @Version long version,

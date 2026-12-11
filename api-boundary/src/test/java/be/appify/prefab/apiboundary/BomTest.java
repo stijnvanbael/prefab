@@ -10,6 +10,8 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,6 +63,28 @@ class BomTest {
                 .map(ManagedDependency::version)
                 .toList())
                 .doesNotContain("${project.version}");
+    }
+
+    /**
+     * The BOM is not imported by the modules of this reactor, so the parent pins the same libraries (TASK-551):
+     * Dependabot only updates a dependency a pom declares, and an application gets the patched version from the BOM.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"guava.version", "snappy-java.version", "lz4-java.version"})
+    void pinsPatchedLibrariesToTheSameFixedVersionAsTheParent(String property) {
+        var parent = property(ROOT.resolve("pom.xml"), property);
+        var bom = property(ROOT.resolve("bom/pom.xml"), property);
+
+        assertThat(bom).isEqualTo(parent).matches("[0-9][0-9A-Za-z.\\-]*");
+    }
+
+    private static String property(Path pom, String name) {
+        return Pattern.compile("<" + Pattern.quote(name) + ">([^<]+)</" + Pattern.quote(name) + ">")
+                .matcher(read(pom))
+                .results()
+                .map(match -> match.group(1))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(pom + " does not define the property " + name));
     }
 
     private static TreeSet<String> managedArtifacts(Path pom) {

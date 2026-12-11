@@ -2294,6 +2294,27 @@ prefab:
     require-authentication: true   # fail the startup when endpoints have no security filter chain
 ```
 
+**Token audience.** The default API chain validates the signature, the expiry and, with `issuer-uri`, the issuer of a JWT,
+but not its audience: a token that the same identity provider issued for another application would be accepted. Set
+`spring.security.oauth2.resourceserver.jwt.audiences` to the audience of your application (the `aud` claim of its tokens), and Spring
+Boot's decoder rejects every other token with 401. Without it, `prefab-security` logs one startup warning that names the
+property. Set `prefab.security.require-audience=true` to fail the startup with a `FailureAnalyzer` report instead; this
+strict mode becomes the default in 2.0. The check is silent when the application defines its own `JwtDecoder` bean (which
+then has to validate the audience itself) or when a customizer disables the resource server.
+
+```yaml
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://login.example.com/realms/shop
+          audiences: shop-api          # reject tokens issued for other applications
+prefab:
+  security:
+    require-audience: true             # fail the startup when no audience is configured
+```
+
 The catch-all API chain is named `rootSecurityFilterChain`, whether Prefab or the
 application supplies it. To replace Prefab's default, declare your own
 `SecurityFilterChain` bean with that name. Existing replacements named
@@ -2336,7 +2357,7 @@ the link from a view to its aggregate. They need no configuration; see
 The showcase defaults to the `local` profile, where it disables JWT resource-server authentication and enables HTTP
 Basic for local use. Spring Boot generates a development password at startup; no OAuth credentials or static
 passwords are stored in the repository. Its `test` profile uses the same mechanism with Spring Security's MockMvc
-test principals. Production profiles retain Prefab's JWT configuration. For applications embedding Swagger UI,
+test principals. Its `production` profile retains Prefab's JWT configuration with an issuer and an audience. For applications embedding Swagger UI,
 review the default Content Security Policy before permitting inline styles or scripts.
 
 ---

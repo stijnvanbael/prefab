@@ -56,10 +56,12 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 ### Deprecations
 
 - Generated REST endpoints without a security filter chain only log a startup warning (TASK-516). Without `prefab-security` (or another `SecurityFilterChain`) every endpoint is anonymously reachable; `prefab-rest` now warns once and names the fix. Set `prefab.security.require-authentication=true` to fail the startup instead, which becomes the default in 2.0, and `prefab.security.public-api=true` for an API that is public on purpose or secured outside the application. Not automated: whether an API is public on purpose cannot be inferred from source.
+- The JWT resource server of `prefab-security` accepts tokens that the identity provider issued for other applications when no audience is configured (TASK-517). Signature, expiry and issuer are validated, the audience is not, so a token for another application of the same identity provider is accepted. `prefab-security` now warns once at startup; set `spring.security.oauth2.resourceserver.jwt.audiences` to your application's audience, or `prefab.security.require-audience=true` to fail the startup without one, which becomes the default in 2.0. Not automated: the audience of an application is a value of its identity provider that no source rewrite can know.
 
 ### New Features
 
 - Warn at startup, or fail in strict mode, when REST endpoints have no `SecurityFilterChain` (TASK-516): `prefab.security.require-authentication` and `prefab.security.public-api`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The benchmark template runs in strict mode.
+- Warn at startup, or fail in strict mode, when the JWT resource server does not validate the audience of access tokens (TASK-517): `prefab.security.require-audience`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The showcase's `production` profile and the benchmark security tasks configure an audience.
 
 ### Bug Fixes
 

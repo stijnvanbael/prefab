@@ -31,7 +31,7 @@ class WorkspaceFactoryTest {
         assertThat(pom.split("\\$\\{prefab\\.version}", -1)).as("only the BOM import carries the version").hasSize(2);
         assertThat(Files.readString(workspace.resolve("src/main/resources/config/application.yml")))
                 .doesNotContain("@@")
-                .contains("require-authentication: true", "public-api: true");
+                .contains("require-authentication: true", "require-audience: true", "public-api: true");
         assertThat(workspace.resolve("src/main/java/com/example/catalog/Book.java")).exists();
         assertThat(workspace.resolve("src/main/java/com/example/Application.java")).exists();
         assertThat(workspace.resolve("docs/prefab/annotation-reference.md")).exists();

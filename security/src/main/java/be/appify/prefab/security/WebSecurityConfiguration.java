@@ -1,6 +1,7 @@
 package be.appify.prefab.security;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -8,11 +9,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.Environment;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
@@ -89,7 +92,8 @@ public class WebSecurityConfiguration {
     @ConditionalOnMissingBean(name = {"rootSecurityFilterChain", "securityFilterChain"})
     SecurityFilterChain rootSecurityFilterChain(
             HttpSecurity http,
-            ObjectProvider<HttpSecurityCustomizer> customizers
+            ObjectProvider<HttpSecurityCustomizer> customizers,
+            JwtAudienceCheck audienceCheck
     ) throws Exception {
         http.csrf(CsrfConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -98,8 +102,23 @@ public class WebSecurityConfiguration {
                         .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'"))
                         .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
         applyCustomizers(http, customizers);
+        if (http.getConfigurer(OAuth2ResourceServerConfigurer.class) != null) {
+            audienceCheck.verify();
+        }
         http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
         return http.build();
+    }
+
+    /**
+     * Checks that the JWT resource server validates the audience of access tokens.
+     *
+     * @param beanFactory the bean factory to inspect for application-defined decoders
+     * @param environment the environment with the audience and {@code prefab.security.*} properties
+     * @return the check
+     */
+    @Bean
+    static JwtAudienceCheck prefabJwtAudienceCheck(ConfigurableListableBeanFactory beanFactory, Environment environment) {
+        return new JwtAudienceCheck(beanFactory, environment);
     }
 
     void applyCustomizers(HttpSecurity http, ObjectProvider<HttpSecurityCustomizer> customizers) throws Exception {

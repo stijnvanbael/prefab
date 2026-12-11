@@ -59,6 +59,7 @@ class AutocompleteServiceWriter {
                         .returns(returnType)
                         .addStatement("log.debug($S, $T.class.getSimpleName(), $S)",
                                 "Autocompleting {} by {}", manifest.className(), fieldName)
+                        .addStatement("inputLimits.requireSearchText($S, query)", "query")
                         .addCode(denyEmptyScope(manifest))
                         .addStatement("$T offset = (long) page * limit", long.class)
                         .addStatement("return $L",

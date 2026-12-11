@@ -79,6 +79,16 @@ public class GetListUtil {
         return fullTextFilters.stream().anyMatch(FilterManifest::fuzzy);
     }
 
+    /**
+     * The filters that take text from the caller: full-text searches and filters on a text field. A search text of
+     * unlimited length is expensive, so the service limits these parameters.
+     */
+    static List<FilterManifest> textFiltersOf(List<FilterManifest> filters) {
+        return filters.stream()
+                .filter(filter -> GetListServiceWriter.filterParamType(filter).equals(ClassName.get(String.class)))
+                .toList();
+    }
+
     static List<FilterManifest> fullTextFiltersOf(List<FilterManifest> filters) {
         return filters.stream().filter(FilterManifest::isFullText).toList();
     }

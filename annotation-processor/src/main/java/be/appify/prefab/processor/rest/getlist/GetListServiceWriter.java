@@ -2,7 +2,6 @@ package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.Filter;
 import be.appify.prefab.core.annotations.operation.GetList;
-import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.spring.data.FullTextCondition;
 import be.appify.prefab.core.spring.data.RangeCondition;
 import be.appify.prefab.processor.AggregateManifest;
@@ -32,6 +31,7 @@ import static be.appify.prefab.processor.rest.getlist.GetListUtil.exampleFilters
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.filterPropertiesOf;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.fullTextFiltersOf;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.rangeFiltersOf;
+import static be.appify.prefab.processor.rest.getlist.GetListUtil.textFiltersOf;
 import static org.apache.commons.text.WordUtils.capitalize;
 import static org.apache.commons.text.WordUtils.uncapitalize;
 
@@ -52,6 +52,8 @@ class GetListServiceWriter {
         resolvePaging(method, GetListUtil.defaultSort(getList), Stream.concat(
                 manifest.responseFields().stream().map(VariableManifest::name),
                 GetListUtil.searchSortProperties(manifest).stream()).toList());
+        textFiltersOf(filterProperties).forEach(filter -> method.addStatement(
+                "inputLimits.requireSearchText($S, $N)", filter.parameterName(), filter.parameterName()));
         var tenantField = manifest.tenantIdField();
         if (!filterProperties.isEmpty()) {
             if (tenantField.isEmpty()) {

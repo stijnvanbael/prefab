@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.rest.getlist;
 
 import be.appify.prefab.core.annotations.operation.GetList;
+import be.appify.prefab.core.service.InputLimits;
 import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
@@ -15,6 +16,7 @@ import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -24,6 +26,7 @@ import static be.appify.prefab.processor.rest.getlist.GetListUtil.declaredFilter
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.filterPropertiesOf;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.fullTextFiltersOf;
 import static be.appify.prefab.processor.rest.getlist.GetListUtil.rangeFiltersOf;
+import static be.appify.prefab.processor.rest.getlist.GetListUtil.textFiltersOf;
 
 /**
  * Prefab plugin that generates getList service and repository methods based on the @GetList annotation.
@@ -39,13 +42,17 @@ public class GetListPlugin extends RestOperationPlugin {
             return Set.of();
         }
         var filters = filterPropertiesOf(manifest);
-        var listPaging = ClassName.get(ListPaging.class);
-        if (!fullTextFiltersOf(filters).isEmpty()) {
-            return Set.of(listPaging, ClassName.get(FullTextQueryExecutor.class));
+        var dependencies = new LinkedHashSet<TypeName>();
+        dependencies.add(ClassName.get(ListPaging.class));
+        if (!textFiltersOf(filters).isEmpty()) {
+            dependencies.add(ClassName.get(InputLimits.class));
         }
-        return rangeFiltersOf(filters).isEmpty()
-                ? Set.of(listPaging)
-                : Set.of(listPaging, ClassName.get(RangeQueryExecutor.class));
+        if (!fullTextFiltersOf(filters).isEmpty()) {
+            dependencies.add(ClassName.get(FullTextQueryExecutor.class));
+        } else if (!rangeFiltersOf(filters).isEmpty()) {
+            dependencies.add(ClassName.get(RangeQueryExecutor.class));
+        }
+        return dependencies;
     }
 
     @Override

@@ -255,7 +255,7 @@ ends. Without one it builds the whole reactor the way the verify jobs do and run
 cache. `avro-processor` is there because Surefire adds `junit-vintage-engine` to the provider of a module with JUnit 4
 on its test classpath, and only that module's run downloads it. `dependency:go-offline` is not enough: it misses
 annotation processor dependencies. The same job downloads the tooling of `release.sh`: the release-profile build
-(`deploy -P '!development'`, which runs the source, Javadoc and signing plugins), the `versions` and `help` plugins
+(`clean deploy -P '!development'`, which runs the source, Javadoc and signing plugins), the `versions` and `help` plugins
 and, in a run of its own, the `versions` plugin of the BOM. The BOM has no parent, so Maven resolves the newest
 version of that plugin from the repository metadata instead of the one the Spring Boot parent manages. The `Verify`
 jobs and `Verify the release inputs` restore that cache (`mode: restore`) and never save it: the release job used to

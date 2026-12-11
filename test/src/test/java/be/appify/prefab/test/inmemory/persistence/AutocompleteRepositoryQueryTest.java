@@ -5,6 +5,8 @@ import be.appify.prefab.test.inmemory.InMemoryPersistenceAutoConfiguration;
 import be.appify.prefab.test.inmemory.persistence.fixture.FixtureConfiguration;
 import be.appify.prefab.test.inmemory.persistence.fixture.Product;
 import be.appify.prefab.test.inmemory.persistence.fixture.ProductRepository;
+import be.appify.prefab.test.inmemory.persistence.fixture.ScopedProduct;
+import be.appify.prefab.test.inmemory.persistence.fixture.ScopedProductRepository;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.stream.Stream;
@@ -87,6 +89,48 @@ class AutocompleteRepositoryQueryTest {
 
             assertThat(values).containsExactly("Springfield", "spring data");
         });
+    }
+
+    @Test
+    void autocomplete_withScope_suggestsOnlyValuesOfTheTenantAndOwner() {
+        runner.run(context -> {
+            var products = fillScoped(context.getBean(ScopedProductRepository.class));
+
+            assertThat(products.autocompleteByName("co", "t1", "alice", 20, 0)).containsExactly("Cocoa");
+            assertThat(products.autocompleteByName("co", "t1", "bob", 20, 0)).containsExactly("Coconut");
+            assertThat(products.autocompleteByName("co", "t2", "alice", 20, 0)).containsExactly("Coffee");
+        });
+    }
+
+    @Test
+    void autocomplete_withNullScopeValues_leavesThosePropertiesUnrestricted() {
+        runner.run(context -> {
+            var products = fillScoped(context.getBean(ScopedProductRepository.class));
+
+            assertThat(products.autocompleteByName("co", null, null, 20, 0))
+                    .containsExactly("Cocoa", "Coconut", "Coffee");
+            assertThat(products.autocompleteByName("co", "t1", null, 20, 0)).containsExactly("Cocoa", "Coconut");
+            assertThat(products.autocompleteByName("co", null, "alice", 20, 0)).containsExactly("Cocoa", "Coffee");
+        });
+    }
+
+    @Test
+    void autocomplete_withScopeAndPageableSignature_appliesScopeAndPage() {
+        runner.run(context -> {
+            var products = fillScoped(context.getBean(ScopedProductRepository.class));
+
+            assertThat(products.autocompleteByNameForOwner("co", "alice", PageRequest.of(0, 1)))
+                    .containsExactly("Cocoa");
+            assertThat(products.autocompleteByNameForOwner("co", "alice", PageRequest.of(1, 1)))
+                    .containsExactly("Coffee");
+        });
+    }
+
+    private static ScopedProductRepository fillScoped(ScopedProductRepository products) {
+        products.save(new ScopedProduct("1", "t1", "alice", "Cocoa"));
+        products.save(new ScopedProduct("2", "t1", "bob", "Coconut"));
+        products.save(new ScopedProduct("3", "t2", "alice", "Coffee"));
+        return products;
     }
 
     @SuppressWarnings("unchecked")

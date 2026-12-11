@@ -5,6 +5,7 @@ import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
+import be.appify.prefab.processor.owner.OwnerScoping;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
@@ -35,7 +36,7 @@ class UpdateServiceWriter {
                 manifest.className());
         if (update.asyncCommit()) {
             var domainCallBlock = buildDomainCallBlock(update, context);
-            updateAsync(method, uncapitalize(manifest.simpleName()) + "Repository",
+            updateAsync(manifest, method, uncapitalize(manifest.simpleName()) + "Repository",
                     domainCallBlock);
             return method.build();
         }
@@ -47,27 +48,40 @@ class UpdateServiceWriter {
         if (tenantField.isPresent() && hasAudit) {
             updateWithTenantAndAudit(manifest, method, repositoryName, tenantField.get(), aggregateFunction);
         } else if (tenantField.isPresent()) {
-            updateWithTenant(method, repositoryName, tenantField.get(), aggregateFunction);
+            updateWithTenant(manifest, method, repositoryName, tenantField.get(), aggregateFunction);
         } else if (hasAudit) {
             updateWithAudit(manifest, method, repositoryName, aggregateFunction);
         } else {
-            updateBasic(method, repositoryName, aggregateFunction);
+            updateBasic(manifest, method, repositoryName, aggregateFunction);
         }
         return method.build();
     }
 
     private static void updateAsync(
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             CodeBlock domainCallBlock
     ) {
         method.addStatement("""
-                        return $N.findById(id).map(aggregate -> {
+                        return $N.findById(id)$L$L.map(aggregate -> {
                             $L
                             return aggregate;
                         })""",
                 repositoryName,
+                tenantFilter(manifest),
+                OwnerScoping.filter(manifest, "aggregate"),
                 domainCallBlock);
+    }
+
+    private static CodeBlock tenantFilter(AggregateManifest manifest) {
+        return manifest.tenantIdField()
+                .map(tenant -> CodeBlock.of("""
+
+                        .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
+                                || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))""",
+                        tenant.name()))
+                .orElseGet(() -> CodeBlock.of(""));
     }
 
     private CodeBlock buildAggregateFunction(UpdateBinding update, CodeBlock domainCallBlock) {
@@ -135,7 +149,7 @@ class UpdateServiceWriter {
         method.addStatement("""
                         return $N.findById(id)
                                 .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
-                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
+                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))$L
                                 .map(aggregate -> {
                                     $L
                                     aggregate = new $T($L);
@@ -143,6 +157,7 @@ class UpdateServiceWriter {
                                 })""",
                 repositoryName,
                 tenantField.name(),
+                OwnerScoping.filter(manifest, "aggregate"),
                 aggregateFunction,
                 manifest.type().asTypeName(),
                 AuditFields.updateReconstructionArgs(manifest.fields()),
@@ -150,6 +165,7 @@ class UpdateServiceWriter {
     }
 
     private static void updateWithTenant(
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             VariableManifest tenantField,
@@ -158,13 +174,14 @@ class UpdateServiceWriter {
         method.addStatement("""
                         return $N.findById(id)
                                 .filter(aggregate -> tenantContextProvider.currentTenantId().isEmpty()
-                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))
+                                        || aggregate.$N().equals(tenantContextProvider.currentTenantId().get()))$L
                                 .map(aggregate -> {
                                     $L
                                     return $N.save(aggregate);
                                 })""",
                 repositoryName,
                 tenantField.name(),
+                OwnerScoping.filter(manifest, "aggregate"),
                 aggregateFunction,
                 repositoryName);
     }
@@ -176,12 +193,13 @@ class UpdateServiceWriter {
             CodeBlock aggregateFunction
     ) {
         method.addStatement("""
-                        return $N.findById(id).map(aggregate -> {
+                        return $N.findById(id)$L.map(aggregate -> {
                             $L
                             aggregate = new $T($L);
                             return $N.save(aggregate);
                         })""",
                 repositoryName,
+                OwnerScoping.filter(manifest, "aggregate"),
                 aggregateFunction,
                 manifest.type().asTypeName(),
                 AuditFields.updateReconstructionArgs(manifest.fields()),
@@ -189,16 +207,18 @@ class UpdateServiceWriter {
     }
 
     private static void updateBasic(
+            AggregateManifest manifest,
             MethodSpec.Builder method,
             String repositoryName,
             CodeBlock aggregateFunction
     ) {
         method.addStatement("""
-                        return $N.findById(id).map(aggregate -> {
+                        return $N.findById(id)$L.map(aggregate -> {
                             $L
                             return $N.save(aggregate);
                         })""",
                 repositoryName,
+                OwnerScoping.filter(manifest, "aggregate"),
                 aggregateFunction,
                 repositoryName);
     }

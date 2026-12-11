@@ -2,6 +2,7 @@ package be.appify.prefab.processor;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
+import be.appify.prefab.core.annotations.Owner;
 import be.appify.prefab.core.annotations.TenantId;
 import be.appify.prefab.core.api.PrefabApi;
 import java.util.Map;
@@ -80,6 +81,17 @@ public final class AggregateManifest extends ClassManifest {
     public Optional<VariableManifest> tenantIdField() {
         return fields().stream()
                 .filter(field -> field.hasAnnotation(TenantId.class))
+                .findFirst();
+    }
+
+    /**
+     * Returns the owner field, if present.
+     *
+     * @return the field annotated with {@link Owner}
+     */
+    public Optional<VariableManifest> ownerField() {
+        return fields().stream()
+                .filter(field -> field.hasAnnotation(Owner.class))
                 .findFirst();
     }
 

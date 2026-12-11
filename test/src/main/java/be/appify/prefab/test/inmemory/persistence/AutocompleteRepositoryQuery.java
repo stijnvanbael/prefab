@@ -3,6 +3,7 @@ package be.appify.prefab.test.inmemory.persistence;
 import be.appify.prefab.core.annotations.operation.AutocompleteQuery;
 import be.appify.prefab.core.annotations.operation.MatchStrategy;
 import be.appify.prefab.core.annotations.operation.ScanMode;
+import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.core.util.TypeaheadQuery;
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +19,8 @@ import org.springframework.data.repository.query.RepositoryQuery;
  * the property that match the query.
  *
  * <p>The generated method takes {@code (String query, int limit, long offset)} with JDBC and
- * {@code (String query, Pageable pageable)} otherwise. For the full-text strategies the generated MongoDB service
+ * {@code (String query, Pageable pageable)} otherwise, with one {@code String} per
+ * {@link AutocompleteQuery#scope() scope property} after the query. For the full-text strategies the generated MongoDB service
  * passes a ready made regular expression instead of the text the user typed, which is matched case insensitively.</p>
  */
 final class AutocompleteRepositoryQuery implements RepositoryQuery {
@@ -46,6 +48,7 @@ final class AutocompleteRepositoryQuery implements RepositoryQuery {
         var query = (String) parameters[0];
         var matches = matcher(query, hasLimitAndOffset(parameters));
         var values = store.findAll(domainType).stream()
+                .filter(aggregate -> inScope(aggregate, parameters))
                 .flatMap(aggregate -> store.properties().read(aggregate, metadata.property()).stream())
                 .map(Object::toString)
                 .filter(matches)
@@ -55,18 +58,38 @@ final class AutocompleteRepositoryQuery implements RepositoryQuery {
         return slice(values, parameters);
     }
 
-    private static List<String> slice(List<String> values, Object[] parameters) {
+    // The scope values follow the query: a null value leaves the property unrestricted
+    private boolean inScope(Object aggregate, Object[] parameters) {
+        var scope = metadata.scope();
+        for (var index = 0; index < scope.length; index++) {
+            var expected = (String) parameters[1 + index];
+            if (expected != null && !expected.equals(scopeValue(aggregate, scope[index]))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String scopeValue(Object aggregate, String property) {
+        return store.properties().read(aggregate, property)
+                .map(value -> value instanceof Reference<?> reference ? reference.id() : value.toString())
+                .orElse(null);
+    }
+
+    private List<String> slice(List<String> values, Object[] parameters) {
+        var paging = 1 + metadata.scope().length;
         var offset = hasLimitAndOffset(parameters)
-                ? ((Number) parameters[2]).longValue()
-                : ((Pageable) parameters[1]).getOffset();
+                ? ((Number) parameters[paging + 1]).longValue()
+                : ((Pageable) parameters[paging]).getOffset();
         var limit = hasLimitAndOffset(parameters)
-                ? ((Number) parameters[1]).longValue()
-                : (long) ((Pageable) parameters[1]).getPageSize();
+                ? ((Number) parameters[paging]).longValue()
+                : (long) ((Pageable) parameters[paging]).getPageSize();
         return values.stream().skip(offset).limit(limit).toList();
     }
 
-    private static boolean hasLimitAndOffset(Object[] parameters) {
-        return parameters.length > 2;
+    // limit and offset follow the query and the scope values; a Pageable takes the place of both
+    private boolean hasLimitAndOffset(Object[] parameters) {
+        return !(parameters[parameters.length - 1] instanceof Pageable);
     }
 
     private Predicate<String> matcher(String query, boolean rawQuery) {

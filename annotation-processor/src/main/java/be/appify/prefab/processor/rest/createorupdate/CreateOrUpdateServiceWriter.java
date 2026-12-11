@@ -3,6 +3,7 @@ package be.appify.prefab.processor.rest.createorupdate;
 import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.core.service.Reference;
 import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.owner.OwnerScoping;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
 import be.appify.prefab.processor.audit.AuditFields;
@@ -125,6 +126,7 @@ class CreateOrUpdateServiceWriter {
                                     $L
                                     $L
                                     $L
+                                    $L
                                 })
                                 .orElseGet(() -> {
                                     var aggregate = new $T($L);
@@ -133,6 +135,7 @@ class CreateOrUpdateServiceWriter {
                                 })""",
                 repositoryName, lookupVar,
                 tenantCheck(manifest, lookupVar),
+                OwnerScoping.guard(manifest, lookupVar),
                 parentCheck(manifest, lookupVar),
                 updateDomainCall,
                 saveAndReturn,
@@ -161,6 +164,7 @@ class CreateOrUpdateServiceWriter {
                                     $L
                                     $L
                                     $L
+                                    $L
                                     aggregate = new $T($L);
                                     $L
                                 })
@@ -173,6 +177,7 @@ class CreateOrUpdateServiceWriter {
                                 })""",
                 repositoryName, lookupVar,
                 tenantCheck(manifest, lookupVar),
+                OwnerScoping.guard(manifest, lookupVar),
                 parentCheck(manifest, lookupVar),
                 updateDomainCall,
                 manifest.type().asTypeName(),
@@ -208,14 +213,11 @@ class CreateOrUpdateServiceWriter {
     }
 
     private static CodeBlock applyTenant(AggregateManifest manifest) {
-        return manifest.tenantIdField()
-                .map(tenant -> CodeBlock.of("aggregate = new $T($L);\n", manifest.type().asTypeName(),
-                        manifest.fields().stream()
-                                .map(field -> field.name().equals(tenant.name())
-                                        ? CodeBlock.of("tenantContextProvider.currentTenantId().orElse(null)")
-                                        : CodeBlock.of("aggregate.$N()", field.name()))
-                                .collect(CodeBlock.joining(", "))))
-                .orElseGet(() -> CodeBlock.of(""));
+        if (manifest.tenantIdField().isEmpty() && manifest.ownerField().isEmpty()) {
+            return CodeBlock.of("");
+        }
+        return CodeBlock.of("aggregate = new $T($L);\n", manifest.type().asTypeName(),
+                CreateServiceWriter.reconstructionArgs(manifest));
     }
 
     private static CodeBlock updateReturnBlock(

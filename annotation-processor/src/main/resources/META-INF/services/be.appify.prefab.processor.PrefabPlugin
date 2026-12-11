@@ -25,3 +25,4 @@ be.appify.prefab.processor.agent.AgentContextPlugin
 be.appify.prefab.processor.handwritten.HandWrittenCodePlugin
 be.appify.prefab.processor.format.JsonFormatPlugin
 be.appify.prefab.processor.security.SecurityReportPlugin
+be.appify.prefab.processor.owner.OwnerPlugin

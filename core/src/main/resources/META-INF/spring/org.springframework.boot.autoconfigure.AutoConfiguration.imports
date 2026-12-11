@@ -3,3 +3,4 @@ be.appify.prefab.core.spring.MessageLineageConfiguration
 be.appify.prefab.core.messaging.PrefabRegistryConfiguration
 be.appify.prefab.core.format.FormatConfiguration
 be.appify.prefab.core.tenant.TenantConfiguration
+be.appify.prefab.core.owner.OwnerConfiguration

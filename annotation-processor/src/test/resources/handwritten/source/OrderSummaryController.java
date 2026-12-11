@@ -12,7 +12,7 @@ class OrderSummaryController {
 
     @GetMapping("/{id}/summary")
     String summary(@PathVariable String id) {
-        return id;
+        return "summary";
     }
 
     @PutMapping(path = "/{id}/archive")

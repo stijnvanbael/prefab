@@ -10,6 +10,6 @@ class OrderController {
 
     @GetMapping("/orders/{id}")
     String get(@PathVariable String id) {
-        return id;
+        return "order";
     }
 }

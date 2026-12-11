@@ -12,7 +12,7 @@ class ClashingOrderController {
 
     @GetMapping("/{orderId}")
     String get(@PathVariable String orderId) {
-        return orderId;
+        return "order";
     }
 
     @PostMapping

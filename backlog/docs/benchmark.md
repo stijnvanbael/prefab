@@ -199,10 +199,11 @@ brownfield tasks take longer: they allow 40 to 45 minutes and 150 turns.
    `benchmark/results/<run-id>/attempts/` (not committed). `report.json` and `report.md` summarise the run.
 
 Before the agent starts and again before acceptance, the harness kills any process the agent left running in its
-workspace and removes the slot's Testcontainers containers. Container reuse is disabled
-(`TESTCONTAINERS_REUSE_ENABLE=false`): Testcontainers matches reusable containers by a configuration hash that ignores
-the container name, so parallel slots would otherwise share, and remove, each other's databases (TASK-356). Every
-attempt starts with an empty database and an empty Kafka broker, and the hidden tests never see messages left behind
+workspace and removes the slot's Testcontainers containers. Container reuse is enabled
+(`TESTCONTAINERS_REUSE_ENABLE=true`): `prefab-test` labels every shared container with its configured name, so
+Testcontainers never matches the containers of one slot to another and parallel slots cannot share, or remove, each
+other's databases (TASK-356). Because reused containers survive the JVM, the harness removal above is what cleans them
+up. Every attempt starts with an empty database and an empty Kafka broker, and the hidden tests never see messages left behind
 by the agent's own test runs.
 
 ## Context setups

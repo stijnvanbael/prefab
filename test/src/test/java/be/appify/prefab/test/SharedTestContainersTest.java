@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.github.dockerjava.api.command.CreateContainerCmd;
 import org.testcontainers.containers.GenericContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,6 +87,38 @@ class SharedTestContainersTest {
         SharedTestContainers.getOrStart(name, removals::incrementAndGet, SharedTestContainersTest::runningContainer);
 
         verify(container, never()).stop();
+    }
+
+    @Test
+    @DisplayName("named_givenDifferentNames_producesContainersWithDifferentReuseRelevantLabels")
+    void named_givenDifferentNames_producesContainersWithDifferentReuseRelevantLabels() {
+        try (var first = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_1");
+             var second = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_2")) {
+            assertThat(first.getLabels()).containsEntry(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_1");
+            assertThat(second.getLabels()).containsEntry(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
+            assertThat(first.getLabels()).isNotEqualTo(second.getLabels());
+        }
+    }
+
+    @Test
+    @DisplayName("named_givenName_appliesItAsDockerName")
+    void named_givenName_appliesItAsDockerName() {
+        try (var container = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_1")) {
+            var command = mock(CreateContainerCmd.class);
+            container.getCreateContainerCmdModifiers().forEach(modifier -> modifier.modify(command));
+
+            verify(command).withName("slot_1");
+        }
+    }
+
+    @Test
+    @DisplayName("getOrStart_givenContainer_namesItAfterTheRegistryKey")
+    @SuppressWarnings("rawtypes")
+    void getOrStart_givenContainer_namesItAfterTheRegistryKey() {
+        var container = SharedTestContainers.getOrStart(name, removals::incrementAndGet,
+                SharedTestContainersTest::runningContainer);
+
+        verify(container).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, name);
     }
 
     @SuppressWarnings("rawtypes")

@@ -44,8 +44,7 @@ public class SnsTestAutoConfiguration {
         return SharedTestContainers.getOrStart(containerName, LOCALSTACK_IMAGE, () -> new LocalStackContainer(
                 DockerImageName.parse(LOCALSTACK_IMAGE))
                 .withServices(SNS, SQS)
-                .withReuse(true)
-                .withCreateContainerCmdModifier(cmd -> cmd.withName(containerName)));
+                .withReuse(true));
     }
 
     @Bean

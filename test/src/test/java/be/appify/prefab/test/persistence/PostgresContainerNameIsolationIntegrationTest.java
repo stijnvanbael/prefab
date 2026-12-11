@@ -1,6 +1,8 @@
 package be.appify.prefab.test.persistence;
 
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,12 +40,10 @@ class PostgresContainerNameIsolationIntegrationTest {
     void restoreReuseAndRemoveContainers() {
         TestcontainersConfiguration.getInstance().updateUserConfig(REUSE_PROPERTY, String.valueOf(originalReuse));
         // A reusable container survives stop(), so it has to be removed explicitly.
-        var docker = DockerClientFactory.instance().client();
-        for (var container : new PostgreSQLContainer[] {first, second}) {
-            if (container != null) {
-                docker.removeContainerCmd(container.getContainerId()).withForce(true).exec();
-            }
-        }
+        Stream.of(first, second)
+                .filter(Objects::nonNull)
+                .map(PostgreSQLContainer::getContainerId)
+                .forEach(id -> DockerClientFactory.instance().client().removeContainerCmd(id).withForce(true).exec());
     }
 
     @Test

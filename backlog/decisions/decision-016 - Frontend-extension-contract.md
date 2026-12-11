@@ -207,3 +207,10 @@ Each generated server-side frontend must enforce `Access` at its own adapter ent
 authorized callers. This protects calls through that frontend, not direct service calls. Applications that add a
 handwritten adapter are responsible for its authorization; calls from trusted in-process code remain unrestricted by
 `@Security`. This is not a claim that frontend checks secure arbitrary Java callers.
+
+## Amendment (2026-12-11): MCP exposes writes only per operation
+
+Decision-031 (TASK-522) adds one rule to the default policy of the MCP frontend. A selection on the aggregate, and
+`-Aprefab.frontend.mcp.default=all`, expose only read operations (`@GetById`, `@GetList`). A mutating operation
+(`@Create`, `@Update`, `@Delete`) becomes a tool only when the operation itself selects `Frontend.MCP`. The operation
+model carries a `mutating` trait for it. REST, GraphQL and Thymeleaf keep the inheritance rule above.

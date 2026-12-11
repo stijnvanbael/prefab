@@ -69,3 +69,12 @@ API. Out of scope: parents, path variables, binary parts, views, streaming and p
 full operation model in decision-016 covers. The tools return the aggregate itself for brevity; a real frontend must
 build its output from `ClassManifest.responseFields()` so that `@Omit` fields never leave the server (decision-018 on
 response field omission).
+
+## Security check
+
+The prototype was checked against the MCP security model of
+[decision-031](../../decisions/decision-031%20-%20Security-model-of-the-MCP-frontend.md) (TASK-522). Gaps, all for
+TASK-127: an aggregate-level selection exposes writes, `@Security(enabled = false)` and a missing `prefab-security`
+produce anonymous tools, there are no destructive annotations, results are the aggregate itself instead of
+`responseFields()`, service exceptions propagate unmapped, and there is no rate limiting or audit. The full table is in
+the decision. The prototype is intentionally not changed: it backs decision-016.

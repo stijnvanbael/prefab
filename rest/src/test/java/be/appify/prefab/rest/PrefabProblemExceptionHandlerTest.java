@@ -4,6 +4,10 @@ import be.appify.prefab.core.problem.BadRequestException;
 import be.appify.prefab.core.problem.ConflictException;
 import be.appify.prefab.core.problem.NotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -43,8 +47,47 @@ class PrefabProblemExceptionHandlerTest {
     }
 
     @Test
+    void reportsPropertiesAndViolationMessagesOfAConstraintViolationButNoInternalPath() {
+        var violations = validator().validate(new Order("", "toolong"));
+
+        var response = handler.handle(new ConstraintViolationException(violations));
+
+        assertThat(response.getCode()).isEqualTo("CONSTRAINT_VIOLATION");
+        assertThat(response.getMessage())
+                .isEqualTo("code: size must be between 0 and 3, name: must not be blank");
+    }
+
+    @Test
+    void leavesTheNameOfTheValidatedMethodOutOfTheMessageOfAMethodValidation() throws Exception {
+        var method = Service.class.getDeclaredMethod("place", String.class);
+        var violations = validator().forExecutables()
+                .validateParameters(new Service(), method, new Object[] {""});
+        var exception = new ConstraintViolationException(violations);
+        assertThat(exception.getMessage()).contains("place.");
+
+        var response = handler.handle(exception);
+
+        assertThat(response.getMessage()).isEqualTo("must not be blank");
+    }
+
+    @Test
     void leavesUnknownExceptionsToTheDefaultHandling() {
         assertThat(handler.canHandle(new IllegalStateException("boom"))).isFalse();
+    }
+
+    private static Validator validator() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            return factory.getValidator();
+        }
+    }
+
+    private record Order(@NotBlank String name, @Size(max = 3) String code) {
+    }
+
+    private static class Service {
+        @SuppressWarnings("unused")
+        void place(@NotBlank String reference) {
+        }
     }
 
     private void assertMapped(Throwable exception, HttpStatus status, String code, String message) {

@@ -59,6 +59,8 @@ remains active. The showcase's `AuditContextProvider` records the authenticated 
 | AsyncAPI JSON | `/async-api/asyncapi.json` |
 | AsyncAPI viewer | `/async-api` |
 
+The showcase requires a login for these documents, like for its API; set `prefab.security.public-docs=true` in a local profile file to read them anonymously.
+
 ### Customers, ordering and invoicing: events
 
 Sources in [`customer`](showcase/src/main/java/be/appify/prefab/example/showcase/customer),

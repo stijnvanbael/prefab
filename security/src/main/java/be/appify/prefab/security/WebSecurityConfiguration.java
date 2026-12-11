@@ -80,6 +80,9 @@ public class WebSecurityConfiguration {
      *   <li>Supports both browser OAuth2 login and programmatic API access via Bearer tokens.</li>
      *   <li>Adds restrictive security response headers (CSP, Referrer-Policy).</li>
      *   <li>Applies all registered {@link HttpSecurityCustomizer} beans before the authenticated fallback rule.</li>
+     *   <li>Serves only the Actuator {@code health} endpoint anonymously. The OpenAPI document, Swagger UI, AsyncAPI
+     *       document and every other Actuator endpoint require authentication; {@code prefab.security.public-docs=true}
+     *       opens the documentation for a local setup.</li>
      * </ul>
      * <p>
      * Adopters who embed a Swagger UI must loosen the {@code Content-Security-Policy} (e.g. allow {@code 'unsafe-inline'} for styles).
@@ -93,7 +96,8 @@ public class WebSecurityConfiguration {
     SecurityFilterChain rootSecurityFilterChain(
             HttpSecurity http,
             ObjectProvider<HttpSecurityCustomizer> customizers,
-            JwtAudienceCheck audienceCheck
+            JwtAudienceCheck audienceCheck,
+            Environment environment
     ) throws Exception {
         http.csrf(CsrfConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -105,7 +109,12 @@ public class WebSecurityConfiguration {
         if (http.getConfigurer(OAuth2ResourceServerConfigurer.class) != null) {
             audienceCheck.verify();
         }
-        http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
+        var anonymous = new AnonymousAccess(environment);
+        anonymous.warnAboutExposure();
+        http.authorizeHttpRequests(auth -> {
+            auth.requestMatchers(anonymous.paths().toArray(String[]::new)).permitAll();
+            auth.anyRequest().authenticated();
+        });
         return http.build();
     }
 

@@ -31,6 +31,15 @@ class MultipartExceptionHandlerTest {
     }
 
     @Test
+    void malformedMultipartRequestDoesNotRevealTheMessageOfTheServletContainer() {
+        var exception = new MultipartException("Failed to write /var/tmp/upload_9f3c.tmp on host db-1");
+
+        var response = handler.handle(exception);
+
+        assertThat(response.getMessage()).isEqualTo("The multipart request could not be read");
+    }
+
+    @Test
     void oversizedUploadIsLeftToTheDefaultHandling() {
         assertThat(handler.canHandle(new MaxUploadSizeExceededException(1024))).isFalse();
     }

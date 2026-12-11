@@ -1,0 +1,4 @@
+# Local development only: the API documentation is a map of every endpoint, so production keeps it behind a login.
+prefab:
+  security:
+    public-docs: true

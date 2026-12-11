@@ -2442,6 +2442,37 @@ which operations belong together, the searchable and sortable fields, the defaul
 the link from a view to its aggregate. They need no configuration; see
 [OpenAPI vendor extensions](generated-artefacts.md#openapi-vendor-extensions).
 
+**What an anonymous caller can learn.** The first step of an automated attack is reading what the application reveals.
+With `prefab-security`, the default API chain therefore serves almost nothing anonymously:
+
+- *API documentation.* `/v3/api-docs/**`, Swagger UI (`/swagger-ui.html`, `/swagger-ui/**`) and the AsyncAPI document
+  (`/async-api/**`) are a complete map of the API, including the `x-prefab-*` extensions, and require authentication.
+  They follow `springdoc.api-docs.path` and `springdoc.swagger-ui.path` when you change them. Set
+  `prefab.security.public-docs=true` to serve them anonymously, in a profile file for local development only
+  (`application-local.yml`), never in `application.yml`; `prefab-security` logs a warning when it is on.
+- *Actuator.* Only `health` and its probe groups (`/actuator/health/**`, under `management.endpoints.web.base-path`)
+  are anonymous, so that a load balancer or orchestrator can probe the application. Every other endpoint (`info`, `env`,
+  `metrics`, `prometheus`, ...) requires authentication. Leave `management.endpoint.health.show-details` at `never` or
+  `when-authorized`; with `always` anyone can read the details, and `prefab-security` logs a warning. A scraper for
+  `prometheus` needs credentials, or its own chain on a management port (`management.server.port`), which this chain does not cover.
+- *Error bodies.* Error responses (with `prefab-rest`) carry the messages of Prefab and the domain only. The message of
+  a database, framework or library exception is logged and never returned: the client gets the status, a standard
+  reason phrase and, for a `5xx`, the code `INTERNAL_ERROR`. A constraint violation reports the property and the
+  violation message, not the path of the validated method. An application exception annotated with `@ResponseStatus`
+  keeps its own message; so does a message configured in `error.handling.messages`. See
+  [error bodies](configuration.md#error-bodies).
+
+Rules that an `HttpSecurityCustomizer` adds take precedence over these defaults, so a customizer that permits `/**`
+opens the documentation and Actuator again; the compile-time security report and the generated security conformance
+tests only cover aggregate endpoints. An application that replaces `rootSecurityFilterChain` owns these rules.
+
+```yaml
+# application-local.yml, activated with --spring.profiles.active=local
+prefab:
+  security:
+    public-docs: true   # OpenAPI document, Swagger UI and AsyncAPI document without a token
+```
+
 The showcase defaults to the `local` profile, where it disables JWT resource-server authentication and enables HTTP
 Basic for local use. Spring Boot generates a development password at startup; no OAuth credentials or static
 passwords are stored in the repository. Its `test` profile uses the same mechanism with Spring Security's MockMvc

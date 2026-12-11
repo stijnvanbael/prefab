@@ -118,7 +118,9 @@ AsyncAPI URLs, and the active in-memory backends.
 
 The local run does not weaken application security. Use the application's own local authentication setup; the showcase
 defaults to its `local` profile, which uses HTTP Basic and Spring Boot's generated development password. Never use a
-local profile as a production security configuration. To start with example data, add a test-source `ApplicationRunner`
+local profile as a production security configuration. With `prefab-security`, the API documentation URLs in the startup log
+require a login too; set `prefab.security.public-docs=true` in `application-local.yml` to read them without one while
+developing. To start with example data, add a test-source `ApplicationRunner`
 and activate an app-specific profile such as `local-demo`; the showcase variant demonstrates this pattern.
 
 ---

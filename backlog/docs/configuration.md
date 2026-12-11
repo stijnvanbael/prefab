@@ -32,6 +32,7 @@
 | `prefab.security.require-authentication` | `false` | `prefab-rest`: `true` fails the startup when the application has REST endpoints and no `SecurityFilterChain`; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
 | `prefab.security.public-api`            | `false` | `prefab-rest`: `true` declares that the endpoints are anonymously reachable on purpose or secured outside the application, and silences the warning and the strict-mode failure |
 | `prefab.security.require-audience`      | `false` | `prefab-security`: `true` fails the startup when the JWT resource server uses Spring Boot's decoder and `spring.security.oauth2.resourceserver.jwt.audiences` is empty; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.public-docs`           | `false` | `prefab-security`: `true` serves the OpenAPI document, Swagger UI and AsyncAPI document without authentication, for a local or development profile only; `false` requires authentication for them ([security guide](feature-guides.md#719-security-and-api-documentation)) |
 | `prefab.security.owner.bypass-authorities` | none | `prefab-security`: comma-separated authorities (for example `ROLE_ADMIN`) that see the records of every owner of an `@Owner` aggregate, in addition to `@Owner(bypassAuthorities)`; anyone else only sees their own records ([feature guide](feature-guides.md#owner-scoped-records)) |
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
@@ -58,6 +59,15 @@ is missing from this page.
 Prefab includes Spring Boot Actuator by default through `prefab-core`.
 If you need to expose more or fewer endpoints, override these with your own application properties.
 
+With `prefab-security`, only the Actuator `health` endpoint (and its probe groups, `/actuator/health/**`) is reachable
+without authentication, so that a load balancer or orchestrator can probe the application; every other Actuator
+endpoint, the OpenAPI document, Swagger UI and the AsyncAPI document require authentication. Keep
+`management.endpoint.health.show-details` and `show-components` at `never` (the Spring Boot default) or
+`when-authorized`: with `always`, anyone can read the details of the health checks, and `prefab-security` logs a
+warning. To read the API documentation without a token while developing, set `prefab.security.public-docs=true` in a
+profile file such as `application-local.yml`, never in `application.yml`. Rules added with an `HttpSecurityCustomizer`
+take precedence over these defaults.
+
 On Pub/Sub and SNS/SQS, a message whose retries are exhausted is logged at error level and handed back to the broker
 (nack on Pub/Sub; on SQS the message stays on the queue until its visibility timeout expires). The broker then
 redelivers it or moves it to the dead-letter topic or queue. Nothing is thrown on the subscriber thread, so such a
@@ -65,6 +75,16 @@ failure never surfaces as an uncaught exception in an unrelated thread or test. 
 dead-letter: an event that can never succeed is redelivered for as long as the context runs.
 
 ---
+
+### Error bodies
+
+Error responses carry the code and message of Prefab and domain exceptions (`NotFoundException`, `ConflictException`,
+`BadRequestException`, an application exception annotated with `@ResponseStatus`, or a message configured under
+`error.handling.messages`). The message of any other exception, such as a database, framework or library exception, is
+logged and not returned: the client gets the status and its standard reason phrase (`Internal Server Error`), with the
+code `INTERNAL_ERROR` for a `5xx`. A constraint violation answers with the property names and violation messages, not
+the internal path of the validated method. Replace the behaviour of the unexpected-exception fallback by defining your own
+`FallbackApiExceptionHandler` bean.
 
 ### Request limits
 

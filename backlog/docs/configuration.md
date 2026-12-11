@@ -273,6 +273,7 @@ Auto-configurations (all gated on `PrefabCoreConfiguration`):
 - `AuditConfiguration` – registers default `AuditContextProvider`
 - `PrefabRegistryConfiguration` – `EventRegistry` populated from `EventRegistryCustomizer` beans
 - `TenantConfiguration` – default no-op `TenantContextProvider`
+- `OwnerConfiguration` – fallback `OwnerContextProvider` that resolves no owner; `prefab-security` registers one based on the Spring Security authentication
 - `KafkaConfiguration` – Kafka serializer/deserializer (if Kafka is on classpath)
 - `PubSubConfiguration` – Pub/Sub support (if GCP library is on classpath)
 - `SnsConfiguration` – SNS/SQS support (if AWS library is on classpath)

@@ -72,6 +72,7 @@ the classpath, and any other frontend (or a test) can call the service with `Bin
 The service contains all business logic:
 - Delegates to `OrderRepository` for persistence
 - Calls audit/tenant population helpers
+- For an `@Owner` aggregate: injects `OwnerContextProvider`, adds a private `ownerScope()` method, filters every lookup, list query (including its count) and autocomplete by the current owner, and sets the owner on create
 - Executes `@EventHandler` logic
 - Invokes aggregate methods, which can publish domain events through bound `EventPublisher` handles
 - Throws `NotFoundException` for missing aggregates

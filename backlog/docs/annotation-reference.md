@@ -1914,6 +1914,55 @@ public record Project(
 }
 ```
 
+### `@Owner`
+
+**Package:** `be.appify.prefab.core.annotations`
+**Target:** `FIELD`
+**Retention:** `RUNTIME`
+**Attributes:** `bypassAuthorities` (`String[]`, default empty)
+
+Marks the field that holds the owner of a record, so only that principal can read or change it. Must be a non-null
+`String` or `Reference`.
+
+**Behaviour:**
+
+- Set from `OwnerContextProvider.requireOwnerId()` on create; an anonymous principal cannot create the record (`401`)
+- Get, list, update and delete (REST and Thymeleaf), views, downloads and streams only reach the owner's records. The
+  predicate is part of the query, so paging, sorting, filters and the total count only cover the owner's records
+- `@Autocomplete` suggests only values of the owner's records
+- Another principal's record answers `404`, never `403`, exactly like a record that does not exist
+- A principal with one of `bypassAuthorities` (or of `prefab.security.owner.bypass-authorities`) reaches the records
+  of every owner. It never skips `@TenantId` scoping or `@Security`
+- Fails closed: when no owner can be resolved, nothing is visible
+- Generates a `NOT NULL` column with a database index
+
+**Rules:**
+
+- Only one `@Owner` field per aggregate; not on polymorphic aggregates
+- Must not appear in any `@Create` constructor or `@Update` method parameters, so a client can neither set nor
+  change the owner
+- Combines with `@TenantId` (both predicates apply) and `@Security` (the role check answers `403` first)
+- Event handlers and scheduled work run without a principal and load aggregates through the repository; an
+  aggregate that an event handler creates must receive its owner from the event
+
+```java
+
+@Aggregate
+@GetList
+@GetById
+public record Note(
+        @Id Reference<Note> id,
+        @Version long version,
+        @Owner(bypassAuthorities = "ROLE_ADMIN") String createdBy,
+        String title
+) {
+    @Create
+    public Note(String title) {
+        this(Reference.create(), 0L, null, title);
+    }
+}
+```
+
 ---
 
 ## 4.8 Validation Annotations
@@ -2059,6 +2108,7 @@ Injects an `EventConsumer<T>` that collects the events published on a topic, for
 | `@LastModifiedAt`     | Field                     | RUNTIME   | Audit: last-modified timestamp                                                                                                                                                                                                                                        |
 | `@LastModifiedBy`     | Field                     | RUNTIME   | Audit: last-modifier user ID                                                                                                                                                                                                                                          |
 | `@TenantId`           | Field                     | RUNTIME   | Multi-tenancy discriminator                                                                                                                                                                                                                                           |
+| `@Owner`              | Field                     | RUNTIME   | Owner of a record: only the owner (and bypass authorities) reach it                                                                                                                                                                                                   |
 | `@RepositoryMixin`    | Type                      | RUNTIME   | Add custom query methods to repository                                                                                                                                                                                                                                |
 | `@IntegrationTest`    | Type                      | RUNTIME   | Full-context test on the in-memory backend, or on Testcontainers with `containers = true`                                                                                                                                                                             |
 | `@ContentType`        | Field                     | —         | Allowed MIME types for `Binary` uploads                                                                                                                                                                                                                               |

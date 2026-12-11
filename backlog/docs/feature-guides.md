@@ -650,6 +650,51 @@ public class JwtTenantContextProvider implements TenantContextProvider {
 }
 ```
 
+### Owner-scoped records
+
+`@TenantId` isolates organisations; `@Owner` isolates the records of one user inside an organisation, or in an
+application without tenants. Mark the field that holds the owner:
+
+```java
+
+@Aggregate
+@GetList
+@GetById
+@Delete
+public record Note(
+        @Id Reference<Note> id,
+        @Version long version,
+        @Owner(bypassAuthorities = "ROLE_ADMIN") String createdBy,
+        @Autocomplete String title
+) {
+    @Create
+    public Note(String title) {
+        this(Reference.create(), 0L, null, title);  // null: the generated service sets the owner
+    }
+}
+```
+
+With `prefab-security` the owner is the authenticated principal's name. To take it from another source, register an
+`OwnerContextProvider` bean. To let a role reach every record, use `bypassAuthorities` on the annotation or set the
+property `prefab.security.owner.bypass-authorities=ROLE_ADMIN` for the whole application.
+
+What the generated service does:
+
+- The owner is set on create and cannot be sent or changed through a request record. An anonymous request is rejected.
+- Get, list, update and delete (over REST and in the Thymeleaf screens), views, downloads and live streams only see the
+  owner's records. The restriction is part of the query, so pages, sort order, filters and the total count are computed
+  over the owner's records only.
+- `@Autocomplete` suggests only values of the owner's records.
+- A record of someone else answers `404`, exactly as a record that does not exist, so its existence is not revealed.
+  A role check from `@Security` still answers `403` first.
+- It composes with `@TenantId`: both predicates apply, and an administrator bypass never leaves the tenant.
+- It fails closed: when no owner can be resolved, nothing is visible.
+
+Limits: event handlers and scheduled work have no principal and use the repository directly, so an aggregate created
+by an event handler must get its owner from the event. An `@Update` method that receives another `@Aggregate` by id
+loads it through its repository, without that aggregate's owner scope. Scoping is applied by the application, not by
+database row-level security.
+
 ---
 
 ## 7.7 Binary / File Fields

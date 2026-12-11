@@ -45,7 +45,7 @@ The same rule applies to a sealed API interface: a minor release may add a permi
 Every API interface and abstract class is marked `@Implementable` or `@CallOnly` (see the extension point guide, "Compatibility
 Tiers").
 
-- **`@Implementable`** (`TenantContextProvider`, `Migration`, `StreamProcessor`, `PrefabPlugin`, ...): your code may
+- **`@Implementable`** (`TenantContextProvider`, `OwnerContextProvider`, `Migration`, `StreamProcessor`, `PrefabPlugin`, ...): your code may
   implement or extend it. A minor release adds only `default` methods (and static methods) to it, so your
   implementation keeps compiling.
 - **`@CallOnly`** (`Store`, `PrefabStream`, `TopologyTestHarness`, `BinaryUpload`, ...): only Prefab implements it. A minor

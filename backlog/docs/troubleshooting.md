@@ -211,6 +211,27 @@ it automatically from `TenantContextProvider`.
 
 ---
 
+## Error: `Compilation error: [@Owner] ...`
+
+**Cause:** An `@Owner` field is nullable, is not a `String` or `Reference`, is declared twice, is on a polymorphic
+aggregate, or appears in a `@Create` constructor or `@Update` method.
+
+**Fix:** Follow the suggested fix in the message. The generated service sets the owner from the authenticated
+principal; the owner cannot be sent or changed by a client.
+
+---
+
+## Symptom: records of an `@Owner` aggregate are not visible, or `create` answers `401`
+
+**Cause:** No owner can be resolved. Without `prefab-security` or your own `OwnerContextProvider`, the fallback
+resolves no owner (a startup warning says so), and an anonymous request has no owner either. Owner scoping fails
+closed.
+
+**Fix:** Add `prefab-security` or implement `OwnerContextProvider`. To let administrators see every record, set
+`prefab.security.owner.bypass-authorities=ROLE_ADMIN` or `@Owner(bypassAuthorities = ...)`.
+
+---
+
 ## Error: `Compilation error: Cannot map event property to query parameter`
 
 **Cause:** A `@Multicast` `parameters` value references a field or zero-argument accessor that does not

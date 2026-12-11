@@ -79,7 +79,7 @@ Packages (all under `be.appify.prefab`; `Reference` is not generated):
 
 | Package | Types |
 |---|---|
-| `core.annotations` | `@Aggregate`, `@Event`, `@EventHandler`, `@ByReference`, `@Multicast`, `@RepositoryMixin`, `@Computed`, `@Omit`, `@TenantId`, `Exposure` |
+| `core.annotations` | `@Aggregate`, `@Event`, `@EventHandler`, `@ByReference`, `@Multicast`, `@RepositoryMixin`, `@Computed`, `@Omit`, `@TenantId`, `@Owner`, `Exposure` |
 | `core.annotations.operation` | `@Create`, `@Update`, `@Delete`, `@GetById`, `@GetList`, `@Filter`, `@Parent`, `@Security`, `@Autocomplete`, `@SortOrder`, `@Download`, `@Streaming`, `@ViewOf` |
 | `core.annotations.rest` | `@RestEndpoint` and `HttpMethod` for REST-specific route overrides |
 | `core.service` | `Reference` |
@@ -133,6 +133,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Customize or replace HTTP security | Use an `HttpSecurityCustomizer` bean for route rules. Reserve `rootSecurityFilterChain` for a full replacement of Prefab's default API chain; give supplemental path-scoped chains distinct names |
 | Audit who/when | `AuditInfo audit` field (or `@CreatedAt`, `@CreatedBy`, `@LastModifiedAt`, `@LastModifiedBy`) |
 | Multi-tenancy | `@TenantId` field plus a `TenantContextProvider` bean whose `currentTenantId()` returns `Optional<String>` |
+| Records only their owner can see | `@Owner` field (`String` or `Reference`, non-null, never in `@Create`/`@Update` parameters); with `prefab-security` the owner is the authenticated principal. Others get `404`; `@Owner(bypassAuthorities = "ROLE_ADMIN")` lets administrators through. Without a resolvable owner nothing is visible |
 | Store a file | `Binary` field, `@Download` for the endpoint. Call services with `BinaryUpload.of(name, type, bytes)`, not `MultipartFile`; read content with `binary.openStream()`, build one with `Binary.of(name, type, bytes)`. Grouped create/update uploads use a multipart `body` with subtype discriminator; same-named file parts need identical constraints |
 | Push live updates to clients | `@EventHandler @ByReference @Streaming` instance method; subscribe other consumers to the generated `{Aggregate}StreamPublisher` |
 | Store money or another exact number, or a whole number beyond `long` | `BigDecimal` with `@Decimal(precision = 12, scale = 2)` (default `DECIMAL (19, 4)`), or `BigInteger` (default `DECIMAL (38, 0)`); put `@Decimal` on the field and on the `@Create`/`@Update` parameter. A value with more digits is rejected with `400`, never rounded. Never `double`/`float` for money (`DOUBLE PRECISION`/`REAL`) |
@@ -175,7 +176,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
   by another version.
 - Do **not** implement or extend a type marked `@CallOnly` (`Store`, `PrefabStream`, `PrefabStreams`, `BinaryUpload`,
   `TopologyTestHarness`, ...), not even as a test double or decorator: Prefab may add abstract methods in a minor release.
-  Implement only `@Implementable` types (`TenantContextProvider`, `AuditContextProvider`, `StreamProcessor`, ...).
+  Implement only `@Implementable` types (`TenantContextProvider`, `OwnerContextProvider`, `AuditContextProvider`, `StreamProcessor`, ...).
 - Do **not** add setters, `getX()` accessors or mutable fields. Records are immutable; accessors are `name()`.
 - Do **not** add `@SuppressWarnings("prefab.handwritten")` or `-- prefab:manual` to make a warning go away.
   Prefab reports hand-written controllers, entities, repositories and migrations that duplicate an aggregate at

@@ -2,10 +2,12 @@ package be.appify.prefab.test;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import com.github.dockerjava.api.command.CreateContainerCmd;
+import org.mockito.ArgumentCaptor;
 import org.testcontainers.containers.GenericContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,25 +92,33 @@ class SharedTestContainersTest {
     }
 
     @Test
-    @DisplayName("named_givenDifferentNames_producesContainersWithDifferentReuseRelevantLabels")
-    void named_givenDifferentNames_producesContainersWithDifferentReuseRelevantLabels() {
-        try (var first = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_1");
-             var second = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_2")) {
-            assertThat(first.getLabels()).containsEntry(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_1");
-            assertThat(second.getLabels()).containsEntry(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
-            assertThat(first.getLabels()).isNotEqualTo(second.getLabels());
-        }
+    @DisplayName("named_givenDifferentNames_labelsEachContainerWithItsOwnName")
+    @SuppressWarnings("rawtypes")
+    void named_givenDifferentNames_labelsEachContainerWithItsOwnName() {
+        var first = mock(GenericContainer.class);
+        var second = mock(GenericContainer.class);
+
+        SharedTestContainers.named(first, "slot_1");
+        SharedTestContainers.named(second, "slot_2");
+
+        verify(first).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_1");
+        verify(second).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
+        verify(first, never()).withLabel(SharedTestContainers.CONTAINER_NAME_LABEL, "slot_2");
     }
 
     @Test
     @DisplayName("named_givenName_appliesItAsDockerName")
+    @SuppressWarnings({"rawtypes", "unchecked"})
     void named_givenName_appliesItAsDockerName() {
-        try (var container = SharedTestContainers.named(new GenericContainer<>("busybox"), "slot_1")) {
-            var command = mock(CreateContainerCmd.class);
-            container.getCreateContainerCmdModifiers().forEach(modifier -> modifier.modify(command));
+        var container = mock(GenericContainer.class);
+        var modifier = ArgumentCaptor.forClass(Consumer.class);
 
-            verify(command).withName("slot_1");
-        }
+        SharedTestContainers.named(container, "slot_1");
+        verify(container).withCreateContainerCmdModifier(modifier.capture());
+        var command = mock(CreateContainerCmd.class);
+        modifier.getValue().accept(command);
+
+        verify(command).withName("slot_1");
     }
 
     @Test

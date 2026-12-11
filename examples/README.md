@@ -39,8 +39,8 @@ Sources in [`catalog`](showcase/src/main/java/be/appify/prefab/example/showcase/
 
 The showcase adds `prefab-security`, `prefab-openapi` and `prefab-async-api` to both the reference application and
 the shared variant build. Product creation and updates require the `ADMIN` role, deletion requires the
-`ROLE_ADMIN` authority, and normal product reads use Prefab's default authenticated access. Category listing disables
-endpoint-level security with `@Security(enabled = false)` and is still subject to the filter-chain authentication
+`ROLE_ADMIN` authority, and normal product reads use Prefab's default authenticated access. Category listing is declared
+public with `@Security(publicAccess = true)` and is still subject to the filter-chain authentication
 policy unless a matching `HttpSecurityCustomizer` rule permits anonymous access. The showcase permits anonymous
 `GET /categories` requests while other category operations remain authenticated. The integration test checks the
 generated rules with both admin and customer principals.

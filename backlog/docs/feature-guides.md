@@ -2131,8 +2131,9 @@ HttpSecurityCustomizer publicArticleReads() {
 ```
 
 Import `org.springframework.http.HttpMethod` for the method-specific matcher.
-`@Security(enabled = false)` disables generated method-level authorization only; an
-anonymous request must also match a `permitAll()` rule in the filter chain.
+`@Security(publicAccess = true)` declares the endpoint public and removes generated method-level authorization only;
+an anonymous request must also match a `permitAll()` rule in the filter chain. `@Security(enabled = false)` alone does
+not declare it public (see [Security and API Documentation](#719-security-and-api-documentation)).
 
 See [Security and API Documentation](#719-security-and-api-documentation) to add
 a separate filter chain or replace the default.
@@ -2270,15 +2271,26 @@ public record Product(...) {
 }
 
 @Aggregate
-@GetList(security = @Security(enabled = false))
+@GetList(security = @Security(publicAccess = true))
 public record Category(...) { ... }
 ```
 
 `authority = "ROLE_ADMIN"` checks the exact authority; `role = "ADMIN"` uses Spring Security's `hasRole` semantics.
-They are mutually exclusive. `enabled = false` disables the generated method-level authorization only; the web
-security filter chain may still require authentication. To make an endpoint anonymously reachable, configure the
-filter chain with a suitable `HttpSecurityCustomizer` matcher as well. Customizer request matchers are applied before
-Prefab's default `anyRequest().authenticated()` fallback.
+They are mutually exclusive. `publicAccess = true` declares the endpoint public on purpose and removes the generated
+method-level authorization only; the web security filter chain may still require authentication. To make an endpoint
+anonymously reachable, configure the filter chain with a suitable `HttpSecurityCustomizer` matcher as well. Customizer
+request matchers are applied before Prefab's default `anyRequest().authenticated()` fallback. `publicAccess` cannot be
+combined with `role` or `authority`.
+
+**Anonymous endpoints are explicit and listed.** Every compilation writes `target/prefab/security-report.md`: a
+deterministic table of every aggregate operation with its HTTP method, path, access rule and frontends, which marks each
+operation anyone can call without authenticating as `ANONYMOUS (declared public)` or `ANONYMOUS (not declared public)`.
+Review it (and its diff) before shipping. The generated `{Aggregate}SecurityConformanceTest` (with `prefab-rest` and
+`prefab-test`) fails for an endpoint that is reachable anonymously without `publicAccess = true`, with a message that
+names the endpoint and the fix, so an endpoint cannot become public unnoticed by adding a permit rule to make a test
+pass. `@Security(enabled = false)` alone still compiles, but warns and does not declare the endpoint public: if a permit
+rule opens it, the conformance test fails until you declare `publicAccess = true` or remove the rule. Disable the report
+with `-Aprefab.plugin.securityreport.enabled=false`.
 
 **Missing security.** Without `prefab-security` every generated endpoint is anonymously reachable. At startup,
 `prefab-rest` checks whether the application has REST controllers and a Spring Security `SecurityFilterChain` (from

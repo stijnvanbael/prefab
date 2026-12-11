@@ -1042,7 +1042,8 @@ Used as the value of the `security` attribute on `@Create`, `@Update`, `@Delete`
 
 | Attribute   | Type      | Default | Description                                                                 |
 |-------------|-----------|---------|-----------------------------------------------------------------------------|
-| `enabled`   | `boolean` | `true`  | Whether Spring Security is enforced.                                        |
+| `enabled`   | `boolean` | `true`  | Whether the operation's own authorization rule is enforced. `enabled = false` alone does **not** declare the endpoint public: the processor warns, and the generated security conformance test fails when the endpoint is reachable anonymously. Use `publicAccess`. |
+| `publicAccess` | `boolean` | `false` | Declares the endpoint public on purpose (no authorization rule, marked `ANONYMOUS (declared public)` in the [security report](generated-artefacts.md#614-generated-conformance-tests)); cannot be combined with `authority` or `role`. The filter chain must still permit the route. |
 | `authority` | `String`  | `""`    | Required Spring Security authority such as `ROLE_ADMIN`; mutually exclusive with `role`. |
 | `role`      | `String`  | `""`    | Required Spring Security role such as `ADMIN`; generated as `hasRole(...)` and mutually exclusive with `authority`. |
 
@@ -1077,8 +1078,10 @@ HttpSecurityCustomizer publicArticleReads() {
 ```
 
 Import `org.springframework.http.HttpMethod` for the method-specific matcher. The
-generated `@Security(enabled = false)` option disables only method-level authorization;
-anonymous access also requires a matching `permitAll()` rule in the filter chain.
+generated `@Security(publicAccess = true)` option declares the endpoint public and disables only method-level
+authorization; anonymous access also requires a matching `permitAll()` rule in the filter chain. Declare both, so the
+endpoint appears in the security report as declared public and the generated conformance test expects anonymous access.
+`@Security(enabled = false)` alone compiles with a warning and does not declare an endpoint public.
 To replace Prefab's default API chain, name the application bean `rootSecurityFilterChain`.
 Give supplemental path-scoped `SecurityFilterChain` beans distinct names and order them
 before the catch-all. See the [security guide](feature-guides.md#719-security-and-api-documentation)

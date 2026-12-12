@@ -232,6 +232,19 @@ closed.
 
 ---
 
+## Symptom: a browser call answers `403 Invalid CORS request`, or the session cookie is missing over HTTP
+
+**Cause:** `prefab-security` rejects every cross-origin request and preflight until the origin is allowed. The same
+`403` appears for a same-origin request behind a TLS-terminating proxy that does not forward the original scheme and host,
+because the server then sees a different origin. The session cookie of the Thymeleaf pages is `Secure`, which a browser
+drops over plain HTTP (except on `localhost`).
+
+**Fix:** Allow the origin with `prefab.security.cors.allowed-origins` (exact origin, never `*` for an authenticated API).
+Behind a proxy set `server.forward-headers-strategy=framework` and let it send `X-Forwarded-Proto` and `X-Forwarded-Host`.
+For a local Thymeleaf setup without TLS, set `server.servlet.session.cookie.secure=false` in `application-local.yml`.
+
+---
+
 ## Error: `Compilation error: Cannot map event property to query parameter`
 
 **Cause:** A `@Multicast` `parameters` value references a field or zero-argument accessor that does not

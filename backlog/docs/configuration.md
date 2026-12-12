@@ -33,6 +33,12 @@
 | `prefab.security.public-api`            | `false` | `prefab-rest`: `true` declares that the endpoints are anonymously reachable on purpose or secured outside the application, and silences the warning and the strict-mode failure |
 | `prefab.security.require-audience`      | `false` | `prefab-security`: `true` fails the startup when the JWT resource server uses Spring Boot's decoder and `spring.security.oauth2.resourceserver.jwt.audiences` is empty; `false` only logs a warning. Strict mode is the default in 2.0 ([security guide](feature-guides.md#719-security-and-api-documentation)) |
 | `prefab.security.public-docs`           | `false` | `prefab-security`: `true` serves the OpenAPI document, Swagger UI and AsyncAPI document without authentication, for a local or development profile only; `false` requires authentication for them ([security guide](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.cors.allowed-origins`  | none | `prefab-security`: comma-separated origins (for example `https://app.example.com`) that may call the API and the Thymeleaf pages from a browser. Without one, every cross-origin request and preflight answers `403`; same-origin requests are unaffected. A wildcard `*` is allowed only without credentials ([security guide](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.cors.allowed-methods`  | `GET,HEAD,POST,PUT,PATCH,DELETE` | `prefab-security`: HTTP methods that an allowed origin may use; list only what the browser application needs |
+| `prefab.security.cors.allowed-headers`  | `Authorization,Content-Type,Accept` | `prefab-security`: request headers that an allowed origin may send |
+| `prefab.security.cors.exposed-headers`  | none | `prefab-security`: response headers that a script of an allowed origin may read, for example `Location` |
+| `prefab.security.cors.allow-credentials` | `false` | `prefab-security`: `true` lets an allowed origin send cookies; it cannot be combined with the wildcard origin, and the startup fails when it is |
+| `prefab.security.cors.max-age`          | `1h` | `prefab-security`: how long a browser may cache a preflight answer |
 | `prefab.security.owner.bypass-authorities` | none | `prefab-security`: comma-separated authorities (for example `ROLE_ADMIN`) that see the records of every owner of an `@Owner` aggregate, in addition to `@Owner(bypassAuthorities)`; anyone else only sees their own records ([feature guide](feature-guides.md#owner-scoped-records)) |
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
@@ -67,6 +73,20 @@ endpoint, the OpenAPI document, Swagger UI and the AsyncAPI document require aut
 warning. To read the API documentation without a token while developing, set `prefab.security.public-docs=true` in a
 profile file such as `application-local.yml`, never in `application.yml`. Rules added with an `HttpSecurityCustomizer`
 take precedence over these defaults.
+
+Both `prefab-security` chains send `Content-Security-Policy`, `Referrer-Policy`, `Permissions-Policy` (camera, microphone,
+geolocation, payment and other powerful features disabled) and `Strict-Transport-Security` (one year, including
+subdomains). Spring Security writes `Strict-Transport-Security` only on requests that the server sees as secure, so
+behind a TLS-terminating proxy or load balancer set `server.forward-headers-strategy=framework` (or `native` when the
+server handles the headers itself) and let the proxy send `X-Forwarded-Proto: https` and `X-Forwarded-Host`; otherwise the
+header is missing, and a same-origin request can look cross-origin and be rejected. Cross-origin requests are rejected
+unless `prefab.security.cors.*` lists the origin; an application `CorsConfigurationSource` bean replaces these properties,
+and an `HttpSecurityCustomizer` that calls `http.cors(...)` takes full control.
+
+With `prefab-thymeleaf`, the session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` unless you set
+`server.servlet.session.cookie.secure`, `.http-only` or `.same-site` yourself. A browser drops a `Secure` cookie on plain
+HTTP (except on `localhost`), so a local setup without TLS on another host name needs
+`server.servlet.session.cookie.secure=false` in `application-local.yml`.
 
 On Pub/Sub and SNS/SQS, a message whose retries are exhausted is logged at error level and handed back to the broker
 (nack on Pub/Sub; on SQS the message stays on the queue until its visibility timeout expires). The broker then

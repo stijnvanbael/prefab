@@ -14,12 +14,13 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.CorsConfigurer;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -39,7 +40,8 @@ public class WebSecurityConfiguration {
 
     /**
      * Configures cookie-authenticated Thymeleaf pages separately from the stateless bearer-token API.
-     * CSRF stays enabled for browser forms; the login and OAuth2 callback endpoints remain public.
+     * CSRF stays enabled for browser forms; the login and OAuth2 callback endpoints remain public. It sends the same
+     * headers and applies the same cross-origin policy as the API chain.
      *
      * @param http        the security builder
      * @param customizers additional path-scoped rules
@@ -53,19 +55,20 @@ public class WebSecurityConfiguration {
     SecurityFilterChain prefabThymeleafSecurityFilterChain(
             HttpSecurity http,
             ObjectProvider<HttpSecurityCustomizer> customizers,
-            ObjectProvider<ClientRegistrationRepository> clientRegistrations
+            ObjectProvider<ClientRegistrationRepository> clientRegistrations,
+            ObjectProvider<CorsConfigurationSource> corsSources,
+            Environment environment
     ) throws Exception {
         http.securityMatcher("/ui/**", "/login", "/logout", "/oauth2/**", "/login/oauth2/**")
                 .csrf(withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(withDefaults())
-                .headers(headers -> headers
-                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'"))
-                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
+                .headers(BrowserHeaders::apply);
         if (clientRegistrations.getIfAvailable() != null) {
             http.oauth2Login(withDefaults());
         }
         applyCustomizers(http, customizers);
+        applyCrossOriginPolicy(http, corsSources, environment);
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/oauth2/**", "/login/oauth2/**").permitAll()
                 .anyRequest().authenticated());
@@ -78,7 +81,10 @@ public class WebSecurityConfiguration {
      *   <li>Disables CSRF — safe because {@link SessionCreationPolicy#STATELESS} prevents session cookies from being issued.</li>
      *   <li>Enforces {@code STATELESS} session management to prevent accidental session creation.</li>
      *   <li>Supports both browser OAuth2 login and programmatic API access via Bearer tokens.</li>
-     *   <li>Adds restrictive security response headers (CSP, Referrer-Policy).</li>
+     *   <li>Adds restrictive security response headers (CSP, Referrer-Policy, Permissions-Policy, HSTS).</li>
+     *   <li>Rejects cross-origin requests unless {@code prefab.security.cors.allowed-origins} lists the origin, the
+     *       application defines a {@link CorsConfigurationSource} bean or an {@link HttpSecurityCustomizer} configures
+     *       CORS itself.</li>
      *   <li>Applies all registered {@link HttpSecurityCustomizer} beans before the authenticated fallback rule.</li>
      *   <li>Serves only the Actuator {@code health} endpoint anonymously. The OpenAPI document, Swagger UI, AsyncAPI
      *       document and every other Actuator endpoint require authentication; {@code prefab.security.public-docs=true}
@@ -97,15 +103,15 @@ public class WebSecurityConfiguration {
             HttpSecurity http,
             ObjectProvider<HttpSecurityCustomizer> customizers,
             JwtAudienceCheck audienceCheck,
+            ObjectProvider<CorsConfigurationSource> corsSources,
             Environment environment
     ) throws Exception {
         http.csrf(CsrfConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(rs -> rs.jwt(withDefaults()))
-                .headers(headers -> headers
-                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'"))
-                        .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
+                .headers(BrowserHeaders::apply);
         applyCustomizers(http, customizers);
+        applyCrossOriginPolicy(http, corsSources, environment);
         if (http.getConfigurer(OAuth2ResourceServerConfigurer.class) != null) {
             audienceCheck.verify();
         }
@@ -128,6 +134,22 @@ public class WebSecurityConfiguration {
     @Bean
     static JwtAudienceCheck prefabJwtAudienceCheck(ConfigurableListableBeanFactory beanFactory, Environment environment) {
         return new JwtAudienceCheck(beanFactory, environment);
+    }
+
+    /**
+     * Denies cross-origin requests unless configured. An application that configured CORS itself in an
+     * {@link HttpSecurityCustomizer} keeps full control, so a customizer that calls {@code http.cors(...)} is never
+     * overridden by this default.
+     */
+    private static void applyCrossOriginPolicy(
+            HttpSecurity http,
+            ObjectProvider<CorsConfigurationSource> applicationSources,
+            Environment environment
+    ) throws Exception {
+        if (http.getConfigurer(CorsConfigurer.class) == null) {
+            var source = applicationSources.getIfUnique(() -> new CrossOriginSettings(environment).source());
+            http.cors(cors -> cors.configurationSource(source));
+        }
     }
 
     void applyCustomizers(HttpSecurity http, ObjectProvider<HttpSecurityCustomizer> customizers) throws Exception {

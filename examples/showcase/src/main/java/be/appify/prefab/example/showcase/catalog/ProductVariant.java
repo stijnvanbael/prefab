@@ -2,10 +2,12 @@ package be.appify.prefab.example.showcase.catalog;
 
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.operation.Create;
+import be.appify.prefab.core.annotations.operation.Delete;
 import be.appify.prefab.core.annotations.operation.GetById;
 import be.appify.prefab.core.annotations.operation.GetList;
 import be.appify.prefab.core.annotations.operation.Parent;
 import be.appify.prefab.core.annotations.operation.SortOrder;
+import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.service.Reference;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -25,6 +27,7 @@ import org.springframework.data.annotation.Version;
  */
 @Aggregate
 @GetById
+@Delete
 @GetList(sorted = @SortOrder(property = "sku"))
 public record ProductVariant(
         @Id Reference<ProductVariant> id,
@@ -47,5 +50,16 @@ public record ProductVariant(
             @NotBlank @Size(max = 100) String label
     ) {
         this(Reference.create(), 0L, product, sku, label);
+    }
+
+    /**
+     * Changes what distinguishes this variant.
+     *
+     * @param label what distinguishes this variant
+     * @return the variant with the new label
+     */
+    @Update
+    public ProductVariant relabel(@NotBlank @Size(max = 100) String label) {
+        return new ProductVariant(id, version, product, sku, label);
     }
 }

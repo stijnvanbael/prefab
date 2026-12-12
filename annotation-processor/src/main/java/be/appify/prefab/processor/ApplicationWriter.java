@@ -8,6 +8,7 @@ import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
+import be.appify.prefab.processor.operation.AggregateOperations;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -71,6 +72,9 @@ class ApplicationWriter {
                         manifest.simpleName())));
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> plugin.writeService(manifest, type));
+        if (manifest.parent().isPresent()) {
+            new ParentScopedServiceMethods().addTo(type, AggregateOperations.of(manifest));
+        }
         fileWriter.writeFile(manifest.packageName(), serviceName, type.build());
     }
 
@@ -105,11 +109,15 @@ class ApplicationWriter {
 
         new PluginContributions(context)
                 .apply(manifest.type().asElement(), type, OutputTarget.TEST, plugin -> plugin.writePolymorphicService(manifest, type));
+        if (manifest.parent().isPresent()) {
+            new ParentScopedServiceMethods().addTo(type, AggregateOperations.of(manifest));
+        }
         fileWriter.writeFile(manifest.packageName(), serviceName, type.build());
     }
 
     /**
-     * Lets controllers of a child aggregate refuse access through the path of another parent.
+     * Lets callers check that a child aggregate belongs to a parent. Kept for existing callers; the parent-scoped
+     * overloads of the operations apply the check themselves.
      */
     private static MethodSpec belongsToParentMethod(VariableManifest parent, String repositoryName) {
         return MethodSpec.methodBuilder(ParentBindings.BELONGS_TO_PARENT)

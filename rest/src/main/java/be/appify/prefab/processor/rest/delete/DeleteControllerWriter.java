@@ -16,10 +16,10 @@ import javax.lang.model.element.Element;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.BELONGS_TO_PARENT;
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.pathParameterAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
+import static be.appify.prefab.processor.rest.ControllerUtil.scopedArguments;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
@@ -74,17 +74,15 @@ class DeleteControllerWriter {
         securedAnnotation(delete.security()).ifPresent(method::addAnnotation);
         method.returns(ParameterizedTypeName.get(ResponseEntity.class, Void.class))
                 .addParameter(idParameter.build());
-        parent.ifPresent(binding -> {
+        var parentVariable = parent.map(binding -> {
             var parameter = ParameterSpec.builder(String.class, binding.pathVariable())
                     .addAnnotation(PathVariable.class);
             pathParameterAnnotation("The " + binding.typeName() + " ID").ifPresent(parameter::addAnnotation);
             method.addParameter(parameter.build());
-            method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT, binding.pathVariable())
-                    .addStatement("return $T.notFound().build()", ResponseEntity.class)
-                    .endControlFlow();
+            return binding.pathVariable();
         });
         return method
-                .addStatement("service.delete(id)")
+                .addStatement("service.delete($L)", scopedArguments(parentVariable, "id"))
                 .addStatement("return $T.noContent().build()", ResponseEntity.class)
                 .build();
     }

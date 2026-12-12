@@ -18,12 +18,13 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import javax.lang.model.element.Modifier;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.guardParent;
+import static be.appify.prefab.processor.rest.ControllerUtil.addParentPathVariable;
+import static be.appify.prefab.processor.rest.ControllerUtil.addParentPathVariableFromOperations;
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.pathParameterAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
+import static be.appify.prefab.processor.rest.ControllerUtil.scopedArguments;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
-import static be.appify.prefab.processor.rest.ControllerUtil.guardParentFromOperations;
 import static org.apache.commons.lang3.StringUtils.capitalize;
 
 class BinaryControllerWriter {
@@ -43,13 +44,14 @@ class BinaryControllerWriter {
                 .ifPresent(method::addAnnotation);
         securedAnnotation(field.security()).ifPresent(method::addAnnotation);
         method.addParameter(idParameter.build());
-        guardParentFromOperations(method, aggregate.parent());
+        var parentVariable = addParentPathVariableFromOperations(method, aggregate.parent());
         return method
                 .addStatement("""
-                                return service.getById(id)
+                                return service.getById($L)
                                 .map($T::$N)
                                 .map($T::toResponseEntity)
                                 .orElse($T.notFound().build())""",
+                        scopedArguments(parentVariable, "id"),
                         aggregate.aggregate(),
                         operation.field(),
                         ClassName.get("be.appify.prefab.core.binary", "BinaryControllerUtil"),
@@ -71,13 +73,14 @@ class BinaryControllerWriter {
         var security = field.getAnnotation(Download.class).map(AnnotationManifest::value).orElseThrow().security();
         securedAnnotation(security).ifPresent(method::addAnnotation);
         method.addParameter(idParameter.build());
-        guardParent(method, manifest.parent());
+        var parentVariable = addParentPathVariable(method, manifest.parent());
         return method
                 .addStatement("""
-                                return service.getById(id)
+                                return service.getById($L)
                                 .map($T::$N)
                                 .map($T::toResponseEntity)
                                 .orElse($T.notFound().build())""",
+                        scopedArguments(parentVariable, "id"),
                         manifest.className(),
                         field.name(),
                         ClassName.get("be.appify.prefab.core.binary", "BinaryControllerUtil"),

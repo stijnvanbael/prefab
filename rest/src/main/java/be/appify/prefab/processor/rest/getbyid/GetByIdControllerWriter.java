@@ -13,12 +13,13 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.BELONGS_TO_PARENT;
-import static be.appify.prefab.processor.rest.ControllerUtil.guardParent;
+import static be.appify.prefab.processor.rest.ControllerUtil.addParentPathVariable;
+import static be.appify.prefab.processor.rest.ControllerUtil.addParentPathVariableFromOperations;
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.pathParameterAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
 import static be.appify.prefab.processor.rest.ControllerUtil.responseType;
+import static be.appify.prefab.processor.rest.ControllerUtil.scopedArguments;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
@@ -40,18 +41,9 @@ public class GetByIdControllerWriter {
                         ClassName.get(ResponseEntity.class),
                         responseTypeFor(aggregate)))
                 .addParameter(idParameter.build());
-        aggregate.parent().ifPresent(parent -> {
-            var parameter = ParameterSpec.builder(String.class, parent.pathVariable())
-                    .addAnnotation(PathVariable.class);
-            pathParameterAnnotation("The " + parent.type().simpleName() + " ID")
-                    .ifPresent(parameter::addAnnotation);
-            method.addParameter(parameter.build());
-            method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT,
-                            parent.pathVariable())
-                    .addStatement("return $T.notFound().build()", ResponseEntity.class)
-                    .endControlFlow();
-        });
-        return method.addStatement("return toResponse(service.getById(id))").build();
+        var parentVariable = addParentPathVariableFromOperations(method, aggregate.parent());
+        return method.addStatement("return toResponse(service.getById($L))", scopedArguments(parentVariable, "id"))
+                .build();
     }
 
     /** Writes the lookup method for a regular aggregate. */
@@ -68,9 +60,9 @@ public class GetByIdControllerWriter {
         method.returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class),
                         responseType(manifest)))
                 .addParameter(idParameter.build());
-        guardParent(method, manifest.parent());
+        var parentVariable = addParentPathVariable(method, manifest.parent());
         return method
-                .addStatement("return toResponse(service.getById(id))")
+                .addStatement("return toResponse(service.getById($L))", scopedArguments(parentVariable, "id"))
                 .build();
     }
 
@@ -89,9 +81,9 @@ public class GetByIdControllerWriter {
         method.returns(ParameterizedTypeName.get(ClassName.get(ResponseEntity.class),
                         responseType(manifest)))
                 .addParameter(idParameter.build());
-        guardParent(method, manifest.parent());
+        var parentVariable = addParentPathVariable(method, manifest.parent());
         return method
-                .addStatement("return toResponse(service.getById(id))")
+                .addStatement("return toResponse(service.getById($L))", scopedArguments(parentVariable, "id"))
                 .build();
     }
 

@@ -110,7 +110,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | A read-only derived value in responses | `@Computed` on a public no-arg method |
 | Keep a stored field (password hash, internal score) out of every response | `@Omit` on the field; clients can't filter, sort or send it either (`@Omit(writeOnly = true)` lets clients send it) |
 | A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update` on a method that returns the new state and `@RestEndpoint(path = "/pay", method = "POST")` |
-| Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child |
+| Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child. From code, call the parent-scoped service overloads (`service.getById(orderId, id)`, `service.delete(orderId, id)`): a child of another parent is not found. `service.getById(id)` accepts any parent |
 | Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
 | Describe an HTTP request field | Add `prefab-openapi` for SpringDoc; use `@Doc` and `@Example` on operation parameters. `prefab-rest` supplies them without adding Swagger annotations to the shared request |
 | Tell a client generator which fields are searched or sorted, the default sort and the title field | Nothing to write: with `prefab-openapi` the document carries `x-prefab-*` extensions derived from `@Filter(operator = FULL_TEXT)`, `@GetList(sorted = …)` and `@DisplayField`. Read them from `/v3/api-docs`; do not add them by hand |

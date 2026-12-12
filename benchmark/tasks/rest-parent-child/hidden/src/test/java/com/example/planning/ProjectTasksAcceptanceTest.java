@@ -1,11 +1,13 @@
 package com.example.planning;
 
 import be.appify.prefab.test.IntegrationTest;
+import com.example.planning.application.TaskService;
 import benchmark.support.Api;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProjectTasksAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    TaskService tasks;
 
     @Test
     void tasksAreListedPerProject() throws Exception {
@@ -60,5 +65,18 @@ class ProjectTasksAcceptanceTest {
         api.get("/projects/{projectId}/tasks/{id}", website, task)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.done").value(false));
+    }
+
+    @Test
+    void serviceScopesTaskByItsProject() throws Exception {
+        var api = new Api(mockMvc);
+        var website = api.create("/projects", "{\"name\": \"Website\"}");
+        var app = api.create("/projects", "{\"name\": \"App\"}");
+        var task = api.create("/projects/{projectId}/tasks", "{\"title\": \"Design\"}", website);
+
+        assertThat(tasks.getById(website, task)).isPresent();
+        assertThat(tasks.getById(app, task)).isEmpty();
+        assertThat(tasks.complete(app, task)).isEmpty();
+        assertThat(tasks.getById(task)).hasValueSatisfying(found -> assertThat(found.done()).isFalse());
     }
 }

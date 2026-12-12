@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -36,8 +35,6 @@ public class ControllerUtil {
     private static final ClassName OPERATION = ClassName.get("io.swagger.v3.oas.annotations", "Operation");
     private static final ClassName PARAMETER = ClassName.get("io.swagger.v3.oas.annotations", "Parameter");
     private static final ClassName PARAMETER_IN = ClassName.get("io.swagger.v3.oas.annotations.enums", "ParameterIn");
-    /** Name of the generated service method that checks whether an aggregate belongs to a parent. */
-    public static final String BELONGS_TO_PARENT = ParentBindings.BELONGS_TO_PARENT;
     /** Flag to indicate if Spring Security is included in the classpath. */
     public static final boolean SECURITY_INCLUDED = isSecurityIncluded();
     /** Flag to indicate if OpenAPI annotations (io.swagger.v3.oas.annotations) are on the classpath. */
@@ -141,43 +138,60 @@ public class ControllerUtil {
     }
 
     /**
-     * Makes an endpoint on a child aggregate only reachable through the parent it belongs to: adds the parent path
-     * variable and answers 404 when the aggregate with the given {@code id} belongs to another parent.
+     * Adds the parent path variable to an endpoint on a child aggregate. The endpoint passes the variable to the
+     * parent-scoped service method, which answers not found when the aggregate belongs to another parent.
      *
      * @param method
-     *         the endpoint method, which already has an {@code id} parameter and returns a {@code ResponseEntity}
+     *         the endpoint method, which already has an {@code id} parameter
      * @param parent
      *         the parent field of the aggregate, if any
+     * @return the name of the parent path variable, empty for an aggregate without a parent
      */
-    public static void guardParent(MethodSpec.Builder method, Optional<VariableManifest> parent) {
-        parent.ifPresent(p -> {
+    public static Optional<String> addParentPathVariable(MethodSpec.Builder method, Optional<VariableManifest> parent) {
+        return parent.map(p -> {
             var variable = parentPathVariable(p);
-            var parameter = ParameterSpec.builder(String.class, variable).addAnnotation(PathVariable.class);
-            pathParameterAnnotation("The " + parentTypeName(p) + " ID").ifPresent(parameter::addAnnotation);
-            method.addParameter(parameter.build());
-            method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT, variable)
-                    .addStatement("return $T.notFound().build()", ResponseEntity.class)
-                    .endControlFlow();
+            addParentPathVariable(method, variable, parentTypeName(p));
+            return variable;
         });
     }
 
     /**
-     * Adds the parent path guard from the frontend-neutral parent reference.
+     * Adds the parent path variable from the frontend-neutral parent reference.
      *
-     * @param method endpoint method with an {@code id} parameter
-     * @param parent parent binding, if present
+     * @param method
+     *         the endpoint method, which already has an {@code id} parameter
+     * @param parent
+     *         the parent binding, if present
+     * @return the name of the parent path variable, empty for an aggregate without a parent
      */
-    public static void guardParentFromOperations(MethodSpec.Builder method, Optional<ParentRef> parent) {
-        parent.ifPresent(binding -> {
-            var parameter = ParameterSpec.builder(String.class, binding.pathVariable())
-                    .addAnnotation(PathVariable.class);
-            pathParameterAnnotation("The " + binding.type().simpleName() + " ID")
-                    .ifPresent(parameter::addAnnotation);
-            method.addParameter(parameter.build());
-            method.beginControlFlow("if (!service.$N($N, id))", BELONGS_TO_PARENT, binding.pathVariable())
-                    .addStatement("return $T.notFound().build()", ResponseEntity.class)
-                    .endControlFlow();
+    public static Optional<String> addParentPathVariableFromOperations(
+            MethodSpec.Builder method,
+            Optional<ParentRef> parent
+    ) {
+        return parent.map(binding -> {
+            addParentPathVariable(method, binding.pathVariable(), binding.type().simpleName());
+            return binding.pathVariable();
         });
+    }
+
+    /**
+     * Prefixes the arguments of a service call with the parent id when the aggregate has a parent, which selects the
+     * parent-scoped overload of the service method.
+     *
+     * @param parentVariable
+     *         the parent path variable, if any
+     * @param arguments
+     *         the arguments of the unscoped service method, starting with {@code id}
+     * @return the arguments to pass to the service
+     */
+    public static String scopedArguments(Optional<String> parentVariable, String arguments) {
+        return parentVariable.map(variable -> variable + ", " + arguments).orElse(arguments);
+    }
+
+    private static void addParentPathVariable(MethodSpec.Builder method, String variable, String parentTypeName) {
+        var parameter = ParameterSpec.builder(String.class, variable).addAnnotation(PathVariable.class);
+        pathParameterAnnotation("The " + parentTypeName + " ID").ifPresent(parameter::addAnnotation);
+        method.addParameter(parameter.build());
     }
 
     private static String parentTypeName(VariableManifest parent) {

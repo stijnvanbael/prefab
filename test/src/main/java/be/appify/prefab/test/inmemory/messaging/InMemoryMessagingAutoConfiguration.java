@@ -6,6 +6,7 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadLimit;
 import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.spring.MessageLineageConfiguration;
 import be.appify.prefab.core.versioning.EventMigrator;
@@ -35,6 +36,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -132,10 +134,13 @@ public class InMemoryMessagingAutoConfiguration {
                 KafkaProperties kafkaProperties,
                 SerializationFormats formats,
                 EventRegistry eventRegistry,
-                ObjectProvider<EventMigrator> eventMigrator
+                ObjectProvider<EventMigrator> eventMigrator,
+                Environment environment
         ) {
+            var payloadLimit = PayloadLimit.configured(environment, "prefab.kafka.max-payload-size",
+                    DynamicDeserializer.DEFAULT_MAX_PAYLOAD_SIZE);
             return new DynamicDeserializer(kafkaProperties, formats, eventRegistry,
-                    eventMigrator.getIfAvailable(EventMigrator::none));
+                    eventMigrator.getIfAvailable(EventMigrator::none), payloadLimit);
         }
 
         @Bean
@@ -178,10 +183,11 @@ public class InMemoryMessagingAutoConfiguration {
                 SerializationFormats formats,
                 EventRegistry eventRegistry,
                 ObjectProvider<EventMigrator> eventMigrator,
-                JsonMapper jsonMapper
+                JsonMapper jsonMapper,
+                Environment environment
         ) {
             return new PubSubDeserializer(formats, eventRegistry,
-                    eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper);
+                    eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper, environment);
         }
 
         @Bean
@@ -215,10 +221,11 @@ public class InMemoryMessagingAutoConfiguration {
                 SerializationFormats formats,
                 EventRegistry eventRegistry,
                 ObjectProvider<EventMigrator> eventMigrator,
-                JsonMapper jsonMapper
+                JsonMapper jsonMapper,
+                Environment environment
         ) {
             return new SqsDeserializer(formats, eventRegistry,
-                    eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper);
+                    eventMigrator.getIfAvailable(EventMigrator::none), jsonMapper, environment);
         }
 
         @Bean

@@ -8,13 +8,17 @@ import be.appify.prefab.core.format.SerializationFormat.Target;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadLimit;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.MessageVersions;
 import com.google.protobuf.ByteString;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -24,30 +28,85 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 public class PubSubDeserializer {
+    /** The default of {@code prefab.pubsub.max-payload-size}, equal to the largest message that Pub/Sub accepts. */
+    public static final DataSize DEFAULT_MAX_PAYLOAD_SIZE = DataSize.ofMegabytes(10);
+
     private final SerializationFormats formats;
     private final EventRegistry eventRegistry;
     private final EventMigrator eventMigrator;
     private final JsonMapper jsonMapper;
+    private final PayloadLimit payloadLimit;
 
     /**
-     * Constructs a PubSubDeserializer that migrates messages written with an older version of the event contract.
+     * Constructs a PubSubDeserializer that migrates messages written with an older version of the event contract and
+     * rejects payloads above {@link #DEFAULT_MAX_PAYLOAD_SIZE}.
      *
      * @param formats       the format beans
      * @param eventRegistry the event registry that holds the format of each topic
      * @param eventMigrator the migrator that reads messages written with an older version
      * @param jsonMapper    the mapper that binds migrated payloads to snapshot types
      */
-    @Autowired
     public PubSubDeserializer(
             SerializationFormats formats,
             EventRegistry eventRegistry,
             EventMigrator eventMigrator,
             JsonMapper jsonMapper
     ) {
+        this(formats, eventRegistry, eventMigrator, jsonMapper, PayloadLimit.of(DEFAULT_MAX_PAYLOAD_SIZE));
+    }
+
+    /**
+     * Constructs a PubSubDeserializer whose payload limit is read from {@code prefab.pubsub.max-payload-size}.
+     *
+     * @param formats       the format beans
+     * @param eventRegistry the event registry that holds the format of each topic
+     * @param eventMigrator the migrator that reads messages written with an older version
+     * @param jsonMapper    the mapper that binds migrated payloads to snapshot types
+     * @param environment   the environment with the {@code prefab.pubsub.max-payload-size} property
+     */
+    @Autowired
+    public PubSubDeserializer(
+            SerializationFormats formats,
+            EventRegistry eventRegistry,
+            EventMigrator eventMigrator,
+            JsonMapper jsonMapper,
+            Environment environment
+    ) {
+        this(formats, eventRegistry, eventMigrator, jsonMapper,
+                PayloadLimit.configured(environment, "prefab.pubsub.max-payload-size", DEFAULT_MAX_PAYLOAD_SIZE));
+    }
+
+    /**
+     * Constructs a PubSubDeserializer that rejects payloads above a limit.
+     *
+     * @param formats       the format beans
+     * @param eventRegistry the event registry that holds the format of each topic
+     * @param eventMigrator the migrator that reads messages written with an older version
+     * @param jsonMapper    the mapper that binds migrated payloads to snapshot types
+     * @param payloadLimit  the largest payload that is decoded
+     */
+    public PubSubDeserializer(
+            SerializationFormats formats,
+            EventRegistry eventRegistry,
+            EventMigrator eventMigrator,
+            JsonMapper jsonMapper,
+            PayloadLimit payloadLimit
+    ) {
         this.formats = formats;
         this.eventRegistry = eventRegistry;
         this.eventMigrator = eventMigrator;
         this.jsonMapper = jsonMapper;
+        this.payloadLimit = payloadLimit;
+    }
+
+    /**
+     * Checks that a payload is within the limit, without reading it.
+     *
+     * @param data the payload of a message
+     * @throws PayloadTooLargeException if the payload is larger than the limit
+     */
+    public void requireWithinLimit(ByteString data) {
+        payloadLimit.check(data.size());
     }
 
     /**
@@ -112,6 +171,7 @@ public class PubSubDeserializer {
     }
 
     private Object decode(String topic, ByteString data, Target target, Map<String, String> attributes) {
+        requireWithinLimit(data);
         var format = formats.get(eventRegistry.format(topic));
         var context = new DecodeContext(topic, data.toByteArray(), attributes,
                 Optional.ofNullable(attributes.get(PubSubMessageEncoder.TYPE_ATTRIBUTE)), target, Wire.pubSub());

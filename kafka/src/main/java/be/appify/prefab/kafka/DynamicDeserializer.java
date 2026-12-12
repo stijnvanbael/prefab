@@ -12,6 +12,9 @@ import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.MessageVersions;
 import be.appify.prefab.core.versioning.UnsupportedEventVersionException;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.FailureSummary;
+import be.appify.prefab.core.messaging.PayloadLimit;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -23,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.kafka.support.JacksonMapperUtils;
+import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -34,12 +38,16 @@ public class DynamicDeserializer implements Deserializer<Object> {
     private static final Logger log = LoggerFactory.getLogger(DynamicDeserializer.class);
     private static final String DEFAULT_TYPE_ID_HEADER = "__TypeId__";
 
+    /** The default of {@code prefab.kafka.max-payload-size}, equal to Kafka's default broker limit for a message. */
+    public static final DataSize DEFAULT_MAX_PAYLOAD_SIZE = DataSize.ofMegabytes(1);
+
     private final JsonMapper mapper = JacksonMapperUtils.enhancedJsonMapper().rebuild()
             .addModule(new EventEvolutionModule()).build();
     private final EventMigrator eventMigrator;
     private final SerializationFormats formats;
     private final EventRegistry eventRegistry;
     private final Wire wire;
+    private final PayloadLimit payloadLimit;
 
     /**
      * Constructs a deserializer that uses the given formats.
@@ -55,6 +63,26 @@ public class DynamicDeserializer implements Deserializer<Object> {
             EventRegistry eventRegistry,
             EventMigrator eventMigrator
     ) {
+        this(kafkaProperties, formats, eventRegistry, eventMigrator, PayloadLimit.of(DEFAULT_MAX_PAYLOAD_SIZE));
+    }
+
+    /**
+     * Constructs a deserializer that uses the given formats and rejects payloads above a limit.
+     *
+     * @param kafkaProperties the Kafka properties of the consumer
+     * @param formats         the format beans
+     * @param eventRegistry   the event registry for type resolution and format lookup
+     * @param eventMigrator   the migrator that reads messages written with an older version
+     * @param payloadLimit    the largest payload that is decoded
+     */
+    public DynamicDeserializer(
+            KafkaProperties kafkaProperties,
+            SerializationFormats formats,
+            EventRegistry eventRegistry,
+            EventMigrator eventMigrator,
+            PayloadLimit payloadLimit
+    ) {
+        this.payloadLimit = payloadLimit;
         this.eventMigrator = eventMigrator;
         this.formats = formats;
         this.eventRegistry = eventRegistry;
@@ -88,18 +116,20 @@ public class DynamicDeserializer implements Deserializer<Object> {
             return null;
         }
         try {
+            payloadLimit.check(data);
             var format = formats.get(eventRegistry.format(topic));
             var context = new DecodeContext(topic, data, metadata(headers),
                     Optional.ofNullable(headerValue(headers, DEFAULT_TYPE_ID_HEADER)), target(topic, headers), wire);
             var versions = MessageVersions.from(name -> headerValue(headers, name));
             return FormatDecoding.decode(format, context, eventMigrator, versions, mapper);
-        } catch (UnknownEventTypeException | UnsupportedEventVersionException e) {
+        } catch (UnknownEventTypeException | UnsupportedEventVersionException | PayloadTooLargeException e) {
             throw e;
         } catch (RuntimeException e) {
             if (isUnknownTypeIdException(e)) {
                 throw new UnknownEventTypeException(extractTypeId(e));
             }
-            log.error("Failed to deserialize message from topic [{}]", topic, e);
+            // The message of a decoding failure can quote the payload, which can contain personal data.
+            log.error("Failed to deserialize message from topic [{}]: {}", topic, FailureSummary.of(e));
             throw e;
         }
     }

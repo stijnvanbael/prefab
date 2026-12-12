@@ -77,6 +77,9 @@ The service contains all business logic:
 - Invokes aggregate methods, which can publish domain events through bound `EventPublisher` handles
 - Throws `NotFoundException` for missing aggregates
 - Throws `ConflictException` on optimistic lock failures (`@Version` mismatch)
+- For a child aggregate (`@Parent`): offers `belongsToParent(parentId, id)` and, next to `getById`, each `@Update`
+  method and `delete`, an overload with the parent id as first parameter that treats an aggregate of another parent as
+  not found (`Optional.empty()`, or `NotFoundException` for `delete`). Controllers of every frontend call these
 
 ---
 

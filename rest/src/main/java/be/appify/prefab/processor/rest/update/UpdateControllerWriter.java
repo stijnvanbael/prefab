@@ -28,11 +28,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static be.appify.prefab.processor.rest.ControllerUtil.guardParent;
+import static be.appify.prefab.processor.rest.ControllerUtil.addParentPathVariable;
 import static be.appify.prefab.processor.rest.ControllerUtil.operationAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.pathParameterAnnotation;
 import static be.appify.prefab.processor.rest.ControllerUtil.requestMapping;
 import static be.appify.prefab.processor.rest.ControllerUtil.responseType;
+import static be.appify.prefab.processor.rest.ControllerUtil.scopedArguments;
 import static be.appify.prefab.processor.rest.ControllerUtil.securedAnnotation;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static org.apache.commons.text.WordUtils.capitalize;
@@ -81,8 +82,8 @@ class UpdateControllerWriter {
                     .build());
             requestParts.forEach(method::addParameter);
         }
-        guardParent(method, manifest.parent());
-        var arguments = CodeBlock.builder().add("id");
+        var parentVariable = addParentPathVariable(method, manifest.parent());
+        var arguments = CodeBlock.builder().add("$L", scopedArguments(parentVariable, "id"));
         update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name())));
         if (!update.requestParameters().isEmpty()) {
             var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");
@@ -140,7 +141,7 @@ class UpdateControllerWriter {
                 .addParameter(idParameter.build());
         operationAnnotation(capitalize(update.operationName()) + " " + polymorphic.simpleName()).ifPresent(method::addAnnotation);
         securedAnnotation(update.security()).ifPresent(method::addAnnotation);
-        guardParent(method, polymorphic.parent());
+        addParentPathVariable(method, polymorphic.parent());
         pathVariables.forEach(name -> {
             var pathParam = ParameterSpec.builder(String.class, name).addAnnotation(PathVariable.class);
             pathParameterAnnotation("The " + name).ifPresent(pathParam::addAnnotation);
@@ -192,7 +193,8 @@ class UpdateControllerWriter {
                     restRequestClass, variantName, ResponseStatusException.class, HttpStatus.class,
                     "This request requires multipart file parts.");
         }
-        var arguments = CodeBlock.builder().add("id");
+        var parentVariable = polymorphic.parent().map(ControllerUtil::parentPathVariable);
+        var arguments = CodeBlock.builder().add("$L", scopedArguments(parentVariable, "id"));
         update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name(), variantName)));
         if (!update.requestParameters().isEmpty()) {
             var overrides = multipart ? parts.stream().collect(Collectors.toMap(ParameterSpec::name,
@@ -238,7 +240,7 @@ class UpdateControllerWriter {
                 .addParameter(idParameter.build());
         operationAnnotation(capitalize(update.operationName()) + " " + leafName).ifPresent(method::addAnnotation);
         securedAnnotation(update.security()).ifPresent(method::addAnnotation);
-        guardParent(method, polymorphic.parent());
+        var parentVariable = addParentPathVariable(method, polymorphic.parent());
         pathVariables.forEach(name -> {
             var paramSpec = ParameterSpec.builder(String.class, name)
                     .addAnnotation(PathVariable.class);
@@ -263,7 +265,7 @@ class UpdateControllerWriter {
                     .build());
             requestParts.forEach(method::addParameter);
         }
-        var arguments = CodeBlock.builder().add("id");
+        var arguments = CodeBlock.builder().add("$L", scopedArguments(parentVariable, "id"));
         update.pathParameters().forEach(parameter -> arguments.add(", $L", input.keyValue(parameter.name())));
         if (!update.requestParameters().isEmpty()) {
             var request = input.needsAdapter() ? input.sharedRequest(sharedType) : CodeBlock.of("request");

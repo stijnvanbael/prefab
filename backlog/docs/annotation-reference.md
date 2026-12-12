@@ -1043,9 +1043,13 @@ public record OrderLine(
 
 The path variable is the parent field name plus `Id`; a field that already ends in `Id` (such as `orderId`) keeps its
 name. Child endpoints are scoped to their parent: `GET`, `@Update`, `@Delete`, `@Download` and `@Streaming` answer
-`404 Not Found` when the aggregate belongs to another parent than the one in the path. The generated service exposes
-`belongsToParent(parentId, id)` for this check. A created child responds with
-`Location: /orders/{orderId}/order-lines/{id}`.
+`404 Not Found` when the aggregate belongs to another parent than the one in the path. The scoping lives in the
+generated service, so every frontend and every in-process caller gets it: for `getById`, each `@Update` method and
+`delete`, the service has an overload that takes the parent id first (`getById(orderId, id)`,
+`addLine(orderId, id, request)`, `delete(orderId, id)`). The overloads of a lookup and an update return
+`Optional.empty()` and `delete` throws `NotFoundException` when the aggregate belongs to another parent. Downloads and
+streams look the aggregate up with the scoped `getById`. The unscoped methods keep working and accept any id, and
+`belongsToParent(parentId, id)` stays available. A created child responds with `Location: /orders/{orderId}/order-lines/{id}`.
 
 ---
 

@@ -5,6 +5,7 @@ import be.appify.prefab.core.problem.NotFoundException;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
+import be.appify.prefab.processor.operation.ParentRef;
 import be.appify.prefab.processor.rest.ControllerUtil;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.palantir.javapoet.AnnotationSpec;
@@ -46,8 +47,8 @@ class StreamControllerWriter {
         var methodName = stream.method();
         var endpoint = RestEndpointSettings.resolve(method, Streaming.class);
         var methodBuilder = streamMethod(aggregate, methodName, endpoint, annotation.security());
-        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
-                NotFoundException.class);
+        methodBuilder.addStatement("var aggregate = service.getById($L).orElseThrow(() -> new $T(id))",
+                scopedId(aggregate), NotFoundException.class);
         methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
         methodBuilder.addStatement(CodeBlock.of(
                 """
@@ -79,8 +80,8 @@ class StreamControllerWriter {
     ) {
         var endpoint = RestEndpointSettings.resolve(stream.source(), Streaming.class);
         var methodBuilder = streamMethod(aggregate, stream.method(), endpoint, annotation.security());
-        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
-                NotFoundException.class);
+        methodBuilder.addStatement("var aggregate = service.getById($L).orElseThrow(() -> new $T(id))",
+                scopedId(aggregate), NotFoundException.class);
         methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
         methodBuilder.addStatement(CodeBlock.of(
                 """
@@ -112,7 +113,7 @@ class StreamControllerWriter {
                 .addAnnotation(Autowired.class)
                 .build());
         var methodBuilder = streamMethod(aggregate, "stream", endpoint, annotation.security());
-        methodBuilder.addStatement("service.getById(id).orElseThrow(() -> new $T(id))", NotFoundException.class);
+        methodBuilder.addStatement("service.getById($L).orElseThrow(() -> new $T(id))", scopedId(aggregate), NotFoundException.class);
         methodBuilder.addStatement(
                 "var emitter = $T.subscribe($L, id)",
                 ClassName.get("be.appify.prefab.core.stream", "SseStreams"), publisherFieldName);
@@ -137,20 +138,12 @@ class StreamControllerWriter {
         operationAnnotation("Stream " + methodName + " for " + aggregate.simpleName())
                 .ifPresent(methodBuilder::addAnnotation);
         securedAnnotation(security).ifPresent(methodBuilder::addAnnotation);
-        guardParent(methodBuilder, aggregate);
+        ControllerUtil.addParentPathVariableFromOperations(methodBuilder, aggregate.parent());
         return methodBuilder;
     }
 
-    private static void guardParent(MethodSpec.Builder method, AggregateOperations aggregate) {
-        aggregate.parent().ifPresent(parent -> {
-            method.addParameter(ParameterSpec.builder(String.class, parent.pathVariable())
-                    .addAnnotation(PathVariable.class)
-                    .build());
-            method.beginControlFlow("if (!service.$N($N, id))", ControllerUtil.BELONGS_TO_PARENT,
-                            parent.pathVariable())
-                    .addStatement("throw new $T(id)", NotFoundException.class)
-                    .endControlFlow();
-        });
+    private static String scopedId(AggregateOperations aggregate) {
+        return ControllerUtil.scopedArguments(aggregate.parent().map(ParentRef::pathVariable), "id");
     }
 
     private void addHeartbeat(
@@ -186,9 +179,9 @@ class StreamControllerWriter {
                 .ifPresent(methodBuilder::addAnnotation);
         securedAnnotation(annotation.security()).ifPresent(methodBuilder::addAnnotation);
 
-        guardParent(methodBuilder, manifest);
-        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
-                NotFoundException.class);
+        ControllerUtil.addParentPathVariable(methodBuilder, manifest.parent());
+        methodBuilder.addStatement("var aggregate = service.getById($L).orElseThrow(() -> new $T(id))",
+                scopedId(manifest), NotFoundException.class);
         methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
         methodBuilder.addStatement(CodeBlock.of(
                 """
@@ -239,9 +232,9 @@ class StreamControllerWriter {
                 .ifPresent(methodBuilder::addAnnotation);
         securedAnnotation(annotation.security()).ifPresent(methodBuilder::addAnnotation);
 
-        guardParent(methodBuilder, manifest);
-        methodBuilder.addStatement("var aggregate = service.getById(id).orElseThrow(() -> new $T(id))",
-                NotFoundException.class);
+        ControllerUtil.addParentPathVariable(methodBuilder, manifest.parent());
+        methodBuilder.addStatement("var aggregate = service.getById($L).orElseThrow(() -> new $T(id))",
+                scopedId(manifest), NotFoundException.class);
         methodBuilder.addStatement("var emitter = new $T(0L)", SseEmitter.class);
         methodBuilder.addStatement(CodeBlock.of(
                 """
@@ -292,9 +285,9 @@ class StreamControllerWriter {
         operationAnnotation("Stream " + manifest.simpleName()).ifPresent(methodBuilder::addAnnotation);
         securedAnnotation(annotation.security()).ifPresent(methodBuilder::addAnnotation);
 
-        guardParent(methodBuilder, manifest);
-        methodBuilder.addStatement("service.getById(id).orElseThrow(() -> new $T(id))",
-                NotFoundException.class);
+        ControllerUtil.addParentPathVariable(methodBuilder, manifest.parent());
+        methodBuilder.addStatement("service.getById($L).orElseThrow(() -> new $T(id))",
+                scopedId(manifest), NotFoundException.class);
         methodBuilder.addStatement(
                 "var emitter = $T.subscribe($L, id)",
                 ClassName.get("be.appify.prefab.core.stream", "SseStreams"), publisherFieldName);
@@ -315,17 +308,8 @@ class StreamControllerWriter {
                 .build();
     }
 
-    /** Streams of a child aggregate are only reachable through the parent it belongs to. */
-    private static void guardParent(MethodSpec.Builder method, ClassManifest manifest) {
-        manifest.parent().ifPresent(parent -> {
-            var variable = ControllerUtil.parentPathVariable(parent);
-            method.addParameter(ParameterSpec.builder(String.class, variable)
-                    .addAnnotation(PathVariable.class)
-                    .build());
-            method.beginControlFlow("if (!service.$N($N, id))", ControllerUtil.BELONGS_TO_PARENT, variable)
-                    .addStatement("throw new $T(id)", NotFoundException.class)
-                    .endControlFlow();
-        });
+    private static String scopedId(ClassManifest manifest) {
+        return ControllerUtil.scopedArguments(manifest.parent().map(ControllerUtil::parentPathVariable), "id");
     }
 
     private ParameterSpec.Builder buildIdParameter(ClassManifest manifest) {

@@ -7,6 +7,8 @@ import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.util.Classes;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.FailureSummary;
+import be.appify.prefab.core.messaging.PayloadLimit;
 import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import com.google.common.collect.Streams;
@@ -36,6 +38,7 @@ import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.ContainerCustomizer;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;
@@ -88,10 +91,13 @@ public class KafkaConfiguration {
             KafkaProperties kafkaProperties,
             SerializationFormats formats,
             EventRegistry eventRegistry,
-            ObjectProvider<EventMigrator> eventMigrator
+            ObjectProvider<EventMigrator> eventMigrator,
+            Environment environment
     ) {
+        var payloadLimit = PayloadLimit.configured(environment, "prefab.kafka.max-payload-size",
+                DynamicDeserializer.DEFAULT_MAX_PAYLOAD_SIZE);
         return new DynamicDeserializer(kafkaProperties, formats, eventRegistry,
-                eventMigrator.getIfAvailable(EventMigrator::none));
+                eventMigrator.getIfAvailable(EventMigrator::none), payloadLimit);
     }
 
     @Bean
@@ -242,8 +248,10 @@ public class KafkaConfiguration {
         ) {
             @Override
             public void accept(ConsumerRecord<?, ?> record, Consumer<?, ?> consumer, Exception exception) {
-                log.error("Exception processing consumer record with key [{}] and value [{}]. Sending to DLT topic [{}].",
-                        record.key(), record.value(), deadLetterTopic, exception);
+                // The key and value are left out: they can contain personal data. The record is on the DLT.
+                log.error("Exception processing consumer record at [{}-{}@{}]. Sending to DLT topic [{}]: {}",
+                        record.topic(), record.partition(), record.offset(), deadLetterTopic,
+                        FailureSummary.of(exception));
                 try {
                     super.accept(record, consumer, exception);
                 } catch (Exception e) {

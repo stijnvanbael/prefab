@@ -8,6 +8,8 @@ import be.appify.prefab.core.format.SerializationFormat.Target;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadLimit;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.MessageVersions;
@@ -19,7 +21,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,30 +35,85 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @ConditionalOnClass(SnsTemplate.class)
 public class SqsDeserializer {
+    /** The default of {@code prefab.sns-sqs.max-payload-size}, equal to the largest message that SQS accepts. */
+    public static final DataSize DEFAULT_MAX_PAYLOAD_SIZE = DataSize.ofMegabytes(1);
+
     private final SerializationFormats formats;
     private final EventRegistry eventRegistry;
     private final EventMigrator eventMigrator;
     private final JsonMapper jsonMapper;
+    private final PayloadLimit payloadLimit;
 
     /**
-     * Constructs a SqsDeserializer that migrates messages written with an older version of the event contract.
+     * Constructs a SqsDeserializer that migrates messages written with an older version of the event contract and
+     * rejects bodies above {@link #DEFAULT_MAX_PAYLOAD_SIZE}.
      *
      * @param formats       the format beans
      * @param eventRegistry the event registry that holds the format of each topic
      * @param eventMigrator the migrator that reads messages written with an older version
      * @param jsonMapper    the mapper that parses envelopes and binds migrated payloads to snapshot types
      */
-    @Autowired
     public SqsDeserializer(
             SerializationFormats formats,
             EventRegistry eventRegistry,
             EventMigrator eventMigrator,
             JsonMapper jsonMapper
     ) {
+        this(formats, eventRegistry, eventMigrator, jsonMapper, PayloadLimit.of(DEFAULT_MAX_PAYLOAD_SIZE));
+    }
+
+    /**
+     * Constructs a SqsDeserializer whose payload limit is read from {@code prefab.sns-sqs.max-payload-size}.
+     *
+     * @param formats       the format beans
+     * @param eventRegistry the event registry that holds the format of each topic
+     * @param eventMigrator the migrator that reads messages written with an older version
+     * @param jsonMapper    the mapper that parses envelopes and binds migrated payloads to snapshot types
+     * @param environment   the environment with the {@code prefab.sns-sqs.max-payload-size} property
+     */
+    @Autowired
+    public SqsDeserializer(
+            SerializationFormats formats,
+            EventRegistry eventRegistry,
+            EventMigrator eventMigrator,
+            JsonMapper jsonMapper,
+            Environment environment
+    ) {
+        this(formats, eventRegistry, eventMigrator, jsonMapper,
+                PayloadLimit.configured(environment, "prefab.sns-sqs.max-payload-size", DEFAULT_MAX_PAYLOAD_SIZE));
+    }
+
+    /**
+     * Constructs a SqsDeserializer that rejects bodies above a limit.
+     *
+     * @param formats       the format beans
+     * @param eventRegistry the event registry that holds the format of each topic
+     * @param eventMigrator the migrator that reads messages written with an older version
+     * @param jsonMapper    the mapper that parses envelopes and binds migrated payloads to snapshot types
+     * @param payloadLimit  the largest message body that is read
+     */
+    public SqsDeserializer(
+            SerializationFormats formats,
+            EventRegistry eventRegistry,
+            EventMigrator eventMigrator,
+            JsonMapper jsonMapper,
+            PayloadLimit payloadLimit
+    ) {
         this.formats = formats;
         this.eventRegistry = eventRegistry;
         this.eventMigrator = eventMigrator;
         this.jsonMapper = jsonMapper;
+        this.payloadLimit = payloadLimit;
+    }
+
+    /**
+     * Checks that a message body is within the limit, without reading it.
+     *
+     * @param body the raw SQS message body
+     * @throws PayloadTooLargeException if the body is larger than the limit
+     */
+    public void requireWithinLimit(String body) {
+        payloadLimit.check(body);
     }
 
     /**
@@ -131,6 +190,7 @@ public class SqsDeserializer {
     }
 
     private SqsNotification extractEnvelope(String body) {
+        requireWithinLimit(body);
         if (!body.stripLeading().startsWith("{")) {
             return new SqsNotification(body, null, Map.of());
         }

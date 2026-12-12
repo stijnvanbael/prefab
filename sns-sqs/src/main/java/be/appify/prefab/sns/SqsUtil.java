@@ -4,6 +4,8 @@ import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.FailureSummary;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import io.awspring.cloud.sns.core.SnsTemplate;
 import org.slf4j.Logger;
@@ -459,7 +461,8 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             log.debug("Discarded SQS message [{}] of queue [{}] because the subscription was reset",
                     message.messageId(), request.queueName());
         } catch (ExecutionException e) {
-            log.error("Error processing SQS message [{}] of queue [{}]", message.messageId(), request.queueName(), e);
+            log.error("Error processing SQS message [{}] of queue [{}]: {}",
+                    message.messageId(), request.queueName(), FailureSummary.of(e));
         } finally {
             active.inFlight().set(null);
         }
@@ -523,6 +526,9 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             AtomicReference<Future<?>> inFlight) {}
 
     <T> void processMessage(SqsSubscriptionRequest<T> request, String queueUrl, Message message) {
+        if (rejectedAsTooLarge(request, message)) {
+            return;
+        }
         var metadata = request.messageConsumer().isPresent() || request.lineageConsumer().isPresent()
                 ? Optional.of(metadataOf(message)) : Optional.<SqsMessageMetadata>empty();
         if (request.lineageConsumer().isPresent()) {
@@ -564,8 +570,9 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
                         deleteMessage(queueUrl, message);
                     }
                 } catch (Exception e) {
-                    log.warn("Error processing SQS message: {}, cause: {}", truncate(message.body(), 200),
-                            e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+                    // The body and the messages of decoding failures are not logged: they can contain personal data.
+                    log.warn("Error processing SQS message [{}] of queue [{}]: {}",
+                            message.messageId(), request.queueName(), FailureSummary.of(e));
                     throw e;
                 }
                 return null;
@@ -581,7 +588,24 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
             }
             // Not rethrown: the message stays on the queue and SQS redelivers it or routes it to the dead-letter
             // queue once its visibility timeout expires. Rethrowing would only skip the rest of the polled batch.
-            log.error("Retries exhausted when processing SQS message: {}", message, e);
+            log.error("Retries exhausted when processing SQS message [{}] of queue [{}]: {}",
+                    message.messageId(), request.queueName(), FailureSummary.of(e));
+        }
+    }
+
+    /**
+     * Leaves a message that is larger than the limit on the queue, before it is read: retrying cannot make it
+     * smaller, so it skips the retry policy and SQS moves it to the dead-letter queue once it was received the
+     * configured number of times. Only the size is logged, never the body.
+     */
+    private boolean rejectedAsTooLarge(SqsSubscriptionRequest<?> request, Message message) {
+        try {
+            sqsDeserializer.requireWithinLimit(message.body());
+            return false;
+        } catch (PayloadTooLargeException e) {
+            log.error("Rejecting SQS message [{}] of queue [{}]: {}",
+                    message.messageId(), request.queueName(), e.getMessage());
+            return true;
         }
     }
 
@@ -630,14 +654,5 @@ public class SqsUtil implements SqsSubscriptions, DisposableBean {
     @Override
     public void destroy() {
         activeSubscriptions.forEach(this::stop);
-    }
-
-    private static String truncate(String body, int maxLength) {
-        if (body == null) {
-            return "<null>";
-        }
-        return body.length() <= maxLength
-                ? body
-                : body.substring(0, maxLength) + "...[truncated " + (body.length() - maxLength) + " chars]";
     }
 }

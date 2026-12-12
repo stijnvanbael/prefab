@@ -6,6 +6,7 @@ import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadLimit;
 import be.appify.prefab.core.versioning.EventMigrator;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -318,6 +319,40 @@ class SqsUtilTest {
 
         assertTrue(log.messages().getLast().startsWith("Retries exhausted when processing SQS message"));
         verify(sqsClient, never()).deleteMessage(any(DeleteMessageRequest.class));
+    }
+
+    @Test
+    void oversizedMessageStaysOnTheQueueWithoutRetriesAndWithoutLoggingItsBody() {
+        var sqsClient = deletingClient();
+        var deserializer = new SqsDeserializer(null, new EventRegistry(), EventMigrator.none(),
+                JsonMapper.builder().build(), new PayloadLimit(8));
+        var sqsUtil = sqsUtil(sqsClient, deserializer);
+        var calls = new ArrayList<UnmappedEvent>();
+        var request = new SqsSubscriptionRequest<>("topic", "queue", UnmappedEvent.class, calls::add);
+
+        sqsUtil.processMessage(request, "queue-url", message("ada@example.com", "1700000000000", "group-7"));
+
+        assertTrue(calls.isEmpty());
+        verify(sqsClient, never()).deleteMessage(any(DeleteMessageRequest.class));
+        assertThat(log.messages()).singleElement().asString()
+                .contains("sqs-1", "15 bytes", "limit of 8 bytes")
+                .doesNotContain("ada@example.com");
+    }
+
+    @Test
+    void failureLogsNeverContainTheBody() {
+        var sqsClient = deletingClient();
+        var deserializer = deserializerFor("{\"value\":1}", Map.of());
+        when(deserializer.deserialize("topic", "ada@example.com", UnmappedEvent.class))
+                .thenReturn(new UnmappedEvent());
+        var sqsUtil = sqsUtil(sqsClient, deserializer);
+        var request = new SqsSubscriptionRequest<>("topic", "queue", UnmappedEvent.class, event -> {
+            throw new IllegalStateException("cannot process ada@example.com");
+        });
+
+        sqsUtil.processMessage(request, "queue-url", message("ada@example.com", "1700000000000", "group-7"));
+
+        assertThat(log.messages()).isNotEmpty().allSatisfy(line -> assertThat(line).doesNotContain("ada@example.com"));
     }
 
     private static SqsAsyncClient deletingClient() {

@@ -15,6 +15,9 @@
 | `prefab.dlt.retries.maximum-backoff-ms` | `30000` | Default maximum retry backoff (ms)                             |
 | `prefab.dlt.retries.backoff-multiplier` | `1.5`   | Default exponential backoff multiplier                         |
 | `prefab.dlt.non-retryable-exceptions`   | —       | Kafka: comma-separated fully qualified exception class names that are dead-lettered without retries, in addition to the built-in ones (`$` for nested classes). An unknown class fails the startup |
+| `prefab.kafka.max-payload-size`         | `1MB`   | `prefab-kafka`: largest record value that a consumer decodes (`512KB`, `2MB`). A larger record is rejected before it is decoded, and dead-lettered without retries. Must be positive ([event payload limits](#event-payload-limits)) |
+| `prefab.pubsub.max-payload-size`        | `10MB`  | `prefab-pubsub`: largest message data that a subscriber decodes. A larger message is negatively acknowledged without retries, so Pub/Sub dead-letters it after its delivery attempts. Must be positive ([event payload limits](#event-payload-limits)) |
+| `prefab.sns-sqs.max-payload-size`       | `1MB`   | `prefab-sns-sqs`: largest SQS message body, SNS envelope included, that a subscriber reads. A larger message stays on the queue without retries, so SQS dead-letters it after its receive attempts. Must be positive ([event payload limits](#event-payload-limits)) |
 | `prefab.list.max-page-size`             | `spring.data.web.pageable.max-page-size`, `2000` | Largest page size of a generated list (`getList` of an aggregate or view, for every frontend). A larger request gets a page of this size, an unpaged request gets the first page of this size; REST clients meet the same limit as before. Must be at least 1 ([list rules](annotation-reference.md#getlist)) |
 | `prefab.input.max-search-length`         | `256`   | Largest number of characters of a search, filter or autocomplete text in a generated service, for every frontend. A longer text answers `400 Bad Request` (`BadRequestException`). Covers every text parameter of `@GetList` (full-text, type-ahead and filters on text or reference fields) and the `query` of `@Autocomplete`. Must be at least 1 ([request limits](#request-limits)) |
 | `prefab.rate-limit.enabled`             | `false` | `prefab-rest`: `true` limits the requests per client to the REST endpoints of the application. A client is the authenticated principal, or the remote address of an anonymous request. Off by default in 1.x, planned to be on in 2.0 ([request limits](#request-limits)) |
@@ -105,6 +108,22 @@ logged and not returned: the client gets the status and its standard reason phra
 code `INTERNAL_ERROR` for a `5xx`. A constraint violation answers with the property names and violation messages, not
 the internal path of the validated method. Replace the behaviour of the unexpected-exception fallback by defining your own
 `FallbackApiExceptionHandler` bean.
+
+### Event payload limits
+
+Event consumers treat the payload as untrusted: a compromised producer, or a topic that more parties can write to than
+intended, can send oversized or malicious messages. Prefab applies these rules on Kafka, Pub/Sub and SNS/SQS alike:
+
+| Rule | What Prefab does |
+|---|---|
+| Size | The raw payload is measured before anything is parsed. Above `prefab.kafka.max-payload-size`, `prefab.pubsub.max-payload-size` or `prefab.sns-sqs.max-payload-size` the message is rejected with a `PayloadTooLargeException` and never decoded. The defaults equal the largest message of each platform (Kafka's default broker limit of 1 MB, 10 MB for Pub/Sub, 1 MB for SQS), so they only change behaviour for an application whose Kafka brokers accept larger records. Lower them to the largest event you expect |
+| Types (JSON) | Event mappers never enable default typing. A payload only instantiates the event type of its topic, or a subtype that the event hierarchy declares (`@JsonSubTypes`, and the sealed hierarchy registered for the topic). A discriminator that names an undeclared type or any other class is rejected before the class is instantiated |
+| Schema (Avro) | A record is resolved to the reader schema registered for the event type, whatever schema the producer wrote it with; a record whose schema names no registered event type is ignored as an unknown event type |
+| Dead letters | A rejected message is dead-lettered without retries: Kafka sends the record to the dead-letter topic at once; Pub/Sub and SQS hand it back to the broker, which dead-letters it after the delivery or receive attempts of its policy (`prefab.dlt.*`) |
+| Logging | Logs name the topic or queue, the message ID or offset and the type of the failure. The payload, key and the messages of decoding exceptions, which can quote the payload, are never logged: they can contain personal data. The dead-letter message keeps the original payload |
+
+On SNS/SQS the limit applies to the SQS message body, which includes the SNS notification envelope and its attributes.
+`prefab-test` applies the same limits to the in-memory bus, so a test sees the behaviour of production.
 
 ### Request limits
 

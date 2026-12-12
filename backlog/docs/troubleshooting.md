@@ -245,6 +245,18 @@ For a local Thymeleaf setup without TLS, set `server.servlet.session.cookie.secu
 
 ---
 
+## Symptom: events are dead-lettered with `Message payload of N bytes exceeds the limit of M bytes`
+
+**Cause:** The consumer rejects a message that is larger than `prefab.kafka.max-payload-size` (default 1 MB),
+`prefab.pubsub.max-payload-size` (10 MB) or `prefab.sns-sqs.max-payload-size` (1 MB, counted on the SQS body with its SNS
+envelope) before it decodes it. The log names the topic and offset or message ID, never the content.
+
+**Fix:** If the event is legitimately that large, raise the property of your platform (`2MB`, `512KB`) and, on Kafka, make
+sure the brokers and `max.partition.fetch.bytes` allow it. Otherwise find the producer: the dead-letter message holds the
+original payload.
+
+---
+
 ## Error: `Compilation error: Cannot map event property to query parameter`
 
 **Cause:** A `@Multicast` `parameters` value references a field or zero-argument accessor that does not

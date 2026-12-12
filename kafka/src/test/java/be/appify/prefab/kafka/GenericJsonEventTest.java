@@ -94,7 +94,8 @@ class GenericJsonEventTest {
                     "{\"id\":\"id\",\"payload\":{\"name\":\"Alice\"}}".getBytes(StandardCharsets.UTF_8)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("prefab-event-type");
 
-            assertThat(log.messages()).containsExactly("Failed to deserialize message from topic [customers]");
+            assertThat(log.messages()).containsExactly(
+                    "Failed to deserialize message from topic [customers]: java.lang.IllegalArgumentException");
         }
     }
 

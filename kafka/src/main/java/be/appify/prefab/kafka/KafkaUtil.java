@@ -1,6 +1,7 @@
 package be.appify.prefab.kafka;
 
 import be.appify.prefab.core.api.GeneratedCodeSupport;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import java.util.List;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.RecordDeserializationException;
@@ -34,6 +35,7 @@ public class KafkaUtil {
             IllegalArgumentException.class,
             IllegalStateException.class,
             RecordDeserializationException.class,
+            PayloadTooLargeException.class,
             InvalidTopicException.class,
             DataIntegrityViolationException.class);
 }

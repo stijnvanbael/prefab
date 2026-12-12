@@ -30,7 +30,9 @@ import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -85,6 +87,20 @@ public class InMemoryMessagingAutoConfigurationTest {
         @KafkaListener(topics = "customers", groupId = "customers")
         public void onCustomerChanged(Changed<Customer> event, @Header(EventType.HEADER) String eventType) {
             received.add("customer:" + event.payload().name() + ":" + eventType);
+        }
+    }
+
+    /** Mirrors an observed generated consumer, which reads the delivered topic from the Kafka header. */
+    public static class ObservedConsumer {
+        final List<String> received = new ArrayList<>();
+
+        @KafkaListener(topics = "deleted-users", groupId = "observed")
+        public void onUserDeleted(
+                UserDeleted event,
+                @Headers Map<String, Object> headers,
+                @Header(KafkaHeaders.RECEIVED_TOPIC) String topic
+        ) {
+            received.add("observed:" + event.id() + ":" + topic + ":" + headers.get(KafkaHeaders.RECEIVED_TOPIC));
         }
     }
 
@@ -160,6 +176,16 @@ public class InMemoryMessagingAutoConfigurationTest {
             assertThat(dispatcher.canDispatch(CUSTOMERS)).isTrue();
             dispatcher.dispatch(new UserCreated("1"));
             assertThat(context.getBean(UserConsumer.class).received).contains("created:1", "audit:1");
+        });
+    }
+
+    @Test
+    void suppliesTheDeliveredTopicLikeAKafkaBroker() {
+        runner.withBean(ObservedConsumer.class).run(context -> {
+            context.getBean(DomainEventDispatcher.class).dispatch(new UserDeleted("7"));
+
+            assertThat(context.getBean(ObservedConsumer.class).received)
+                    .contains("observed:7:deleted-users:deleted-users");
         });
     }
 

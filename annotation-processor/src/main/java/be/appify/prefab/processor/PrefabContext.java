@@ -12,6 +12,7 @@ import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.processor.error.ErrorReporter;
 import be.appify.prefab.processor.error.ProcessingGuard;
 import be.appify.prefab.processor.frontend.Frontends;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -147,7 +148,8 @@ public class PrefabContext {
         this.inheritedDeferredEventHandlers = Set.copyOf(inheritedDeferredEventHandlers);
         this.currentCompilationTypeNames = Set.copyOf(currentCompilationTypeNames);
         this.generateAnnotationValidator = new GenerateAnnotationValidator(processingEnvironment);
-        this.configuration = new PrefabConfiguration(processingEnvironment.getOptions());
+        this.configuration = new PrefabConfiguration(processingEnvironment.getOptions(),
+                isOnClasspath(processingEnvironment, ObservationRegistry.class));
         requestParameterBuilder = new RequestParameterBuilder(plugins, processingEnvironment);
         requestParameterMapper = new RequestParameterMapper(plugins);
     }
@@ -575,5 +577,9 @@ public class PrefabContext {
      */
     public void logNote(String message, Element element) {
         processingEnvironment.getMessager().printMessage(Diagnostic.Kind.NOTE, message, element);
+    }
+
+    private static boolean isOnClasspath(ProcessingEnvironment environment, Class<?> type) {
+        return environment.getElementUtils().getTypeElement(type.getCanonicalName()) != null;
     }
 }

@@ -16,9 +16,17 @@ public final class PrefabConfiguration {
     private static final String ENABLED_OPTION_SUFFIX = ".enabled";
 
     private final Map<String, String> options;
+    private final boolean observationApiAvailable;
 
-    public PrefabConfiguration(Map<String, String> options) {
+    /**
+     * Creates a configuration from the compiler options.
+     *
+     * @param options                  the annotation-processor options passed to the compiler
+     * @param observationApiAvailable whether Micrometer's {@code ObservationRegistry} is on the compile classpath
+     */
+    public PrefabConfiguration(Map<String, String> options, boolean observationApiAvailable) {
         this.options = Map.copyOf(options);
+        this.observationApiAvailable = observationApiAvailable;
     }
 
     /**
@@ -43,9 +51,17 @@ public final class PrefabConfiguration {
 
     /**
      * Returns whether generated service and event-consumer observations are enabled.
+     *
+     * <p>Observations are on when Micrometer's {@code ObservationRegistry} is on the compile classpath, so a
+     * Spring Boot application gets them without any setup; {@code -Aprefab.observations.enabled=false} turns them off
+     * and {@code =true} turns them on even when the classpath check cannot see Micrometer.
      */
     public boolean observationsEnabled() {
-        return Boolean.parseBoolean(options.get(OBSERVATIONS_ENABLED_OPTION));
+        var value = options.get(OBSERVATIONS_ENABLED_OPTION);
+        if (value == null || value.isBlank()) {
+            return observationApiAvailable;
+        }
+        return Boolean.parseBoolean(value.strip());
     }
 
     private static List<String> pluginOptionKeys(Class<?> pluginClass) {

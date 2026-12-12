@@ -1,0 +1,8 @@
+title: Allow one browser origin to call the API
+category: security
+modules: [postgres, security]
+notes: >
+  Cross-origin requests are rejected by default (403); the origin is allowed with prefab.security.cors.allowed-origins
+  (and, optionally, allowed-methods and allowed-headers). The hidden tests check the preflight and an actual request
+  of the allowed origin, that another origin and an unlisted method stay rejected, and that the endpoint itself still
+  needs a token. Never answer with a wildcard origin or a permissive CorsConfigurationSource. TASK-523.

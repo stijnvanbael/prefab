@@ -24,6 +24,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class PubSubSpelTopicTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
     private static final String SUBSCRIBER = "pubsub.speltopic.infrastructure.pubsub.UserServicePubSubSubscriber";
 
     private Compilation compilation;
@@ -32,6 +34,7 @@ class PubSubSpelTopicTest {
     void compile() throws IOException {
         compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/speltopic/UserEvent.java"),
                         sourceOf("pubsub/speltopic/UserService.java"));

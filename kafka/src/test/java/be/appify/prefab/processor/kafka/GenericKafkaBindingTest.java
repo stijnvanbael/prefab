@@ -15,9 +15,11 @@ import static com.google.testing.compile.Compiler.javac;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class GenericKafkaBindingTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
     @Test
     void generatesDifferentListenersWithOnlyTheirOwnTopics() {
-        var compilation = javac().withProcessors(new PrefabProcessor()).compile(
+        var compilation = javac().withProcessors(new PrefabProcessor()).withOptions(OBSERVATIONS_OFF).compile(
                 JavaFileObjects.forSourceString("example.Changed", """
                         package example;
                         import be.appify.prefab.core.annotations.Event;
@@ -45,7 +47,7 @@ class GenericKafkaBindingTest {
 
     @Test
     void listenersSharingATopicInvokeOnlyTheirConcreteHandler() throws ReflectiveOperationException {
-        var compilation = javac().withProcessors(new PrefabProcessor()).compile(
+        var compilation = javac().withProcessors(new PrefabProcessor()).withOptions(OBSERVATIONS_OFF).compile(
                 JavaFileObjects.forSourceString("example.Changed", """
                         package example;
                         import be.appify.prefab.core.annotations.Event;
@@ -87,7 +89,7 @@ class GenericKafkaBindingTest {
 
     @Test
     void selectsPlatformFromTheConcreteBinding() {
-        var compilation = javac().withProcessors(new PrefabProcessor()).compile(
+        var compilation = javac().withProcessors(new PrefabProcessor()).withOptions(OBSERVATIONS_OFF).compile(
                 JavaFileObjects.forSourceString("example.Changed", """
                         package example;
                         import be.appify.prefab.core.annotations.Event;

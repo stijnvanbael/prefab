@@ -9,6 +9,7 @@ import be.appify.prefab.processor.operation.Operation;
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
 
+import io.micrometer.observation.ObservationRegistry;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
@@ -204,7 +205,9 @@ class AggregateRestIntegrationTest {
                 });
         var constructor = serviceType.getConstructors()[0];
         var dependencies = java.util.Arrays.stream(constructor.getParameterTypes())
-                .map(type -> type.equals(repositoryType) ? repository : mock(type)).toArray();
+                .map(type -> type.equals(repositoryType) ? repository
+                        : type.equals(ObservationRegistry.class) ? ObservationRegistry.NOOP
+                        : mock(type)).toArray();
         var service = constructor.newInstance(dependencies);
         var create = serviceType.getMethod("create", String.class, String.class, String.class, requestType);
         var request = requestType.getConstructor(String.class).newInstance("title");

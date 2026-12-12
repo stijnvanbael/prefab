@@ -51,7 +51,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### Breaking Changes
 
-- None.
+- Generated services and event consumers are observed with Micrometer by default (TASK-505). `prefab-core` now depends on `micrometer-observation`, and `-Aprefab.observations.enabled` defaults to on when `io.micrometer.observation.ObservationRegistry` is on the compile classpath; `=false` turns the observations off and `=true` keeps forcing them on. A generated service takes an `ObservationRegistry` as constructor argument and a generated Kafka consumer method gains the delivered topic as a `@Header(KafkaHeaders.RECEIVED_TOPIC)` parameter, so a test that builds a generated service or calls a generated consumer by hand needs the extra argument (`ObservationRegistry.NOOP`); `prefab-test`'s in-memory Kafka bus now supplies the header. Observations record nothing until the application has an `ObservationHandler` or a meter registry, which Prefab does not add; when it has one, `prefab.service.operation` and `prefab.event.consume` meters and spans appear after the upgrade (tags: aggregate, operation or event type, topic and outcome, all bounded by the application model). Not automated: whether to keep the observations depends on the application's metrics setup, and the argument to pass depends on the test.
 
 ### Deprecations
 
@@ -62,6 +62,7 @@ The [Compatibility Policy](backlog/docs/compatibility.md) states what these rule
 
 ### New Features
 
+- Observe generated operations and event consumers by default (TASK-505): see the breaking change above. `prefab-core` registers an empty `ObservationRegistry` when an application has none, so an application without Actuator still starts.
 - Warn at startup, or fail in strict mode, when REST endpoints have no `SecurityFilterChain` (TASK-516): `prefab.security.require-authentication` and `prefab.security.public-api`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The benchmark template runs in strict mode.
 - Warn at startup, or fail in strict mode, when the JWT resource server does not validate the audience of access tokens (TASK-517): `prefab.security.require-audience`, documented in the [configuration reference](backlog/docs/configuration.md#application-properties). The showcase's `production` profile and the benchmark security tasks configure an audience.
 - Report anonymously reachable endpoints (TASK-518): `@Security(publicAccess = true)` declares an endpoint public on purpose; every compilation writes `target/prefab/security-report.md`, a deterministic list of every aggregate operation with its method, path, access rule and frontends that marks the operations anyone can call without authenticating; the generated security conformance test fails for an anonymously reachable endpoint that is not declared public and names the fix. `FrontendPlugin.routes(...)` lets a frontend contribute its routes to the report. `Access` gains a `declaredPublic` component (the three-argument constructor stays).

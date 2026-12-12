@@ -33,19 +33,33 @@ class RestWriterTest {
     }
 
     @Test
-    void observationsAreDisabledByDefaultWithoutChangingGeneratedSources() throws IOException {
+    void observationsAreOnByDefaultWhenMicrometerIsOnTheClasspath() throws IOException {
         var defaultCompilation = javac()
                 .withProcessors(new PrefabProcessor())
                 .compile(sourceOf("rest/aggregate/source/Product.java"));
-        var disabledCompilation = javac()
+        var enabledCompilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(sourceOf("rest/aggregate/source/Product.java"));
+
+        assertThat(defaultCompilation).succeeded();
+        assertThat(enabledCompilation).succeeded();
+        assertThat(generatedSources(defaultCompilation)).isEqualTo(generatedSources(enabledCompilation));
+        assertThat(defaultCompilation)
+                .generatedSourceFile("rest.aggregate.application.ProductService")
+                .contentsAsUtf8String()
+                .contains("Observation.createNotStarted(\"prefab.service.operation\", observationRegistry)");
+    }
+
+    @Test
+    void explicitlyDisabledObservationsLeaveNoObservationReferencesInGeneratedSources() {
+        var compilation = javac()
                 .withProcessors(new PrefabProcessor())
                 .withOptions("-Aprefab.observations.enabled=false")
                 .compile(sourceOf("rest/aggregate/source/Product.java"));
 
-        assertThat(defaultCompilation).succeeded();
-        assertThat(disabledCompilation).succeeded();
-        assertThat(generatedSources(defaultCompilation)).isEqualTo(generatedSources(disabledCompilation));
-        assertThat(defaultCompilation)
+        assertThat(compilation).succeeded();
+        assertThat(compilation)
                 .generatedSourceFile("rest.aggregate.application.ProductService")
                 .contentsAsUtf8String()
                 .doesNotContain("Observation");

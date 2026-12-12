@@ -174,29 +174,38 @@ Pass them as `-A<option>=<value>` compiler arguments.
 | `prefab.frontend.<id>.default` | `all` (built-in frontends) | Default policy of a frontend (`rest`, `mcp`, `graphql`, `thymeleaf` or a third-party id): `all` exposes every public operation, `explicit` only the operations that select it ([frontend selection](annotation-reference.md#frontend-selection)) |
 | `prefab.fullText.language` | `simple` | Default language of full-text `@Filter`s at compile time, used in the generated PostgreSQL index; set the same value as the `prefab.full-text.language` application property ([`@Filter`](annotation-reference.md#filter)) |
 | `prefab.handwritten.severity` | per check | `error` or `warning` reports every finding of the hand-written code checks with that severity ([hand-written code checks](generated-artefacts.md#613-hand-written-code-checks)) |
-| `prefab.observations.enabled` | `false` | Generates Micrometer observations around aggregate service operations and event-consumer invocations (below) |
+| `prefab.observations.enabled` | on when Micrometer's `ObservationRegistry` is on the compile classpath | Generates Micrometer observations around aggregate service operations and event-consumer invocations; `false` turns them off (below) |
 | `prefab.plugin.<id>.enabled` | `true` | `false` turns a processor plugin off for the whole project; `@Generate` on an aggregate overrides it ([`@Generate`](annotation-reference.md#generate)) |
 
 Listing every option the annotation processor supports is a rule: `ProcessorOptionsReferenceTest` fails when one is
 missing from this table.
 
-Enable observations in the application's compiler configuration:
+Observations are on by default: `prefab-core` brings `micrometer-observation`, so a Spring Boot application gets
+them without any setup. Without a handler or a meter registry an observation records nothing and costs next to
+nothing; Prefab ships no registry. To see the observations, add one that you already use, such as
+`micrometer-registry-prometheus` or a tracing bridge, or an `ObservationHandler` bean.
+
+Turn them off in the application's compiler configuration:
 
 ```xml
 <plugin>
     <artifactId>maven-compiler-plugin</artifactId>
     <configuration>
         <compilerArgs>
-            <arg>-Aprefab.observations.enabled=true</arg>
+            <arg>-Aprefab.observations.enabled=false</arg>
         </compilerArgs>
     </configuration>
 </plugin>
 ```
 
-With the option enabled, generated code uses Spring Boot's `ObservationRegistry`. Spring's regular
-`ObservationHandler` and `ObservationFilter` beans are applied without a Prefab-specific SPI. Observation names and
-tags are listed in the [extension-point guide](extension-points.md#89-generated-operation-observations). With the
-option off, generated sources do not reference Micrometer's observation API.
+The option has three states: absent (on when `io.micrometer.observation.ObservationRegistry` is on the compile
+classpath, off otherwise), `true` (always on) and `false` (always off). Generated code uses Spring Boot's
+`ObservationRegistry`; `prefab-core` registers an empty one when the application has none (an application without
+Actuator). Spring's regular `ObservationHandler` and `ObservationFilter` beans are applied without a Prefab-specific
+SPI. Observation names and tags are listed in the [extension-point guide](extension-points.md#89-generated-operation-observations).
+With the option off, generated sources do not reference Micrometer's observation API. A generated service takes the
+`ObservationRegistry` as a constructor argument when observations are on, so a test that builds one by hand passes
+`ObservationRegistry.NOOP`.
 
 ---
 

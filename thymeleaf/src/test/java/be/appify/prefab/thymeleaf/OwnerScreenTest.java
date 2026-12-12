@@ -7,6 +7,7 @@ import be.appify.prefab.thymeleaf.fixture.Note;
 import be.appify.prefab.thymeleaf.fixture.application.NoteRepository;
 import be.appify.prefab.thymeleaf.fixture.application.NoteService;
 import be.appify.prefab.thymeleaf.fixture.infrastructure.thymeleaf.NoteScreenController;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -78,7 +79,7 @@ class OwnerScreenTest {
         beanFactory.registerSingleton("screenAuthorization", ScreenAuthorization.allowAll());
         var authorizations = beanFactory.getBeanProvider(ScreenAuthorization.class);
         var forms = new Forms(views, new ReferenceChoices(List::of), Optional.empty());
-        var controller = new NoteScreenController(new NoteService(owners, repository, new ListPaging(2000)), views, authorizations,
+        var controller = new NoteScreenController(new NoteService(owners, repository, new ListPaging(2000), ObservationRegistry.NOOP), views, authorizations,
                 new ChildSections(List::of), forms);
         var properties = new PrefabThymeleafProperties("Application", "/ui", "default", List.of(), true,
                 new PrefabThymeleafProperties.Navigation(List.of(), java.util.Map.of()));

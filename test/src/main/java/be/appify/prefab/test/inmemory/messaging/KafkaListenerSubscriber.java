@@ -5,8 +5,11 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +25,7 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.core.MethodIntrospector;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.messaging.handler.annotation.Payload;
@@ -132,7 +136,7 @@ public class KafkaListenerSubscriber implements BeanPostProcessor, BeanFactoryAw
             var payloadParameters = 0;
             for (var parameter : method.getParameters()) {
                 if (parameter.isAnnotationPresent(Headers.class)) {
-                    if (!java.util.Map.class.isAssignableFrom(parameter.getType())) {
+                    if (!Map.class.isAssignableFrom(parameter.getType())) {
                         throw unsupported(parameter);
                     }
                     continue;
@@ -163,7 +167,7 @@ public class KafkaListenerSubscriber implements BeanPostProcessor, BeanFactoryAw
             var parameters = method.getParameters();
             for (var i = 0; i < parameters.length; i++) {
                 if (parameters[i].isAnnotationPresent(Headers.class)) {
-                    arguments[i] = message.headers();
+                    arguments[i] = headersWithReceivedTopic(message);
                 } else if (isHeader(parameters[i])) {
                     arguments[i] = headerValue(parameters[i], message);
                 } else if (!parameters[i].getType().isInstance(event)) {
@@ -187,11 +191,20 @@ public class KafkaListenerSubscriber implements BeanPostProcessor, BeanFactoryAw
             return parameter.isAnnotationPresent(Header.class) && !parameter.isAnnotationPresent(Payload.class);
         }
 
+        /** Adds the header a Kafka broker sets on delivery, which generated consumers read as the delivered topic. */
+        private static Map<String, Object> headersWithReceivedTopic(EncodedMessage message) {
+            var headers = new LinkedHashMap<String, Object>(message.headers());
+            headers.put(KafkaHeaders.RECEIVED_TOPIC, message.topic());
+            return headers;
+        }
+
         private static String headerValue(Parameter parameter, EncodedMessage message) {
             var annotation = parameter.getAnnotation(Header.class);
             var name = annotation.value().isEmpty() ? annotation.name() : annotation.value();
             var hasDefault = !annotation.defaultValue().equals(ValueConstants.DEFAULT_NONE);
-            var value = message.header(name);
+            var value = KafkaHeaders.RECEIVED_TOPIC.equals(name)
+                    ? Optional.of(message.topic())
+                    : message.header(name);
             if (value.isEmpty() && hasDefault) {
                 return annotation.defaultValue();
             }

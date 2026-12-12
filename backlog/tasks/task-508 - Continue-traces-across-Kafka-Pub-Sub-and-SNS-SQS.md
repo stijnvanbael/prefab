@@ -14,7 +14,7 @@ priority: medium
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With `-Aprefab.observations.enabled=true`, generated services and consumers create Micrometer observations
+Generated services and consumers create Micrometer observations (on by default since TASK-505)
 (`prefab.service.operation`, `prefab.event.consume`), but the trace stops at the broker. Producers do not write
 trace context (W3C `traceparent` or B3) into Kafka headers, Pub/Sub attributes or SNS/SQS message attributes, and
 consumers do not read it. No Prefab messaging module enables Spring Kafka's observation support or an equivalent, and

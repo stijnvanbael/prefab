@@ -24,6 +24,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class SqsSpelTopicTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
     private static final String SUBSCRIBER = "sns.speltopic.infrastructure.sns.UserServiceSqsSubscriber";
 
     private Compilation compilation;
@@ -32,6 +34,7 @@ class SqsSpelTopicTest {
     void compile() throws IOException {
         compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/speltopic/UserEvent.java"),
                         sourceOf("sns/speltopic/UserService.java"));

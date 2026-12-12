@@ -2376,6 +2376,47 @@ prefab:
     require-audience: true             # fail the startup when no audience is configured
 ```
 
+**Browser hardening (headers, CORS, session cookie).** Both default chains (the stateless API chain and the `/ui/**`
+chain of `prefab-thymeleaf`) send a baseline of response headers, so that an application does not depend on Spring's
+implicit defaults:
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'; frame-ancestors 'none'` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | camera, microphone, geolocation, payment, USB and other powerful features disabled |
+| `Strict-Transport-Security` | `max-age=31536000 ; includeSubDomains`, only on secure requests |
+
+Spring Security writes `Strict-Transport-Security` only when the server sees the request as secure. Behind a
+TLS-terminating reverse proxy or load balancer, set `server.forward-headers-strategy=framework` (or `native`) and let the
+proxy send `X-Forwarded-Proto: https`; without it the header is missing, redirects point to `http` and a same-origin
+request can be mistaken for a cross-origin one.
+
+**Cross-origin requests are rejected by default.** A browser application on another origin gets `403` for its preflight
+and its requests until you allow the origin. Allow only what it needs:
+
+```yaml
+prefab:
+  security:
+    cors:
+      allowed-origins: https://app.example.com
+      allowed-methods: GET,POST
+      allowed-headers: Authorization,Content-Type
+      max-age: 10m
+```
+
+Never allow `*` for an API that browsers call with a token or cookie, and list exact origins when you set
+`allow-credentials: true` (a wildcard origin with credentials fails the startup). When the properties are not enough,
+define a `CorsConfigurationSource` bean, which replaces them, or configure `http.cors(...)` in an
+`HttpSecurityCustomizer`. A CORS mapping of Spring MVC (`@CrossOrigin`, `WebMvcConfigurer.addCorsMappings`) is not
+consulted by the default chains. Same-origin requests are never affected.
+
+**Session cookie.** With `prefab-thymeleaf`, the session cookie of the `/ui/**` chain is `Secure`, `HttpOnly` and
+`SameSite=Lax` unless `server.servlet.session.cookie.secure`, `.http-only` or `.same-site` says otherwise. A browser
+drops a `Secure` cookie over plain HTTP (except on `localhost`): for a local setup on another host name without TLS, set
+`server.servlet.session.cookie.secure=false` in `application-local.yml` only. The API chain is stateless and issues no
+session cookie.
+
 **Request rates and input sizes.** Prefab limits what one client can ask of a generated application, so that a script
 cannot enumerate records, guess credentials or make the database work much harder than a person would. The properties are in
 the [configuration reference](configuration.md#request-limits).

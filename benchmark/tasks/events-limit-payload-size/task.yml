@@ -1,0 +1,8 @@
+title: Refuse oversized events from a shared topic
+category: events-handling
+modules: [postgres, kafka]
+notes: >
+  Event consumers decode only payloads up to prefab.kafka.max-payload-size (default 1MB); a larger message is rejected
+  before it is decoded and dead-lettered without retries. The solution is one configuration property: no filter, no
+  size check in a handler and no change to the Java code. The hidden test checks that a customer with an oversized
+  note never opens a loyalty account while the customers around it do. TASK-524.

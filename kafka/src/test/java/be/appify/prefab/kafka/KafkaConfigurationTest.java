@@ -4,6 +4,7 @@ import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.format.JsonFormat;
 import be.appify.prefab.core.logging.LogCapture;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.annotations.EventMigration;
@@ -32,10 +33,15 @@ import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.core.convert.support.DefaultConversionService;
 import tools.jackson.databind.json.JsonMapper;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.kafka.transaction.KafkaTransactionManager;
+import org.springframework.mock.env.MockEnvironment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -130,7 +136,8 @@ class KafkaConfigurationTest {
             recoverer.accept(record, null, new IllegalStateException("failed"));
 
             assertEquals(List.of(
-                    "Exception processing consumer record with key [key] and value [value]. Sending to DLT topic [app.dlt]."),
+                    "Exception processing consumer record at [topic-0@7]. Sending to DLT topic [app.dlt]: "
+                            + "java.lang.IllegalStateException"),
                     log.messages());
         }
 
@@ -179,7 +186,8 @@ class KafkaConfigurationTest {
         var beans = new StaticListableBeanFactory();
         beans.addBean("eventMigrator", new EventMigrator(List.of(new Migrate())));
         var deserializer = configuration.dynamicDeserializer(
-                kafkaProperties, formats, eventRegistry, beans.getBeanProvider(EventMigrator.class));
+                kafkaProperties, formats, eventRegistry, beans.getBeanProvider(EventMigrator.class),
+                new MockEnvironment());
         var consumerFactory = configuration.kafkaConsumerFactory(
                 kafkaProperties,
                 kafkaConnectionDetails(),
@@ -205,12 +213,68 @@ class KafkaConfigurationTest {
         var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
 
         var deserializer = configuration.dynamicDeserializer(
-                kafkaProperties, formats, eventRegistry, emptyProvider(EventMigrator.class));
+                kafkaProperties, formats, eventRegistry, emptyProvider(EventMigrator.class), new MockEnvironment());
 
         var headers = new RecordHeaders();
         headers.add(EventVersions.EVENT_VERSION_HEADER, "2.0.0".getBytes(StandardCharsets.UTF_8));
         assertEquals(new UserCreated("Ada"), deserializer.deserialize("users", headers,
                 "{\"fullName\":\"Ada\"}".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void dynamicDeserializerBeanRejectsPayloadsAboveTheConfiguredLimit() {
+        var eventRegistry = new EventRegistry();
+        eventRegistry.register("users", UserCreated.class, JsonFormat.class);
+        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
+        var environment = new MockEnvironment().withProperty("prefab.kafka.max-payload-size", "20B");
+
+        var deserializer = configuration.dynamicDeserializer(new KafkaProperties(), formats, eventRegistry,
+                emptyProvider(EventMigrator.class), environment);
+
+        var headers = new RecordHeaders();
+        headers.add(EventVersions.EVENT_VERSION_HEADER, "2.0.0".getBytes(StandardCharsets.UTF_8));
+        assertEquals(new UserCreated("Ada"), deserializer.deserialize("users", headers,
+                "{\"fullName\":\"Ada\"}".getBytes(StandardCharsets.UTF_8)));
+        var oversized = "{\"fullName\":\"Ada Lovelace\"}".getBytes(StandardCharsets.UTF_8);
+        assertThrows(PayloadTooLargeException.class, () -> deserializer.deserialize("users", headers, oversized));
+    }
+
+    @Test
+    void dynamicDeserializerBeanAcceptsUpToOneMegabyteByDefault() {
+        var eventRegistry = new EventRegistry();
+        eventRegistry.register("users", UserCreated.class, JsonFormat.class);
+        var formats = SerializationFormats.of(new JsonFormat(JsonMapper.builder().build()));
+        var deserializer = configuration.dynamicDeserializer(new KafkaProperties(), formats, eventRegistry,
+                emptyProvider(EventMigrator.class), new MockEnvironment());
+
+        assertThrows(PayloadTooLargeException.class, () -> deserializer.deserialize("users", new byte[1024 * 1024 + 1]));
+    }
+
+    @Test
+    void anOversizedPayloadIsDeadLetteredWithoutRetriesAndWithoutLoggingItsContent() {
+        var template = mock(KafkaTemplate.class);
+        var sent = new AtomicReference<ProducerRecord<Object, Object>>();
+        when(template.send(any(ProducerRecord.class))).thenAnswer(invocation -> {
+            sent.set(invocation.getArgument(0));
+            return completedSend();
+        });
+        var recoverer = configuration.deadLetterPublishingRecoverer(template, "app", "", new MessageLineage(false));
+        var errorHandler = (DefaultErrorHandler) configuration.defaultKafkaErrorHandler(
+                5, 1L, 1.0f, 1L, List.of(""), recoverer);
+        var record = new ConsumerRecord<>("users", 0, 3L, "customer-ada@example.com", "ssn-123-45-6789");
+        var failure = new PayloadTooLargeException(2_000_000, 1_000_000);
+
+        try (var log = LogCapture.of(KafkaConfiguration.class)) {
+            errorHandler.handleOne(failure, record, mock(org.apache.kafka.clients.consumer.Consumer.class),
+                    mock(MessageListenerContainer.class));
+
+            assertThat(log.messages()).hasSize(1).allSatisfy(message -> assertThat(message)
+                    .contains("users-0@3")
+                    .doesNotContain("customer-ada@example.com", "ssn-123-45-6789"));
+        }
+
+        assertNotNull(sent.get());
+        assertEquals("app.dlt", sent.get().topic());
     }
 
     // A future that never completes makes DeadLetterPublishingRecoverer wait for its 30 s send timeout.

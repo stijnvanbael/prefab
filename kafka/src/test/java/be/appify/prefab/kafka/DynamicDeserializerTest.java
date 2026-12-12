@@ -69,7 +69,9 @@ class DynamicDeserializerTest {
                     "No converter registered for GenericRecord to class be.appify.prefab.kafka.DynamicDeserializerTest$AvroEvent",
                     exception.getMessage()
             );
-            assertEquals(List.of("Failed to deserialize message from topic [avro-topic]"), log.messages());
+            assertEquals(List.of(
+                    "Failed to deserialize message from topic [avro-topic]: java.lang.IllegalArgumentException"),
+                    log.messages());
         }
     }
 
@@ -112,7 +114,9 @@ class DynamicDeserializerTest {
                     () -> deserializer.deserialize("json-topic", payload));
 
             assertEquals("No type registered for topic: json-topic", exception.getMessage());
-            assertEquals(List.of("Failed to deserialize message from topic [json-topic]"), log.messages());
+            assertEquals(List.of(
+                    "Failed to deserialize message from topic [json-topic]: java.lang.IllegalArgumentException"),
+                    log.messages());
         }
     }
 

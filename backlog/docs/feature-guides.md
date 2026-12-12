@@ -398,6 +398,15 @@ public void onUpdate(MessageEvent event) {
 
 When the `@ByReference` handler finds no aggregate, the static handler creates it.
 
+### Untrusted payloads
+
+A consumer decodes payloads that other parties wrote. Prefab bounds what a payload can do: it rejects a message larger than
+`prefab.kafka.max-payload-size` (1 MB), `prefab.pubsub.max-payload-size` (10 MB) or `prefab.sns-sqs.max-payload-size`
+(1 MB) before it parses a byte, instantiates only the declared event types, and dead-letters a rejected message without
+retries and without logging its content. Nothing has to be written for this; set the property of your platform to the largest
+event you expect. The rules, defaults and dead-letter behaviour per platform are in the
+[configuration reference](configuration.md#event-payload-limits).
+
 ---
 
 ## 7.4 Avro / AVSC-first Events

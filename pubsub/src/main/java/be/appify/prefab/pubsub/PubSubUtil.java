@@ -4,6 +4,8 @@ import be.appify.prefab.core.serialization.EventSubscriptionNames;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.FailureSummary;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.pubsub.v1.Subscriber;
 import com.google.cloud.spring.pubsub.core.subscriber.PubSubSubscriberTemplate;
@@ -54,6 +56,7 @@ public class PubSubUtil implements PubSubSubscriptions {
     private final RetryTemplate retryTemplate;
     private final String applicationName;
     private final List<ActiveSubscription> activeSubscriptions = new CopyOnWriteArrayList<>();
+    private final PubSubDeserializer deserializer;
     private final AtomicInteger inFlightMessages = new AtomicInteger();
 
     /**
@@ -90,6 +93,7 @@ public class PubSubUtil implements PubSubSubscriptions {
         this.maximumBackoff = maximumBackoff;
         this.pubSubAdmin = pubSubAdmin;
         this.subscriberTemplate = subscriberTemplate;
+        this.deserializer = deserializer;
         this.decoder = new PubSubMessageDecoder(deserializer, eventRegistry);
         this.eventRegistry = eventRegistry;
         this.applicationName = applicationName;
@@ -176,7 +180,8 @@ public class PubSubUtil implements PubSubSubscriptions {
             });
         } catch (Throwable e) {
             inFlightMessages.decrementAndGet();
-            log.warn("Could not hand off Pub/Sub message for processing: {}", message.getPubsubMessage(), e);
+            log.warn("Could not hand off Pub/Sub message [{}] for processing",
+                    message.getPubsubMessage().getMessageId(), e);
             nackQuietly(message);
         }
     }
@@ -298,6 +303,9 @@ public class PubSubUtil implements PubSubSubscriptions {
      */
     private <T> void consume(SubscriptionRequest<T> request, BasicAcknowledgeablePubsubMessage message) {
         var pubsubMessage = message.getPubsubMessage();
+        if (rejectedAsTooLarge(request, message)) {
+            return;
+        }
         var attributes = request.messageConsumer().isPresent()
                 ? MessageLineageHeaders.withMessageId(pubsubMessage.getAttributesMap(),
                         "pubsub:" + projectId + ":" + request.topic(), pubsubMessage.getMessageId())
@@ -315,8 +323,9 @@ public class PubSubUtil implements PubSubSubscriptions {
                                                 () -> request.consumer().accept(event)));
                     }
                 } catch (Exception e) {
-                    log.warn("Error processing Pub/Sub message: {}, cause: {}", truncate(pubsubMessage.getData().toStringUtf8(), 200),
-                            e.getCause() != null ? e.getCause().getMessage() : e.getMessage(), e);
+                    // The payload and the messages of decoding failures are not logged: they can contain personal data.
+                    log.warn("Error processing Pub/Sub message [{}] of subscription [{}]: {}",
+                            pubsubMessage.getMessageId(), request.subscription(), FailureSummary.of(e));
                     throw e;
                 }
                 return null;
@@ -325,8 +334,30 @@ public class PubSubUtil implements PubSubSubscriptions {
         } catch (Throwable e) {
             // Not rethrown: the listener runs on an executor, so nobody can handle the exception. The nack hands the
             // message back to Pub/Sub, which redelivers it or routes it to the dead-letter topic.
-            log.error("Retries exhausted when processing Pub/Sub message: {}", message, e);
+            log.error("Retries exhausted when processing Pub/Sub message [{}] of subscription [{}]: {}",
+                    pubsubMessage.getMessageId(), request.subscription(), FailureSummary.of(e));
             nackQuietly(message);
+        }
+    }
+
+    /**
+     * Hands a message that is larger than the limit straight back to Pub/Sub, before it is decoded. Retrying cannot
+     * make it smaller, so it skips the retry policy; Pub/Sub routes it to the dead-letter topic once it was
+     * delivered the configured number of times. Only the size is logged, never the payload.
+     */
+    private boolean rejectedAsTooLarge(SubscriptionRequest<?> request, BasicAcknowledgeablePubsubMessage message) {
+        var pubsubMessage = message.getPubsubMessage();
+        if (request.rawConsumer().isPresent()) {
+            return false;
+        }
+        try {
+            deserializer.requireWithinLimit(pubsubMessage.getData());
+            return false;
+        } catch (PayloadTooLargeException e) {
+            log.error("Rejecting Pub/Sub message [{}] of subscription [{}]: {}",
+                    pubsubMessage.getMessageId(), request.subscription(), e.getMessage());
+            nackQuietly(message);
+            return true;
         }
     }
 
@@ -334,7 +365,7 @@ public class PubSubUtil implements PubSubSubscriptions {
         try {
             message.ack();
         } catch (Throwable e) {
-            log.warn("Could not acknowledge Pub/Sub message: {}", message.getPubsubMessage(), e);
+            log.warn("Could not acknowledge Pub/Sub message [{}]", message.getPubsubMessage().getMessageId(), e);
         }
     }
 
@@ -342,7 +373,7 @@ public class PubSubUtil implements PubSubSubscriptions {
         try {
             message.nack();
         } catch (Throwable e) {
-            log.warn("Could not negatively acknowledge Pub/Sub message: {}", message.getPubsubMessage(), e);
+            log.warn("Could not negatively acknowledge Pub/Sub message [{}]", message.getPubsubMessage().getMessageId(), e);
         }
     }
 
@@ -408,10 +439,5 @@ public class PubSubUtil implements PubSubSubscriptions {
                 .setSeconds(duration / 1000)
                 .setNanos((duration % 1000) * 1000000)
                 .build();
-    }
-
-    private static String truncate(String body, int maxLength) {
-        if (body == null) return "<null>";
-        return body.length() <= maxLength ? body : body.substring(0, maxLength) + "...[truncated " + (body.length() - maxLength) + " chars]";
     }
 }

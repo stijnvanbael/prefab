@@ -9,6 +9,7 @@ import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.MessageLineageHeaders;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.pubsub.PubSubSubscriptions;
 import be.appify.prefab.pubsub.SubscriptionRequest;
 import be.appify.prefab.sns.SqsSubscriptionRequest;
@@ -38,6 +39,7 @@ import static be.appify.prefab.core.annotations.Event.Platform.KAFKA;
 import static be.appify.prefab.core.annotations.Event.Platform.PUB_SUB;
 import static be.appify.prefab.core.annotations.Event.Platform.SNS_SQS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -213,6 +215,25 @@ public class InMemoryPubSubSnsMessagingTest {
             assertThat(context.getBean(SnsMessageCodec.class).supports(KafkaUserCreated.class)).isFalse();
             assertThat(context.getBean(KafkaMessageCodec.class).supports(PubSubUserCreated.class)).isFalse();
         });
+    }
+
+    @Test
+    void kafkaAndPubSubCodecsHonourTheConfiguredPayloadLimits() {
+        runner.withPropertyValues("prefab.kafka.max-payload-size=20B", "prefab.pubsub.max-payload-size=20B")
+                .run(context -> {
+                    var kafka = context.getBean(KafkaMessageCodec.class);
+                    var pubSub = context.getBean(PubSubMessageCodec.class);
+
+                    var smallKafka = kafka.encode("kafka-users", new KafkaUserCreated("1"));
+                    var largeKafka = kafka.encode("kafka-users", new KafkaUserCreated("a-very-long-user-identifier"));
+                    var smallPubSub = pubSub.encode("pubsub-users", new PubSubUserCreated("Ada"));
+                    var largePubSub = pubSub.encode("pubsub-users", new PubSubUserCreated("Ada Lovelace-Byron"));
+
+                    assertThat(kafka.decode(smallKafka)).isEqualTo(new KafkaUserCreated("1"));
+                    assertThat(pubSub.decode(smallPubSub)).isEqualTo(new PubSubUserCreated("Ada"));
+                    assertThatThrownBy(() -> kafka.decode(largeKafka)).isInstanceOf(PayloadTooLargeException.class);
+                    assertThatThrownBy(() -> pubSub.decode(largePubSub)).isInstanceOf(PayloadTooLargeException.class);
+                });
     }
 
     @Test

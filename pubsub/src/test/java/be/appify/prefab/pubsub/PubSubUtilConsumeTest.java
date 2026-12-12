@@ -2,6 +2,7 @@ package be.appify.prefab.pubsub;
 
 import be.appify.prefab.core.logging.LogCapture;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.PayloadLimit;
 import com.google.cloud.pubsub.v1.Subscriber;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.spring.pubsub.core.subscriber.PubSubSubscriberTemplate;
@@ -159,6 +160,50 @@ class PubSubUtilConsumeTest {
         assertThat(ids).containsOnly(ids.getFirst());
         assertThat(message.getPubsubMessage().getAttributesMap()).isEmpty();
         verify(message, times(2)).ack();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void oversizedMessageIsNackedAtOnceWithoutRetriesAndWithoutLoggingItsContent() {
+        when(admin.getTopic(anyString())).thenReturn(Topic.getDefaultInstance());
+        when(admin.getSubscription(anyString())).thenReturn(Subscription.getDefaultInstance());
+        doReturn(mock(Subscriber.class)).when(subscriberTemplate).subscribe(anyString(), any());
+        var registry = new EventRegistry();
+        var deserializer = new PubSubDeserializer(null, registry, null, null, new PayloadLimit(8));
+        var util = new PubSubUtil("project", "app", "", 5, 1, 1, 1.0f,
+                admin, subscriberTemplate, deserializer, registry);
+        var calls = new AtomicInteger();
+        util.subscribe(new SubscriptionRequest<>("topic", "subscription", String.class,
+                event -> calls.incrementAndGet()));
+        ArgumentCaptor<Consumer<BasicAcknowledgeablePubsubMessage>> callback = ArgumentCaptor.forClass(Consumer.class);
+        verify(subscriberTemplate).subscribe(anyString(), callback.capture());
+        var message = message();
+        when(message.getPubsubMessage()).thenReturn(PubsubMessage.newBuilder().setMessageId("broker-id")
+                .setData(ByteString.copyFromUtf8("ada@example.com")).build());
+
+        callback.getValue().accept(message);
+
+        assertThat(calls.get()).isZero();
+        verify(message, never()).ack();
+        verify(message, times(1)).nack();
+        assertThat(log.messages()).singleElement().asString()
+                .contains("broker-id", "15 bytes", "limit of 8 bytes")
+                .doesNotContain("ada@example.com");
+    }
+
+    @Test
+    void failureLogsNeverContainThePayload() {
+        var util = pubSubUtil(0);
+        var receiver = receiver(util, message -> {
+            throw new IllegalStateException("cannot read ada@example.com");
+        });
+        var message = message();
+        when(message.getPubsubMessage()).thenReturn(PubsubMessage.newBuilder().setMessageId("broker-id")
+                .setData(ByteString.copyFromUtf8("ada@example.com")).build());
+
+        receiver.accept(message);
+
+        assertThat(log.messages()).isNotEmpty().allSatisfy(line -> assertThat(line).doesNotContain("ada@example.com"));
     }
 
     @Test

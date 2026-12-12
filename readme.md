@@ -36,7 +36,7 @@ most when you build with Prefab.
   report ([troubleshooting](backlog/docs/troubleshooting.md#startup-failure-code-generated-by-another-prefab-version)).
 - **New capabilities.** `@Decimal` for exact `BigDecimal` and `BigInteger` columns
   ([reference](backlog/docs/annotation-reference.md#decimal)), `x-prefab-*` metadata in the generated
-  [OpenAPI document](backlog/docs/generated-artefacts.md#openapi-vendor-extensions), opt-in Micrometer
+  [OpenAPI document](backlog/docs/generated-artefacts.md#openapi-vendor-extensions), Micrometer
   [observations](backlog/docs/extension-points.md#89-generated-operation-observations), and generated Thymeleaf screens
   (incubating).
 - **Upgrade tooling.** `prefab-rewrite` migrates most breaking changes from 0.13 for you, and `prefab-maven-plugin`
@@ -60,7 +60,7 @@ features.
 | [Security, tenancy, and audit](backlog/docs/feature-guides.md#75-audit-trail) | Optional [Spring Security module](backlog/docs/modules.md#prefab-modules), [per-operation authorization](backlog/docs/annotation-reference.md#security), tenant-aware aggregate access, and audit fields with replaceable runtime providers. See [multi-tenancy](backlog/docs/feature-guides.md#76-multi-tenancy). |
 | [Validation, binary files, and search](backlog/docs/annotation-reference.md#48-validation-annotations) | Bean Validation on domain operations, validated [binary uploads/downloads](backlog/docs/generated-artefacts.md#61-controller), PostgreSQL/MongoDB [full-text filters](backlog/docs/annotation-reference.md#filter), and generated [autocomplete](backlog/docs/feature-guides.md#717-autocomplete-endpoints). |
 | [Test helpers](backlog/docs/generated-artefacts.md#69-generated-test-client) | Generated [test clients](backlog/docs/generated-artefacts.md#69-generated-test-client), [object mothers](backlog/docs/generated-artefacts.md#610-generated-object-mothers-test-sources), [assertions](backlog/docs/generated-artefacts.md#68-generated-assertion-classes), [event test helpers](backlog/docs/feature-guides.md#712-unit-testing-domain-events), and optional [Testcontainers support](backlog/docs/modules.md#prefab-modules). |
-| [Observability](backlog/docs/configuration.md#application-properties) | Spring Boot Actuator through `prefab-core`, with baseline health and info endpoints; this is not a full observability platform. |
+| [Observability](backlog/docs/configuration.md#annotation-processor-options) | Spring Boot Actuator through `prefab-rest`, with baseline health and info endpoints, and Micrometer [observations](backlog/docs/extension-points.md#89-generated-operation-observations) of generated operations and event consumers that record once you add a handler or meter registry; this is not a full observability platform. |
 | [Infrastructure generation](backlog/docs/modules.md#gcp-terraform-infrastructure-generation) | The optional Terraform module generates selected GCP resources from the application model. It does not provision infrastructure or replace infrastructure review and operations. |
 | [Extension points](backlog/docs/extension-points.md#81-prefabplugin-interface) | [Repository mixins](backlog/docs/extension-points.md#82-repository-mixins), code-generation plugins, runtime providers/customizers, and a documented [source-file override escape hatch](backlog/docs/extension-points.md#86-source-file-override-escape-hatch). |
 

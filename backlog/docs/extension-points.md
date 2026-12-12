@@ -375,10 +375,11 @@ Include that output when reporting a bug. The cause chain and the failing plugin
 
 ## 8.9 Generated Operation Observations
 
-Set the annotation-processor option `-Aprefab.observations.enabled=true` to wrap generated aggregate service
-operations and each generated event-consumer invocation in Micrometer observations. It is disabled by default;
-when disabled, generated sources have no Observation API references. See the [configuration reference](configuration.md#annotation-processor-options)
-for build configuration.
+Generated aggregate service operations and each generated event-consumer invocation are wrapped in Micrometer
+observations. They are on by default when Micrometer's `ObservationRegistry` is on the compile classpath, which
+`prefab-core` guarantees; `-Aprefab.observations.enabled=false` turns them off, and then generated sources have no
+Observation API references. Without a handler or meter registry an observation records nothing. See the
+[configuration reference](configuration.md#annotation-processor-options) for build configuration.
 
 | Observation name | Low-cardinality tags |
 |------------------|----------------------|
@@ -388,7 +389,8 @@ for build configuration.
 `aggregate` is the generated aggregate/service name, `operation` is the generated service method name, and
 `event.type` is the fully qualified event type. Consumer `topic` is the actual delivered topic, including for
 subscriptions whose topic is resolved at runtime. `outcome` is `success` or `error`; runtime exceptions and errors
-are recorded on the observation and rethrown unchanged.
+are recorded on the observation and rethrown unchanged. Every tag takes its value from the code (aggregate, method,
+event type, topic), so the number of tag combinations is bounded by the application's model; ids are never tags.
 
 Generated beans use Spring Boot's `ObservationRegistry`. Applications customize observations through ordinary Spring
 `ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are

@@ -202,7 +202,8 @@ Try these in order and stop at the first that works:
    in a controller.
 4. **A documented hook**: `AuditContextProvider`, `TenantContextProvider`, `HttpSecurityCustomizer` bean,
    `EventRegistryCustomizer`, a `@Component` with an `@EventHandler` method for side effects (email,
-   external calls).
+   external calls), an `ObservationHandler` bean or a Micrometer registry for metrics and traces (generated
+   operations and event consumers are observed already; do not wrap them yourself).
 5. **Generated test client** missing a call: place your own `{Aggregate}Client` under `src/test/java` or use
    `MockMvc`.
 

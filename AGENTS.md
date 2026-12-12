@@ -90,9 +90,33 @@ Checklist before saying "done":
       task is added or updated (see "Living document rule")
 - [ ] If a public contract was broken or deprecated: the changelog entry names its `prefab-rewrite` recipe or says
       why it is `Not automated`
+- [ ] If a `pom.xml` or a test container image changed: the cache key of the environment setup script is updated
+      (see "Environment cache")
 - [ ] Task is `Done`, has implementation notes, and is in `backlog/completed/`
 - [ ] Branch has a meaningful name and is rebased on the latest `origin/main`
 - [ ] Pull request opened and being watched
+
+## Environment cache
+
+The cloud environment warms two caches in its setup script, so a new session builds and tests without downloading:
+the Maven repository (`~/.m2`: reactor dependencies, Surefire/Failsafe providers, release tooling, mirroring the CI
+warm job) and the container images the tests start (about 8 GB). The script is stored in the environment's settings,
+not in this repository, and ends with a key line: `# Cache key: poms=<hash>`.
+
+When you add, remove or change anything in a `pom.xml` (dependency, plugin, version, module), or change the tag of a
+test container image, in the same pull request:
+
+1. Compute the new hash: `git ls-files -z -- ':(glob)**/pom.xml' | xargs -0 sha256sum | sha256sum | cut -c1-12`. The
+   value only has to change; the hash makes the change traceable.
+2. Update the setup script: replace `poms=<hash>` and, for a changed image, the list in `pull_images` (it must match
+   `python3 .github/scripts/ci_images.py <modules>`). With `get_environment` and `update_environment`, read the
+   script and propose the edit (`script_change`: replaces the existing setup script). Without them, ask the owner in
+   the pull request description. A changed script is what makes the environment rebuild its cache.
+3. Refresh the running session when you need the new artefacts now: `mvn -B -DskipTests install` and
+   `docker pull <image>` (start the daemon with `start-docker`).
+
+A new module group, plugin goal or tool the CI warm job runs (`.github/workflows/ci.yml`, "Warm the Maven cache" and
+"Download the release tooling") belongs in the script's `warm_maven` as well.
 
 ## Skills
 

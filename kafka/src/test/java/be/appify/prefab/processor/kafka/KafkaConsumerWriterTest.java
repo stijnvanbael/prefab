@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static be.appify.prefab.processor.kafka.ProcessorTestUtil.classpathOptionsWith;
@@ -18,11 +19,18 @@ import static com.google.testing.compile.Compiler.javac;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class KafkaConsumerWriterTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
+    private static List<String> withObservationsOff(List<String> options) {
+        return Stream.concat(options.stream(), Stream.of(OBSERVATIONS_OFF)).toList();
+    }
+
 
     @Test
     void singleEventType() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/single/User.java"),
                         sourceOf("kafka/single/UserCreated.java"),
@@ -40,6 +48,7 @@ class KafkaConsumerWriterTest {
     void multipleEventTypes() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/multiple/User.java"),
                         sourceOf("kafka/multiple/UserEvent.java"),
@@ -81,6 +90,7 @@ class KafkaConsumerWriterTest {
     void noParentEventType() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/noparent/User.java"),
                         sourceOf("kafka/noparent/UserEvent.java"),
@@ -94,6 +104,7 @@ class KafkaConsumerWriterTest {
     void multipleTopics() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/multitopic/Sale.java"),
                         sourceOf("kafka/multitopic/Refund.java"),
@@ -114,6 +125,7 @@ class KafkaConsumerWriterTest {
     void multipleTopicsPerEvent() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/multitopicevent/UserEvent.java"),
                         sourceOf("kafka/multitopicevent/UserService.java"));
@@ -131,6 +143,7 @@ class KafkaConsumerWriterTest {
     void consumeFromTopicsRestrictsSubscribedTopics() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/consumefromtopics/UserEvent.java"),
                         sourceOf("kafka/consumefromtopics/UserService.java"));
@@ -145,6 +158,7 @@ class KafkaConsumerWriterTest {
     void customDeadLetterTopic() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/customdlt/User.java"),
                         sourceOf("kafka/customdlt/UserEvent.java"),
@@ -159,6 +173,7 @@ class KafkaConsumerWriterTest {
     void deadLetterTopicDisabled() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/dltdisabled/User.java"),
                         sourceOf("kafka/dltdisabled/UserEvent.java"),
@@ -173,6 +188,7 @@ class KafkaConsumerWriterTest {
     void autoOffsetResetOverride() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/offsetoverride/User.java"),
                         sourceOf("kafka/offsetoverride/UserCreated.java"),
@@ -187,6 +203,7 @@ class KafkaConsumerWriterTest {
     void avscEventConsumer() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avsc/OrderCreated.java"),
                         sourceOf("kafka/avsc/OrderProcessor.java"));
@@ -201,6 +218,7 @@ class KafkaConsumerWriterTest {
     void avscConcreteTypesConsumer() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avscaggregate/OrderEvent.java"),
                         sourceOf("kafka/avscaggregate/OrderProcessor.java"));
@@ -217,6 +235,7 @@ class KafkaConsumerWriterTest {
     void avscMultipleEventConsumer() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avscmulti/OrderEvent.java"),
                         sourceOf("kafka/avscmulti/OrderProcessor.java"));
@@ -232,6 +251,7 @@ class KafkaConsumerWriterTest {
     void avscPartialEventConsumer() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avscpartial/OrderEvent.java"),
                         sourceOf("kafka/avscpartial/OrderProcessor.java"));
@@ -247,6 +267,7 @@ class KafkaConsumerWriterTest {
     void avscConsumerOnlyInterfaceHandlerGeneratesConsumer() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avscconsumeronly/OrderEvent.java"),
                         sourceOf("kafka/avscconsumeronly/OrderProcessor.java"));
@@ -262,6 +283,7 @@ class KafkaConsumerWriterTest {
     void mixedInterfaceAndConcreteHandlersReportCompileError() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/mixedcontractandconcrete/UserEvent.java"),
                         sourceOf("kafka/mixedcontractandconcrete/UserCreated.java"),
@@ -276,6 +298,7 @@ class KafkaConsumerWriterTest {
     void aggregateCreateOrUpdateHandler() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/createorupdate/ChannelSummary.java"),
                         sourceOf("kafka/createorupdate/MessageEvent.java"));
@@ -291,6 +314,7 @@ class KafkaConsumerWriterTest {
     void asyncCommitAggregateConsumerIsTransactional() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(sourceOf("kafka/asynccommit/Order.java"));
         assertThat(compilation).succeeded();
         assertThat(compilation).generatedSourceFile("kafka.asynccommit.infrastructure.kafka.OrderKafkaConsumer")
@@ -302,6 +326,7 @@ class KafkaConsumerWriterTest {
     void avscAsyncCommitAggregateGeneratesSchemaFactoryAndConverters() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("kafka/avscasynccommit/OrderPlaced.java"),
                         sourceOf("kafka/avscasynccommit/Order.java"));
@@ -327,7 +352,7 @@ class KafkaConsumerWriterTest {
                 sourceOf("kafka/dependencyevents/ExternalUserCreated.java"));
         try {
             var compilation = javac()
-                    .withOptions(classpathOptionsWith(dependencyClasspath))
+                    .withOptions(withObservationsOff(classpathOptionsWith(dependencyClasspath)))
                     .withProcessors(new PrefabProcessor())
                     .compile(sourceOf("kafka/externaldependency/UserImporter.java"));
             assertThat(compilation).succeeded();
@@ -348,7 +373,7 @@ class KafkaConsumerWriterTest {
                 sourceOf("kafka/dependencyavsc/ExternalOrderCreated.java"));
         try {
             var compilation = javac()
-                    .withOptions(classpathOptionsWith(dependencyClasspath))
+                    .withOptions(withObservationsOff(classpathOptionsWith(dependencyClasspath)))
                     .withProcessors(new PrefabProcessor())
                     .compile(sourceOf("kafka/externaldependencyavsc/ExternalOrderImporter.java"));
             assertThat(compilation).succeeded();
@@ -371,7 +396,7 @@ class KafkaConsumerWriterTest {
                 sourceOf("kafka/dependencyavsc/ExternalOrderCreated.java"));
         try {
             var compilation = javac()
-                    .withOptions(classpathOptionsWith(dependencyClasspath))
+                    .withOptions(withObservationsOff(classpathOptionsWith(dependencyClasspath)))
                     .withProcessors(new PrefabProcessor())
                     .compile(sourceOf("kafka/externaldependencyavsc/ExternalOrderInterfaceImporter.java"));
             assertThat(compilation).succeeded();

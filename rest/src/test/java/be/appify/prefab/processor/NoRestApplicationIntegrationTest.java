@@ -9,6 +9,7 @@ import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.rest.RestEndpointSettings;
 import com.google.testing.compile.JavaFileObjects;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.ServiceLoader;
@@ -311,6 +312,7 @@ class NoRestApplicationIntegrationTest {
                 .map(type -> type.equals(repositoryType) ? repository
                         : type.equals(TenantContextProvider.class) ? (TenantContextProvider) () -> Optional.of("tenant-a")
                         : type.equals(AuditContextProvider.class) ? mock(AuditContextProvider.class)
+                        : type.equals(ObservationRegistry.class) ? ObservationRegistry.NOOP
                         : mock(type))
                 .toArray();
         var service = constructor.newInstance(arguments);
@@ -364,7 +366,8 @@ class NoRestApplicationIntegrationTest {
             var repository = loader.loadClass("test.norest.application.ItemRepository");
             var runner = new ApplicationContextRunner().withClassLoader(loader)
                     .withUserConfiguration(Application.class)
-                    .withBean(JsonMapper.class, () -> JsonMapper.builder().build());
+                    .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
+                    .withBean(ObservationRegistry.class, () -> ObservationRegistry.NOOP);
             withMock(runner, repository)
                     .withBean(service)
                     .run(context -> assertThat(context).hasNotFailed()

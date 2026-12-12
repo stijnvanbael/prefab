@@ -11,11 +11,14 @@ import static com.google.testing.compile.Compiler.javac;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PubSubSubscriberWriterTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
 
     @Test
     void singleEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/single/User.java"),
                         sourceOf("pubsub/single/UserCreated.java"),
@@ -31,6 +34,7 @@ class PubSubSubscriberWriterTest {
     void multipleEventTypes() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/multiple/User.java"),
                         sourceOf("pubsub/multiple/UserEvent.java"),
@@ -70,6 +74,7 @@ class PubSubSubscriberWriterTest {
     void noParentEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/noparent/User.java"),
                         sourceOf("pubsub/noparent/UserEvent.java"),
@@ -83,6 +88,7 @@ class PubSubSubscriberWriterTest {
     void multipleTopics() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/multitopic/Sale.java"),
                         sourceOf("pubsub/multitopic/Refund.java"),
@@ -103,6 +109,7 @@ class PubSubSubscriberWriterTest {
     void multipleTopicsPerEvent() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/multitopicevent/UserEvent.java"),
                         sourceOf("pubsub/multitopicevent/UserService.java"));
@@ -121,6 +128,7 @@ class PubSubSubscriberWriterTest {
     void customDlt() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/customdlt/User.java"),
                         sourceOf("pubsub/customdlt/UserEvent.java"),
@@ -137,6 +145,7 @@ class PubSubSubscriberWriterTest {
     void dltDisabled() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/dltdisabled/User.java"),
                         sourceOf("pubsub/dltdisabled/UserEvent.java"),
@@ -152,6 +161,7 @@ class PubSubSubscriberWriterTest {
     void aggregateCreateOrUpdateHandler() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("pubsub/createorupdate/ChannelSummary.java"),
                         sourceOf("pubsub/createorupdate/MessageEvent.java"));

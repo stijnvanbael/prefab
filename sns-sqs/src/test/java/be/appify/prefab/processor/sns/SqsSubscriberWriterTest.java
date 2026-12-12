@@ -11,11 +11,14 @@ import static com.google.testing.compile.Compiler.javac;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SqsSubscriberWriterTest {
+    private static final String OBSERVATIONS_OFF = "-Aprefab.observations.enabled=false";
+
 
     @Test
     void singleEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/single/User.java"),
                         sourceOf("sns/single/UserCreated.java"),
@@ -31,6 +34,7 @@ class SqsSubscriberWriterTest {
     void multipleEventTypes() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/multiple/User.java"),
                         sourceOf("sns/multiple/UserEvent.java"),
@@ -70,6 +74,7 @@ class SqsSubscriberWriterTest {
     void noParentEventType() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/noparent/User.java"),
                         sourceOf("sns/noparent/UserEvent.java"),
@@ -83,6 +88,7 @@ class SqsSubscriberWriterTest {
     void multipleTopics() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/multitopic/Sale.java"),
                         sourceOf("sns/multitopic/Refund.java"),
@@ -102,6 +108,7 @@ class SqsSubscriberWriterTest {
     void multipleTopicsPerEvent() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/multitopicevent/UserEvent.java"),
                         sourceOf("sns/multitopicevent/UserService.java"));
@@ -120,6 +127,7 @@ class SqsSubscriberWriterTest {
     void customDlt() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/customdlt/User.java"),
                         sourceOf("sns/customdlt/UserEvent.java"),
@@ -136,6 +144,7 @@ class SqsSubscriberWriterTest {
     void dltDisabled() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/dltdisabled/User.java"),
                         sourceOf("sns/dltdisabled/UserEvent.java"),
@@ -151,6 +160,7 @@ class SqsSubscriberWriterTest {
     void aggregateCreateOrUpdateHandler() throws IOException {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
+                .withOptions(OBSERVATIONS_OFF)
                 .compile(
                         sourceOf("sns/createorupdate/ChannelSummary.java"),
                         sourceOf("sns/createorupdate/MessageEvent.java"));

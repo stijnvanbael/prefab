@@ -1,6 +1,5 @@
 package com.example.loyalty;
 
-import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.inmemory.messaging.InMemoryEventBus;
 import benchmark.support.Api;
@@ -37,7 +36,7 @@ class OversizedEventAcceptanceTest {
         assertThat(accountsOf(api, oversized)).isEmpty();
         // In production the message goes to the dead-letter topic; the in-memory bus records the rejection instead.
         assertThat(bus.drainFailures()).singleElement()
-                .satisfies(failure -> assertThat(rootCause(failure.cause())).isInstanceOf(PayloadTooLargeException.class));
+                .satisfies(failure -> assertThat(rootCause(failure.cause()).getMessage()).contains("exceeds the limit"));
     }
 
     @Test

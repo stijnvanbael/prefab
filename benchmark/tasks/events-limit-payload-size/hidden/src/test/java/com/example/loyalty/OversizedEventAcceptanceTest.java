@@ -1,6 +1,8 @@
 package com.example.loyalty;
 
+import be.appify.prefab.core.messaging.PayloadTooLargeException;
 import be.appify.prefab.test.IntegrationTest;
+import be.appify.prefab.test.inmemory.messaging.InMemoryEventBus;
 import benchmark.support.Api;
 import java.time.Duration;
 import java.util.List;
@@ -15,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OversizedEventAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
+    @Autowired
+    InMemoryEventBus bus;
 
     @Test
     void anOversizedEventIsRefusedWhileItsNeighboursAreHandled() throws Exception {
@@ -31,6 +35,9 @@ class OversizedEventAcceptanceTest {
             assertThat(accountsOf(api, after)).hasSize(1);
         });
         assertThat(accountsOf(api, oversized)).isEmpty();
+        // In production the message goes to the dead-letter topic; the in-memory bus records the rejection instead.
+        assertThat(bus.drainFailures()).singleElement()
+                .satisfies(failure -> assertThat(rootCause(failure.cause())).isInstanceOf(PayloadTooLargeException.class));
     }
 
     @Test
@@ -39,6 +46,14 @@ class OversizedEventAcceptanceTest {
         var customer = api.create("/customers", "{\"name\": \"Large\", \"note\": \"%s\"}".formatted("x".repeat(1_000)));
 
         Api.eventually(Duration.ofSeconds(20), () -> assertThat(accountsOf(api, customer)).hasSize(1));
+    }
+
+    private static Throwable rootCause(Throwable failure) {
+        var cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 
     private static List<Object> accountsOf(Api api, String customer) throws Exception {

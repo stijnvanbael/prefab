@@ -2426,6 +2426,63 @@ drops a `Secure` cookie over plain HTTP (except on `localhost`): for a local set
 `server.servlet.session.cookie.secure=false` in `application-local.yml` only. The API chain is stateless and issues no
 session cookie.
 
+**Security events.** Automated attacks show up as patterns: a burst of `401`s, `403`s or `404`s on identifiers, `429`s or
+validation failures from one client. Prefab records each rejected request to a generated (or hand-written) REST endpoint as
+a structured security event and counts it, so an application can detect and alert on them. It is on by default and needs no
+code; `prefab.security.events.enabled=false` turns it off.
+
+| Event type | Recorded when | Log level |
+|---|---|---|
+| `authentication-failure` | the request carries no valid credentials (`401`, from the security filter chain or from a controller) | `WARN` |
+| `access-denied` | the principal is known but may not do this (`403`) | `WARN` |
+| `rate-limited` | the client exceeded its request budget (`429`) | `WARN` |
+| `not-found` | the record does not exist or is out of reach (`404`) | `INFO` |
+| `validation-failed` | the request was rejected as invalid (`400`) | `INFO` |
+| `tool-call` | an MCP tool was called (`prefab-mcp`; see below) | `INFO` for a change, `DEBUG` for a read |
+
+A record of another owner or tenant answers exactly like an absent one (`404`, [owner-scoped records](#owner-scoped-records)),
+so an owner or tenant miss is recorded as `not-found`. Requests to a path without an endpoint, and to Actuator, OpenAPI and
+error endpoints, are not recorded.
+
+Every event is written to the logger `prefab.security.events` with the key-value pairs `type`, `aggregate`, `operation` and
+`principal` (the message repeats them, so a plain-text log shows them too; a JSON encoder emits them as fields). `aggregate`
+and `operation` come from the endpoint: the generated `OrderController.getById` is `Order` and `getById`; a request that the
+security filter chain rejects is attributed to its endpoint the same way, and to `unknown` when no endpoint matches. The
+`principal` is a pseudonym, a keyed hash (12 hexadecimal characters) of the authenticated name or, for an anonymous request,
+of the remote address. It identifies the same client in every event without naming it. The events never hold a token, a
+password, a request body, a header, a parameter or the request URI, because none of them is passed to the recorder.
+
+```
+WARN  prefab.security.events - Security event access-denied on Order.cancel by principal 3f9a1c2d7b40
+```
+
+When Micrometer's `MeterRegistry` is available (Actuator brings it), the counter `prefab.security.events` counts the events.
+Its tags are always `type`, `aggregate`, `operation` and `outcome` (`rejected` for a request, the outcome of a tool call);
+the principal is never a tag, so the number of series stays bounded by the model. An example alert, as a Prometheus rule: a
+client that probes identifiers is the pattern of an enumeration attack.
+
+```yaml
+- alert: IdentifierProbing
+  expr: sum by (aggregate, operation) (increase(prefab_security_events_total{type="not-found"}[5m])) > 50
+  for: 5m
+```
+
+To find the client behind it, search the log for the events of that operation and count by `principal`
+(`type=not-found aggregate=Order`). Alert on any `authentication-failure` or `rate-limited` burst the same way.
+
+The pseudonym key is `prefab.security.events.pseudonym-key`. Without it Prefab generates a random key at startup, so the
+pseudonym of one person changes when the application restarts and differs between instances; set the key (from a secret,
+never in the repository) to follow a principal across restarts and instances. A key change gives everybody new pseudonyms. A
+`SecurityEvents` bean of the application replaces the recorder, for example to send events to a SIEM.
+
+*Tool calls.* The MCP frontend (decision-031) records one `tool-call` event per call through `SecurityEvents.toolCall`: the
+tool, aggregate, operation, kind (`read`, `create`, `update`, `delete`), outcome (`ok`, `not-found`, `denied`, `invalid`,
+`rate-limited`, `error`), the pseudonymous principal, the OAuth client id of the token (`azp` or `client_id`, so an agent call
+can be told from a person's) and the JSON-RPC request id. Arguments, results and the client name that a client declares in
+`initialize` never appear. Text values are stripped of control characters and cut to 64 characters, so a hostile client id
+cannot forge a log line. An agent that was steered by injected text shows as one principal with many `not-found` or `denied`
+outcomes, or any `rate-limited` outcome on the write budget.
+
 **Request rates and input sizes.** Prefab limits what one client can ask of a generated application, so that a script
 cannot enumerate records, guess credentials or make the database work much harder than a person would. The properties are in
 the [configuration reference](configuration.md#request-limits).

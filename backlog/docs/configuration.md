@@ -42,6 +42,8 @@
 | `prefab.security.cors.exposed-headers`  | none | `prefab-security`: response headers that a script of an allowed origin may read, for example `Location` |
 | `prefab.security.cors.allow-credentials` | `false` | `prefab-security`: `true` lets an allowed origin send cookies; it cannot be combined with the wildcard origin, and the startup fails when it is |
 | `prefab.security.cors.max-age`          | `1h` | `prefab-security`: how long a browser may cache a preflight answer |
+| `prefab.security.events.enabled`        | `true`  | `prefab-core`: `false` stops recording rejected requests and MCP tool calls as security events (log and counter) ([security events](feature-guides.md#719-security-and-api-documentation)) |
+| `prefab.security.events.pseudonym-key`  | random per start | `prefab-core`: secret of the keyed hash that turns the principal of a security event into a pseudonym. Without it the key is generated at startup, so pseudonyms change on restart and differ between instances; set it from a secret to follow a principal across both. Never commit it |
 | `prefab.security.owner.bypass-authorities` | none | `prefab-security`: comma-separated authorities (for example `ROLE_ADMIN`) that see the records of every owner of an `@Owner` aggregate, in addition to `@Owner(bypassAuthorities)`; anyone else only sees their own records ([feature guide](feature-guides.md#owner-scoped-records)) |
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |

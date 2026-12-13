@@ -11,7 +11,7 @@ prefab:
     containers: true
   flyway:
     auto-clean-on-mismatch: true
-  # Pub/Sub retries with its own backoff properties (the Kafka property is initial-interval-ms). The defaults
+  # Pub/Sub retries with the shared backoff properties. The defaults
   # (1s, growing to 30s) let a failing message outlive the test that published it. Concurrent handlers of the same
   # stock level or order history collide on the optimistic lock, so the retries must outlast that contention.
   dlt.retries:

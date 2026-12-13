@@ -4,10 +4,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +31,11 @@ class ConfigurationReferenceTest {
     private static final Pattern PROPERTIES_CLASS = Pattern.compile(
             "@ConfigurationProperties\\((?:prefix = )?\"(" + KEY + ")\"\\)");
     private static final Pattern DOCUMENTED = Pattern.compile("`(" + KEY + "(?:\\.<[a-z]+>)?)[`.=,]");
+
+    private static final Path REWRITE_RECIPES = ROOT.resolve("rewrite/src/main/resources/META-INF/rewrite/prefab.yml");
+    private static final Pattern RENAMED_KEY = Pattern.compile("(?m)^\\s*oldPropertyKey:\\s*(\\S+)\\s*$");
+    private static final Pattern YAML_ENTRY = Pattern.compile("^( *)([A-Za-z0-9_.\\-]+):(?:\\s.*)?$");
+    private static final List<String> SAMPLE_ROOTS = List.of("examples", "benchmark");
 
     /** String literals that start with {@code prefab.} but are not application properties. */
     private static final Set<String> NOT_PROPERTIES = Set.of(
@@ -65,6 +73,108 @@ class ConfigurationReferenceTest {
                 "prefab.dlt.name", "prefab.dlt.retries.multiplier", "prefab.dlt.retries.initial-interval-ms",
                 "prefab.dlt.retries.max-interval-ms");
         assertThat(documented).doesNotContain("prefab.dlt.name", "prefab.dlt.retries.multiplier");
+    }
+
+    /**
+     * Spring ignores unknown properties, so a configuration file that still sets a key the rewrite recipes rename
+     * silently does nothing (TASK-498). Samples and benchmark starters are copied by applications, so they must not
+     * carry such keys.
+     */
+    @Test
+    void sampleConfigurationDoesNotSetRenamedProperties() {
+        var renamed = renamedProperties();
+
+        var offenders = sampleConfigurationFiles().stream()
+                .flatMap(file -> configuredKeys(file).stream()
+                        .filter(key -> isRenamed(key, renamed))
+                        .map(key -> ROOT.relativize(file) + ": " + key))
+                .toList();
+
+        assertThat(renamed).as("renamed properties declared by the rewrite recipes").isNotEmpty();
+        assertThat(offenders).as("configuration files that set a key a rewrite recipe renames").isEmpty();
+    }
+
+    @Test
+    void yamlKeysAreFlattenedAcrossNestingAndDottedSegments() {
+        var yaml = String.join("\n",
+                "# comment: ignored",
+                "prefab:",
+                "  dlt.retries:",
+                "    limit: 20",
+                "    # initial-interval-ms: 5",
+                "  test:",
+                "    containers: true",
+                "list:",
+                "  - item: value",
+                "other: value");
+
+        assertThat(yamlKeys(yaml)).containsExactly(
+                "prefab", "prefab.dlt.retries", "prefab.dlt.retries.limit", "prefab.test",
+                "prefab.test.containers", "list", "other");
+    }
+
+    private static boolean isRenamed(String key, Set<String> renamed) {
+        return renamed.stream().anyMatch(old -> key.equals(old) || key.startsWith(old + "."));
+    }
+
+    private static Set<String> renamedProperties() {
+        return RENAMED_KEY.matcher(read(REWRITE_RECIPES)).results()
+                .map(match -> match.group(1))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static List<Path> sampleConfigurationFiles() {
+        return SAMPLE_ROOTS.stream()
+                .map(ROOT::resolve)
+                .filter(Files::isDirectory)
+                .flatMap(ConfigurationReferenceTest::files)
+                .filter(path -> !path.toString().contains("/target/") && !path.toString().contains("/node_modules/"))
+                .filter(path -> path.getFileName().toString().matches(".*\\.(ya?ml|properties)"))
+                .toList();
+    }
+
+    private static List<String> configuredKeys(Path file) {
+        var text = read(file);
+        return file.toString().endsWith(".properties") ? propertyKeys(text) : yamlKeys(text);
+    }
+
+    private static List<String> propertyKeys(String text) {
+        return text.lines()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#") && !line.startsWith("!"))
+                .map(line -> line.split("[=:\\s]", 2)[0])
+                .toList();
+    }
+
+    /** Flattens YAML mappings into dotted paths; deliberately minimal, enough for application configuration. */
+    private static List<String> yamlKeys(String text) {
+        var keys = new ArrayList<String>();
+        var parents = new ArrayDeque<IndentedKey>();
+        for (var line : text.lines().toList()) {
+            var entry = YAML_ENTRY.matcher(line);
+            if (!entry.matches()) {
+                continue;
+            }
+            var indent = entry.group(1).length();
+            while (!parents.isEmpty() && parents.peek().indent() >= indent) {
+                parents.pop();
+            }
+            var key = parents.isEmpty() ? entry.group(2) : parents.peek().path() + "." + entry.group(2);
+            parents.push(new IndentedKey(indent, key));
+            keys.add(key);
+        }
+        return keys;
+    }
+
+    private record IndentedKey(int indent, String path) {
+    }
+
+    private static Stream<Path> files(Path directory) {
+        try (var files = Files.walk(directory)) {
+            return files.filter(Files::isRegularFile).toList().stream();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + directory, e);
+        }
     }
 
     private static Set<String> readProperties() {

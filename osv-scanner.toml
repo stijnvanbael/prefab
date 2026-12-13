@@ -1,0 +1,17 @@
+# Suppressions for the dependency scan (.github/workflows/dependency-scan.yml, TASK-526).
+#
+# The scan fails on a known vulnerability with a CVSS score of 7.0 or higher. Upgrade the dependency first: the version
+# is managed in the parent pom.xml, and in bom/pom.xml for the libraries the BOM pins for applications. Only when no fixed
+# version exists, or the vulnerable code cannot be reached, suppress the advisory here. Every entry needs:
+#
+#   id           the advisory the scan reports (GHSA-..., or the CVE if that is what it reports)
+#   ignoreUntil  the date to look at it again, at most a year ahead; after it the scan fails again
+#   reason       why it is safe to wait: no fixed version, or why the vulnerable code is not reachable
+#
+# .github/scripts/osv_gate.py checks all three; CONTRIBUTING.md ("Scanning dependencies for vulnerabilities") explains the
+# policy.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31
+# reason = "No fixed version yet; the vulnerable parser is not used by Prefab."

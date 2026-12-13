@@ -117,6 +117,19 @@ whole reactor without tests and verifies it, including the source and Javadoc JA
 uploading anything. The dependency-only starters package a small documentation index instead of invoking Javadoc on
 their package-only sources.
 
+Every published artifact, the parent and the BOM included, also ships its CycloneDX SBOM (TASK-526) as
+`<artifact>-<version>-cyclonedx.json`. The parent pom and the BOM pom (which has no parent) declare
+`cyclonedx-maven-plugin` for it; it runs in the `package` phase and is signed and checksummed with the other files.
+The development profile sets `prefab.sbom.skip`, because the goal needs network access, so local and CI test builds
+do not run it: the release profile (`-P '!development'`) does, and `-Dprefab.sbom.skip=false` switches it on anywhere.
+Use `prefab.sbom.skip`, not `cyclonedx.skip`, which would also switch off the SBOM that the Spring Boot parent
+configures for an application. The bundle guard requires the file, and rejects the XML variant: the SBOM adds four files
+per published artifact (the file, its signature and the two checksums), against the monthly budget above, and one
+format is enough. `check_release_artifacts.py` reads each module's `target/bom.json` and checks that it is a CycloneDX
+document of that module and version. The Spring Boot parent also manages an execution of the plugin that embeds an
+"application" SBOM in the jar; the parent pom turns it off (`<phase>none</phase>`), because a library has no use for it.
+Users find the file as described in [Modules](backlog/docs/modules.md#software-bill-of-materials-of-the-prefab-artifacts).
+
 Configure these repository secrets for publishing. The workflow checks them, together with the App settings above,
 before it does anything else.
 
@@ -313,6 +326,50 @@ The verify jobs keep the Maven log short: `-Dmaven.test.redirectTestOutputToFile
   JDK 21` is an extra, non-required check of the minimum supported JDK.
 - **Dependabot** lists every module of the reactor (`test_dependabot.py` fails when a new module is missing) and the
   local composite actions.
+
+### Scanning dependencies for vulnerabilities
+
+The workflow `.github/workflows/dependency-scan.yml` (TASK-526) fails on a known vulnerability with a CVSS score of 7.0
+(high) or more in what Prefab ships. It builds the reactor with the SBOMs switched on (`-Dprefab.sbom.skip=false`: the
+same files the release publishes, plus those of the example applications, which show a realistic classpath), runs a
+pinned and checksum-verified [OSV-Scanner](https://google.github.io/osv-scanner/) over every `target/bom.json`, and
+`.github/scripts/osv_gate.py` applies the threshold, because OSV-Scanner fails on any advisory. An advisory without a
+score falls back to the severity label of its database entry; one without either is reported as a warning only.
+Test and `provided` dependencies are not scanned, because they are not in the SBOMs.
+
+It is not a job of the `CI` workflow on purpose: a new advisory can turn the scan red without any change in the
+repository, and that must not block a pull request that touches no dependency. It runs when a `pom.xml`, the
+suppression file or the scan itself changes, on `main`, and every day (04:23 UTC), which is what finds an advisory
+published after the last change. Because of the path filter it is not a required check; look at it on a pull request
+that changes a dependency, and at the daily run on `main`. The run uploads the SBOMs and the scanner's JSON report as
+the artifact `sbom-and-scan-report` (30 days), and writes the findings to the job summary.
+
+When it fails:
+
+1. **Upgrade the dependency.** The version of a managed library is a property in the root `pom.xml`; a transitive
+   library that no pom declares is pinned in `dependencyManagement` there and in `bom/pom.xml` (TASK-551; `BomTest`
+   keeps both in step), which is where Dependabot can update it. The summary names the fixed versions.
+2. **Suppress it only when nothing can be upgraded yet**, or the vulnerable code cannot be reached. Add an
+   `[[IgnoredVulns]]` entry to `osv-scanner.toml` with the `id` the scan reports, a `reason`, and `ignoreUntil`, at most
+   a year ahead; after that date the scan fails again. `osv_gate.py` rejects an entry without all three. Say in the pull
+   request why it is safe, and open a backlog task for the upgrade.
+
+Reproduce a run locally (needs network access, and OSV-Scanner on the path):
+
+```bash
+mvn package -DskipTests -Dprefab.sbom.skip=false
+osv-scanner scan source --config osv-scanner.toml --format json --output-file osv-report.json \
+  $(find . -path '*/target/bom.json' -not -path './backlog/*' -printf '-L %p ')
+python3 .github/scripts/osv_gate.py osv-report.json --suppressions osv-scanner.toml
+```
+
+Raise `OSV_SCANNER_VERSION` and `OSV_SCANNER_SHA256` (from the `osv-scanner_SHA256SUMS` of the release) in the
+workflow together; Dependabot does not see them.
+
+The scan complements what GitHub provides for this repository, which stays enabled: Dependabot alerts and security
+updates (alerts need a dependency a pom declares, which is why TASK-551 declares the patched transitive libraries),
+secret scanning with push protection, CodeQL code scanning, and the automatic dependency submission of the Maven
+dependency graph. Those report on the repository; the scan gates on what is released.
 
 Check or preview CI selection without Maven (Python 3.10+):
 

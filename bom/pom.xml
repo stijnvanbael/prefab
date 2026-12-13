@@ -38,6 +38,8 @@
     <properties>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+        <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
+        <prefab.sbom.skip>false</prefab.sbom.skip>
         <guava.version>33.8.0-jre</guava.version>
         <snappy-java.version>1.1.10.12</snappy-java.version>
         <lz4-java.version>1.15.0</lz4-java.version>
@@ -188,6 +190,31 @@
 
     <build>
         <plugins>
+            <!-- The same SBOM as every other module (see the parent pom, TASK-526); this pom has no parent to inherit it from. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>${cyclonedx-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>sbom</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>makeBom</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${prefab.sbom.skip}</skip>
+                        </configuration>
+                    </execution>
+                </executions>
+                <configuration>
+                    <outputFormat>json</outputFormat>
+                    <schemaVersion>1.6</schemaVersion>
+                    <projectType>library</projectType>
+                    <includeTestScope>false</includeTestScope>
+                    <includeProvidedScope>false</includeProvidedScope>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>
@@ -230,6 +257,7 @@
             </activation>
             <properties>
                 <gpg.skip>true</gpg.skip>
+                <prefab.sbom.skip>true</prefab.sbom.skip>
             </properties>
         </profile>
     </profiles>

@@ -40,6 +40,16 @@ class BuildToolingContractTest {
     }
 
     @Test
+    void publishesTheSbomGoalBoundToPreparePackage() throws Exception {
+        var goal = goal("sbom");
+
+        assertThat(text(goal, "phase")).isEqualTo("prepare-package");
+        assertThat(text(goal, "implementation")).isEqualTo(SbomMojo.class.getName());
+        assertThat(expression(goal, "skip")).isEqualTo("${prefab.sbom.skip}");
+        assertThat(defaultValue(goal, "skip")).isEqualTo("false");
+    }
+
+    @Test
     void keepsTheDocumentedPropertiesAndDefaults() throws Exception {
         var goal = goal("install-agent-guidance");
 

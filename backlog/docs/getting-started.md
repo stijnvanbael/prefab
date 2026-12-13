@@ -166,6 +166,44 @@ cheat sheet as an always-applied instruction instead of relying on the `AGENTS.m
 
 ---
 
+## Software bill of materials for your application
+
+A vulnerability scanner, a customer's security review or an audit asks what an application ships. The `sbom` goal of
+`prefab-maven-plugin` writes that inventory as a [CycloneDX](https://cyclonedx.org/) 1.6 JSON file. Declare the plugin
+with the version of the Prefab BOM you import (the BOM does not manage plugins) and nothing else:
+
+```xml
+<plugin>
+    <groupId>be.appify.prefab</groupId>
+    <artifactId>prefab-maven-plugin</artifactId>
+    <version>LATEST_VERSION</version>
+    <executions>
+        <execution>
+            <goals>
+                <goal>sbom</goal>
+            </goals>
+        </execution>
+    </executions>
+</plugin>
+```
+
+`mvn package` then runs it in the `prepare-package` phase. The SBOM lists the dependencies of compile and runtime scope,
+with their transitive ones and their versions as the build resolved them. Test and `provided` dependencies, such as the
+Prefab annotation processors, are left out because they do not run in production.
+
+| Where | What |
+|---|---|
+| `target/classes/META-INF/sbom/application.cdx.json` | The file, and so in the jar. Spring Boot Actuator serves it at `/actuator/sbom` when the `sbom` endpoint is exposed (`management.endpoints.web.exposure.include`). |
+| `<artifact>-<version>-cyclonedx.json` | The same file attached to the project with the classifier `cyclonedx`, so `install` and `deploy` publish it next to the jar. |
+
+Scan the file for known vulnerabilities with any tool that reads CycloneDX, for example
+`osv-scanner scan source -L target/classes/META-INF/sbom/application.cdx.json`, and run that in CI so that a new advisory
+is noticed without a code change. The goal downloads the CycloneDX Maven plugin, so it needs network access;
+`-Dprefab.sbom.skip=true` skips it. The SBOMs of the Prefab artifacts themselves are described in
+[Modules](modules.md#software-bill-of-materials-of-the-prefab-artifacts).
+
+---
+
 ## Next Steps
 
 - [Annotation Reference](annotation-reference.md) — full reference for every annotation

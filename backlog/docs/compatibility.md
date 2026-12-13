@@ -196,7 +196,8 @@ deprecation cycle.
 
 | Contract | Names |
 |----------|-------|
-| Maven plugin | The artifact `be.appify.prefab:prefab-maven-plugin`, the goal `install-agent-guidance`, and its properties `prefab.agent.directory` and `prefab.agent.targets` (values `claude`, `agents`, `copilot`, `cursor`; default `claude,agents`) |
+| Maven plugin | The artifact `be.appify.prefab:prefab-maven-plugin`, the goal `install-agent-guidance`, and its properties `prefab.agent.directory` and `prefab.agent.targets` (values `claude`, `agents`, `copilot`, `cursor`; default `claude,agents`); the goal `sbom` (default phase `prepare-package`), its property `prefab.sbom.skip`, the file it writes (`META-INF/sbom/application.cdx.json`, CycloneDX JSON) and the classifier `cyclonedx` it attaches |
+| Published SBOMs | The classifier `cyclonedx` and the type `json` of the CycloneDX SBOM that every release publishes for every published artifact; a minor release may raise the CycloneDX schema version and add data to it |
 | Upgrade recipe | The recipe name `be.appify.prefab.rewrite.UpgradePrefab` in `prefab-rewrite`, and the rule that its version is the version it upgrades to |
 | Annotation processor options | Every `-Aprefab.*` option in the [annotation-processor options table](configuration.md#annotation-processor-options) of the configuration reference, which lists every option the processor supports |
 | Configuration properties | Every `prefab.*` property in the [configuration reference](configuration.md) |
@@ -224,7 +225,7 @@ a recipe may be removed once the release that needed it is no longer upgradable-
 | Broker resource names of handlers | The snapshots of the generated Kafka consumer (group ID), Pub/Sub subscriber and SQS consumer in `kafka`, `pubsub` and `sns-sqs`, and `PubSubSpelTopicTest` for topic placeholders |
 | `prefab.*` properties | `ConfigurationReferenceTest` fails when a property that a runtime artifact reads is not documented |
 | Annotation processor options | `ProcessorOptionsReferenceTest` in `api-boundary` fails when an option the processor supports is missing from the [options table](configuration.md#annotation-processor-options) |
-| Maven plugin goal and properties | `BuildToolingContractTest` in `prefab-maven-plugin` fails when the goal, its properties or its default targets change |
+| Maven plugin goals and properties | `BuildToolingContractTest` in `prefab-maven-plugin` fails when a goal, its properties, its default phase or its default targets change |
 | `UpgradePrefab` recipe name | `UpgradePrefabRecipeTest` in `prefab-rewrite` fails when the recipe is renamed or removed |
 | Header names | The messaging modules assert the header names in their tests |
 

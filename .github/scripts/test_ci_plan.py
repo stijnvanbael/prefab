@@ -26,6 +26,14 @@ class PlanTest(unittest.TestCase):
     def modules(self, *paths):
         return set(filter(None, self.scope(*paths)["modules"].split(",")))
 
+    def test_dependency_scan_changes_are_left_to_the_scan_workflow(self):
+        for path in (".github/workflows/dependency-scan.yml", "osv-scanner.toml", ".github/dependabot.yml"):
+            with self.subTest(path=path):
+                result = self.scope(path)
+                self.assertEqual("", result["modules"])
+                self.assertFalse(result["release"])
+                self.assertFalse(result["full"])
+
     def test_instruction_and_backlog_changes_skip_maven_and_release(self):
         for path in (
             "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "readme.md",

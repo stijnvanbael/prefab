@@ -108,6 +108,7 @@
         <javalite.version>3.5-j11</javalite.version>
         <japicmp.version>0.28.0</japicmp.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
+        <prefab.sbom.skip>false</prefab.sbom.skip>
         <guava.version>33.8.0-jre</guava.version>
         <snappy-java.version>1.1.10.12</snappy-java.version>
         <lz4-java.version>1.15.0</lz4-java.version>
@@ -444,8 +445,16 @@
                 CycloneDX SBOM of every module (TASK-526): the dependencies a module ships, as a JSON file attached to the
                 artifact with the classifier "cyclonedx". It is signed and published with the other artifacts of a
                 release, and CI scans the same files for known vulnerabilities (.github/workflows/dependency-scan.yml).
-                Test-scoped dependencies are not part of what an application inherits, so they stay out. The goal needs
-                network access, so the development profile skips it; a release build, and the scan, switch it on.
+                Test-scoped dependencies are not part of what an application inherits, so they stay out; the example
+                applications are included although they are not deployed, because they show a realistic classpath.
+
+                Declaring the plugin also switches on the execution that the Spring Boot parent manages for it, which
+                embeds an "application" SBOM in the jar and attaches a second file with the same classifier. A library
+                has no use for either, so that execution is turned off.
+
+                The goal needs network access, so the development profile skips it (prefab.sbom.skip, like gpg.skip). A
+                release build and the scan switch it on. cyclonedx.skip is not used for this: it would also switch off the
+                Spring Boot execution in an application that inherits from this pom.
             -->
             <plugin>
                 <groupId>org.cyclonedx</groupId>
@@ -453,11 +462,18 @@
                 <version>${cyclonedx-maven-plugin.version}</version>
                 <executions>
                     <execution>
+                        <id>default</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
                         <id>sbom</id>
                         <phase>package</phase>
                         <goals>
                             <goal>makeBom</goal>
                         </goals>
+                        <configuration>
+                            <skip>${prefab.sbom.skip}</skip>
+                        </configuration>
                     </execution>
                 </executions>
                 <configuration>
@@ -465,6 +481,7 @@
                     <schemaVersion>1.6</schemaVersion>
                     <projectType>library</projectType>
                     <includeTestScope>false</includeTestScope>
+                    <skipNotDeployed>false</skipNotDeployed>
                 </configuration>
             </plugin>
             <plugin>
@@ -520,7 +537,7 @@
             </activation>
             <properties>
                 <gpg.skip>true</gpg.skip>
-                <cyclonedx.skip>true</cyclonedx.skip>
+                <prefab.sbom.skip>true</prefab.sbom.skip>
                 <maven.source.skip>true</maven.source.skip>
                 <maven.javadoc.skip>true</maven.javadoc.skip>
             </properties>

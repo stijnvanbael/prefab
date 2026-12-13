@@ -52,7 +52,8 @@ def verify(root):
         raise ValueError("Root project version is missing")
 
     verify_central_metadata(root, ".")
-    projects = {}
+    # The reactor listing leaves the root out, but the parent pom is published and ships an SBOM like every module.
+    projects = {ET.parse(root / "pom.xml").getroot().findtext("m:artifactId", namespaces=NS): "."}
     for directory in ci_plan.reactor(root):
         verify_central_metadata(root, directory)
         pom = ET.parse(root / directory / "pom.xml").getroot()

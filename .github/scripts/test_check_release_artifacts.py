@@ -22,7 +22,7 @@ class ReleaseArtifactTest(unittest.TestCase):
         self.root = Path(self.temporary.name)
         (self.root / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-            f'<version>1.0</version>{CENTRAL_METADATA}<modules><module>example</module></modules></project>'
+            f'<artifactId>root</artifactId><version>1.0</version>{CENTRAL_METADATA}<modules><module>example</module></modules></project>'
         )
         (self.root / "example" / "target").mkdir(parents=True)
         (self.root / "example" / "pom.xml").write_text(
@@ -92,6 +92,16 @@ class ReleaseArtifactTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cannot read the SBOM of example"):
             check_release_artifacts.verify(self.root)
 
+    def test_root_pom_needs_an_sbom_too(self):
+        (self.root / "release" / "central-artifacts.txt").write_text("root pom\n")
+        with self.assertRaisesRegex(ValueError, "Cannot read the SBOM of root"):
+            check_release_artifacts.verify(self.root)
+        (self.root / "target").mkdir()
+        (self.root / "target" / "bom.json").write_text(
+            json.dumps({"bomFormat": "CycloneDX", "metadata": {"component": {"name": "root", "version": "1.0"}}})
+        )
+        check_release_artifacts.verify(self.root)
+
     def test_parentless_module_without_central_metadata_fails(self):
         (self.root / "example" / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>example</artifactId></project>'
@@ -108,7 +118,7 @@ class ReleaseArtifactTest(unittest.TestCase):
     def test_root_without_central_metadata_fails(self):
         (self.root / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0">'
-            '<version>1.0</version><modules><module>example</module></modules></project>'
+            '<artifactId>root</artifactId><version>1.0</version><modules><module>example</module></modules></project>'
         )
         with self.assertRaisesRegex(ValueError, r"requires url, licenses, developers, scm in pom.xml"):
             check_release_artifacts.verify(self.root)

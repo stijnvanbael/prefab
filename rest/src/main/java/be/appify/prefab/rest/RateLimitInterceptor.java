@@ -2,6 +2,7 @@ package be.appify.prefab.rest;
 
 import be.appify.prefab.core.ratelimit.RateLimitDecision;
 import be.appify.prefab.core.ratelimit.RateLimiter;
+import be.appify.prefab.core.security.ClientIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -11,8 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
@@ -38,26 +37,15 @@ class RateLimitInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
-        if (!isApplicationEndpoint(handler)) {
+        if (!ApplicationEndpoints.isApplicationEndpoint(handler)) {
             return true;
         }
-        var decision = rateLimiter.tryAcquire(clientOf(request));
+        var decision = rateLimiter.tryAcquire(ClientIdentity.of(request));
         if (decision.permitted()) {
             return true;
         }
         reject(response, decision);
         return false;
-    }
-
-    private static boolean isApplicationEndpoint(Object handler) {
-        return handler instanceof HandlerMethod method
-                && method.getBeanType().isAnnotationPresent(RestController.class)
-                && !EndpointSecurityCheck.isFrameworkType(method.getBeanType());
-    }
-
-    private static String clientOf(HttpServletRequest request) {
-        var principal = request.getUserPrincipal();
-        return principal != null ? "user:" + principal.getName() : "ip:" + request.getRemoteAddr();
     }
 
     private static void reject(HttpServletResponse response, RateLimitDecision decision) throws IOException {

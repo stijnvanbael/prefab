@@ -64,6 +64,12 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-observation</artifactId>
         </dependency>
+        <!-- Security events are counted when the application has Micrometer's meter registry (TASK-525). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-commons</artifactId>
@@ -192,6 +198,14 @@
                         <include>be.appify.prefab.core.owner.OwnerScope</include>
                         <include>be.appify.prefab.core.ratelimit.RateLimitDecision</include>
                         <include>be.appify.prefab.core.ratelimit.RateLimiter</include>
+                        <include>be.appify.prefab.core.security.ClientIdentity</include>
+                        <include>be.appify.prefab.core.security.RequestTarget</include>
+                        <include>be.appify.prefab.core.security.RequestTargetResolver</include>
+                        <include>be.appify.prefab.core.security.SecurityEventType</include>
+                        <include>be.appify.prefab.core.security.SecurityEvents</include>
+                        <include>be.appify.prefab.core.security.ToolCall</include>
+                        <include>be.appify.prefab.core.security.ToolKind</include>
+                        <include>be.appify.prefab.core.security.ToolOutcome</include>
                         <include>be.appify.prefab.core.spring.EnablePrefab</include>
                         <include>be.appify.prefab.core.spring.PrefabPage</include>
                         <include>be.appify.prefab.core.tenant.TenantContextProvider</include>

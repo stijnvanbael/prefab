@@ -35,7 +35,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; an application bean named `rootSecurityFilterChain` to replace the default API chain | Field and row policies are planned (TASK-322) |
 | Tenancy, ownership and audit | `@TenantId`, `@Owner`, audit fields | `TenantContextProvider` (§8.4), `OwnerContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
-| Observability | `prefab.streams.tracing.*` for streams | Spring Boot HTTP and Kafka container observations via the beans above | Generated services and consumers only log; TASK-366 |
+| Observability | `prefab.streams.tracing.*` for streams, `prefab.security.events.*` | Spring Boot HTTP and Kafka container observations via the beans above; a `SecurityEvents` bean (§8.9) | Generated services and consumers only log; TASK-366 |
 
 ---
 
@@ -395,6 +395,16 @@ event type, topic), so the number of tag combinations is bounded by the applicat
 Generated beans use Spring Boot's `ObservationRegistry`. Applications customize observations through ordinary Spring
 `ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are
 observed per invocation, so broker retries produce distinct observations.
+
+**Security events.** Separate from the observations above, `SecurityEvents` (`@Implementable`, `prefab-core`) records
+every request that a generated or hand-written REST endpoint rejects with `400`, `401`, `403`, `404` or `429`, and every
+MCP tool call (`toolCall`). The built-in recorder writes a structured log event to the logger `prefab.security.events`
+and increments the counter `prefab.security.events` (tags `type`, `aggregate`, `operation`, `outcome`) when a
+`MeterRegistry` exists; the principal is a keyed-hash pseudonym and never a tag. Register a `SecurityEvents` bean to
+replace it, for example to forward events to a SIEM; the interface takes no token, body or header, so an
+implementation cannot record them either. `RequestTargetResolver` (`@Implementable`, provided by `prefab-rest`) maps a
+request to its aggregate and operation for requests that the security filter chain rejects before dispatch. See the
+[feature guide](feature-guides.md#719-security-and-api-documentation).
 
 ---
 

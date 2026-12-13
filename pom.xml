@@ -445,7 +445,7 @@
                 CycloneDX SBOM of every module (TASK-526): the dependencies a module ships, as a JSON file attached to the
                 artifact with the classifier "cyclonedx". It is signed and published with the other artifacts of a
                 release, and CI scans the same files for known vulnerabilities (.github/workflows/dependency-scan.yml).
-                Test-scoped dependencies are not part of what an application inherits, so they stay out; the example
+                Test and provided dependencies (the annotation processors) are not part of what an application ships, so they stay out; the example
                 applications are included although they are not deployed, because they show a realistic classpath.
 
                 Declaring the plugin also switches on the execution that the Spring Boot parent manages for it, which
@@ -481,6 +481,7 @@
                     <schemaVersion>1.6</schemaVersion>
                     <projectType>library</projectType>
                     <includeTestScope>false</includeTestScope>
+                    <includeProvidedScope>false</includeProvidedScope>
                     <skipNotDeployed>false</skipNotDeployed>
                 </configuration>
             </plugin>

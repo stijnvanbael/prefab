@@ -31,6 +31,11 @@ builds a minimal project. Then remove the boilerplate: for example a `prefab-mav
 `generate-test-sources` that adds the test source root and passes the output directory to the processor
 (`-Aprefab.test-sources.dir`), or an equivalent mechanism. Coordinate with TASK-378 (scaffolding), which should produce
 the same build section.
+
+TASK-526 added the first lifecycle goal of `prefab-maven-plugin`, `sbom` (default phase `prepare-package`, it runs the CycloneDX
+plugin through `BuildPluginManager`, see decision-033). The goals of this task should bind in the same way, so that one
+plugin declaration with several `<goal>`s is the whole Prefab build section; `sbom` is the model for how a goal delegates
+to another plugin: merge `MojoDescriptor.getMojoConfiguration()` into the configuration, or the delegate finds no project.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

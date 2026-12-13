@@ -133,7 +133,11 @@ def plan(root, changed, full=False):
             continue
         elif path in {"AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "readme.md", "LICENSE", ".gitignore"}:
             continue
-        elif path in {".github/copilot-instructions.md", ".github/dependabot.yml"}:
+        elif path in {
+            ".github/copilot-instructions.md", ".github/dependabot.yml",
+            # The dependency scan is a workflow of its own, which runs when these change.
+            ".github/workflows/dependency-scan.yml", "osv-scanner.toml",
+        }:
             continue
         elif module:
             if path.endswith(".md") and "/src/" not in path and module != "benchmark":

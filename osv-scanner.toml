@@ -8,7 +8,8 @@
 #   ignoreUntil  the date to look at it again, at most a year ahead; after it the scan fails again
 #   reason       why it is safe to wait: no fixed version, or why the vulnerable code is not reachable
 #
-# .github/scripts/osv_gate.py checks all three; backlog/docs/security.md ("Dependency scanning") explains the policy.
+# .github/scripts/osv_gate.py checks all three; CONTRIBUTING.md ("Scanning dependencies for vulnerabilities") explains the
+# policy.
 #
 # [[IgnoredVulns]]
 # id = "GHSA-xxxx-xxxx-xxxx"

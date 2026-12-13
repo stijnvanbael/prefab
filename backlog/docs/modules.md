@@ -32,7 +32,7 @@
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | **Incubating** (may change in any minor release). Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
-| `maven-plugin`         | `prefab-maven-plugin`         | AI agent guidance  | Maven plugin, not a dependency: `install-agent-guidance` writes the version-matched cheat sheet, recipes and reference docs for AI coding agents into the project; see [Getting Started](getting-started.md#guidance-for-ai-coding-agents) |
+| `maven-plugin`         | `prefab-maven-plugin`         | AI agent guidance  | Maven plugin, not a dependency: `install-agent-guidance` writes the version-matched cheat sheet, recipes and reference docs for AI coding agents into the project (see [Getting Started](getting-started.md#guidance-for-ai-coding-agents)); `sbom` writes the CycloneDX SBOM of the application (see [Getting Started](getting-started.md#software-bill-of-materials-for-your-application)) |
 | `rewrite`              | `prefab-rewrite`              | Upgrading (never a dependency) | OpenRewrite recipes that upgrade an application from the previous minor version; run through the OpenRewrite Maven plugin, see [Upgrading Prefab](upgrading.md) |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
 
@@ -160,6 +160,27 @@ The BOM manages every Prefab dependency artifact. It does not manage the `prefab
 the same version) or `prefab-rewrite` (a recipe artifact, never a dependency). Without a BOM, give each artifact the
 same `${prefab.version}` property instead. A parent that already manages Spring Boot (such as
 `spring-boot-starter-parent`) works unchanged; the BOM manages only `be.appify.prefab` artifacts.
+
+### Software bill of materials of the Prefab artifacts
+
+Every release publishes a [CycloneDX](https://cyclonedx.org/) 1.6 SBOM (JSON) next to each artifact it publishes, the
+parent and the BOM included: the same coordinates with the classifier `cyclonedx` and the type `json`, for example
+`be/appify/prefab/prefab-rest/1.1.0/prefab-rest-1.1.0-cyclonedx.json`. It lists the dependencies the artifact brings
+into an application (compile and runtime scope, transitively) with their versions and package URLs, and is signed
+(`.asc`) and checksummed like the jar. Test and `provided` dependencies, such as the annotation processors' own
+libraries, are not part of it, because an application does not ship them. The SBOM of the BOM and of the parent has no
+components, because they bring no code.
+
+Fetch the SBOM of an artifact with the Maven Dependency Plugin, and hand it to the vulnerability scanner or the
+compliance tool of your organization:
+
+```shell
+mvn dependency:get -Dartifact=be.appify.prefab:prefab-rest:RELEASE_VERSION:json:cyclonedx -Dtransitive=false
+```
+
+That inventory describes Prefab. The one of your own application, which also lists the versions your build resolved
+for Spring Boot and every other library, comes from the `sbom` goal of `prefab-maven-plugin`
+([Getting Started](getting-started.md#software-bill-of-materials-for-your-application)).
 
 ### Build-time dependencies stay off the runtime classpath
 

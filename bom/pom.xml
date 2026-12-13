@@ -212,6 +212,7 @@
                     <schemaVersion>1.6</schemaVersion>
                     <projectType>library</projectType>
                     <includeTestScope>false</includeTestScope>
+                    <includeProvidedScope>false</includeProvidedScope>
                 </configuration>
             </plugin>
             <plugin>

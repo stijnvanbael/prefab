@@ -78,6 +78,15 @@ class BomTest {
         assertThat(bom).isEqualTo(parent).matches("[0-9][0-9A-Za-z.\\-]*");
     }
 
+    /** The BOM has no parent, so it declares its own SBOM plugin (TASK-526); it must produce the same kind of SBOM. */
+    @Test
+    void generatesTheSbomWithTheSamePluginVersionAsTheParent() {
+        var parent = property(ROOT.resolve("pom.xml"), "cyclonedx-maven-plugin.version");
+
+        assertThat(property(ROOT.resolve("bom/pom.xml"), "cyclonedx-maven-plugin.version")).isEqualTo(parent);
+        assertThat(read(ROOT.resolve("bom/pom.xml"))).contains("<artifactId>cyclonedx-maven-plugin</artifactId>");
+    }
+
     private static String property(Path pom, String name) {
         return Pattern.compile("<" + Pattern.quote(name) + ">([^<]+)</" + Pattern.quote(name) + ">")
                 .matcher(read(pom))

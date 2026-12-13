@@ -178,6 +178,8 @@ final class ReleaseBundle {
             }
             String base = GROUP_PATH + fields[0] + "/" + version + "/" + fields[0] + "-" + version;
             payloads.add(base + ".pom");
+            // The CycloneDX SBOM of every published artifact, parent and BOM included (TASK-526).
+            payloads.add(base + "-cyclonedx.json");
             if (fields[1].equals("jar")) {
                 payloads.add(base + ".jar");
                 payloads.add(base + "-sources.jar");

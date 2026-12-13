@@ -67,6 +67,22 @@ final class ReleaseBundleTest {
             missingJavadoc.remove(path("prefab-core", "-javadoc.jar"));
             rejects(manifest, bundle, missingJavadoc, "missing=");
 
+            var missingSbom = new HashMap<>(good);
+            missingSbom.remove(path("prefab-core", "-cyclonedx.json"));
+            rejects(manifest, bundle, missingSbom, "missing=");
+
+            var missingParentSbom = new HashMap<>(good);
+            missingParentSbom.remove(path("prefab-parent", "-cyclonedx.json"));
+            rejects(manifest, bundle, missingParentSbom, "missing=");
+
+            var unsignedSbom = new HashMap<>(good);
+            unsignedSbom.remove(path("prefab-core", "-cyclonedx.json.asc"));
+            rejects(manifest, bundle, unsignedSbom, "missing=");
+
+            var xmlSbom = new HashMap<>(good);
+            xmlSbom.put(path("prefab-core", "-cyclonedx.xml"), bytes("<bom/>"));
+            rejects(manifest, bundle, xmlSbom, "unexpected=");
+
             var unexpected = new HashMap<>(good);
             unexpected.put(path("showcase-example", ".pom"), bytes("example"));
             rejects(manifest, bundle, unexpected, "unexpected=");
@@ -240,6 +256,8 @@ final class ReleaseBundleTest {
         var entries = new HashMap<String, byte[]>();
         addPom(entries, "prefab-parent", METADATA);
         addPom(entries, "prefab-core", PARENT);
+        addPayload(entries, path("prefab-parent", "-cyclonedx.json"));
+        addPayload(entries, path("prefab-core", "-cyclonedx.json"));
         addPayload(entries, path("prefab-core", ".jar"));
         addPayload(entries, path("prefab-core", "-sources.jar"));
         addPayload(entries, path("prefab-core", "-javadoc.jar"));

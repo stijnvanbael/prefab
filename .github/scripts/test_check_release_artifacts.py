@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -32,6 +33,16 @@ class ReleaseArtifactTest(unittest.TestCase):
         (self.root / "release" / "central-artifacts.txt").write_text("example jar\n")
         self.jar("sources", "example/Example.java")
         self.jar("javadoc", "index.html")
+        self.sbom()
+
+    def sbom(self, document=None):
+        document = document or {
+            "bomFormat": "CycloneDX",
+            "metadata": {"component": {"name": "example", "version": "1.0"}},
+        }
+        path = self.root / "example" / "target" / "bom.json"
+        path.write_text(json.dumps(document))
+        return path
 
     def jar(self, classifier, entry):
         path = self.root / "example" / "target" / f"example-1.0-{classifier}.jar"
@@ -55,6 +66,31 @@ class ReleaseArtifactTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Cannot read release artifact"):
                     check_release_artifacts.verify(self.root)
                 self.jar(classifier, "example/Example.java" if classifier == "sources" else "index.html")
+
+    def test_missing_sbom_fails(self):
+        (self.root / "example" / "target" / "bom.json").unlink()
+        with self.assertRaisesRegex(ValueError, "Cannot read the SBOM of example"):
+            check_release_artifacts.verify(self.root)
+
+    def test_sbom_of_another_format_or_module_fails(self):
+        for document, message in (
+            ({"bomFormat": "SPDX"}, "Not a CycloneDX SBOM"),
+            (
+                {"bomFormat": "CycloneDX", "metadata": {"component": {"name": "other", "version": "1.0"}}},
+                "describes other:1.0, not example:1.0",
+            ),
+        ):
+            with self.subTest(message=message):
+                self.sbom(document)
+                with self.assertRaisesRegex(ValueError, message):
+                    check_release_artifacts.verify(self.root)
+
+    def test_pom_artifact_needs_an_sbom_too(self):
+        (self.root / "release" / "central-artifacts.txt").write_text("example pom\n")
+        check_release_artifacts.verify(self.root)
+        (self.root / "example" / "target" / "bom.json").unlink()
+        with self.assertRaisesRegex(ValueError, "Cannot read the SBOM of example"):
+            check_release_artifacts.verify(self.root)
 
     def test_parentless_module_without_central_metadata_fails(self):
         (self.root / "example" / "pom.xml").write_text(

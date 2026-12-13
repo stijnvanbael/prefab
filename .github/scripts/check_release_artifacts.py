@@ -1,5 +1,6 @@
 """Verify that the release-profile reactor produced all published documentation artifacts."""
 
+import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -31,6 +32,20 @@ def verify_central_metadata(root, directory):
         raise ValueError(f"Maven Central requires {', '.join(missing)} in {pom_file.relative_to(root)}")
 
 
+def verify_sbom(root, directory, artifact, version):
+    """Every published artifact ships the CycloneDX SBOM of its module (TASK-526); Central gets it as -cyclonedx.json."""
+    sbom = root / directory / "target" / "bom.json"
+    try:
+        document = json.loads(sbom.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"Cannot read the SBOM of {artifact}: {sbom}") from error
+    if document.get("bomFormat") != "CycloneDX":
+        raise ValueError(f"Not a CycloneDX SBOM: {sbom}")
+    component = document.get("metadata", {}).get("component", {})
+    if (component.get("name"), component.get("version")) != (artifact, version):
+        raise ValueError(f"SBOM {sbom} describes {component.get('name')}:{component.get('version')}, not {artifact}:{version}")
+
+
 def verify(root):
     version = ET.parse(root / "pom.xml").getroot().findtext("m:version", namespaces=NS)
     if not version:
@@ -51,10 +66,11 @@ def verify(root):
         if not fields or fields[0].startswith("#"):
             continue
         artifact, packaging = fields[:2]
-        if packaging != "jar":
-            continue
         if artifact not in projects:
             raise ValueError(f"Published artifact missing from reactor: {artifact}")
+        verify_sbom(root, projects[artifact], artifact, version)
+        if packaging != "jar":
+            continue
         target = root / projects[artifact] / "target"
         for classifier in ("sources", "javadoc"):
             jar = target / f"{artifact}-{version}-{classifier}.jar"

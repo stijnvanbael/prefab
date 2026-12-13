@@ -1,5 +1,8 @@
 package be.appify.prefab.security;
 
+import be.appify.prefab.core.security.RequestTarget;
+import be.appify.prefab.core.security.RequestTargetResolver;
+import be.appify.prefab.core.security.SecurityEvents;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -86,6 +89,8 @@ public class WebSecurityConfiguration {
      *       application defines a {@link CorsConfigurationSource} bean or an {@link HttpSecurityCustomizer} configures
      *       CORS itself.</li>
      *   <li>Applies all registered {@link HttpSecurityCustomizer} beans before the authenticated fallback rule.</li>
+     *   <li>Records every {@code 401} and {@code 403} of the filter chain as a security event, with the same answer
+     *       as before.</li>
      *   <li>Serves only the Actuator {@code health} endpoint anonymously. The OpenAPI document, Swagger UI, AsyncAPI
      *       document and every other Actuator endpoint require authentication; {@code prefab.security.public-docs=true}
      *       opens the documentation for a local setup.</li>
@@ -104,11 +109,17 @@ public class WebSecurityConfiguration {
             ObjectProvider<HttpSecurityCustomizer> customizers,
             JwtAudienceCheck audienceCheck,
             ObjectProvider<CorsConfigurationSource> corsSources,
+            ObjectProvider<SecurityEvents> securityEvents,
+            ObjectProvider<RequestTargetResolver> targetResolver,
             Environment environment
     ) throws Exception {
+        var events = securityEvents.getIfAvailable(SecurityEvents::none);
+        var resolver = targetResolver.getIfAvailable(() -> request -> RequestTarget.unknown());
         http.csrf(CsrfConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .oauth2ResourceServer(rs -> rs.jwt(withDefaults()))
+                .oauth2ResourceServer(rs -> rs.jwt(withDefaults())
+                        .authenticationEntryPoint(SecurityEventRecording.authenticationEntryPoint(events, resolver))
+                        .accessDeniedHandler(SecurityEventRecording.accessDeniedHandler(events, resolver)))
                 .headers(BrowserHeaders::apply);
         applyCustomizers(http, customizers);
         applyCrossOriginPolicy(http, corsSources, environment);

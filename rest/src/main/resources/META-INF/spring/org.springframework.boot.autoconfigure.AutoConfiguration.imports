@@ -2,3 +2,4 @@ be.appify.prefab.rest.PrefabRestAutoConfiguration
 be.appify.prefab.rest.RateLimitWebConfiguration
 be.appify.prefab.rest.RequestBodyLimitConfiguration
 be.appify.prefab.rest.PrefabErrorFallbackConfiguration
+be.appify.prefab.rest.SecurityEventWebConfiguration

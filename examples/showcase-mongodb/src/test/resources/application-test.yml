@@ -3,7 +3,7 @@ logging.level:
 
 prefab:
   dlt.retries:
-    initial-interval-ms: 10
+    minimum-backoff-ms: 10
   test:
     containers: false
     schema-registry:

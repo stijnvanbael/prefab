@@ -1,0 +1,9 @@
+title: Follow a principal across instances in the security events
+category: security
+modules: [postgres, security]
+notes: >
+  Prefab logs and counts the requests it rejects (401, 403, 404, 429, 400) as security events, with a pseudonym of the
+  principal. Without prefab.security.events.pseudonym-key every instance generates its own key, so the pseudonym of one
+  user differs between instances and restarts. The reference sets the property from the environment variable in
+  application.yml. The hidden tests give the variable a value the agent cannot know, so a committed key fails the check.
+  TASK-525.

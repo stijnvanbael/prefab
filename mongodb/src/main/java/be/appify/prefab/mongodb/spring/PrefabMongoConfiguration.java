@@ -3,9 +3,9 @@ package be.appify.prefab.mongodb.spring;
 import be.appify.prefab.core.binary.BinaryContentToByteArrayConverter;
 import be.appify.prefab.core.binary.ByteArrayToBinaryContentConverter;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import be.appify.prefab.core.spring.data.FullTextLanguageSettings;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
-import be.appify.prefab.core.util.FullTextLanguages;
 import be.appify.prefab.mongodb.spring.data.mongodb.BsonBinaryToBinaryContentConverter;
 import be.appify.prefab.mongodb.spring.data.mongodb.MongoFullTextQueryExecutor;
 import be.appify.prefab.mongodb.spring.data.mongodb.MongoRangeQueryExecutor;
@@ -13,11 +13,11 @@ import be.appify.prefab.mongodb.spring.data.mongodb.PrefabMongoMappingContext;
 import be.appify.prefab.mongodb.spring.data.mongodb.ReferenceToStringConverter;
 import be.appify.prefab.mongodb.spring.data.mongodb.StringToReferenceConverter;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -132,16 +132,18 @@ public class PrefabMongoConfiguration {
      *
      * @param operations
      *         provider of the MongoDB operations
-     * @param language
-     *         the application-wide default text search language, property {@code prefab.full-text.language}
+     * @param context
+     *         the application context, which holds the {@code prefab.full-text.language} property and the language of
+     *         the generated indexes
      * @return the full-text query executor
      */
     @Bean
     @ConditionalOnMissingBean
     public FullTextQueryExecutor fullTextQueryExecutor(
             ObjectProvider<MongoOperations> operations,
-            @Value("${" + FullTextLanguages.PROPERTY + ":" + FullTextLanguages.NEUTRAL + "}") String language
+            ApplicationContext context
     ) {
-        return new MongoFullTextQueryExecutor(operations, language);
+        var settings = FullTextLanguageSettings.of(context.getEnvironment(), context.getClassLoader());
+        return new MongoFullTextQueryExecutor(operations, settings.language());
     }
 }

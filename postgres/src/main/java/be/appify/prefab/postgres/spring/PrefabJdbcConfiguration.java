@@ -2,6 +2,7 @@ package be.appify.prefab.postgres.spring;
 
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
 import be.appify.prefab.core.spring.data.jdbc.DbColumnConverterContributor;
+import be.appify.prefab.core.spring.data.FullTextLanguageSettings;
 import be.appify.prefab.core.spring.data.FullTextQueryExecutor;
 import be.appify.prefab.core.spring.data.RangeQueryExecutor;
 import be.appify.prefab.core.util.FullTextLanguages;
@@ -20,7 +21,8 @@ import be.appify.prefab.postgres.spring.data.jdbc.SingleValueRecordSimpleTypeHol
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -56,6 +58,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnBean(PrefabCoreConfiguration.class)
 @Import(PrefabJdbcDialect.class)
 public class PrefabJdbcConfiguration extends AbstractJdbcConfiguration {
+    private static final Logger log = LoggerFactory.getLogger(PrefabJdbcConfiguration.class);
 
     private final List<PolymorphicReadingConverter> polymorphicReadingConverters;
 
@@ -163,8 +166,9 @@ public class PrefabJdbcConfiguration extends AbstractJdbcConfiguration {
      *         the JDBC converter
      * @param dialect
      *         the JDBC dialect
-     * @param language
-     *         the application-wide default text search language, property {@code prefab.full-text.language}
+     * @param context
+     *         the application context, which holds the {@code prefab.full-text.language} property and the language of
+     *         the generated indexes
      * @return the full-text query executor
      */
     @Bean
@@ -174,9 +178,16 @@ public class PrefabJdbcConfiguration extends AbstractJdbcConfiguration {
             JdbcMappingContext mappingContext,
             JdbcConverter converter,
             JdbcDialect dialect,
-            @Value("${" + FullTextLanguages.PROPERTY + ":" + FullTextLanguages.NEUTRAL + "}") String language
+            ApplicationContext context
     ) {
-        var executor = new JdbcFullTextQueryExecutor(jdbc, mappingContext, converter, dialect, language);
+        var settings = FullTextLanguageSettings.of(context.getEnvironment(), context.getClassLoader());
+        settings.mismatch().ifPresent(configured -> log.warn(
+                "{}={} differs from the language of the generated full-text indexes ({}), so full-text queries do not "
+                        + "use the indexes and match differently. Remove the property to query with the language of "
+                        + "the indexes, or set the compiler option -A{}={} and rebuild.",
+                FullTextLanguages.PROPERTY, configured, settings.generated().orElseThrow(),
+                FullTextLanguages.OPTION, configured));
+        var executor = new JdbcFullTextQueryExecutor(jdbc, mappingContext, converter, dialect, settings.language());
         executor.validateConfiguration();
         return executor;
     }

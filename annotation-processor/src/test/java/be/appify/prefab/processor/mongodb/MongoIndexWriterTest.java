@@ -75,6 +75,19 @@ class MongoIndexWriterTest {
     }
 
     @Test
+    void fullTextLanguageOptionIsTheDefaultOfTheApplicationProperty() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.fullText.language=dutch")
+                .compile(sourceOf("dbmigration/fulltextweighted/source/Booklet.java"));
+        assertThat(compilation).succeeded();
+        assertThat(compilation)
+                .generatedSourceFile("dbmigration.fulltextweighted.infrastructure.mongodb.MongoIndexConfiguration")
+                .contentsAsUtf8String()
+                .contains("@Value(\"${prefab.full-text.language:dutch}\") String fullTextLanguage");
+    }
+
+    @Test
     void indexesAreOnlyCreatedWhenAMongoTemplateIsAvailable() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())

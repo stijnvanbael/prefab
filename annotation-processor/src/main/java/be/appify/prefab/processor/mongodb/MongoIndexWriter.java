@@ -60,7 +60,7 @@ class MongoIndexWriter {
             constructor.addParameter(ParameterSpec.builder(String.class, "fullTextLanguage")
                     .addAnnotation(AnnotationSpec.builder(Value.class)
                             .addMember("value", "$S", "${%s:%s}".formatted(
-                                    FullTextLanguages.PROPERTY, FullTextLanguages.NEUTRAL))
+                                    FullTextLanguages.PROPERTY, context.fullTextLanguage()))
                             .build())
                     .build());
         }

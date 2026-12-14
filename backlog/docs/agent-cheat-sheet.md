@@ -104,6 +104,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Create polymorphic variants through one request | Add the same `@RequestGroup("create")` to their `@Create` constructors; use a shared group on same-named `@Update` methods for update unions. Routes alone do not group requests |
 | Pass a separate operation key to a service | Name a `String` parameter of a standalone `@Create`/`@Update` like a `{placeholder}` of its `@RestEndpoint` path: it becomes a key without annotation. Add `@ServiceKey` for a key sent in the body, and in polymorphic, `@RequestGroup` and `@CreateOrUpdate` operations, where a placeholder is a shared request field |
 | Filter a list by a field | `@Filter` on the field (`operator = EQUAL`, `STARTS_WITH`, range operators, `FULL_TEXT`) |
+| Search text in a language other than `simple` (stemming, stop words) | `@Filter(operator = FULL_TEXT, language = "english")`, or once for the application the compiler option `-Aprefab.fullText.language=english`; do not also set `prefab.full-text.language` |
 | Default sort order of a list | `@GetList(sorted = @SortOrder(property = "name"))` |
 | Limit how many rows a list page returns | Nothing to write: set `prefab.list.max-page-size` (default `2000`). The generated service cuts a larger request back to it, for every frontend; do not add `@PageableDefault` or a check to a controller |
 | Autocomplete / type-ahead | `@Autocomplete` |

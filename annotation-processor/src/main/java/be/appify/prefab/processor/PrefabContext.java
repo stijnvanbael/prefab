@@ -556,8 +556,9 @@ public class PrefabContext {
      * Returns the application-wide default language of full-text filters, used in the generated PostgreSQL index of
      * filters without a language.
      *
-     * <p>Read from the {@code prefab.fullText.language} annotation-processor option. It must equal the Spring
-     * property {@code prefab.full-text.language}, which sets the language of the queries. Defaults to {@code simple}.
+     * <p>Read from the {@code prefab.fullText.language} annotation-processor option and defaults to {@code simple}.
+     * The processor records it in {@code META-INF/prefab/full-text.properties}, which makes it the default language of
+     * the queries too, so the Spring property {@code prefab.full-text.language} is only an optional override.
      *
      * @return the default full-text language, never {@code null}
      */

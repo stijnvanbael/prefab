@@ -49,10 +49,10 @@
 | `prefab.openapi.title`                  | `API Documentation` | `prefab-openapi`: title of the generated OpenAPI document |
 | `prefab.openapi.description`            | empty   | `prefab-openapi`: description of the generated OpenAPI document |
 | `prefab.openapi.version`                | `1.0.0` | `prefab-openapi`: API version of the generated OpenAPI document |
-| `prefab.flyway.auto-clean-on-mismatch`  | `false` | `prefab-test`: `true` drops the schema and migrates again when the last applied migration changed ([database migrations](database-migrations.md)) |
+| `prefab.flyway.auto-clean-on-mismatch`  | `true` for a Prefab test container, else `false` | `prefab-test`: `true` drops the schema and migrates again when the last applied migration changed; without a value it is on only for a database that `prefab-test` started ([test defaults](#test-defaults), [database migrations](database-migrations.md)) |
 | `prefab.mock-schema-registry.enabled`   | `false` | Kafka with Avro, tests only: use Confluent's in-memory schema registry; set it as `spring.kafka.properties.prefab.mock-schema-registry.enabled` ([Kafka configuration](#kafka-configuration)) |
 | `prefab.test.containers`                | `false` | `prefab-test`: run `@IntegrationTest` on Testcontainers instead of in memory ([test infrastructure mode](#test-infrastructure-mode)) |
-| `prefab.test.<postgres,mongodb,kafka,localstack,pubsub,schema-registry>.container-name`, `prefab.test.kafka.network-name`, `prefab.test.schema-registry.enabled` | — | `prefab-test`: names of the test containers and the Kafka network ([test container configuration](#test-container-configuration)) |
+| `prefab.test.<postgres,mongodb,kafka,localstack,pubsub,schema-registry>.container-name`, `prefab.test.kafka.network-name`, `prefab.test.schema-registry.enabled` | — | `prefab-test`: names of the test containers and the Kafka network; the schema registry is on by default when Avro and Kafka are present ([test container configuration](#test-container-configuration)) |
 | `prefab.streams.test.backend`           | —       | System property (`-Dprefab.streams.test.backend=in-process`): backend a `TopologyTestExtension` uses when several are on the classpath |
 | `prefab.thymeleaf.title`                | `Application` | Thymeleaf frontend: the name in the header, a link to the landing page |
 | `prefab.thymeleaf.home-path`            | `/ui`   | Thymeleaf frontend: the landing page and the first breadcrumb  |
@@ -436,6 +436,24 @@ separate cached application context; omitting the attribute or setting it to `fa
 In memory mode a configured Kafka `schema.registry.url` is ignored in favour of the mock registry.
 See [Feature Guides, 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers).
 
+## Test Defaults
+
+`prefab-test` contributes these defaults to every test, so an application needs no `application-test.yml` lines for
+them. Each is a low-precedence default: a value in `application.yml`, `application-test.yml`, a system property, an
+environment variable or `@TestPropertySource` replaces it.
+
+| Property | Default in tests | Applies |
+|----------|------------------|---------|
+| `prefab.dlt.retries.minimum-backoff-ms` | `10` | Always, so failing handlers and dead-letter tests do not wait a second per retry |
+| `prefab.test.schema-registry.enabled` | `true` | When `prefab-avro` and `prefab-kafka` are on the classpath; the registry container starts only in containers mode |
+| `spring.flyway.clean-disabled` | `false` | Only when the datasource is the PostgreSQL container that `prefab-test` started |
+| `prefab.flyway.auto-clean-on-mismatch` | `true` | Only when the datasource is the PostgreSQL container that `prefab-test` started |
+
+The Flyway defaults never apply to a datasource that Prefab did not start: with `prefab.test.containers=false`, or
+when a test points at another database, `spring.flyway.clean-disabled` keeps its Flyway default (`true`) and a checksum
+mismatch fails normally. Setting `prefab.flyway.auto-clean-on-mismatch=true` explicitly still enables the reset for any
+database; set it to `false` to turn the reset off for the container too.
+
 ## Test Container Configuration
 
 Prefab test infrastructure automatically provisions Docker containers for Postgres, Kafka, LocalStack (SNS/SQS), and Pub/Sub when running integration tests annotated with `@IntegrationTest`. By default, each container is assigned a stable, predictable Docker name and may be reused across test runs on the same machine.
@@ -450,7 +468,7 @@ Kafka also uses a reusable Docker network with the same default naming pattern s
 |-----------|--------------|-------|-------|
 | PostgreSQL | `postgres_<appName>` | ✅ | Programmatic `PostgreSQLContainer` bean with `.withReuse(true)` |
 | Kafka | `kafka_<appName>` | ✅ | Configured with `.withReuse(true)` and a reusable named Docker network |
-| Schema Registry | `schema_registry_<appName>` | ✅ | Enabled when `prefab.test.schema-registry.enabled=true`; disabled by default |
+| Schema Registry | `schema_registry_<appName>` | ✅ | Enabled when `prefab.test.schema-registry.enabled=true`, which `prefab-test` sets by default when `prefab-avro` and `prefab-kafka` are on the classpath; off otherwise |
 | LocalStack (SNS/SQS) | `localstack_<appName>` | ✅ | Configured with `.withReuse(true)` |
 | Pub/Sub Emulator | `pubsub_<appName>_<random suffix>` | ❌ | **Reuse disabled** to prevent state corruption; every Spring context gets its own emulator, which is destroyed with the context |
 

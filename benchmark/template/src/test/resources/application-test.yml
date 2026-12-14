@@ -1,9 +1,0 @@
-spring:
-  flyway:
-    clean-disabled: false
-
-prefab:
-  flyway:
-    auto-clean-on-mismatch: true
-  dlt.retries:
-    minimum-backoff-ms: 10

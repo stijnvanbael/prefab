@@ -15,3 +15,5 @@ org.springframework.test.context.ContextCustomizerFactory=\
   be.appify.prefab.test.inmemory.ContainersModeContextCustomizerFactory
 org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=\
   be.appify.prefab.test.inmemory.InMemoryAutoConfigurationFilter
+org.springframework.boot.EnvironmentPostProcessor=\
+  be.appify.prefab.test.PrefabTestEnvironmentPostProcessor

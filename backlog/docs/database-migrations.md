@@ -212,12 +212,14 @@ reset behavior described below as a repair.
 
 ### Test-only checksum reset
 
-`@IntegrationTest` imports a test Flyway strategy. When the test property
-`prefab.flyway.auto-clean-on-mismatch=true` is enabled, it checks the last applied migration; if its checksum does
-not match, the strategy calls `Flyway.clean()` and then migrates again. This is a destructive test convenience for
-disposable test databases, not a production recovery procedure. Enable Flyway clean only for isolated test
-environments and never set this up against production data. Without that property, a checksum mismatch fails
-normally and must be investigated.
+`@IntegrationTest` imports a test Flyway strategy. When the reset is on, it checks the last applied migration; if its
+checksum does not match, the strategy calls `Flyway.clean()` and then migrates again. The reset is on by default for
+the PostgreSQL container that `prefab-test` starts (together with `spring.flyway.clean-disabled=false`), and off for
+every other database. Set `prefab.flyway.auto-clean-on-mismatch` to `true` or `false` to decide yourself; an explicit
+`true` also needs `spring.flyway.clean-disabled=false` outside a Prefab container. This is a destructive test
+convenience for disposable test databases, not a production recovery procedure. Enable Flyway clean only for isolated
+test environments and never set this up against production data. Where the reset is off, a checksum mismatch fails
+normally and must be investigated. See [test defaults](configuration.md#test-defaults).
 
 ## MongoDB: generated rename scripts
 

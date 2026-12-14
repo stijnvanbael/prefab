@@ -1,13 +1,3 @@
-spring:
-  flyway:
-    clean-disabled: false
-
 prefab:
-  flyway:
-    auto-clean-on-mismatch: true
-  dlt.retries:
-    minimum-backoff-ms: 10
   test:
     containers: true
-    schema-registry:
-      enabled: true

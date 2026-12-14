@@ -10,8 +10,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Optional;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
@@ -53,7 +54,7 @@ public class TestJavaFileWriter implements FileOutput {
         Runnable write = () -> {
             try {
                 if (root.isPresent()) {
-                    writeToFilesystem(Path.of(root.get()), relativePath, source);
+                    writeToFilesystem(Path.of(root.get()), layout(Path.of(root.get())), relativePath, source);
                     if (context != null) {
                         context.incrementalState().record(relativePath, owners, context);
                     }
@@ -75,8 +76,14 @@ public class TestJavaFileWriter implements FileOutput {
         }
     }
 
-    private static void writeToFilesystem(Path root, String relativePath, JavaFile source) throws IOException {
-        var output = root.resolve("target/prefab-test-sources").resolve(relativePath);
+    private BuildLayout layout(Path root) {
+        return context == null ? BuildLayout.of(root, Map.of(), Optional.empty())
+                : context.incrementalState().layout().orElseGet(() -> BuildLayout.of(context, root));
+    }
+
+    private static void writeToFilesystem(Path root, BuildLayout layout, String relativePath, JavaFile source)
+            throws IOException {
+        var output = layout.testSourcesDirectory().resolve(relativePath);
         if (Files.isRegularFile(root.resolve("src/test/java").resolve(relativePath))) {
             Files.deleteIfExists(output);
             System.out.printf("Prefab: Skipping generation - manual override found at src/test/java/%s%n", relativePath);

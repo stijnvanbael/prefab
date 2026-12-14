@@ -28,7 +28,11 @@ class WorkspaceFactoryTest {
                 .contains("<artifactId>prefab-bom</artifactId>")
                 .contains("<artifactId>prefab-starter-postgres</artifactId>")
                 .doesNotContain("<artifactId>prefab-core</artifactId>", "<artifactId>prefab-rest</artifactId>");
-        assertThat(pom.split("\\$\\{prefab\\.version}", -1)).as("only the BOM import carries the version").hasSize(2);
+        assertThat(pom.split("\\$\\{prefab\\.version}", -1))
+                .as("only the BOM import and the Prefab plugin carry the version").hasSize(3);
+        assertThat(pom).as("the whole Prefab build section is one plugin declaration")
+                .contains("<artifactId>prefab-maven-plugin</artifactId>", "<goal>configure</goal>")
+                .doesNotContain("annotationProcessor", "build-helper-maven-plugin");
         assertThat(Files.readString(workspace.resolve("src/main/resources/config/application.yml")))
                 .doesNotContain("@@")
                 .contains("require-authentication: true", "require-audience: true", "public-api: true");

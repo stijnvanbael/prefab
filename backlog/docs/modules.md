@@ -32,7 +32,7 @@
 | `openapi`              | `prefab-openapi`              | OpenAPI docs       | SpringDoc OpenAPI / Swagger UI                 |
 | `thymeleaf`            | `prefab-thymeleaf`            | Thymeleaf screens  | **Incubating** (may change in any minor release). Server-rendered list, detail and create/update/delete form screens with a shared shell (navigation, breadcrumbs, landing page) for aggregates and views (frontend `thymeleaf`); see [Feature Guides 7.22](feature-guides.md#722-thymeleaf-screens) |
 | `async-api`            | `prefab-async-api`            | AsyncAPI docs      | AsyncAPI specification generation              |
-| `maven-plugin`         | `prefab-maven-plugin`         | AI agent guidance  | Maven plugin, not a dependency: `install-agent-guidance` writes the version-matched cheat sheet, recipes and reference docs for AI coding agents into the project (see [Getting Started](getting-started.md#guidance-for-ai-coding-agents)); `sbom` writes the CycloneDX SBOM of the application (see [Getting Started](getting-started.md#software-bill-of-materials-for-your-application)) |
+| `maven-plugin`         | `prefab-maven-plugin`         | Build and AI agent guidance | Maven plugin, not a dependency: `configure` turns annotation processing on and adds the generated test sources as a test source root, so an application needs no compiler or build-helper configuration (see [Getting Started](getting-started.md#maven-build-configuration)); `install-agent-guidance` writes the version-matched cheat sheet, recipes and reference docs for AI coding agents into the project (see [Getting Started](getting-started.md#guidance-for-ai-coding-agents)); `sbom` writes the CycloneDX SBOM of the application (see [Getting Started](getting-started.md#software-bill-of-materials-for-your-application)) |
 | `rewrite`              | `prefab-rewrite`              | Upgrading (never a dependency) | OpenRewrite recipes that upgrade an application from the previous minor version; run through the OpenRewrite Maven plugin, see [Upgrading Prefab](upgrading.md) |
 | `test`                 | `prefab-test`                 | Testing            | `@IntegrationTest` on an in-memory backend (default; persistence, event bus and Prefab Streams topologies) or Testcontainers, test event consumers and assertions; see [Feature Guides 7.20](feature-guides.md#720-integration-tests-in-memory-or-containers) |
 
@@ -147,7 +147,30 @@ because generated code may call generated-code support types that change in any 
         <scope>test</scope>
     </dependency>
 </dependencies>
+
+<!-- The whole build configuration: no maven-compiler-plugin annotationProcessors, no build-helper-maven-plugin -->
+<build>
+    <plugins>
+        <plugin>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-maven-plugin</artifactId>
+            <version>LATEST_VERSION</version>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>configure</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
 ```
+
+The `configure` goal turns annotation processing on and adds the generated test sources
+(`target/prefab-test-sources`) as a test source root; see
+[Getting Started](getting-started.md#maven-build-configuration). The module `maven-plugin/integration-tests/minimal-application`
+builds an application with exactly this configuration (CI builds it whenever the plugin is verified), so it cannot drift from what is documented.
 
 A starter groups dependencies and holds no code. `prefab-starter-postgres` and `prefab-starter-mongodb` bring
 `prefab-core`, `prefab-rest` and the persistence module. An application without HTTP endpoints declares `prefab-core`

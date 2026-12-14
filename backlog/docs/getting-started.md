@@ -77,6 +77,52 @@ they only run at compile time, so they and their code generation libraries stay 
 modules do not bring the processor along, and `compile-testing` is test-scoped in every Prefab module. See
 [Modules](modules.md#build-time-dependencies-stay-off-the-runtime-classpath).
 
+### Maven build configuration
+
+The dependencies above and one plugin declaration are the whole Maven setup of a Prefab application:
+
+```xml
+<build>
+    <plugins>
+        <plugin>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-maven-plugin</artifactId>
+            <version>LATEST_VERSION</version>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>configure</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+Use the version of the Prefab BOM you import (the BOM does not manage plugins). The `configure` goal runs in the
+`initialize` phase, before anything is compiled, and does what a project would otherwise configure by hand:
+
+- It turns annotation processing on (`maven.compiler.proc=full`). Recent JDKs (23 and later) no longer run a processor
+  that is only on the class path, so without it Prefab generates nothing and the build fails with missing types.
+  `prefab-annotation-processor` with `provided` scope then runs; do not list it in the compiler plugin's
+  `annotationProcessors`. A value you set yourself for `maven.compiler.proc` (a property, or `-D` on the command line)
+  or a `<proc>` in the compiler plugin's configuration wins.
+- It adds `${project.build.directory}/prefab-test-sources` as a test source root, where the processor writes the
+  generated test clients, assertions and conformance tests (`{Aggregate}Client`, `{Type}ResponseAssert`, ...). Do not
+  add it with `build-helper-maven-plugin`.
+
+The generated test sources follow `project.build.directory`, so a project that builds into another directory keeps its
+test helpers. [Generated Artefacts](generated-artefacts.md#69-generated-test-client) describes where the processor
+writes them and how to override that.
+
+`prefab-maven-plugin` has other goals: `sbom` and `install-agent-guidance` (below). One `<plugin>` declaration holds as
+many `<goal>`s as you want, for example both `configure` and `sbom`.
+
+The older setup keeps working: a `maven-compiler-plugin` with `annotationProcessors` naming
+`be.appify.prefab.processor.PrefabProcessor` and a `build-helper-maven-plugin` that adds the test source root.
+Remove both when you add the goal.
+
 ## Fast Build Feedback
 
 During development, compile the application without starting test contexts:
@@ -169,8 +215,9 @@ cheat sheet as an always-applied instruction instead of relying on the `AGENTS.m
 ## Software bill of materials for your application
 
 A vulnerability scanner, a customer's security review or an audit asks what an application ships. The `sbom` goal of
-`prefab-maven-plugin` writes that inventory as a [CycloneDX](https://cyclonedx.org/) 1.6 JSON file. Declare the plugin
-with the version of the Prefab BOM you import (the BOM does not manage plugins) and nothing else:
+`prefab-maven-plugin` writes that inventory as a [CycloneDX](https://cyclonedx.org/) 1.6 JSON file. Add the goal to the
+declaration of `prefab-maven-plugin` that the [build configuration](#maven-build-configuration) already holds (the
+version is the one of the Prefab BOM you import, the BOM does not manage plugins), or declare it alone:
 
 ```xml
 <plugin>

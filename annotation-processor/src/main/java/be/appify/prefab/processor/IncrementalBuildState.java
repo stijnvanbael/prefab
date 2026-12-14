@@ -27,6 +27,7 @@ final class IncrementalBuildState {
     private final Map<Path, Object> pendingIndexes = new TreeMap<>();
     private final RepositoryMixins mixins = new RepositoryMixins();
     private Optional<Path> root = Optional.empty();
+    private Optional<BuildLayout> layout = Optional.empty();
     private String scope = "main";
 
     void observe(PrefabContext context) {
@@ -38,6 +39,7 @@ final class IncrementalBuildState {
                 if (root.isEmpty()) {
                     root = TestJavaFileWriter.rootPathFromSourcePath(source.toString()).map(Path::of);
                     if (root.isPresent()) {
+                        layout = root.map(base -> BuildLayout.of(context, base));
                         var relative = root.get().relativize(source);
                         scope = relative.getName(1).toString().contains("test") ? "test" : "main";
                     }
@@ -56,12 +58,17 @@ final class IncrementalBuildState {
         return mixins;
     }
 
+    Optional<BuildLayout> layout() {
+        return layout;
+    }
+
     Optional<String> root() {
         return root.map(Path::toString);
     }
 
     Optional<Path> indexPath(String name) {
-        return root.map(base -> base.resolve("target/prefab/incremental-v1").resolve(scope).resolve(name + ".json"));
+        return layout.map(build -> build.buildDirectory().resolve("prefab/incremental-v1").resolve(scope)
+                .resolve(name + ".json"));
     }
 
     Optional<String> sourceOf(String owner) {
@@ -91,8 +98,8 @@ final class IncrementalBuildState {
     }
 
     void finish() {
-        root.ifPresent(base -> {
-            var inventory = base.resolve("target/prefab/test-sources-" + scope + ".json");
+        layout.ifPresent(build -> {
+            var inventory = build.buildDirectory().resolve("prefab/test-sources-" + scope + ".json");
             try {
                 Map<String, Set<String>> previous = Files.exists(inventory) ? JSON.readValue(inventory.toFile(),
                         new TypeReference<TreeMap<String, Set<String>>>() {}) : new TreeMap<>();
@@ -103,7 +110,7 @@ final class IncrementalBuildState {
                     if (!remaining.isEmpty()) {
                         next.computeIfAbsent(entry.getKey(), ignored -> new TreeSet<>()).addAll(remaining);
                     } else if (!entry.getValue().isEmpty() && !next.containsKey(entry.getKey())) {
-                        var directory = base.resolve("target/prefab-test-sources");
+                        var directory = build.testSourcesDirectory();
                         var target = directory.resolve(entry.getKey()).normalize();
                         if (!target.startsWith(directory) || !target.toString().endsWith(".java")) {
                             throw new IOException("Invalid generated source path in " + inventory + ": " + entry.getKey());

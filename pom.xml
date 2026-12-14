@@ -74,6 +74,7 @@
         <module>openapi</module>
         <module>thymeleaf</module>
         <module>maven-plugin</module>
+        <module>maven-plugin/integration-tests/minimal-application</module>
         <module>rewrite</module>
         <module>benchmark</module>
         <module>api-boundary</module>

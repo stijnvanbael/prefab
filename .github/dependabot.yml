@@ -23,6 +23,7 @@ updates:
       - /examples/theme-high-contrast
       - /kafka
       - /maven-plugin
+      - /maven-plugin/integration-tests/minimal-application
       - /mongodb
       - /openapi
       - /postgres

@@ -196,7 +196,7 @@ deprecation cycle.
 
 | Contract | Names |
 |----------|-------|
-| Maven plugin | The artifact `be.appify.prefab:prefab-maven-plugin`, the goal `install-agent-guidance`, and its properties `prefab.agent.directory` and `prefab.agent.targets` (values `claude`, `agents`, `copilot`, `cursor`; default `claude,agents`); the goal `sbom` (default phase `prepare-package`), its property `prefab.sbom.skip`, the file it writes (`META-INF/sbom/application.cdx.json`, CycloneDX JSON) and the classifier `cyclonedx` it attaches |
+| Maven plugin | The artifact `be.appify.prefab:prefab-maven-plugin`, the goal `install-agent-guidance`, and its properties `prefab.agent.directory` and `prefab.agent.targets` (values `claude`, `agents`, `copilot`, `cursor`; default `claude,agents`); the goal `configure` (default phase `initialize`, no properties; it sets `maven.compiler.proc` unless set and adds `prefab-test-sources` of the build directory as a test source root); the goal `sbom` (default phase `prepare-package`), its property `prefab.sbom.skip`, the file it writes (`META-INF/sbom/application.cdx.json`, CycloneDX JSON) and the classifier `cyclonedx` it attaches |
 | Published SBOMs | The classifier `cyclonedx` and the type `json` of the CycloneDX SBOM that every release publishes for every published artifact; a minor release may raise the CycloneDX schema version and add data to it |
 | Upgrade recipe | The recipe name `be.appify.prefab.rewrite.UpgradePrefab` in `prefab-rewrite`, and the rule that its version is the version it upgrades to |
 | Annotation processor options | Every `-Aprefab.*` option in the [annotation-processor options table](configuration.md#annotation-processor-options) of the configuration reference, which lists every option the processor supports |

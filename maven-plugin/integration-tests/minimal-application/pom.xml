@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!--
+        A minimal Prefab application with the build configuration of Getting Started and nothing else: the BOM, the
+        dependencies and one declaration of prefab-maven-plugin. It has no annotationProcessors and no build-helper
+        configuration, so building it checks that those are not needed.
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+    </parent>
+    <groupId>test.minimal</groupId>
+    <artifactId>minimal-application</artifactId>
+    <version>1.0</version>
+
+    <properties>
+        <java.version>21</java.version>
+        <prefab.version>1.1.0-SNAPSHOT</prefab.version>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-bom</artifactId>
+                <version>${prefab.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-starter-postgres</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-annotation-processor</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-maven-plugin</artifactId>
+                <version>${prefab.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>configure</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

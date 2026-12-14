@@ -37,31 +37,16 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-maven-plugin</artifactId>
+                <version>${project.version}</version>
                 <executions>
                     <execution>
-                        <id>add-prefab-test-sources</id>
-                        <phase>generate-test-sources</phase>
                         <goals>
-                            <goal>add-test-source</goal>
+                            <goal>configure</goal>
                         </goals>
-                        <configuration>
-                            <sources>
-                                <source>${project.build.directory}/prefab-test-sources</source>
-                            </sources>
-                        </configuration>
                     </execution>
                 </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessors>
-                        <annotationProcessor>be.appify.prefab.processor.PrefabProcessor</annotationProcessor>
-                    </annotationProcessors>
-                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.sonatype.central</groupId>

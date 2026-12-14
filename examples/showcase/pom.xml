@@ -120,18 +120,6 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <id>add-prefab-test-sources</id>
-                        <phase>generate-test-sources</phase>
-                        <goals>
-                            <goal>add-test-source</goal>
-                        </goals>
-                        <configuration>
-                            <sources>
-                                <source>${project.build.directory}/prefab-test-sources</source>
-                            </sources>
-                        </configuration>
-                    </execution>
-                    <execution>
                         <id>add-showcase-streams-test-sources</id>
                         <phase>generate-test-sources</phase>
                         <goals>
@@ -148,13 +136,16 @@
                 </executions>
             </plugin>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessors>
-                        <annotationProcessor>be.appify.prefab.processor.PrefabProcessor</annotationProcessor>
-                    </annotationProcessors>
-                </configuration>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-maven-plugin</artifactId>
+                <version>${project.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>configure</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.sonatype.central</groupId>

@@ -294,22 +294,20 @@
                                 <source>${showcase.directory}/src/streams-test/java</source>
                                 <source>${showcase.directory}/src/streams-kafka-test/java</source>
                                 <source>${showcase.directory}/src/avro-test/java</source>
+                                <source>${project.build.directory}/prefab-test-sources</source>
                             </sources>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
             <plugin>
-                <groupId>be.appify.prefab</groupId>
-                <artifactId>prefab-maven-plugin</artifactId>
-                <version>${project.version}</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>configure</goal>
-                        </goals>
-                    </execution>
-                </executions>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessors>
+                        <annotationProcessor>be.appify.prefab.processor.PrefabProcessor</annotationProcessor>
+                    </annotationProcessors>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

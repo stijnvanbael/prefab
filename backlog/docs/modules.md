@@ -170,7 +170,7 @@ because generated code may call generated-code support types that change in any 
 The `configure` goal turns annotation processing on and adds the generated test sources
 (`target/prefab-test-sources`) as a test source root; see
 [Getting Started](getting-started.md#maven-build-configuration). The module `maven-plugin/integration-tests/minimal-application`
-builds an application with exactly this configuration, so it is checked on every build.
+builds an application with exactly this configuration (CI builds it whenever the plugin is verified), so it cannot drift from what is documented.
 
 A starter groups dependencies and holds no code. `prefab-starter-postgres` and `prefab-starter-mongodb` bring
 `prefab-core`, `prefab-rest` and the persistence module. An application without HTTP endpoints declares `prefab-core`

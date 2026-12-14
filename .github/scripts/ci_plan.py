@@ -30,10 +30,7 @@ GROUPS = {
         "examples/showcase-inmemory", "examples/showcase-mongodb",
     ],
     "showcase-cloud": ["examples/showcase-pubsub", "examples/showcase-sns-sqs"],
-    "tooling": [
-        "core", "bom", "maven-plugin", "maven-plugin/integration-tests/minimal-application", "rewrite", "benchmark",
-        "api-boundary",
-    ],
+    "tooling": ["core", "bom", "maven-plugin", "rewrite", "benchmark", "api-boundary"],
 }
 FALLBACK_GROUP = "other"
 
@@ -168,9 +165,6 @@ def plan(root, changed, full=False):
     modules = set(graph) if full else dependents(graph, production) | tests
     if "rest" in modules:
         modules.add("rest/integration-tests/no-rest-application")
-    if "maven-plugin" in modules:
-        # The application declares the plugin, which no dependency edge shows.
-        modules.add("maven-plugin/integration-tests/minimal-application")
     return {
         "full": full,
         "modules": ",".join(sorted(modules)),

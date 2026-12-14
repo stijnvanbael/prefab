@@ -73,15 +73,19 @@ to another plugin: merge `MojoDescriptor.getMojoConfiguration()` into the config
    module whose sources are copied elsewhere (the showcase variants) now writes the helpers into its own build directory
    instead of `target/showcase/target`.
 3. **Verified on JDK 25**, where the problem exists (JDK 21 still runs class-path processors implicitly, which hides it):
-   the new module `maven-plugin/integration-tests/minimal-application` builds an application with exactly the documented
+   the project `maven-plugin/integration-tests/minimal-application` builds an application with exactly the documented
    build section and a test that uses the generated `NoteClient`; with the goal replaced by `sbom` the same build fails with
    `cannot find symbol NoteClient`. `TestSourcesLocationTest` compiles with a class output under a non-default build
-   directory and with the option. The showcase, `showcase-inmemory`, `event-only` and the benchmark template use the goal.
-   A first run of the minimal application after a build without the goal failed on stale `target/` state (the incremental
-   compiler found nothing to recompile): not a defect of the goal, `clean` fixes it.
-4. **CI.** The module is in the `tooling` group; `ci_plan.py` selects it with `maven-plugin` (no dependency edge shows the
-   plugin) and `dependabot.yml` lists it. The release manifest skips it (`maven.deploy.skip`). The environment cache key is
-   updated because a `pom.xml` was added.
+   directory and with the option. The showcase variants keep build-helper, now pointing at their own
+   `${project.build.directory}/prefab-test-sources`.
+4. **Why no reactor module uses the plugin.** The first version put the minimal application and the showcase, variants and
+   `event-only` in the reactor with the goal declared. GitHub's automatic dependency submission (`submit-maven`) runs
+   `mvn validate` on a fresh checkout, and a plugin built in the same reactor does not exist yet at that point
+   (`Could not find artifact prefab-maven-plugin`), so the check failed and the dependency graph would have been lost. The
+   minimal application is therefore a standalone project (version passed as `-Dprefab.version`, so no snapshot string
+   breaks `release.sh`), built by a step of the `tooling` CI group after installing the plugin and its dependencies.
+   The examples keep their explicit configuration for the same reason; the benchmark template, which is not in the reactor,
+   uses the goal. `dependabot.yml` lists the project. A change to the processor alone does not run that step.
 5. **Docs.** `getting-started.md` (new "Maven build configuration"), `modules.md` snippet and table, `generated-artefacts.md`
    (test source directory, 6.15), `configuration.md` (option), `compatibility.md`, cheat sheet row, CHANGELOG, benchmark
    description.
@@ -92,4 +96,5 @@ needs a starter `pom.xml` without the plugin, and `reference/` is copied unrende
 (`@@...@@`) only exist in the starter, so it would hard-code versions. Instead the benchmark template uses the goal (every task
 builds with it, `WorkspaceFactoryTest` pins it) and `testing-integration-tests` now asks for the generated test client.
 The old setup (`annotationProcessors` and build-helper) keeps working, so there is no breaking change or upgrade recipe.
+Environment cache key updated to `poms=6ff6bfcef3c2` with `update_environment`.
 <!-- SECTION:NOTES:END -->

@@ -27,8 +27,9 @@ hard-coded `target/` for those sources, so another `project.build.directory` los
   refuses a hyphen in an option key.
 - **No bundle of conventions beyond that.** The goal has no parameters: opting out is not declaring it, and the old
   configuration keeps working, so nothing is deprecated.
-- **A module checks the claim**: `maven-plugin/integration-tests/minimal-application` has only the documented build
-  section and a test that needs the generated client. It runs on JDK 25: JDK 21 still runs class-path processors by itself and would hide a missing configuration.
+- **A project checks the claim**: `maven-plugin/integration-tests/minimal-application` has only the documented build
+  section and a test that needs the generated client. It is outside the reactor, because a plugin built in the reactor
+  breaks `mvn validate` (GitHub's dependency submission), and so are the examples: they keep explicit configuration. It runs on JDK 25: JDK 21 still runs class-path processors by itself and would hide a missing configuration.
 
 ## Consequences
 

@@ -67,16 +67,6 @@ class PlanTest(unittest.TestCase):
         result = self.scope("rest/src/main/java/be/appify/prefab/rest/PrefabRestAutoConfiguration.java")
         self.assertIn("rest/integration-tests/no-rest-application", result["modules"].split(","))
 
-    def test_maven_plugin_changes_verify_the_application_that_builds_with_it(self):
-        result = self.scope("maven-plugin/src/main/java/be/appify/prefab/maven/ConfigureMojo.java")
-        self.assertIn("maven-plugin/integration-tests/minimal-application", result["modules"].split(","))
-
-    def test_minimal_application_changes_do_not_select_the_plugin(self):
-        self.assertEqual(
-            {"maven-plugin/integration-tests/minimal-application"},
-            self.modules("maven-plugin/integration-tests/minimal-application/src/main/java/test/minimal/Note.java"),
-        )
-
     def test_boundary_check_is_not_repeated_when_the_module_is_selected(self):
         for path in ("core/src/main/java/Changed.java", "api-boundary/src/test/java/Changed.java"):
             with self.subTest(path=path):
@@ -89,7 +79,7 @@ class PlanTest(unittest.TestCase):
 
     def test_agent_guidance_plugin_changes_are_verified_with_the_benchmark_that_installs_it(self):
         self.assertEqual(
-            {"maven-plugin", "maven-plugin/integration-tests/minimal-application", "benchmark"},
+            {"maven-plugin", "benchmark"},
             self.modules("maven-plugin/src/main/java/be/appify/prefab/maven/GuidanceBundle.java"),
         )
 

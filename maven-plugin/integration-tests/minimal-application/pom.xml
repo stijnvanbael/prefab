@@ -7,6 +7,11 @@
         A minimal Prefab application with the build configuration of Getting Started and nothing else: the BOM, the
         dependencies and one declaration of prefab-maven-plugin. It has no annotationProcessors and no build-helper
         configuration, so building it checks that those are not needed.
+
+        It is not a module of the reactor on purpose: a project that declares a plugin built in the same reactor makes
+        `mvn validate` of the whole reactor fail (the plugin does not exist yet), which breaks GitHub's automatic
+        dependency submission. CI installs the plugin and the dependencies below, then builds this project with
+        -Dprefab.version=<the version being built>, so no snapshot version is written in this file.
     -->
     <parent>
         <groupId>org.springframework.boot</groupId>
@@ -19,7 +24,6 @@
 
     <properties>
         <java.version>21</java.version>
-        <prefab.version>1.1.0-SNAPSHOT</prefab.version>
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 

@@ -10,6 +10,7 @@ import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.CompilerResources;
 import be.appify.prefab.processor.PrefabPlugin;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.error.PrefabProcessingException;
 import be.appify.prefab.processor.event.PartitioningKeySupport;
 import com.palantir.javapoet.AnnotationSpec;
@@ -89,7 +90,8 @@ public class AvscPlugin implements PrefabPlugin {
             if (effectivePartitioningProperty.isPresent() && schema.getField(effectivePartitioningProperty.orElseThrow()) == null) {
                 context.processingEnvironment().getMessager().printMessage(
                         Diagnostic.Kind.ERROR,
-                        missingPartitioningPropertyMessage(definition, effectivePartitioningProperty.orElseThrow(), sharedPartitioningProperty),
+                        missingPartitioningPropertyMessage(definition, effectivePartitioningProperty.orElseThrow(),
+                                sharedPartitioningProperty, schema),
                         element);
                 continue;
             }
@@ -100,7 +102,7 @@ public class AvscPlugin implements PrefabPlugin {
             if (missingContractMethod.isPresent()) {
                 context.processingEnvironment().getMessager().printMessage(
                         Diagnostic.Kind.ERROR,
-                        missingContractMethodMessage(definition.path(), missingContractMethod.orElseThrow()),
+                        missingContractMethodMessage(definition.path(), missingContractMethod.orElseThrow(), schema),
                         element);
                 continue;
             }
@@ -127,22 +129,29 @@ public class AvscPlugin implements PrefabPlugin {
     }
 
     private String missingPartitioningPropertyMessage(AvscFiles.Definition definition, String property,
-                                                      Optional<String> sharedPartitioningProperty) {
+                                                      Optional<String> sharedPartitioningProperty, Schema schema) {
+        var fieldNames = fieldNames(schema);
         if (definition.keyProperty().isPresent()) {
-            return "AVSC file '%s' does not define field '%s' required by @Avsc keyProperty."
-                    .formatted(definition.path(), property);
+            return NameSuggestions.withHint("AVSC file '%s' does not define field '%s' required by @Avsc keyProperty."
+                    .formatted(definition.path(), property), property, fieldNames);
         }
         if (sharedPartitioningProperty.isPresent()) {
-            return "AVSC file '%s' does not define field '%s' required by the @PartitioningKey method on the @Avsc contract."
-                    .formatted(definition.path(), property);
+            return NameSuggestions.withHint(
+                    "AVSC file '%s' does not define field '%s' required by the @PartitioningKey method on the @Avsc contract."
+                            .formatted(definition.path(), property), property, fieldNames);
         }
-        return "AVSC file '%s' does not define field '%s'."
-                .formatted(definition.path(), property);
+        return NameSuggestions.withHint("AVSC file '%s' does not define field '%s'."
+                .formatted(definition.path(), property), property, fieldNames);
     }
 
-    private String missingContractMethodMessage(String path, String methodName) {
-        return "AVSC file '%s' is missing field '%s' required by the shared @Avsc contract method '%s()'."
-                .formatted(path, methodName, methodName);
+    private String missingContractMethodMessage(String path, String methodName, Schema schema) {
+        return NameSuggestions.withHint(
+                "AVSC file '%s' is missing field '%s' required by the shared @Avsc contract method '%s()'."
+                        .formatted(path, methodName, methodName), methodName, fieldNames(schema));
+    }
+
+    private static List<String> fieldNames(Schema schema) {
+        return schema.getFields().stream().map(Schema.Field::name).toList();
     }
 
     private List<AnnotationSpec> buildGenerateAnnotationSpecs(TypeElement element) {

@@ -1,5 +1,6 @@
 package be.appify.prefab.core.util;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -35,6 +36,15 @@ public final class FullTextLanguages {
      */
     public static boolean isKnown(String language) {
         return POSTGRES_CONFIGURATIONS.contains(language);
+    }
+
+    /**
+     * The names of the built-in PostgreSQL text search configurations.
+     *
+     * @return the language names, in alphabetical order
+     */
+    public static List<String> names() {
+        return POSTGRES_CONFIGURATIONS.stream().sorted().toList();
     }
 
     /**

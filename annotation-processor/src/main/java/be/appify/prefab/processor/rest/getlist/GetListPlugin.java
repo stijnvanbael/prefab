@@ -11,6 +11,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.AggregateManifest;
 import be.appify.prefab.processor.OutputTargetFileOutput;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.rest.RestOperationPlugin;
 import be.appify.prefab.processor.observation.ObservationCodeWriter;
 import com.palantir.javapoet.ClassName;
@@ -147,8 +148,10 @@ public class GetListPlugin extends RestOperationPlugin {
                 .distinct()
                 .toList();
         unknown.forEach(language -> context().logError(
-                "[@Filter] %s: unknown full-text language '%s'; use the name of a built-in PostgreSQL text search configuration"
-                        .formatted(manifest.simpleName(), language),
+                NameSuggestions.withHint(
+                        "[@Filter] %s: unknown full-text language '%s'.".formatted(manifest.simpleName(), language),
+                        language, FullTextLanguages.names())
+                        + " Use the name of a built-in PostgreSQL text search configuration.",
                 manifest.element()));
         return languages.size() <= 1 && unknown.isEmpty();
     }

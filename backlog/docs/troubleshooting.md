@@ -278,13 +278,25 @@ original payload.
 
 ---
 
-## Error: `Compilation error: Cannot map event property to query parameter`
+## Error: `Compilation error: Cannot find property 'x' on event Y` (or another unknown name, with `Did you mean`)
 
-**Cause:** A `@Multicast` `parameters` value references a field or zero-argument accessor that does not
-exist on the event contract.
+**Cause:** An annotation names something that does not exist: an event property in `@Multicast` `parameters`, a
+property in `@GetList(sorted = @SortOrder(property = ...))`, the `update` method or `lookupKey` parameter of
+`@CreateOrUpdate`, the `terminal` field of `@Streaming`, the field of `@DisplayField`, a field of a `@ViewOf` view, a
+`@Filter` full-text `language`, a field of an AVSC schema (`keyProperty` or the `@PartitioningKey` of the contract) or
+a frontend id. The processor ranks the valid names by edit distance (case-insensitive, and a name that starts the other
+one counts as close) and puts the closest one in the message:
 
-**Fix:** Verify the `parameters` values match the event record field names or contract accessor names
-exactly (case-sensitive).
+```text
+error: Cannot find property 'chanel' on event MessageSent. Did you mean 'channel'?
+error: [@GetList] sorted: unknown property 'priority' on Note. Valid names: 'id', 'version', 'title'.
+```
+
+When no name is close, the message lists the valid names if there are at most eight, and says nothing more otherwise.
+The suggestion is only text: the processor never changes the annotation for you.
+
+**Fix:** Use the suggested name, or one of the listed names. Names are case-sensitive and must match the record
+component or accessor exactly.
 
 ---
 

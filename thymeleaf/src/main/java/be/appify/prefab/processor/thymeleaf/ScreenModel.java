@@ -10,6 +10,7 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.frontend.FrontendPlugin;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
@@ -242,11 +243,17 @@ final class ScreenModel {
         var configured = Optional.ofNullable(type.getAnnotation(DisplayField.class)).map(DisplayField::value);
         if (configured.isPresent()) {
             var name = configured.orElseThrow();
-            if (fields.stream().noneMatch(field -> field.name().equals(name)
-                    && classification.typeOf(field.type()) == FieldType.TEXT)) {
+            var textFields = fields.stream()
+                    .filter(field -> classification.typeOf(field.type()) == FieldType.TEXT)
+                    .map(OperationField::name)
+                    .toList();
+            if (!textFields.contains(name)) {
                 context.processingEnvironment().getMessager().printMessage(
                         Diagnostic.Kind.ERROR,
-                        "@DisplayField must name a text component of the aggregate: " + name, type);
+                        NameSuggestions.withHint(
+                                "@DisplayField must name a text component of the aggregate: " + name + ".",
+                                name, textFields),
+                        type);
                 return Optional.empty();
             }
             return configured;

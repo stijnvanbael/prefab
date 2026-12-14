@@ -151,6 +151,29 @@ class ServiceKeyValidationTest {
         assertThat(result).hadErrorContaining("[@CreateOrUpdate] lookupKey must name a create constructor parameter.");
     }
 
+    @Test
+    void suggestsTheClosestUpsertUpdateAndLookupParameter() {
+        var source = upsertSource("renmae", "cod", """
+                @Update public Item rename(String label) { return this; }
+                """);
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("update must name exactly one @Update method. Did you mean 'rename'?");
+        assertThat(result).hadErrorContaining("lookupKey must name a create constructor parameter. Did you mean 'code'?");
+    }
+
+    @Test
+    void listsTheValidUpsertNamesWhenNoneIsClose() {
+        var source = upsertSource("missing", "unknown", """
+                @Update public Item rename(String label) { return this; }
+                """);
+        var result = compileSource("test.keys.Item", source);
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining("update must name exactly one @Update method. Valid names: 'rename'.");
+        assertThat(result).hadErrorContaining(
+                "lookupKey must name a create constructor parameter. Valid names: 'code', 'label'.");
+    }
+
     private static String upsertSource(String update, String lookupKey, String updateMethods) {
         return """
                 package test.keys;

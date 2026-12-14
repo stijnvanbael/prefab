@@ -7,6 +7,7 @@ import be.appify.prefab.core.stream.StreamMessage;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.TypeManifest;
+import be.appify.prefab.processor.error.NameSuggestions;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.TypeSpec;
@@ -143,6 +144,13 @@ class StreamServiceWriter {
         return hasMatchingField ? Optional.of(eventName) : Optional.empty();
     }
 
+    private static List<String> fieldNames(TypeManifest eventType) {
+        return eventType.asElement().getEnclosedElements().stream()
+                .filter(e -> e.getKind() == ElementKind.FIELD)
+                .map(e -> e.getSimpleName().toString())
+                .toList();
+    }
+
     private void validateTerminalField(Streaming stream, TypeManifest eventType, ExecutableElement method) {
         if (stream.terminal().isEmpty() || eventType.asElement() == null) {
             return;
@@ -154,9 +162,11 @@ class StreamServiceWriter {
                 .findFirst();
 
         if (terminalField.isEmpty()) {
-            context.logError(
+            var unknown = NameSuggestions.withHint(
                     "[@Streaming] " + method.getSimpleName() + ": terminal field \"" + stream.terminal()
-                            + "\" does not exist on event type " + eventType.simpleName() + ".\n"
+                            + "\" does not exist on event type " + eventType.simpleName() + ".",
+                    stream.terminal(), fieldNames(eventType));
+            context.logError(unknown + "\n"
                             + "Suggested fix: add field \"" + stream.terminal() + "\" to " + eventType.simpleName()
                             + " or correct the terminal() attribute value.",
                     method);

@@ -4,6 +4,7 @@ import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.PrefabPlugin;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import be.appify.prefab.processor.operation.ViewOperations;
@@ -169,7 +170,9 @@ public final class Frontends {
                 ? "check the spelling of the id, or add the module that provides this frontend to the annotation"
                         + " processor path"
                 : "add the " + module + " module to the annotation processor path";
-        return "unknown frontend '%s'. Available frontends: %s.\nSuggested fix: %s".formatted(id, available, fix);
+        var closest = NameSuggestions.closest(id, ids()).map(name -> " Did you mean '%s'?".formatted(name)).orElse("");
+        return "unknown frontend '%s'. Available frontends: %s.%s\nSuggested fix: %s"
+                .formatted(id, available, closest, fix);
     }
 
     /**

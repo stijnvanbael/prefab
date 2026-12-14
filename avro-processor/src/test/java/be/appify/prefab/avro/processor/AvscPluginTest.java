@@ -325,6 +325,37 @@ class AvscPluginTest {
     }
 
     @Test
+    void avscKeyPropertySuggestsTheClosestSchemaField() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(JavaFileObjects.forSourceString("event.avsc.typo.TypoKeyAvsc", """
+                        package event.avsc.typo;
+                        import be.appify.prefab.avro.format.AvroFormat;
+                        import be.appify.prefab.core.annotations.Avsc;
+                        import be.appify.prefab.core.annotations.AvscFile;
+                        import be.appify.prefab.core.annotations.Event;
+                        @Event(topic = "typo-key", format = AvroFormat.class)
+                        @Avsc(files = @AvscFile(path = "event/avsc/simple/source/SimpleAvscEvent.avsc",
+                                keyProperty = "acitve"))
+                        public interface TypoKeyAvsc {}
+                        """));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("required by @Avsc keyProperty. Did you mean 'active'?");
+    }
+
+    @Test
+    void avscKeyPropertyListsTheSchemaFieldsWhenNoneIsClose() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("event/avsc/invalidkeyproperty/source/InvalidKeyPropertyAvsc.java"));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("required by @Avsc keyProperty. "
+                + "Valid names: 'name', 'age', 'score', 'active'.");
+    }
+
+    @Test
     void avscKeyPropertyMustReferenceExistingSchemaField() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())

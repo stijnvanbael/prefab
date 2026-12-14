@@ -3,8 +3,10 @@ package be.appify.prefab.processor.event.handler.multicast;
 import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PrefabContext;
+import be.appify.prefab.processor.error.NameSuggestions;
 import com.palantir.javapoet.CodeBlock;
 import com.palantir.javapoet.MethodSpec;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -33,8 +35,9 @@ class MulticastEventHandlerWriter {
                 .map(param -> {
                     var accessor = accessorFor(eventHandler, param).orElse(null);
                     if (accessor == null) {
-                        context.logError("Cannot find property '%s' on event %s"
+                        context.logError(NameSuggestions.withHint("Cannot find property '%s' on event %s."
                                         .formatted(param, eventHandler.eventType().simpleName()),
+                                        param, propertyNames(eventHandler)),
                                 eventHandler.methodElement());
                         return CodeBlock.of("null");
                     }
@@ -58,6 +61,17 @@ class MulticastEventHandlerWriter {
                                 ? CodeBlock.of("aggregate = aggregate.$L(event);", eventHandler.methodName())
                                 : CodeBlock.of("aggregate.$L(event);", eventHandler.methodName()))
                 .build();
+    }
+
+    private List<String> propertyNames(MulticastEventHandlerManifest eventHandler) {
+        var eventElement = eventHandler.eventType().asElement();
+        if (eventElement == null) {
+            return List.of();
+        }
+        return eventElement.getEnclosedElements().stream()
+                .filter(element -> element.getKind() == ElementKind.FIELD)
+                .map(element -> element.getSimpleName().toString())
+                .toList();
     }
 
     private Optional<String> accessorFor(MulticastEventHandlerManifest eventHandler, String property) {

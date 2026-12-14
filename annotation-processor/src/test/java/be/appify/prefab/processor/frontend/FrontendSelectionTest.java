@@ -146,4 +146,12 @@ class FrontendSelectionTest {
                 .contains("Available frontends: (none)");
         assertThat(frontends.unknownIdMessage("mpc")).contains("check the spelling");
     }
+
+    @Test
+    void suggestsTheClosestAvailableFrontend() {
+        var frontends = Frontends.of(List.of(new CapturingFrontend("mcp", FrontendPolicy.EXPLICIT)), Map.of());
+
+        assertThat(frontends.unknownIdMessage("mpc")).contains("Available frontends: mcp. Did you mean 'mcp'?");
+        assertThat(frontends.unknownIdMessage("graphql")).doesNotContain("Did you mean");
+    }
 }

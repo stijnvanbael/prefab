@@ -226,6 +226,37 @@ class ViewOfIntegrationTest {
     }
 
     @Test
+    void suggestsTheClosestAggregateFieldForAnUnknownViewField() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(
+                        sourceOf("""
+                                package test.viewtypo;
+
+                                import be.appify.prefab.core.annotations.Aggregate;
+                                import be.appify.prefab.core.annotations.operation.GetList;
+                                import org.springframework.data.annotation.Id;
+
+                                @Aggregate
+                                @GetList
+                                public record Item(@Id String id, int count) {}
+                                """, "test.viewtypo.Item"),
+                        sourceOf("""
+                                package test.viewtypo;
+
+                                import be.appify.prefab.core.annotations.operation.GetList;
+                                import be.appify.prefab.core.annotations.operation.ViewOf;
+
+                                @ViewOf(Item.class)
+                                @GetList
+                                public record ItemSummary(int cuont) {}
+                                """, "test.viewtypo.ItemSummary"));
+
+        assertThat(compilation).failed();
+        assertThat(compilation).hadErrorContaining("no aggregate field named 'cuont'). Did you mean 'count'?");
+    }
+
+    @Test
     void reportsUnknownAndMismatchedFieldsWithoutAMapper() {
         var compilation = javac()
                 .withProcessors(new PrefabProcessor())
@@ -253,7 +284,7 @@ class ViewOfIntegrationTest {
                                 """, "test.viewinvalid.ItemSummary"));
 
         assertThat(compilation).failed();
-        assertThat(compilation).hadErrorContaining("no aggregate field named 'missing'");
+        assertThat(compilation).hadErrorContaining("no aggregate field named 'missing'). Valid names: 'id', 'count'.");
         assertThat(compilation).hadErrorContaining("aggregate field type int does not match view field type String");
         assertThat(compilation).hadErrorContaining("ViewAssembler<Item, ItemSummary>");
     }

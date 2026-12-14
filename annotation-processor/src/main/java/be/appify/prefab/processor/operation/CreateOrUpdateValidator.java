@@ -4,13 +4,13 @@ import be.appify.prefab.core.annotations.operation.Create;
 import be.appify.prefab.core.annotations.operation.CreateOrUpdate;
 import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.api.PrefabInternal;
+import be.appify.prefab.processor.error.NameSuggestions;
 import java.util.HashMap;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.element.VariableElement;
 import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 
@@ -53,23 +53,31 @@ public final class CreateOrUpdateValidator {
             }
 
             var binding = constructor.getAnnotation(CreateOrUpdate.class);
-            var updates = ElementFilter.methodsIn(owner.getEnclosedElements())
+            var updateMethods = ElementFilter.methodsIn(owner.getEnclosedElements())
                     .stream()
                     .filter(method -> method.getModifiers().contains(Modifier.PUBLIC))
                     .filter(method -> method.getAnnotation(Update.class) != null)
+                    .toList();
+            var updates = updateMethods.stream()
                     .filter(method -> method.getSimpleName().contentEquals(binding.update()))
                     .toList();
             if (updates.size() != 1) {
+                var updateNames = updateMethods.stream().map(method -> method.getSimpleName().toString()).toList();
+                var message = "[@CreateOrUpdate] update must name exactly one @Update method.";
                 processingEnvironment.getMessager().printMessage(Diagnostic.Kind.ERROR,
-                        "[@CreateOrUpdate] update must name exactly one @Update method.", constructor);
+                        updates.isEmpty() ? NameSuggestions.withHint(message, binding.update(), updateNames) : message,
+                        constructor);
                 valid = false;
             }
             var lookupKey = binding.lookupKey();
-            if (lookupKey.isBlank() || constructor.getParameters().stream()
-                    .map(VariableElement::getSimpleName)
-                    .noneMatch(name -> name.contentEquals(lookupKey))) {
+            var parameterNames = constructor.getParameters().stream()
+                    .map(parameter -> parameter.getSimpleName().toString())
+                    .toList();
+            if (lookupKey.isBlank() || !parameterNames.contains(lookupKey)) {
                 processingEnvironment.getMessager().printMessage(Diagnostic.Kind.ERROR,
-                        "[@CreateOrUpdate] lookupKey must name a create constructor parameter.", constructor);
+                        NameSuggestions.withHint("[@CreateOrUpdate] lookupKey must name a create constructor parameter.",
+                                lookupKey, parameterNames),
+                        constructor);
                 valid = false;
             }
             if (ServiceKeys.isReserved(lookupKey)) {

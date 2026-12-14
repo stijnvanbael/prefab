@@ -11,6 +11,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Intent | Recipe |
 |---|---|
 | Add a REST CRUD aggregate | [Aggregate with REST CRUD](aggregate-rest-crud.md) |
+| Validate create and update requests | [Validate create and update requests](validate-create-and-update-requests.md) |
 | Add a filtered, paged, sorted list | [Filtered, paged and sorted lists](filtered-paged-sorted-lists.md) |
 | Implement updates and domain logic | [Updates and domain logic](updates-and-domain-logic.md) |
 | Publish domain events | [Publishing events](publishing-events.md) |

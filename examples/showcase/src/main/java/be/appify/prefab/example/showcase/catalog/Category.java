@@ -34,7 +34,7 @@ public record Category(
      * @param name display name of the category
      */
     @Create
-    public Category(@NotBlank @Size(max = 100) String name) {
+    public Category(String name) {
         this(Reference.create(), 0L, name);
     }
 }

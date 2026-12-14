@@ -200,6 +200,7 @@ Pass them as `-A<option>=<value>` compiler arguments.
 | `prefab.frontend.<id>.default` | `all` (built-in frontends) | Default policy of a frontend (`rest`, `mcp`, `graphql`, `thymeleaf` or a third-party id): `all` exposes every public operation, `explicit` only the operations that select it ([frontend selection](annotation-reference.md#frontend-selection)) |
 | `prefab.fullText.language` | `simple` | Default language of full-text `@Filter`s at compile time, used in the generated PostgreSQL index; set the same value as the `prefab.full-text.language` application property ([`@Filter`](annotation-reference.md#filter)) |
 | `prefab.handwritten.severity` | per check | `error` or `warning` reports every finding of the hand-written code checks with that severity ([hand-written code checks](generated-artefacts.md#613-hand-written-code-checks)) |
+| `prefab.validation.inheritFieldConstraints` | `true` | `false` stops `@Create` and `@Update` parameters from inheriting the Jakarta constraints and `@Decimal` of the field of the same name ([inherited field constraints](annotation-reference.md#inherited-field-constraints)) |
 | `prefab.observations.enabled` | on when Micrometer's `ObservationRegistry` is on the compile classpath | Generates Micrometer observations around aggregate service operations and event-consumer invocations; `false` turns them off (below) |
 | `prefab.plugin.<id>.enabled` | `true` | `false` turns a processor plugin off for the whole project; `@Generate` on an aggregate overrides it ([`@Generate`](annotation-reference.md#generate)) |
 

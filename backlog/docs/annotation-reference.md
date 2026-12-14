@@ -1747,8 +1747,9 @@ Without `@Decimal`, a `BigDecimal` is `DECIMAL (19, 4)` (up to 15 digits before 
 `BigInteger` is `DECIMAL (38, 0)`. A `BigInteger` requires `scale = 0`; a scale larger than the precision is a compile
 error. An explicit `@Digits` on a parameter wins over the generated one.
 
-Place the annotation on the aggregate field *and* on the `@Create` constructor and `@Update` method parameters, like
-`@Size`, because the request validates the parameter.
+Place the annotation on the aggregate field. A `@Create` constructor or `@Update` method parameter of the same name
+and type that declares no constraint inherits it (see [Inherited field constraints](#inherited-field-constraints)); a
+parameter that declares its own constraint needs its own `@Decimal`, because the request validates the parameter.
 
 ```java
 public record Invoice(
@@ -1757,7 +1758,7 @@ public record Invoice(
         @Decimal(precision = 12, scale = 2) BigDecimal amount) {
 
     @Create
-    public Invoice(@Decimal(precision = 12, scale = 2) BigDecimal amount) {
+    public Invoice(BigDecimal amount) {
         this(Reference.create(), 0L, amount);
     }
 }
@@ -2007,6 +2008,45 @@ public Profile(@ContentType({"image/jpeg", "image/png", "image/gif"}) Binary pro
 
 Place the annotation on the `@Create` / `@Update` parameter that receives the upload: the generated controller
 enforces it and answers `400 Bad Request` for a violating file.
+
+### Inherited field constraints
+
+A request validates the parameters of the `@Create` constructor and `@Update` methods, so a rule written only on the
+aggregate component used to be ignored. A parameter now **inherits** the Jakarta Validation constraints
+(`jakarta.validation.constraints.*`) and `@Decimal` of the component it initialises when it
+
+- has the same name and type as a component (field) of the declaring type, and
+- declares no constraint of its own (`@Valid`, `@Nullable`, `@Doc` and `@Example` are not constraints).
+
+```java
+public record Product(
+        @Id Reference<Product> id,
+        @Version long version,
+        @NotBlank @Size(max = 255) String name,
+        @NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price,
+        @Nullable @Text String description) {
+
+    @Create
+    public Product(
+            String name,                                          // inherits @NotBlank @Size(max = 255)
+            @Nullable @Size(max = 2000) String description,       // declares its own: keeps only @Size(max = 2000)
+            BigDecimal price) {                                   // inherits @NotNull @Positive @Decimal(12, 2)
+        this(Reference.create(), 0L, name, price, description);
+    }
+
+    @Update
+    public Product reprice(BigDecimal price) { ... }              // inherits as well
+}
+```
+
+- A parameter that declares **any** constraint keeps exactly what it declares; nothing is merged.
+- A `@Nullable` parameter does not inherit `@NotNull`, `@NotBlank` or `@NotEmpty`.
+- The default `@Size(max = 255)` of a `String` parameter and the `@Digits` derived from `@Decimal` apply to the
+  inherited declaration.
+- Every inherited constraint is reported as a compiler `NOTE`. `-Aprefab.validation.inheritFieldConstraints=false`
+  turns the inheritance off for a project (see [decision-034](../decisions/decision-034%20-%20Inherit-field-constraints-on-create-and-update-parameters.md)).
+- The rule applies to the generated request of every frontend. A constraint on a record component is not applied to
+  the aggregate itself.
 
 ### Nested records and `@Valid`
 

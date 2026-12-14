@@ -1,0 +1,3 @@
+title: Declare validation once for create and update
+category: rest-crud
+modules: [postgres]

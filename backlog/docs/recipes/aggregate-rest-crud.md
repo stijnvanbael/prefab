@@ -13,7 +13,7 @@ the method defaults from it (`PUT` for `@Update`); name `operation = ...` only o
 **Rules**
 - Use `@Id Reference<Product>` and `@Version long version`; keep the aggregate immutable.
 - Put `@Create` on the constructor, never on the record type: a type-level `@Create` is a compile error on aggregates.
-- Use Jakarta validation on constructor and operation parameters.
+- Declare Jakarta validation on the aggregate field; parameters inherit it ([validation](validate-create-and-update-requests.md)).
 - Put `@Doc` and `@Example` on operation parameters for REST OpenAPI descriptions and examples; shared request
   records retain those annotations rather than generated Swagger annotations.
 - A generated delete of a missing aggregate throws `NotFoundException`; it is not silently idempotent.

@@ -68,7 +68,8 @@ import javax.tools.Diagnostic;
 })
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
         "prefab.events.compatibility", EventFormats.OPTION, ErrorReporter.STACKTRACE_OPTION,
-        HandWrittenFindings.SEVERITY_OPTION, PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION})
+        HandWrittenFindings.SEVERITY_OPTION, PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION,
+        InheritedConstraints.OPTION})
 @PrefabInternal
 @AutoService(Processor.class)
 @SuppressWarnings("unused")

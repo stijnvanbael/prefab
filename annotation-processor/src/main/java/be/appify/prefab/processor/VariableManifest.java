@@ -217,6 +217,10 @@ public class VariableManifest {
         return new VariableManifest(element, type, name, annotations, processingEnvironment, additionalNullableTypeUse);
     }
 
+    ProcessingEnvironment processingEnvironment() {
+        return processingEnvironment;
+    }
+
     VariableManifest withAdditionalNullableTypeUse(boolean nullableTypeUse) {
         return nullableTypeUse && !additionalNullableTypeUse
                 ? new VariableManifest(element, type, name, annotations, processingEnvironment, true)

@@ -106,8 +106,9 @@ a daemon. Nothing here needs a step from you for an ordinary change:
   needs no change to the environment.**
 - **Docker**: the setup script pulls the container images the tests start (about 8 GB) and stops the daemon it used.
   The same hook starts the daemon (`start-docker`) at every session start, so the Testcontainers tests run locally.
-  If `docker info` fails anyway, run `start-docker` and read `/var/log/dockerd.log`; do not conclude that Docker is
-  unavailable and leave the container-backed tests to CI. An image that is not pulled yet (a changed tag, Ryuk) is
+  If `docker info` fails anyway, run `start-docker` and read `/var/log/dockerd.log`; a resumed container can keep a
+  stale `/var/run/docker.pid` (the log says "process with PID n is still running"), which you delete before starting
+  again. Do not conclude that Docker is unavailable and leave the container-backed tests to CI. An image that is not pulled yet (a changed tag, Ryuk) is
   pulled by the test on first use.
 
 The setup script is stored in the environment's settings, not in this repository, and it only reruns when its text

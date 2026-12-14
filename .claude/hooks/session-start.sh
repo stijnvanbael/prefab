@@ -18,6 +18,11 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 # being left to CI. This comes first because the next check exits when the poms are unchanged. `start-docker` is
 # installed by the environment's setup script; without it (another environment) there is nothing to start.
 if command -v start-docker >/dev/null 2>&1; then
+  # A resumed container keeps the PID file and socket of the daemon that died with the old one. dockerd then refuses
+  # to start ("process with PID n is still running"), because that PID now belongs to another process.
+  if ! pgrep -x dockerd >/dev/null; then
+    rm -f /var/run/docker.pid /var/run/docker.sock
+  fi
   setsid start-docker || echo "The Docker daemon did not start (see /var/log/dockerd.log); tests that need containers will fail"
 fi
 

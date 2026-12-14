@@ -864,6 +864,30 @@ class DbMigrationWriterTest {
     }
 
     @Test
+    void fullTextLanguageOptionIsRecordedAsTheRuntimeDefault() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.fullText.language=dutch")
+                .compile(sourceOf("dbmigration/fulltextweighted/source/Booklet.java"));
+        assertThat(compilation).succeeded();
+        assertThat(compilation)
+                .generatedFile(StandardLocation.CLASS_OUTPUT, "META-INF/prefab/full-text.properties")
+                .contentsAsUtf8String()
+                .contains("language=dutch");
+    }
+
+    @Test
+    void noFullTextLanguageIsRecordedWithoutFullTextIndexes() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.fullText.language=dutch")
+                .compile(sourceOf("dbmigration/indexed/source/Product.java"));
+        assertThat(compilation).succeeded();
+        Truth.assertThat(compilation.generatedFile(
+                StandardLocation.CLASS_OUTPUT, "META-INF/prefab/full-text.properties").isPresent()).isFalse();
+    }
+
+    @Test
     void changingTheFullTextLanguageRebuildsTheIndex() throws IOException {
         var baseline = javac()
                 .withProcessors(new PrefabProcessor())

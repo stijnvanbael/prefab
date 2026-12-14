@@ -694,15 +694,17 @@ backed by a generated text index). A match on any of the fields counts as a matc
   and the fields must be `String`. Violations are a compile error.
 - The search text uses web-search syntax: words are ANDed, `"quoted phrases"`, `or` and `-excluded` words.
 - **Language:** by default text is matched with the language-neutral `simple` configuration (no stemming or stop words).
-  Set `@Filter(language = "english")` per filter, or an application-wide default with the Spring property
-  `prefab.full-text.language`. The language is the name of a built-in PostgreSQL text search configuration (`english`,
+  Set `@Filter(language = "english")` per filter, or an application-wide default with the annotation processor option
+  `-Aprefab.fullText.language=english` (Maven `compilerArgs`). The language is the name of a built-in PostgreSQL text search configuration (`english`,
   `dutch`, `german`, ...); an unknown name is a compile error, and fields sharing a parameter must use the same language.
-  An unknown default property fails the application at startup on PostgreSQL. On PostgreSQL the language is used in the
+  On PostgreSQL the language is used in the
   query and in the generated GIN index (`to_tsvector('english', ...)`; the index is named `<table>_<columns>_fts_english`).
   On MongoDB it is the `default_language` of the text index and the `$language` of the `$text` query (`simple` maps to
-  `none`). Because the index is generated at compile time on PostgreSQL, pass the same default to the annotation
-  processor with `-Aprefab.fullText.language=english` (Maven `compilerArgs`) as well as to the Spring property;
-  filters with an explicit `language` need neither. Changing the language generates a migration that drops the old index
+  `none`). The processor records the default in `META-INF/prefab/full-text.properties`, and the queries use it, so the
+  compiler option is the only setting; filters with an explicit `language` need none. The Spring property
+  `prefab.full-text.language` is an optional override of the query language: when its value differs from the language
+  of the generated PostgreSQL indexes, the application logs a warning at startup, because the queries then do not use
+  the indexes and match differently. An unknown default fails the application at startup on PostgreSQL. Changing the language generates a migration that drops the old index
   and creates the new one; on MongoDB the text index is dropped and recreated at startup. Autocomplete keeps using `simple`.
 - **Type-ahead (default):** every word of a plain search text (no quotes, `-word` or `OR`) matches as a prefix, in any
   order, so `query=spr bo g` finds "Spring Boot guide" while the user is still typing. A single word of two or more

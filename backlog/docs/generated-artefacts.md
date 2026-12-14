@@ -882,3 +882,21 @@ works with the runtime of the version that generated it (the generated-code supp
 [extension points §8.13](extension-points.md#813-compatibility-tiers)).
 
 The marker carries no timestamp, so builds stay reproducible. Do not edit it or copy it into `src/main/resources`.
+
+---
+
+## 6.18 Full-Text Language Marker
+
+A compilation with at least one `FULL_TEXT` filter writes `META-INF/prefab/full-text.properties` to its class output:
+
+```properties
+# Written by the Prefab annotation processor from the option -Aprefab.fullText.language. ...
+language=english
+```
+
+`language` is the default language of the generated indexes (`-Aprefab.fullText.language`, `simple` without it). At
+startup the full-text query executor of `prefab-postgres` and `prefab-mongodb` reads it and queries with the same
+language, so the compiler option is the only setting. The property `prefab.full-text.language` still overrides the
+queries; on PostgreSQL a value that differs from the marker logs a warning, because the queries then do not use the
+generated indexes. When several modules on the classpath record different languages there is no common default and the
+queries use the property, or `simple`. Do not edit the file or copy it into `src/main/resources`.

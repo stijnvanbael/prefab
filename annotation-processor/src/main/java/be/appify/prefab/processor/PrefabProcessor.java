@@ -30,6 +30,7 @@ import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.ServiceKeyValidator;
 import be.appify.prefab.processor.operation.CreateOrUpdateValidator;
 import be.appify.prefab.processor.rest.RestEndpointValidator;
+import be.appify.prefab.processor.rest.getlist.FullTextFields;
 import com.google.auto.service.AutoService;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
@@ -105,6 +106,7 @@ public class PrefabProcessor extends AbstractProcessor {
     private boolean frontendOptionsValidated = false;
     private final ViewWriter viewWriter = new ViewWriter();
     private final GeneratedCodeMarker generatedCodeMarker = new GeneratedCodeMarker();
+    private final FullTextLanguageMarker fullTextLanguageMarker = new FullTextLanguageMarker();
 
     // Plugin list is stable for the lifetime of the processor; detect once and reuse across rounds.
     private List<PrefabPlugin> cachedPlugins;
@@ -207,6 +209,7 @@ public class PrefabProcessor extends AbstractProcessor {
         if (!globalFilesWritten && deferredAggregates.isEmpty() && deferredPolymorphicAggregates.isEmpty()) {
             globalFilesWritten = true;
             writeGlobalFiles(context, plugins);
+            writeFullTextLanguage(context);
         }
         deferredEventHandlers.clear();
         deferredEventHandlers.addAll(context.newlyDeferredEventHandlers());
@@ -566,6 +569,13 @@ public class PrefabProcessor extends AbstractProcessor {
                 .forEach(processedAdditionalFilesPolymorphicAggregates::add);
         seenEventElementNames.addAll(currentEventElementNames);
         seenStateElementNames.addAll(currentStateElementNames);
+    }
+
+    private void writeFullTextLanguage(PrefabContext context) {
+        if (allResolvedAggregates.stream().anyMatch(manifest -> !FullTextFields.weightsOf(manifest).isEmpty())) {
+            context.guard().run(PROCESSOR_COMPONENT, null,
+                    () -> fullTextLanguageMarker.writeOnce(processingEnv.getFiler(), context.fullTextLanguage()));
+        }
     }
 
     private void writeGlobalFiles(PrefabContext context, List<PrefabPlugin> plugins) {

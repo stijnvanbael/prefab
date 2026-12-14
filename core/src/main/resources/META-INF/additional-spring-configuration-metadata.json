@@ -83,7 +83,7 @@
     {
       "name": "prefab.full-text.language",
       "type": "java.lang.String",
-      "description": "Application-wide default language of full-text filters: the name of a built-in text search configuration (english, french, ...). Also available as the annotation processor option -Aprefab.fullText.language.",
+      "description": "Optional override of the language of full-text queries. Without it the queries use the language of the generated indexes, set once with the annotation processor option -Aprefab.fullText.language; a different value logs a startup warning because the queries then do not use the indexes. The name of a built-in text search configuration (english, french, ...).",
       "defaultValue": "simple"
     },
     {

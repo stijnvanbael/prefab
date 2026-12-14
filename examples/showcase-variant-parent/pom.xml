@@ -23,8 +23,8 @@
     <properties>
         <!--
             The copied sources mimic a module layout (src/main/java, src/test/java) so the annotation processor
-            resolves this directory as the project root: generated test clients land in its target/prefab-test-sources
-            and manual overrides in the showcase tests are honoured.
+            resolves this directory as the project root, so manual overrides in the showcase tests are honoured. The
+            generated test clients land in the target/prefab-test-sources of the variant itself, next to its classes.
         -->
         <showcase.directory>${project.build.directory}/showcase</showcase.directory>
         <showcase.source.directory>${project.basedir}/../showcase/src</showcase.source.directory>
@@ -98,8 +98,8 @@
                         <configuration>
                             <excludeDefaultDirectories>true</excludeDefaultDirectories>
                             <!--
-                                Generated test clients in target/prefab-test-sources are kept: the processor only
-                                regenerates them when the main sources are recompiled.
+                                Generated test clients in the target/prefab-test-sources of the variant are not
+                                cleaned here: the processor only regenerates them when the main sources are recompiled.
                             -->
                             <filesets>
                                 <fileset>
@@ -294,7 +294,7 @@
                                 <source>${showcase.directory}/src/streams-test/java</source>
                                 <source>${showcase.directory}/src/streams-kafka-test/java</source>
                                 <source>${showcase.directory}/src/avro-test/java</source>
-                                <source>${showcase.directory}/target/prefab-test-sources</source>
+                                <source>${project.build.directory}/prefab-test-sources</source>
                             </sources>
                         </configuration>
                     </execution>

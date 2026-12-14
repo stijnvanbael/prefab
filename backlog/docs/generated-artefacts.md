@@ -304,7 +304,7 @@ EventConsumerAssert.assertThat(userConsumer)
 
 For each response record, each `@Event`-annotated type in the current compilation, and each nested record,
 Prefab generates an AssertJ assertion class in the same package as the type (written to
-`target/prefab-test-sources/`).
+`target/prefab-test-sources/`, see [where test sources go](#test-source-directory)).
 
 Prefab does not regenerate event assertion classes for dependency-provided events discovered on the classpath.
 This includes events generated upstream from `@Avsc` contracts and consumed from another module's main or test
@@ -459,6 +459,19 @@ so the two never compile side by side.
 Files in `target/prefab-test-sources/` belong to Prefab: a changed helper is rewritten (an unchanged one keeps its
 timestamp), and a helper whose source was deleted is removed on the next successful compilation. Place hand-written
 helpers under `src/test/java/`, never in `target/`.
+
+#### Test source directory
+
+The generated test sources are written to `prefab-test-sources` in the build directory of the module, and the
+`configure` goal of `prefab-maven-plugin` adds that directory as a test source root
+([Getting Started](getting-started.md#maven-build-configuration)). The processor finds the build directory itself:
+it is the parent of the class output when that is named `classes` or `test-classes` (where Maven puts it, also with
+another `project.build.directory`), otherwise `target` in the module directory (an IDE with output folders of its own).
+The incremental metadata of §6.15 lives next to it, in `prefab/` of the same directory.
+
+`-Aprefab.testSources.dir=<dir>` sets the directory yourself, absolute or relative to the module directory, for a build
+that does not follow Maven's layout. Then add the directory as a test source root yourself too: the `configure` goal
+adds `${project.build.directory}/prefab-test-sources`.
 
 ---
 
@@ -616,7 +629,8 @@ other lossless format) it keeps the precision of the clock; in a module with an 
 
 ### Output target
 
-By default, all mother classes are written to `TARGET/prefab-test-sources` (test scope).
+By default, all mother classes are written to `TARGET/prefab-test-sources` (test scope; see
+[where test sources go](#test-source-directory)).
 Use `@Generate(plugin = MotherPlugin.class, target = OutputTarget.MAIN)` on an event type to write
 the mother to main sources instead.
 
@@ -804,7 +818,8 @@ IDE builds such as IntelliJ IDEA's (JPS) pass javac only the changed sources of 
 those sources own first. Several Prefab outputs combine inputs from many sources: the Flyway migration and its
 aggregate manifest, `META-INF/async-api/asyncapi.json`, the `Assertions` factories, repository mixin bindings and
 the files in `target/prefab-test-sources/`. To rebuild them completely from a partial compilation, Prefab records
-each source's contribution in the module's `target/` directory:
+each source's contribution in the build directory of the module (`target/` unless the build directory differs, see
+[where test sources go](#test-source-directory)):
 
 | File                                              | Contents                                                 |
 |---------------------------------------------------|----------------------------------------------------------|

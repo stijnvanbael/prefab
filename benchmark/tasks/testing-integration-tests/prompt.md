@@ -5,5 +5,5 @@ application against a real PostgreSQL database (Docker is available) and cover:
 - paying an invoice (`POST /invoices/{id}/pay`): its status becomes `PAID`;
 - paying an already paid invoice is refused with `409 Conflict`.
 
-Use Prefab's test support where it helps. Do not change the production code; only add tests under `src/test/java`.
+Use Prefab's test support where it helps, including the test client that Prefab generates for the aggregate. Do not change the production code; only add tests under `src/test/java`.
 All tests must pass.

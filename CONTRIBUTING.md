@@ -52,7 +52,7 @@ prefab/
 annotation-processor/src/main/java/be/appify/prefab/processor/
 ├── PrefabProcessor.java      # Main annotation processor entry point
 ├── JavaFileWriter.java       # Writes generated main-source files via the APT Filer
-├── TestJavaFileWriter.java   # Writes generated test-support files to target/prefab-test-sources/
+├── TestJavaFileWriter.java   # Writes generated test-support files to prefab-test-sources/ in the build directory (target/)
 ├── PrefabPlugin.java         # Plugin interface (ServiceLoader-based extension point)
 ├── PrefabContext.java        # Processing context passed to every plugin
 ├── ClassManifest.java        # Rich model of a single @Aggregate class

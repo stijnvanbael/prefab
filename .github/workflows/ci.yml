@@ -184,6 +184,17 @@ jobs:
             mvn --batch-mode --no-transfer-progress verify -pl "$MODULES" -Dgpg.skip=true \
             -Dmaven.test.redirectTestOutputToFile=true
 
+      # An application with only the documented build section (one declaration of prefab-maven-plugin). It is not a
+      # module of the reactor: a plugin built in the same reactor cannot be resolved by `mvn validate`, which GitHub's
+      # dependency submission runs. So the plugin and the dependencies of the application are installed first.
+      - name: Build the minimal application
+        if: matrix.group == 'tooling' && contains(matrix.modules, 'maven-plugin')
+        shell: bash
+        run: |
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress install -pl maven-plugin,starter-postgres,annotation-processor,test -am -DskipTests -Dgpg.skip=true
+          version=$(mvn --batch-mode --no-transfer-progress -q help:evaluate -Dexpression=project.version -DforceStdout)
+          python3 .github/scripts/ci_retry.py --cancel-run -- mvn --batch-mode --no-transfer-progress -f maven-plugin/integration-tests/minimal-application/pom.xml verify -Dprefab.version="$version" -Dgpg.skip=true
+
       # Module durations, the slowest test classes and the duration guard (.github/scripts/ci_summary.py). It only
       # annotates for now; --strict makes it fail.
       - name: Summarise the run

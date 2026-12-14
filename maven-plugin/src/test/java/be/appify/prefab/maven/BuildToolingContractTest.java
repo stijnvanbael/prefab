@@ -50,6 +50,17 @@ class BuildToolingContractTest {
     }
 
     @Test
+    void publishesTheConfigureGoalBoundToInitializeWithoutParameters() throws Exception {
+        var goal = goal("configure");
+
+        assertThat(text(goal, "phase")).isEqualTo("initialize");
+        assertThat(text(goal, "implementation")).isEqualTo(ConfigureMojo.class.getName());
+        assertThat(children(goal, "configuration").getFirst().getElementsByTagName("*").getLength())
+                .as("the goal takes no user-facing parameters; its only parameter is the read-only project")
+                .isEqualTo(1);
+    }
+
+    @Test
     void keepsTheDocumentedPropertiesAndDefaults() throws Exception {
         var goal = goal("install-agent-guidance");
 

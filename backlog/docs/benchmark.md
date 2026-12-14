@@ -178,7 +178,10 @@ brownfield tasks take longer: they allow 40 to 45 minutes and 150 turns.
 1. **Workspace.** The harness copies `benchmark/template` (a standalone Spring Boot + Prefab Maven project with the
    REST frontend, in strict security mode: `prefab.security.require-authentication=true`, with
    `prefab.security.public-api=true` only for tasks without the `security` module, and
-   `prefab.security.require-audience=true` so a JWT resource server must name its audience), overlays
+   `prefab.security.require-audience=true` so a JWT resource server must name its audience; its build section is one
+   declaration of `prefab-maven-plugin` with the `configure` goal, the setup that
+   [Getting Started](getting-started.md#maven-build-configuration) recommends, so `testing-integration-tests` checks
+   that the generated test client compiles in an agent's tests), overlays
    the task's base application (`benchmark/apps/<base>/project`, brownfield tasks only) and then the task's
    `starter/`, applies the context setup, and commits the result to a fresh git repository outside the Prefab
    checkout.

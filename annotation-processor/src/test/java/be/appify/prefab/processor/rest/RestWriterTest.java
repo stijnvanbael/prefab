@@ -1,6 +1,7 @@
 package be.appify.prefab.processor.rest;
 
 import be.appify.prefab.processor.PrefabProcessor;
+import com.google.testing.compile.Compilation;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -112,7 +113,7 @@ class RestWriterTest {
     public static final com.google.testing.compile.Compilation createOrUpdateProductCompilation = javac()
             .withProcessors(new PrefabProcessor())
             .compile(sourceOf("rest/createorupdate/source/Product.java"));
-    public static final com.google.testing.compile.Compilation transientFieldProductCompilation = javac()
+    public static final Compilation transientFieldProductCompilation = javac()
             .withProcessors(new PrefabProcessor())
             .compile(sourceOf("rest/transient/source/Product.java"));
 
@@ -180,6 +181,79 @@ class RestWriterTest {
         request.contains("@Digits(integer = 20, fraction = 0) BigInteger counter");
         request.contains("@Digits(integer = 38, fraction = 0) BigInteger defaultCounter");
         request.doesNotContain("@Digits(integer = 15, fraction = 4) Double ratio");
+    }
+
+    @Test
+    void createParametersInheritTheConstraintsOfTheirField() {
+        var compilation = inheritedConstraintsCompilation();
+
+        assertThat(compilation).succeeded();
+        var request = assertThat(compilation)
+                .generatedSourceFile("rest.inheritedconstraints.application.CreateProductRequest")
+                .contentsAsUtf8String();
+        request.contains("@NotBlank");
+        request.contains("max = 40");
+        request.contains("@Decimal(precision = 12, scale = 2)");
+        request.contains("@Digits(integer = 10, fraction = 2) BigDecimal price");
+        request.contains("max = 100, payload = {}, groups = {}, message = \"{jakarta.validation.constraints.Size.message}\") String code");
+    }
+
+    @Test
+    void createParameterThatDeclaresAConstraintKeepsOnlyItsOwn() {
+        var request = assertThat(inheritedConstraintsCompilation())
+                .generatedSourceFile("rest.inheritedconstraints.application.CreateProductRequest")
+                .contentsAsUtf8String();
+        request.contains("value = 5L) Integer stock");
+        request.doesNotContain("value = 1L");
+        request.doesNotContain("NotNull.message}\") @Min");
+    }
+
+    @Test
+    void nullableCreateParameterDoesNotInheritPresenceConstraints() {
+        var request = assertThat(inheritedConstraintsCompilation())
+                .generatedSourceFile("rest.inheritedconstraints.application.CreateProductRequest")
+                .contentsAsUtf8String();
+        request.contains("@Size(max = 255) String label");
+        request.doesNotContain("NotBlank.message}\") @Size(max = 255) String label");
+    }
+
+    @Test
+    void updateParametersInheritConstraintsOnlyFromAFieldOfTheSameNameAndType() {
+        var request = assertThat(inheritedConstraintsCompilation())
+                .generatedSourceFile("rest.inheritedconstraints.application.ProductRepriceRequest")
+                .contentsAsUtf8String();
+        request.contains("@Digits(integer = 10, fraction = 2) BigDecimal price");
+        request.doesNotContain("max = 40");
+    }
+
+    @Test
+    void inheritingAConstraintIsReportedAsANote() {
+        var notes = inheritedConstraintsCompilation().notes().stream()
+                .map(note -> note.getMessage(null))
+                .filter(message -> message.contains("Parameter 'name' inherits @NotBlank"))
+                .toList();
+
+        assertThat(notes).hasSize(1);
+    }
+
+    @Test
+    void inheritanceCanBeTurnedOff() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.validation.inheritFieldConstraints=false")
+                .compile(sourceOf("rest/inheritedconstraints/source/Product.java"));
+
+        var request = assertThat(compilation)
+                .generatedSourceFile("rest.inheritedconstraints.application.CreateProductRequest")
+                .contentsAsUtf8String();
+        request.doesNotContain("NotBlank");
+        request.doesNotContain("max = 40");
+    }
+
+    private static Compilation inheritedConstraintsCompilation() {
+        return javac()
+                .withProcessors(new PrefabProcessor())
+                .compile(sourceOf("rest/inheritedconstraints/source/Product.java"));
     }
 
     @Test

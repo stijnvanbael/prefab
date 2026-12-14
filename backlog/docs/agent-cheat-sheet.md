@@ -57,16 +57,16 @@ import org.springframework.data.annotation.Version;
 public record Product(
         @Id Reference<Product> id,
         @Version long version,
-        @Filter String name,
-        BigDecimal price
+        @NotBlank @Size(max = 100) @Filter String name,
+        @NotNull BigDecimal price
 ) {
-    @Create  // validation goes on these parameters, not on the record components
-    public Product(@NotBlank @Size(max = 100) String name, @NotNull BigDecimal price) {
+    @Create  // parameters without constraints inherit the ones of the field with the same name
+    public Product(String name, BigDecimal price) {
         this(Reference.create(), 0L, name, price);
     }
 
     @Update
-    public Product rename(@NotBlank String name) {  // returns the new state
+    public Product rename(String name) {  // inherits @NotBlank @Size(max = 100); returns the new state
         return new Product(id, version, name, price);
     }
 
@@ -111,7 +111,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Keep a stored field (password hash, internal score) out of every response | `@Omit` on the field; clients can't filter, sort or send it either (`@Omit(writeOnly = true)` lets clients send it) |
 | A custom action (e.g. `POST /invoices/{id}/pay`) | `@Update` on a method that returns the new state and `@RestEndpoint(path = "/pay", method = "POST")` |
 | Nested resource (`/orders/{id}/lines`) | `@Parent Reference<Order>` field on the child. From code, call the parent-scoped service overloads (`service.getById(orderId, id)`, `service.delete(orderId, id)`): a child of another parent is not found. `service.getById(id)` accepts any parent |
-| Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) on the `@Create` constructor / `@Update` method parameters; on record components it is not applied |
+| Reject invalid input | Jakarta validation (`@NotBlank`, `@NotNull`, `@Size`, …) once, on the aggregate field: a `@Create` / `@Update` parameter with the same name and type and no constraint of its own inherits it, and the request answers `400`. A parameter that declares any constraint keeps only its own (use it to differ, e.g. a `@Text` field with an API limit). A `@Nullable` parameter does not inherit `@NotNull`/`@NotBlank`. The record component alone is not applied to the aggregate |
 | Describe an HTTP request field | Add `prefab-openapi` for SpringDoc; use `@Doc` and `@Example` on operation parameters. `prefab-rest` supplies them without adding Swagger annotations to the shared request |
 | Tell a client generator which fields are searched or sorted, the default sort and the title field | Nothing to write: with `prefab-openapi` the document carries `x-prefab-*` extensions derived from `@Filter(operator = FULL_TEXT)`, `@GetList(sorted = …)` and `@DisplayField`. Read them from `/v3/api-docs`; do not add them by hand |
 | Reference another aggregate | `Reference<Other>` field, never a JPA relation |
@@ -145,7 +145,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Records only their owner can see | `@Owner` field (`String` or `Reference`, non-null, never in `@Create`/`@Update` parameters); with `prefab-security` the owner is the authenticated principal. Others get `404`; `@Owner(bypassAuthorities = "ROLE_ADMIN")` lets administrators through. Without a resolvable owner nothing is visible |
 | Store a file | `Binary` field, `@Download` for the endpoint. Call services with `BinaryUpload.of(name, type, bytes)`, not `MultipartFile`; read content with `binary.openStream()`, build one with `Binary.of(name, type, bytes)`. Grouped create/update uploads use a multipart `body` with subtype discriminator; same-named file parts need identical constraints |
 | Push live updates to clients | `@EventHandler @ByReference @Streaming` instance method; subscribe other consumers to the generated `{Aggregate}StreamPublisher` |
-| Store money or another exact number, or a whole number beyond `long` | `BigDecimal` with `@Decimal(precision = 12, scale = 2)` (default `DECIMAL (19, 4)`), or `BigInteger` (default `DECIMAL (38, 0)`); put `@Decimal` on the field and on the `@Create`/`@Update` parameter. A value with more digits is rejected with `400`, never rounded. Never `double`/`float` for money (`DOUBLE PRECISION`/`REAL`) |
+| Store money or another exact number, or a whole number beyond `long` | `BigDecimal` with `@Decimal(precision = 12, scale = 2)` (default `DECIMAL (19, 4)`), or `BigInteger` (default `DECIMAL (38, 0)`); put `@Decimal` on the field only: `@Create`/`@Update` parameters without a constraint inherit it. A value with more digits is rejected with `400`, never rounded. Never `double`/`float` for money (`DOUBLE PRECISION`/`REAL`) |
 | Large text, index, JSON column | `@Text`, `@Indexed`, `@DbDocument` |
 | Rename a column, set a default | `@DbRename`, `@DbDefaultValue` |
 | Hide an aggregate's HTTP endpoints | `@Aggregate(exposure = Exposure.INTERNAL)` |

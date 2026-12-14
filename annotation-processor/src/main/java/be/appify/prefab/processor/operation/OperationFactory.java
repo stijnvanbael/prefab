@@ -20,6 +20,7 @@ import be.appify.prefab.core.annotations.operation.Streaming;
 import be.appify.prefab.core.annotations.operation.Update;
 import be.appify.prefab.core.domain.Binary;
 import be.appify.prefab.processor.AggregateManifest;
+import be.appify.prefab.processor.InheritedConstraints;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.TypeManifest;
 import be.appify.prefab.processor.VariableManifest;
@@ -573,7 +574,7 @@ final class OperationFactory {
     }
 
     private static OperationField field(VariableManifest variable) {
-        var constraints = variable.annotations().stream()
+        var constraints = InheritedConstraints.effectiveAnnotations(variable).stream()
                 .filter(annotation -> isConstraint(annotation.type().packageName()))
                 .map(annotation -> (AnnotationSpec) annotation.asSpec())
                 .toList();

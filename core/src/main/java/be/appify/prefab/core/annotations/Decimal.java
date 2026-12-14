@@ -23,8 +23,10 @@ import java.lang.annotation.Target;
  * {@code BigDecimal} field with this annotation so that downstream generators (e.g., schema factories)
  * can recover the original precision and scale without re-reading the AVSC file.
  *
- * <p>Place the annotation on the aggregate field and on the parameters of the {@code @Create} constructor and of
- * the {@code @Update} methods that set it.
+ * <p>Place the annotation on the aggregate field. A parameter of the {@code @Create} constructor or of an
+ * {@code @Update} method with the same name and type inherits it, as it inherits the field's Jakarta Validation
+ * constraints, as long as the parameter declares no constraint of its own. A parameter that declares one, such as
+ * {@code @Positive}, keeps only what it declares and needs its own {@code @Decimal}.
  *
  * @see be.appify.prefab.core.annotations.AvroSchema
  */

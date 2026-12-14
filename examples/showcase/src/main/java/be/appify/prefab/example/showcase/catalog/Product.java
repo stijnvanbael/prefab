@@ -79,6 +79,9 @@ public record Product(
     /**
      * Adds a new product to the catalog, without an image.
      *
+     * <p>{@code name}, {@code brand}, {@code category} and {@code price} declare no constraint: they inherit the
+     * ones of the field of the same name. {@code description} declares its own, because the field is unbounded.</p>
+     *
      * @param name        display name
      * @param description optional long description
      * @param brand       brand name
@@ -87,11 +90,11 @@ public record Product(
      */
     @Create(security = @Security(role = "ADMIN"))
     public Product(
-            @NotBlank @Size(max = 255) String name,
+            String name,
             @Nullable @Size(max = MAX_DESCRIPTION_LENGTH) String description,
-            @NotBlank @Size(max = 100) String brand,
-            @NotNull Reference<Category> category,
-            @NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price
+            String brand,
+            Reference<Category> category,
+            BigDecimal price
     ) {
         this(Reference.create(), 0L, name, description, brand, category, price, null, new AuditInfo());
     }
@@ -105,7 +108,7 @@ public record Product(
      */
     @Update(security = @Security(role = "ADMIN"))
     public Product describe(
-            @NotBlank @Size(max = 255) String name,
+            String name,
             @Nullable @Size(max = MAX_DESCRIPTION_LENGTH) String description
     ) {
         return new Product(id, version, name, description, brand, category, price, image, audit);
@@ -119,7 +122,7 @@ public record Product(
      */
     @RestEndpoint(path = "/price")
     @Update(security = @Security(role = "ADMIN"))
-    public Product reprice(@NotNull @Positive @Decimal(precision = 12, scale = 2) BigDecimal price) {
+    public Product reprice(BigDecimal price) {
         return new Product(id, version, name, description, brand, category, price, image, audit);
     }
 

@@ -160,14 +160,18 @@ public class RequestParameterBuilder {
      * that the database never has to round or overflow them. The limits come from {@code @Decimal} or, without it,
      * from the default column precision.
      */
-    private static Optional<AnnotationSpec> digitsConstraint(VariableManifest parameter, TypeManifest effectiveType) {
+    private static Optional<AnnotationSpec> digitsConstraint(
+            VariableManifest parameter,
+            TypeManifest effectiveType,
+            List<? extends AnnotationManifest<?>> annotations
+    ) {
         if (!effectiveType.is(BigDecimal.class) && !effectiveType.is(BigInteger.class)) {
             return Optional.empty();
         }
         var declared = parameter.type().isSingleValueType()
-                ? Stream.concat(parameter.annotations().stream(),
+                ? Stream.concat(annotations.stream(),
                         parameter.type().fields().getFirst().annotations().stream()).toList()
-                : parameter.annotations();
+                : annotations;
         if (declared.stream().anyMatch(annotation -> annotation.type().is(Digits.class))) {
             return Optional.empty();
         }
@@ -185,17 +189,18 @@ public class RequestParameterBuilder {
                 ? parameter.type().fields().getFirst().type().asBoxed()
                 : parameter.type();
         var builder = ParameterSpec.builder(effectiveType.asTypeName(), parameter.name());
-        var annotations = new ArrayList<>(parameter.annotations().stream()
+        var effectiveAnnotations = InheritedConstraints.effectiveAnnotations(parameter);
+        var annotations = new ArrayList<>(effectiveAnnotations.stream()
                 .filter(annotation -> !annotation.type().is(ServiceKey.class))
                 .map(AnnotationManifest::asSpec).toList());
         var alreadyValidated = parameter.annotations().stream().anyMatch(a -> a.type().is(Valid.class));
         if (!effectiveType.isStandardType() && !effectiveType.isEnum() && !alreadyValidated) {
             annotations.add(AnnotationSpec.builder(Valid.class).build());
-        } else if (effectiveType.is(String.class) && parameter.annotations().stream()
+        } else if (effectiveType.is(String.class) && effectiveAnnotations.stream()
                 .noneMatch(a -> a.type().is(Size.class)) && !initialisesTextField(parameter)) {
             annotations.add(AnnotationSpec.builder(Size.class).addMember("max", "255").build());
         }
-        digitsConstraint(parameter, effectiveType).ifPresent(annotations::add);
+        digitsConstraint(parameter, effectiveType, effectiveAnnotations).ifPresent(annotations::add);
         return Optional.of(builder.addAnnotations(annotations).build());
     }
 }

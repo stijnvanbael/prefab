@@ -80,7 +80,10 @@ will rename more keys during 1.x.
 - Docs: `configuration.md` (new row and "Unknown properties and IDE support"), `troubleshooting.md`, cheat sheet row,
   changelog. No recipe or benchmark task: no new application-building intent, the cheat sheet row tells agents to take
   keys from `configuration.md`. Not a breaking change, no upgrade recipe.
-- Environment cache: five poms gained a dependency; setup script key updated to `poms=dda94c3505ec`.
+- Environment cache: five poms gained a dependency and an explicit `<proc>full</proc>` (CI's JDK 25 does not discover the
+  configuration processor on the class path by itself); setup script key updated to `poms=c7797d25101c`. A `SessionStart`
+  hook (`.claude/hooks/session-start.sh`) now reinstalls the reactor when the poms differ from the last install, so the
+  Maven cache no longer depends on a manual key bump (images still do).
 - Side finding: `PrefabTestContainerProperties` (`prefab-test`) is never registered or read (see the follow-up task), so no
   metadata is generated from it; the `prefab.test.*` keys are declared by hand.
 <!-- SECTION:NOTES:END -->

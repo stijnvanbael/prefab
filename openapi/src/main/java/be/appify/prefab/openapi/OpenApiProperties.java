@@ -8,8 +8,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "prefab.openapi")
 public class OpenApiProperties {
 
+    /** Title of the generated OpenAPI document. */
     private String title = "API Documentation";
+    /** Description of the generated OpenAPI document. */
     private String description = "";
+    /** API version of the generated OpenAPI document. */
     private String version = "1.0.0";
 
     /**

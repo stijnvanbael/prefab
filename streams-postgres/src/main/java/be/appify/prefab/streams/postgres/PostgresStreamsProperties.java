@@ -1,14 +1,16 @@
 package be.appify.prefab.streams.postgres;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Configuration of the Postgres stream state repository.
  *
- * @param initializeSchema whether the {@code prefab_stream_*} tables are created on startup
+ * @param initializeSchema whether the prefab_stream_* tables are created on startup: always runs the
+ *         idempotent DDL on every start, never leaves the tables to the application
  */
 @ConfigurationProperties("prefab.streams.state")
-public record PostgresStreamsProperties(InitializeSchema initializeSchema) {
+public record PostgresStreamsProperties(@DefaultValue("always") InitializeSchema initializeSchema) {
     /** Creates properties, defaulting to {@link InitializeSchema#ALWAYS}. */
     public PostgresStreamsProperties {
         initializeSchema = initializeSchema == null ? InitializeSchema.ALWAYS : initializeSchema;

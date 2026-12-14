@@ -1,0 +1,22 @@
+{
+  "properties": [
+    {
+      "name": "prefab.request.max-body-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "Largest request body, other than multipart, that the application reads (512KB, 10MB). A larger Content-Length answers 413 Content Too Large. Must be positive.",
+      "defaultValue": "10MB"
+    },
+    {
+      "name": "prefab.security.public-api",
+      "type": "java.lang.Boolean",
+      "description": "Whether the endpoints are anonymously reachable on purpose or secured outside the application; true silences the warning and the strict-mode failure.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.security.require-authentication",
+      "type": "java.lang.Boolean",
+      "description": "Whether to fail the startup when the application has REST endpoints and no SecurityFilterChain; false only logs a warning. Strict mode is the default in 2.0.",
+      "defaultValue": false
+    }
+  ]
+}

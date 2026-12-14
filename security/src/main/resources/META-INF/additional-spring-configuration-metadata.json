@@ -1,0 +1,66 @@
+{
+  "properties": [
+    {
+      "name": "prefab.security.cors.allow-credentials",
+      "type": "java.lang.Boolean",
+      "description": "Whether an allowed origin may send cookies; it cannot be combined with the wildcard origin, and the startup fails when it is.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.security.cors.allowed-headers",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Request headers that an allowed origin may send.",
+      "defaultValue": [
+        "Authorization",
+        "Content-Type",
+        "Accept"
+      ]
+    },
+    {
+      "name": "prefab.security.cors.allowed-methods",
+      "type": "java.util.List<java.lang.String>",
+      "description": "HTTP methods that an allowed origin may use.",
+      "defaultValue": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ]
+    },
+    {
+      "name": "prefab.security.cors.allowed-origins",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Origins (for example https://app.example.com) that may call the API and the Thymeleaf pages from a browser. Without one, every cross-origin request and preflight answers 403. A wildcard * is allowed only without credentials."
+    },
+    {
+      "name": "prefab.security.cors.exposed-headers",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Response headers that a script of an allowed origin may read, for example Location."
+    },
+    {
+      "name": "prefab.security.cors.max-age",
+      "type": "java.time.Duration",
+      "description": "How long a browser may cache a preflight answer.",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "prefab.security.owner.bypass-authorities",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Authorities (for example ROLE_ADMIN) that see the records of every owner of an @Owner aggregate, in addition to @Owner(bypassAuthorities)."
+    },
+    {
+      "name": "prefab.security.public-docs",
+      "type": "java.lang.Boolean",
+      "description": "Whether to serve the OpenAPI document, Swagger UI and AsyncAPI document without authentication, for a local or development profile only.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.security.require-audience",
+      "type": "java.lang.Boolean",
+      "description": "Whether to fail the startup when the JWT resource server uses Spring Boot's decoder and spring.security.oauth2.resourceserver.jwt.audiences is empty; false only logs a warning. Strict mode is the default in 2.0.",
+      "defaultValue": false
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "properties": [
+    {
+      "name": "prefab.configuration.warn-unknown",
+      "type": "java.lang.Boolean",
+      "description": "Whether to log a warning at startup that lists the prefab.* properties that no Prefab module on the class path reads, each with the closest known property.",
+      "defaultValue": true
+    },
+    {
+      "name": "prefab.dlt.name",
+      "type": "java.lang.String",
+      "description": "Removed alias of the dead-letter topic name.",
+      "deprecation": {
+        "level": "error",
+        "replacement": "prefab.dlt.topic.name",
+        "reason": "Renamed so that Kafka, Pub/Sub and SNS/SQS read the same key; the old name is ignored."
+      }
+    },
+    {
+      "name": "prefab.dlt.non-retryable-exceptions",
+      "type": "java.lang.String",
+      "description": "Kafka: comma-separated fully qualified exception class names (use $ for nested classes) that are dead-lettered without retries, in addition to the built-in ones. An unknown class fails the startup."
+    },
+    {
+      "name": "prefab.dlt.retries.backoff-multiplier",
+      "type": "java.lang.Double",
+      "description": "Default multiplier of the exponential retry backoff.",
+      "defaultValue": 1.5
+    },
+    {
+      "name": "prefab.dlt.retries.initial-interval-ms",
+      "type": "java.lang.String",
+      "description": "Removed alias of the minimum retry backoff.",
+      "deprecation": {
+        "level": "error",
+        "replacement": "prefab.dlt.retries.minimum-backoff-ms",
+        "reason": "Renamed so that Kafka, Pub/Sub and SNS/SQS read the same key; the old name is ignored."
+      }
+    },
+    {
+      "name": "prefab.dlt.retries.limit",
+      "type": "java.lang.Integer",
+      "description": "Default maximum number of retries before a message is dead-lettered.",
+      "defaultValue": 5
+    },
+    {
+      "name": "prefab.dlt.retries.max-interval-ms",
+      "type": "java.lang.String",
+      "description": "Removed alias of the maximum retry backoff.",
+      "deprecation": {
+        "level": "error",
+        "replacement": "prefab.dlt.retries.maximum-backoff-ms",
+        "reason": "Renamed so that Kafka, Pub/Sub and SNS/SQS read the same key; the old name is ignored."
+      }
+    },
+    {
+      "name": "prefab.dlt.retries.maximum-backoff-ms",
+      "type": "java.lang.Long",
+      "description": "Default maximum retry backoff, in milliseconds.",
+      "defaultValue": 30000
+    },
+    {
+      "name": "prefab.dlt.retries.minimum-backoff-ms",
+      "type": "java.lang.Long",
+      "description": "Default minimum retry backoff, in milliseconds.",
+      "defaultValue": 1000
+    },
+    {
+      "name": "prefab.dlt.retries.multiplier",
+      "type": "java.lang.String",
+      "description": "Removed alias of the retry backoff multiplier.",
+      "deprecation": {
+        "level": "error",
+        "replacement": "prefab.dlt.retries.backoff-multiplier",
+        "reason": "Renamed so that Kafka, Pub/Sub and SNS/SQS read the same key; the old name is ignored."
+      }
+    },
+    {
+      "name": "prefab.dlt.topic.name",
+      "type": "java.lang.String",
+      "description": "Dead-letter topic (queue on SNS/SQS) for all event handlers; @EventHandlerConfig(deadLetterTopic = ...) overrides it per handler. Defaults to '<spring.application.name>.dlt'. Read by Kafka, Pub/Sub and SNS/SQS alike."
+    },
+    {
+      "name": "prefab.full-text.language",
+      "type": "java.lang.String",
+      "description": "Application-wide default language of full-text filters: the name of a built-in text search configuration (english, french, ...). Also available as the annotation processor option -Aprefab.fullText.language.",
+      "defaultValue": "simple"
+    },
+    {
+      "name": "prefab.input.max-search-length",
+      "type": "java.lang.Integer",
+      "description": "Largest number of characters of a search, filter or autocomplete text in a generated service, for every frontend. A longer text answers 400 Bad Request. Must be at least 1.",
+      "defaultValue": 256
+    },
+    {
+      "name": "prefab.lineage.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to record message lineage (message ID, correlation IDs and causation) for requests and events.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.list.max-page-size",
+      "type": "java.lang.Integer",
+      "description": "Largest page size of a generated list, for every frontend. A larger request gets a page of this size, an unpaged request gets the first page of this size. Defaults to spring.data.web.pageable.max-page-size, 2000 unless the application changed it. Must be at least 1.",
+      "defaultValue": 2000
+    },
+    {
+      "name": "prefab.rate-limit.capacity",
+      "type": "java.lang.Integer",
+      "description": "The burst size of a client, and the requests it may make per refill period. Must be at least 1.",
+      "defaultValue": 100
+    },
+    {
+      "name": "prefab.rate-limit.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to limit the requests per client to the REST endpoints of the application. A client is the authenticated principal, or the remote address of an anonymous request. Off by default in 1.x, planned to be on in 2.0.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.rate-limit.refill-period",
+      "type": "java.time.Duration",
+      "description": "The time in which an empty bucket fills up again (30s, 1m, PT1M). Must be positive.",
+      "defaultValue": "1m"
+    },
+    {
+      "name": "prefab.security.events.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to record rejected requests and MCP tool calls as security events (log and counter).",
+      "defaultValue": true
+    },
+    {
+      "name": "prefab.security.events.pseudonym-key",
+      "type": "java.lang.String",
+      "description": "Secret of the keyed hash that turns the principal of a security event into a pseudonym. Without it a key is generated at startup, so pseudonyms change on restart and differ between instances. Never commit it."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "prefab.sns-sqs.max-payload-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "Largest SQS message body, SNS envelope included, that a subscriber reads. A larger message stays on the queue without retries. Must be positive.",
+      "defaultValue": "1MB"
+    }
+  ]
+}

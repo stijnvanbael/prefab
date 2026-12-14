@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "prefab.pubsub.max-payload-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "Largest message data that a Pub/Sub subscriber decodes. A larger message is negatively acknowledged without retries. Must be positive.",
+      "defaultValue": "10MB"
+    }
+  ]
+}

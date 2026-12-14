@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "spring.kafka.properties.prefab.mock-schema-registry.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Kafka with Avro, tests only: whether to use Confluent's in-memory schema registry instead of a real one.",
+      "defaultValue": false
+    }
+  ]
+}

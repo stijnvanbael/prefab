@@ -1,0 +1,14 @@
+{
+  "properties": [
+    {
+      "name": "prefab.fixture.names",
+      "type": "java.util.List<java.lang.String>",
+      "description": "A list, so that an index below it is a known property."
+    },
+    {
+      "name": "prefab.fixture.labels",
+      "type": "java.util.Map<java.lang.String,java.lang.String>",
+      "description": "A map, so that a key below it is a known property."
+    }
+  ]
+}

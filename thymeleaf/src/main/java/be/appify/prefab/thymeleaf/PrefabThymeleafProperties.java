@@ -10,10 +10,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param title      the name shown in the header; the link back to the landing page
  * @param homePath   the path of the landing page, without the context path
- * @param theme      the id of the theme: {@code default}, or the id of a theme on the classpath
+ * @param theme      the id of the theme: default, or the id of a theme on the classpath
  * @param stylesheets paths of the application's own stylesheets, linked after the theme's, for example
- *                    {@code /css/brand.css} for a file at {@code static/css/brand.css}
- * @param landing    whether Prefab serves the landing page at {@code homePath}; switch it off to map an own page there
+ *                    /css/brand.css for a file at static/css/brand.css
+ * @param landing    whether Prefab serves the landing page at homePath; switch it off to map an own page there
  * @param navigation the order, grouping and visibility of the navigation links
  */
 @ConfigurationProperties("prefab.thymeleaf")
@@ -36,7 +36,7 @@ public record PrefabThymeleafProperties(
      *
      * @param groups the headings in the order they are shown; a group that is not listed follows in alphabetical order
      * @param items  what differs from the default per navigation entry, by the key of the entry (for a generated
-     *               screen the last segment of its path, such as {@code products})
+     *               screen the last segment of its path, such as products)
      */
     public record Navigation(
             @DefaultValue List<String> groups,

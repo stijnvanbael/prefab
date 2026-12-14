@@ -2,6 +2,7 @@ package be.appify.prefab.test.pubsub;
 
 import be.appify.prefab.pubsub.PubSubUtil;
 import be.appify.prefab.test.EventConsumer;
+import be.appify.prefab.test.EventConsumerTopics;
 import be.appify.prefab.test.TestEventConsumer;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import org.springframework.core.annotation.AnnotationUtils;
@@ -56,8 +57,7 @@ public class TestSubscriberExecutionListener extends AbstractTestExecutionListen
 
     private void injectEventConsumer(Field field, Object testInstance) {
         var consumer = eventConsumerByField.computeIfAbsent(field, f -> {
-            var annotation = AnnotationUtils.getAnnotation(f, TestEventConsumer.class);
-            var topic = environment.resolvePlaceholders(annotation.topic());
+            var topic = EventConsumerTopics.topicOf(f, environment);
             var subscriptionName = subscriptionNameFor(testInstance);
             return createEventConsumer(subscriptionName, topic, f);
         });

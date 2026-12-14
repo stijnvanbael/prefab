@@ -1,5 +1,6 @@
 package com.example.ordering;
 
+import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.TestEventConsumer;
@@ -16,7 +17,7 @@ class OrderPlacedUpgradeAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
 
-    @TestEventConsumer(topic = "orders")
+    @TestEventConsumer
     EventConsumer<OrderPlaced> orders;
 
     @Test
@@ -30,4 +31,10 @@ class OrderPlacedUpgradeAcceptanceTest {
                 }));
     }
 
+    @Test
+    void orderPlacedIsPublishedOnTheContractTopic() {
+        assertThat(OrderPlaced.class.getAnnotationsByType(Event.class))
+                .flatExtracting(Event::topic)
+                .containsOnly("orders");
+    }
 }

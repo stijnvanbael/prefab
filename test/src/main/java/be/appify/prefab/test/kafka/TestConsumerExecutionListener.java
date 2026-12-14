@@ -1,6 +1,7 @@
 package be.appify.prefab.test.kafka;
 
 import be.appify.prefab.test.EventConsumer;
+import be.appify.prefab.test.EventConsumerTopics;
 import be.appify.prefab.test.TestEventConsumer;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 
@@ -83,8 +84,7 @@ public class TestConsumerExecutionListener extends AbstractTestExecutionListener
     @SuppressWarnings("unchecked")
     private <V> void injectEventConsumer(Field field, Object testInstance) {
         var holder = (KafkaEventConsumerHolder<V>) eventConsumerByField.computeIfAbsent(field, f -> {
-            var annotation = AnnotationUtils.getAnnotation(f, TestEventConsumer.class);
-            var topic = environment.resolvePlaceholders(annotation.topic());
+            var topic = EventConsumerTopics.topicOf(f, environment);
             var kafkaConsumer = (Consumer<String, V>) createConsumer(testInstance);
             kafkaConsumer.subscribe(java.util.List.of(topic));
             awaitPartitionAssignment(kafkaConsumer);

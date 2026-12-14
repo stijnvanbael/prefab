@@ -32,9 +32,22 @@ public class InMemoryTestListenersTest {
     public record UserCreated(String id) {
     }
 
+    public record NoTopic(String id) {
+    }
+
     static class Fixture {
         @TestEventConsumer(topic = "${topics.users}")
         EventConsumer<UserCreated> consumer;
+    }
+
+    static class InferredFixture {
+        @TestEventConsumer
+        EventConsumer<UserCreated> consumer;
+    }
+
+    static class UndeclaredFixture {
+        @TestEventConsumer
+        EventConsumer<NoTopic> consumer;
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -52,10 +65,14 @@ public class InMemoryTestListenersTest {
             .withPropertyValues("topics.users=users");
 
     private static TestContext testContext(ApplicationContext context, Fixture instance) {
+        return testContext(context, Fixture.class, instance);
+    }
+
+    private static TestContext testContext(ApplicationContext context, Class<?> testClass, Object instance) {
         var attributes = new HashMap<String, Object>();
         var testContext = mock(TestContext.class);
         doReturn(context).when(testContext).getApplicationContext();
-        doReturn(Fixture.class).when(testContext).getTestClass();
+        doReturn(testClass).when(testContext).getTestClass();
         doReturn(instance).when(testContext).getTestInstance();
         doAnswer(invocation -> attributes.put(invocation.getArgument(0), invocation.getArgument(1)))
                 .when(testContext).setAttribute(anyString(), any());
@@ -87,6 +104,33 @@ public class InMemoryTestListenersTest {
 
             assertThat(second.consumer.messages()).containsExactly(new UserCreated("2"));
             assertThat(first.consumer.messages()).containsExactly(new UserCreated("1"));
+        });
+    }
+
+    @Test
+    void infersTheTopicFromTheEventOfTheFieldType() {
+        runner.withPropertyValues("prefab.test.containers=false").run(context -> {
+            var listener = new InMemoryEventConsumerExecutionListener();
+            var fixture = new InferredFixture();
+            var test = testContext(context, InferredFixture.class, fixture);
+
+            listener.beforeTestMethod(test);
+            context.getBean(InMemoryEventBus.class).dispatch(new UserCreated("1"));
+            listener.afterTestMethod(test);
+
+            assertThat(fixture.consumer.messages()).containsExactly(new UserCreated("1"));
+        });
+    }
+
+    @Test
+    void failsWhenTheTopicCannotBeInferredAndNamesTheFieldAndTheType() {
+        runner.withPropertyValues("prefab.test.containers=false").run(context -> {
+            var test = testContext(context, UndeclaredFixture.class, new UndeclaredFixture());
+
+            assertThatThrownBy(() -> new InMemoryEventConsumerExecutionListener().beforeTestMethod(test))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("UndeclaredFixture.consumer")
+                    .hasMessageContaining(NoTopic.class.getTypeName());
         });
     }
 

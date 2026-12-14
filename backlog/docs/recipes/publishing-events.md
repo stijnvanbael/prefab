@@ -11,7 +11,7 @@ Declare a record with `@Event(topic = "...")`. Bind one publisher handle as a `s
   Avro requires `prefab-avro` as an application dependency and `prefab-avro-processor` with `provided` scope;
   `prefab-core` does not include the Avro runtime.
 - For code-first Avro events, the schema namespace defaults to the Java package; use `@AvroSchema(namespace = "...")` to override it.
-- Test the event payload and the state transition that caused publication.
+- Test the event payload and the state transition that caused publication. Collect events with `@TestEventConsumer EventConsumer<E>`; leave out `topic`, it is the one of the `@Event` of `E`.
 - To carry message causes as transport metadata, set `prefab.lineage.enabled=true`; see [message lineage](../feature-guides.md#message-lineage).
 
 **Common mistake:** implementing a publishing interface or publishing directly through infrastructure. Bind an `EventPublisher` with `EventPublisher.bind(Event.class)` and use its `publish` method.

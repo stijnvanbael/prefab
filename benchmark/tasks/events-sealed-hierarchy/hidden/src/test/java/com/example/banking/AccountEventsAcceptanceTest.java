@@ -1,5 +1,6 @@
 package com.example.banking;
 
+import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.TestEventConsumer;
@@ -17,7 +18,7 @@ class AccountEventsAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
 
-    @TestEventConsumer(topic = "account-events")
+    @TestEventConsumer
     EventConsumer<AccountEvent> events;
 
     @Test
@@ -35,5 +36,12 @@ class AccountEventsAcceptanceTest {
             assertThat(mine.get(1)).isInstanceOfSatisfying(AccountEvent.Withdrawn.class,
                     withdrawn -> assertThat(withdrawn.amount()).isEqualByComparingTo("30"));
         });
+    }
+
+    @Test
+    void accountEventIsPublishedOnTheContractTopic() {
+        assertThat(AccountEvent.class.getAnnotationsByType(Event.class))
+                .flatExtracting(Event::topic)
+                .containsOnly("account-events");
     }
 }

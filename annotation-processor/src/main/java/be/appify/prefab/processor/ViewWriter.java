@@ -10,6 +10,7 @@ import be.appify.prefab.core.service.ListPaging;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import be.appify.prefab.core.view.ViewAssembler;
 import be.appify.prefab.core.view.ViewContext;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.operation.ViewOperations;
 import be.appify.prefab.processor.rest.getlist.GetListUtil;
 import com.palantir.javapoet.AnnotationSpec;
@@ -251,8 +252,11 @@ final class ViewWriter {
                     ? "no aggregate field named '" + mismatch.fieldName() + "'"
                     : "aggregate field type " + mismatch.aggregateType() + " does not match view field type "
                     + mismatch.viewType();
+            var hint = mismatch.aggregateType() == null
+                    ? NameSuggestions.hint(mismatch.fieldName(), aggregate.fields().stream().map(VariableManifest::name).toList())
+                    : "";
             context.logError("[@ViewOf] " + view.simpleName() + ": cannot map field '" + mismatch.fieldName()
-                    + "' from " + aggregate.simpleName() + " (" + detail + ").\n"
+                    + "' from " + aggregate.simpleName() + " (" + detail + ")." + (hint.isEmpty() ? "" : " " + hint) + "\n"
                     + "Suggested fix: add a public constructor or static from(" + aggregate.simpleName()
                     + ") method, or provide a Spring bean implementing ViewAssembler<"
                     + aggregate.simpleName() + ", " + view.simpleName() + ">.", viewElement);

@@ -7,10 +7,10 @@ import be.appify.prefab.processor.ClassManifest;
 import be.appify.prefab.processor.PolymorphicAggregateManifest;
 import be.appify.prefab.processor.PrefabContext;
 import be.appify.prefab.processor.VariableManifest;
+import be.appify.prefab.processor.error.NameSuggestions;
 import be.appify.prefab.processor.operation.AggregateOperations;
 import be.appify.prefab.processor.operation.Operation;
 import com.palantir.javapoet.TypeSpec;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** REST contributions for a selected aggregate list operation. */
@@ -61,25 +61,29 @@ public final class RestGetList {
     }
 
     private boolean defaultSortIsValid(ClassManifest manifest, GetList getList) {
-        var fieldNames = manifest.fields().stream().map(VariableManifest::name).collect(Collectors.toSet());
+        var fieldNames = manifest.fields().stream().map(VariableManifest::name).toList();
         var unknown = Stream.of(getList.sorted())
                 .map(SortOrder::property)
                 .filter(field -> !fieldNames.contains(field))
                 .toList();
         unknown.forEach(field -> context.logError(
-                "[@GetList] sorted: unknown property '%s' on %s".formatted(field, manifest.simpleName()),
+                NameSuggestions.withHint(
+                        "[@GetList] sorted: unknown property '%s' on %s.".formatted(field, manifest.simpleName()),
+                        field, fieldNames),
                 manifest.element()));
         return unknown.isEmpty();
     }
 
     private boolean defaultSortIsValid(AggregateOperations aggregate, Operation.GetList operation) {
-        var fieldNames = aggregate.shape().fields().stream().map(field -> field.name()).collect(Collectors.toSet());
+        var fieldNames = aggregate.shape().fields().stream().map(field -> field.name()).toList();
         var unknown = operation.defaultSort().stream()
                 .map(sort -> sort.property())
                 .filter(field -> !fieldNames.contains(field))
                 .toList();
         unknown.forEach(field -> context.logError(
-                "[@GetList] sorted: unknown property '%s' on %s".formatted(field, aggregate.simpleName()),
+                NameSuggestions.withHint(
+                        "[@GetList] sorted: unknown property '%s' on %s.".formatted(field, aggregate.simpleName()),
+                        field, fieldNames),
                 operation.source()));
         return unknown.isEmpty();
     }

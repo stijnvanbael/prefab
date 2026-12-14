@@ -37,6 +37,52 @@ class ScreenControllerGenerationTest {
     }
 
     @Test
+    void displayFieldSuggestsTheClosestTextComponent() {
+        var result = compileDisplayField("titel");
+
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining(
+                "@DisplayField must name a text component of the aggregate: titel. Did you mean 'title'?");
+    }
+
+    @Test
+    void displayFieldListsTheTextComponentsWhenNoneIsClose() {
+        var result = compileDisplayField("heading");
+
+        assertThat(result).failed();
+        assertThat(result).hadErrorContaining(
+                "@DisplayField must name a text component of the aggregate: heading. Valid names: 'title'.");
+    }
+
+    private static Compilation compileDisplayField(String displayField) {
+        return javac().withProcessors(new PrefabProcessor()).compile(JavaFileObjects.forSourceString(
+                "screens.display.Note", """
+                        package screens.display;
+
+                        import be.appify.prefab.core.annotations.Aggregate;
+                        import be.appify.prefab.core.annotations.DisplayField;
+                        import be.appify.prefab.core.annotations.operation.Create;
+                        import be.appify.prefab.core.annotations.operation.GetById;
+                        import be.appify.prefab.core.annotations.operation.GetList;
+                        import be.appify.prefab.core.annotations.operation.Security;
+                        import be.appify.prefab.core.service.Reference;
+                        import org.springframework.data.annotation.Id;
+                        import org.springframework.data.annotation.Version;
+
+                        @Aggregate
+                        @DisplayField("%s")
+                        @GetById(security = @Security(publicAccess = true))
+                        @GetList(security = @Security(publicAccess = true))
+                        public record Note(@Id Reference<Note> id, @Version long version, String title, int rank) {
+                            @Create(security = @Security(publicAccess = true))
+                            public Note(String title, int rank) {
+                                this(Reference.create(), 0L, title, rank);
+                            }
+                        }
+                        """.formatted(displayField)));
+    }
+
+    @Test
     void compilesTogetherWithTheGeneratedApplicationLayer() {
         assertThat(compilation).succeeded();
     }

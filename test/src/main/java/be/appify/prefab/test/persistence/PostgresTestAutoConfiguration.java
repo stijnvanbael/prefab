@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.PropertyResolver;
 import org.springframework.data.relational.core.mapping.Table;
 import org.springframework.test.context.DynamicPropertyRegistrar;
+import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.DriverManager;
@@ -28,6 +29,7 @@ import be.appify.prefab.test.TestContainerNameResolver;
 @ConditionalOnBean(PrefabCoreConfiguration.class)
 public class PostgresTestAutoConfiguration {
     private static final String POSTGRES_IMAGE = "postgres:18.6-alpine";
+    private static final String FLYWAY_CLEAN_DISABLED = "spring.flyway.clean-disabled";
 
     /**
      * Constructs a new PostgresTestAutoConfiguration.
@@ -58,7 +60,18 @@ public class PostgresTestAutoConfiguration {
             registry.add("spring.datasource.username", postgresContainer::getUsername);
             registry.add("spring.datasource.password", postgresContainer::getPassword);
             registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+            allowFlywayClean(propertyResolver, registry);
         };
+    }
+
+    /**
+     * The database behind this registrar is a throwaway container that Prefab started, so Flyway may clean it. The
+     * default is never applied to a datasource that Prefab did not start, and an application value always wins.
+     */
+    static void allowFlywayClean(PropertyResolver propertyResolver, DynamicPropertyRegistry registry) {
+        if (!propertyResolver.containsProperty(FLYWAY_CLEAN_DISABLED)) {
+            registry.add(FLYWAY_CLEAN_DISABLED, () -> false);
+        }
     }
 
     /**

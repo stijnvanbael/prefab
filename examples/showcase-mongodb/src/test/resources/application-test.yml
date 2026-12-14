@@ -2,9 +2,5 @@ logging.level:
   be.appify.prefab.example: DEBUG
 
 prefab:
-  dlt.retries:
-    minimum-backoff-ms: 10
   test:
     containers: false
-    schema-registry:
-      enabled: true

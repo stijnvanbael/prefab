@@ -133,7 +133,7 @@ slice sits next to the JSON events and is compiled only by variants that include
 | `@Decimal` (Avro decimal logical type for `BigDecimal`) | `PaymentEvent.Received.amount` | `PaymentIntegrationTest` |
 | Avro events consumed by `@EventHandler` (static creation and `@Multicast`) | `Receipt` | `PaymentIntegrationTest` |
 | Schema-first Avro: `@Avsc` + `@AvscFile(keyProperty)` generate the event record from a schema file | `ShipmentEvent`, `shipment-dispatched.avsc` | `ShipmentIntegrationTest` |
-| Schema registry in tests (`prefab.test.schema-registry.enabled`) | `application-test.yml` | both |
+| Schema registry in tests (started by `prefab-test` when Avro and Kafka are on the classpath) | none: no configuration needed | both |
 
 The tests produce and consume the events on a real Kafka and schema registry (Testcontainers) and check that the
 schemas are registered (in memory, Confluent's mock registry is used and the registry check is skipped). Running the application locally needs a schema registry at `http://localhost:8081` next to
@@ -257,8 +257,8 @@ The reference showcase and `showcase-inmemory` cover the same sources on real an
    dependencies), `application.yml`, `application-test.yml` and `showcase-capabilities.yml`. If the variant provides
    Prefab Streams, add its backend dependency and set `showcase.streams.skip` to `false`; set
    `showcase.kafka.streams.skip` to `false` only when it also provides `prefab-streams-kafka`. If it can decode Avro
-   events, add `prefab-avro` and `prefab-avro-processor` (provided), set `showcase.avro.skip` to `false`, enable
-   `prefab.test.schema-registry` in `application-test.yml` and configure `schema.registry.url`.
+   events, add `prefab-avro` and `prefab-avro-processor` (provided), set `showcase.avro.skip` to `false` and
+   configure `schema.registry.url`. `prefab-test` starts the schema registry for tests when Avro and Kafka are present.
 2. Leave those source-copy properties at their default `true` for variants without Streams or Avro, and list
    `STREAMS` or `AVRO` as an unsupported capability with the relevant backlog task ID.
 3. Register the module in the root `pom.xml` and add a `Showcase tests (<technology>)` run configuration in `.run/`.

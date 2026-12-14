@@ -3,8 +3,7 @@
     {
       "name": "prefab.flyway.auto-clean-on-mismatch",
       "type": "java.lang.Boolean",
-      "description": "Whether to drop the schema and migrate again when the last applied migration changed.",
-      "defaultValue": false
+      "description": "Whether to drop the schema and migrate again when the last applied migration changed. Without a value it is on for a database that prefab-test started as a container, and off for any other database."
     },
     {
       "name": "prefab.test.containers",
@@ -50,7 +49,7 @@
     {
       "name": "prefab.test.schema-registry.enabled",
       "type": "java.lang.Boolean",
-      "description": "Whether to start a Schema Registry test container next to Kafka.",
+      "description": "Whether to start a Schema Registry test container next to Kafka. Without a value it is on when Prefab Avro and Prefab Kafka are on the classpath.",
       "defaultValue": false
     }
   ]

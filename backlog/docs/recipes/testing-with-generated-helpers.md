@@ -16,6 +16,6 @@ To disable generated conformance tests module-wide, pass `-Aprefab.plugin.confor
 - Assert observable API results, not generated implementation details.
 - Set `containers = true` only when testing behavior that requires a real database or broker.
 
-**Common mistake:** writing a parallel test controller or requiring Docker for every test. Use the generated helper and in-memory backend for the fast path.
+**Common mistake:** a parallel test controller, Docker for every test, or retry, Flyway and schema-registry lines in `application-test.yml` ([`prefab-test` sets them](../configuration.md#test-defaults)).
 
 Details: [integration tests](../feature-guides.md#720-integration-tests-in-memory-or-containers), [generated test helpers](../generated-artefacts.md#69-generated-test-client), [generated conformance tests](../generated-artefacts.md#614-generated-conformance-tests).

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Keeps the Maven repository of a cloud session in line with the pom.xml files (AGENTS.md, "Environment cache").
+# Prepares a cloud session (AGENTS.md, "Environment cache"): starts the Docker daemon, and keeps the Maven repository
+# in line with the pom.xml files.
 #
 # The environment warms ~/.m2 in its setup script, which only reruns when the script text changes. A branch that
 # changes a pom would otherwise start sessions on a stale cache. This hook compares a hash of every pom.xml with the
@@ -12,7 +13,14 @@ fi
 
 cd "${CLAUDE_PROJECT_DIR:-.}"
 
-# Same formula as AGENTS.md uses for the cache key of the setup script.
+# The Docker daemon is not running when a session starts: the setup script stops the one it used to pull the test
+# images, and a restarted container does not bring it back. Start it, so the Testcontainers tests run here instead of
+# being left to CI. This comes first because the next check exits when the poms are unchanged. `start-docker` is
+# installed by the environment's setup script; without it (another environment) there is nothing to start.
+if command -v start-docker >/dev/null 2>&1; then
+  setsid start-docker || echo "The Docker daemon did not start (see /var/log/dockerd.log); tests that need containers will fail"
+fi
+
 poms=$(git ls-files -z -- ':(glob)**/pom.xml' | xargs -0 sha256sum | sha256sum | cut -c1-12)
 marker="$HOME/.m2/.prefab-poms-hash"
 

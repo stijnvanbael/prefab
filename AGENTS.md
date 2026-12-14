@@ -90,38 +90,33 @@ Checklist before saying "done":
       task is added or updated (see "Living document rule")
 - [ ] If a public contract was broken or deprecated: the changelog entry names its `prefab-rewrite` recipe or says
       why it is `Not automated`
-- [ ] If a `pom.xml` or a test container image changed: the cache key of the environment setup script is updated
-      (see "Environment cache")
 - [ ] Task is `Done`, has implementation notes, and is in `backlog/completed/`
 - [ ] Branch has a meaningful name and is rebased on the latest `origin/main`
 - [ ] Pull request opened and being watched
 
 ## Environment cache
 
-The cloud environment warms two caches in its setup script, so a new session builds and tests without downloading:
-the Maven repository (`~/.m2`: reactor dependencies, Surefire/Failsafe providers, release tooling, mirroring the CI
-warm job) and the container images the tests start (about 8 GB). The script is stored in the environment's settings,
-not in this repository, and ends with a key line: `# Cache key: poms=<hash>`.
+The cloud environment prepares itself so that a session builds and tests without downloading, and without waiting for
+a daemon. Nothing here needs a step from you for an ordinary change:
 
-When you add, remove or change anything in a `pom.xml` (dependency, plugin, version, module), or change the tag of a
-test container image, in the same pull request:
+- **Maven repository** (`~/.m2`): the environment's setup script warms it (reactor dependencies, Surefire/Failsafe
+  providers, release tooling, mirroring the CI warm job). The `SessionStart` hook `.claude/hooks/session-start.sh`
+  compares a hash of every `pom.xml` with the one in `~/.m2/.prefab-poms-hash` and runs `mvn -DskipTests install`
+  when they differ, so a session on a branch that changed a pom starts with current artefacts. **A changed `pom.xml`
+  needs no change to the environment.**
+- **Docker**: the setup script pulls the container images the tests start (about 8 GB) and stops the daemon it used.
+  The same hook starts the daemon (`start-docker`) at every session start, so the Testcontainers tests run locally.
+  If `docker info` fails anyway, run `start-docker` and read `/var/log/dockerd.log`; do not conclude that Docker is
+  unavailable and leave the container-backed tests to CI. An image that is not pulled yet (a changed tag, Ryuk) is
+  pulled by the test on first use.
 
-1. Compute the new hash: `git ls-files -z -- ':(glob)**/pom.xml' | xargs -0 sha256sum | sha256sum | cut -c1-12`. The
-   value only has to change; the hash makes the change traceable.
-2. Update the setup script: replace `poms=<hash>` and, for a changed image, the list in `pull_images` (it must match
-   `python3 .github/scripts/ci_images.py <modules>`). With `get_environment` and `update_environment`, read the
-   script and propose the edit (`script_change`: replaces the existing setup script). Without them, ask the owner in
-   the pull request description. A changed script is what makes the environment rebuild its cache.
-3. Refresh the running session when you need the new artefacts now: `mvn -B -DskipTests install` and
-   `docker pull <image>` (start the daemon with `start-docker`).
-
-The Maven half follows the poms by itself: the `SessionStart` hook `.claude/hooks/session-start.sh` compares a hash of
-every `pom.xml` with the one in `~/.m2/.prefab-poms-hash` and runs `mvn -DskipTests install` when they differ, so a
-session on a branch that changed a pom starts with current artefacts. The setup script and its key stay necessary for
-the container images, and for a rebuild of the whole cache.
-
-A new module group, plugin goal or tool the CI warm job runs (`.github/workflows/ci.yml`, "Warm the Maven cache" and
-"Download the release tooling") belongs in the script's `warm_maven` as well.
+The setup script is stored in the environment's settings, not in this repository, and it only reruns when its text
+changes. Ask for a change to it (`get_environment`, `update_environment`; without them, the owner in the pull request
+description) only when something it installs has to change: a new tool, a new module group or plugin goal in the CI
+warm job (`.github/workflows/ci.yml`, "Warm the Maven cache" and "Download the release tooling"), or the image list
+of its `pull_images` after you added a new image, if you want that one warm. It carries a label line,
+`# Cache key: poms=<hash>`; the value no longer tracks the poms, so change it only to force a rebuild of the whole
+cache.
 
 ## Skills
 

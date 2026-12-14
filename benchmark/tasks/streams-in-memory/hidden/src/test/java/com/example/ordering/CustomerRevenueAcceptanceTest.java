@@ -1,5 +1,6 @@
 package com.example.ordering;
 
+import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.TestEventConsumer;
@@ -17,7 +18,7 @@ class CustomerRevenueAcceptanceTest {
     @Autowired
     MockMvc mockMvc;
 
-    @TestEventConsumer(topic = "customer-revenue")
+    @TestEventConsumer
     EventConsumer<CustomerRevenue> revenue;
 
     @Test
@@ -34,5 +35,12 @@ class CustomerRevenueAcceptanceTest {
                         tuple("Ada", "10.00"),
                         tuple("Grace", "7.00"),
                         tuple("Ada", "15.50")));
+    }
+
+    @Test
+    void customerRevenueIsPublishedOnTheContractTopic() {
+        assertThat(CustomerRevenue.class.getAnnotationsByType(Event.class))
+                .flatExtracting(Event::topic)
+                .containsOnly("customer-revenue");
     }
 }

@@ -1,6 +1,7 @@
 package be.appify.prefab.test.inmemory.messaging;
 
 import be.appify.prefab.test.EventConsumer;
+import be.appify.prefab.test.EventConsumerTopics;
 import be.appify.prefab.test.TestEventConsumer;
 import be.appify.prefab.test.inmemory.TestInfrastructureMode;
 import java.lang.reflect.Field;
@@ -57,8 +58,7 @@ public class InMemoryEventConsumerExecutionListener extends AbstractTestExecutio
     }
 
     private static InMemoryEventBus.Subscription inject(Field field, TestContext testContext, InMemoryEventBus bus) {
-        var annotation = AnnotationUtils.getAnnotation(field, TestEventConsumer.class);
-        var topic = testContext.getApplicationContext().getEnvironment().resolvePlaceholders(annotation.topic());
+        var topic = EventConsumerTopics.topicOf(field, testContext.getApplicationContext().getEnvironment());
         var consumer = new EventConsumer<Object>();
         var subscription = bus.subscribe(topic, "%s.%s".formatted(testContext.getTestClass().getSimpleName(),
                 field.getName()), message -> consumer.addMessage(message.decode()));

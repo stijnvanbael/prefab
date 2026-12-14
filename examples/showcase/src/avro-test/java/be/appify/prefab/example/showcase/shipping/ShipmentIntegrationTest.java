@@ -33,7 +33,7 @@ class ShipmentIntegrationTest {
     Shop shop;
     @Autowired
     KafkaProperties kafkaProperties;
-    @TestEventConsumer(topic = "showcase.shipment")
+    @TestEventConsumer
     EventConsumer<ShipmentDispatched> dispatched;
 
     @Test

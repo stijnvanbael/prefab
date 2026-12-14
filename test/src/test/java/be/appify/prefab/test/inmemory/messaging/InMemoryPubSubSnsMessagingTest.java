@@ -147,15 +147,15 @@ public class InMemoryPubSubSnsMessagingTest {
     }
 
     static class SnsFixture {
-        @TestEventConsumer(topic = "sns-users")
+        @TestEventConsumer
         EventConsumer<SnsUserCreated> consumer;
     }
 
     static class GenericFixture {
-        @TestEventConsumer(topic = "pubsub-shared")
+        @TestEventConsumer
         EventConsumer<PubSubChanged<Customer>> pubsub;
 
-        @TestEventConsumer(topic = "sns-shared")
+        @TestEventConsumer
         EventConsumer<SnsChanged<Customer>> sns;
     }
 

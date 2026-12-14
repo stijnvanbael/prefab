@@ -16,10 +16,11 @@ import java.lang.annotation.Target;
  * <p>Example usage:</p>
  * <pre>
  * {@code
- * @TestEventConsumer(topic = "${topics.user.name}")
+ * @TestEventConsumer
  * EventConsumer<UserEvent> userConsumer;
  * }
  * </pre>
+ * <p>The topic comes from the {@code @Event} of {@code UserEvent}; set {@code topic} to override it.</p>
  */
 @Documented
 @Target(ElementType.FIELD)
@@ -28,8 +29,11 @@ import java.lang.annotation.Target;
 public @interface TestEventConsumer {
     /**
      * The topic to consume from. Supports both plain text topic names and Spring property placeholders.
+     * When empty, the topic is the one declared by the {@code @Event} of the field's event type, including the
+     * declaration of a sealed parent and the binding of a generic event. The test context fails when that type
+     * declares no topic or several.
      *
-     * @return the topic name
+     * @return the topic name, empty to infer it from the event type
      */
-    String topic();
+    String topic() default "";
 }

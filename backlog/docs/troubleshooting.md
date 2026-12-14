@@ -149,6 +149,17 @@ that the `SerializationRegistryConfiguration` generated bean is loaded (check co
 
 ---
 
+## `Cannot infer the topic of @TestEventConsumer field …`
+
+**Cause:** `@TestEventConsumer` has no `topic` and the event type of the field declares no `@Event` topic, declares
+several (several `@Event` annotations with different topics, or one with several topics), or the field is a raw
+`EventConsumer`. Prefab cannot tell which topic the test should read.
+
+**Fix:** Set the topic explicitly, `@TestEventConsumer(topic = "orders")`, or declare exactly one topic on the `@Event`
+of the type. For a generic event, declare `typeArguments` on the `@Event` that matches the field type.
+
+---
+
 ## Kafka test consumer repeatedly logs a deserialization error
 
 **Cause:** `@TestEventConsumer` received a record that does not match its declared event type. A Kafka consumer

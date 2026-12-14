@@ -2615,6 +2615,17 @@ store and broker auto-configurations are dropped in memory mode, and the generat
 subscribers are bound to the in-memory backend. Tests written with generated test clients,
 `@TestEventConsumer` and `EventConsumerAssert` run unchanged in both modes, so one test class can be run either way.
 
+`@TestEventConsumer` takes the topic from the `@Event` of the field's event type, so the topic is declared once:
+
+```java
+@TestEventConsumer
+EventConsumer<OrderPlaced> orders;      // consumes the topic of @Event on OrderPlaced
+```
+
+The topic is also found through a sealed parent's `@Event` and, for a generic event, through the declaration whose
+`typeArguments` match the field (`EventConsumer<Changed<Customer>>`). Set `topic = "..."` to read another topic. A
+type that declares no topic, or several, fails the test context with a message naming the field and the type.
+
 ```java
 @IntegrationTest                      // in memory
 class OrderIntegrationTest { ... }

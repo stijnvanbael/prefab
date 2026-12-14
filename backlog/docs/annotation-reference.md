@@ -2121,6 +2121,22 @@ constraints, rollbacks, retries or dead-letter topics, or run Prefab Streams top
 Injects an `EventConsumer<T>` that collects the events published on a topic, for assertions with
 `EventConsumerAssert`. It works in both modes: on the broker with containers, on the in-memory bus otherwise.
 
+| Attribute | Type     | Default | Description |
+|-----------|----------|---------|-------------|
+| `topic`   | `String` | `""`    | The topic to consume from; supports Spring property placeholders. When empty, the topic is inferred from the field's event type: the `@Event(topic = ...)` of `T` in `EventConsumer<T>`, the declaration of its sealed parent when `T` has none, or the declaration whose `typeArguments` match a generic `T` such as `Changed<Customer>`. |
+
+```java
+@TestEventConsumer                       // the topic of @Event on ShipmentDispatched
+EventConsumer<ShipmentDispatched> dispatched;
+
+@TestEventConsumer(topic = "audit")      // an explicit topic always wins
+EventConsumer<ShipmentDispatched> audited;
+```
+
+The test context fails with a message that names the field and the event type when the topic is inferred and the type
+declares no topic, or several (several `@Event` topics, or one `@Event` with several topics). Set `topic` explicitly
+then. A field that does not name its event type (a raw `EventConsumer`) needs an explicit `topic` as well.
+
 ---
 
 ## Quick Reference Table

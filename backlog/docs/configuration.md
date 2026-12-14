@@ -8,6 +8,7 @@
 
 | Property                                | Default | Description                                                    |
 |-----------------------------------------|---------|----------------------------------------------------------------|
+| `prefab.configuration.warn-unknown`      | `true`  | `prefab-core`: logs one warning at startup that lists the `prefab.*` properties that no Prefab module on the class path reads, each with the closest known property ("did you mean …?") or, for a renamed property, its replacement. Set `false` to switch the check off ([unknown properties](#unknown-properties-and-ide-support)) |
 | `prefab.lineage.enabled`                | `false` | Enables [message lineage](feature-guides.md#message-lineage) for requests and events |
 | `prefab.dlt.topic.name`                 | `<spring.application.name>.dlt` | Dead-letter topic (queue on SNS/SQS) for all event handlers; `@EventHandlerConfig(deadLetterTopic = ...)` overrides it per handler. Read by Kafka, Pub/Sub and SNS/SQS alike |
 | `prefab.dlt.retries.limit`              | `5`     | Default max retries before dead-lettering                      |
@@ -100,6 +101,29 @@ failure never surfaces as an uncaught exception in an unrelated thread or test. 
 dead-letter: an event that can never succeed is redelivered for as long as the context runs.
 
 ---
+
+### Unknown properties and IDE support
+
+Every Prefab runtime artifact publishes Spring Boot configuration metadata (`META-INF/spring-configuration-metadata.json`
+and `META-INF/additional-spring-configuration-metadata.json`) with a description and the default of each property in the
+table above, so that an IDE offers completion and documentation for the `prefab.*` keys. A property that Prefab renamed is
+declared as deprecated with its replacement, so that the IDE and `spring-boot-properties-migrator` report it.
+
+Spring ignores a property that nothing binds, so a typo in a key silently does nothing. At startup Prefab compares the
+`prefab.*` properties of the application with this metadata and logs one warning that lists the unknown ones:
+
+```
+These prefab.* properties are not read by any Prefab module on the class path, so they have no effect:
+  prefab.dlt.retries.limitt (did you mean prefab.dlt.retries.limit?)
+  prefab.dlt.retries.initial-interval-ms (renamed: use prefab.dlt.retries.minimum-backoff-ms)
+Fix the key, or set prefab.configuration.warn-unknown=false to switch this check off.
+```
+
+Only the modules on the class path count, so a `prefab.kafka.*` key in an application without `prefab-kafka` is
+listed too. Environment variables are not checked. An application that defines its own `prefab.*` keys avoids the
+warning by declaring them in its own configuration metadata (`@ConfigurationProperties` with the configuration
+processor, or `META-INF/additional-spring-configuration-metadata.json`), or by setting
+`prefab.configuration.warn-unknown=false`. `ConfigurationReferenceTest` keeps the metadata and this page in line.
 
 ### Error bodies
 

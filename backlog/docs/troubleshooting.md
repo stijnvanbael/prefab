@@ -129,6 +129,16 @@ broker retries or dead-letter topics, Kafka-native Streams breakout operators or
 
 ---
 
+## Warning: `These prefab.* properties are not read by any Prefab module`
+
+A `prefab.*` property in your configuration has no effect: Spring ignores a key that nothing binds, so a typo or a key
+that Prefab renamed would otherwise go unnoticed. The warning names each key and the closest known property
+(`did you mean prefab.dlt.retries.limit?`) or, for a renamed key, its replacement (`renamed: use ...`). Correct the key
+and check the spelling against the [configuration reference](configuration.md#application-properties); IDEs offer the
+same keys with their descriptions and defaults. Only the Prefab modules on the class path count: a `prefab.kafka.*`
+key without `prefab-kafka` is listed too. If the key is your own, declare it in your configuration metadata or set
+`prefab.configuration.warn-unknown=false` ([unknown properties](configuration.md#unknown-properties-and-ide-support)).
+
 ## Error: `No serialization format registered for topic [X]`
 
 **Cause:** An event is being consumed or produced but the topic has not been registered in

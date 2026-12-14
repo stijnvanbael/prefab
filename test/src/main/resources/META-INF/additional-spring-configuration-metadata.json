@@ -1,0 +1,57 @@
+{
+  "properties": [
+    {
+      "name": "prefab.flyway.auto-clean-on-mismatch",
+      "type": "java.lang.Boolean",
+      "description": "Whether to drop the schema and migrate again when the last applied migration changed.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.test.containers",
+      "type": "java.lang.Boolean",
+      "description": "Whether @IntegrationTest runs on Testcontainers instead of in memory.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.test.kafka.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the Kafka test container."
+    },
+    {
+      "name": "prefab.test.kafka.network-name",
+      "type": "java.lang.String",
+      "description": "Name of the Docker network that the Kafka and Schema Registry test containers share."
+    },
+    {
+      "name": "prefab.test.localstack.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the LocalStack test container (SNS and SQS)."
+    },
+    {
+      "name": "prefab.test.mongodb.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the MongoDB test container."
+    },
+    {
+      "name": "prefab.test.postgres.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the PostgreSQL test container."
+    },
+    {
+      "name": "prefab.test.pubsub.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the Pub/Sub emulator test container."
+    },
+    {
+      "name": "prefab.test.schema-registry.container-name",
+      "type": "java.lang.String",
+      "description": "Fixed name of the Schema Registry test container."
+    },
+    {
+      "name": "prefab.test.schema-registry.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to start a Schema Registry test container next to Kafka.",
+      "defaultValue": false
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "prefab.kafka.max-payload-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "Largest record value that a Kafka consumer decodes (512KB, 2MB). A larger record is rejected before it is decoded, and dead-lettered without retries. Must be positive.",
+      "defaultValue": "1MB"
+    }
+  ]
+}

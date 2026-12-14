@@ -1,0 +1,27 @@
+{
+  "properties": [
+    {
+      "name": "prefab.streams.inbox-retention",
+      "type": "java.time.Duration",
+      "description": "Pub/Sub and SNS/SQS: how long processed message IDs are remembered for deduplication.",
+      "defaultValue": "7d"
+    },
+    {
+      "name": "prefab.streams.test.backend",
+      "type": "java.lang.String",
+      "description": "System property (-Dprefab.streams.test.backend=in-process): the backend a TopologyTestExtension uses when several are on the class path."
+    },
+    {
+      "name": "prefab.streams.tracing.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to carry message and correlation IDs through topologies, on all streams backends.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.streams.tracing.max-correlation-ids",
+      "type": "java.lang.Integer",
+      "description": "Maximum number of correlation IDs kept per message.",
+      "defaultValue": 100
+    }
+  ]
+}

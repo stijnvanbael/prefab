@@ -115,6 +115,11 @@ test container image, in the same pull request:
 3. Refresh the running session when you need the new artefacts now: `mvn -B -DskipTests install` and
    `docker pull <image>` (start the daemon with `start-docker`).
 
+The Maven half follows the poms by itself: the `SessionStart` hook `.claude/hooks/session-start.sh` compares a hash of
+every `pom.xml` with the one in `~/.m2/.prefab-poms-hash` and runs `mvn -DskipTests install` when they differ, so a
+session on a branch that changed a pom starts with current artefacts. The setup script and its key stay necessary for
+the container images, and for a rebuild of the whole cache.
+
 A new module group, plugin goal or tool the CI warm job runs (`.github/workflows/ci.yml`, "Warm the Maven cache" and
 "Download the release tooling") belongs in the script's `warm_maven` as well.
 

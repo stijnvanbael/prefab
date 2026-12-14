@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "prefab.streams.processing-guarantee",
+      "type": "java.lang.String",
+      "description": "Kafka Streams processing guarantee: at_least_once or exactly_once_v2.",
+      "defaultValue": "at_least_once"
+    }
+  ]
+}

@@ -46,6 +46,7 @@ class PluginApiBoundaryTest {
             Map.entry(PROCESSOR + "FileOutput", "target of generated files"),
             Map.entry(PROCESSOR + "OutputTargetFileOutput", "writes to the main or test output"),
             Map.entry(PROCESSOR + "PrefabConfiguration", "reads -Aprefab.* options"),
+            Map.entry(PROCESSOR + "error.NameSuggestions", "adds a did-you-mean hint to unknown-name diagnostics"),
             // Members of PrefabContext that decision-009 does not promise.
             Map.entry(PROCESSOR + "PrefabContext#builderSetterPrefix", "builder style option"),
             Map.entry(PROCESSOR + "PrefabContext#configuration", "reads -Aprefab.* options"),

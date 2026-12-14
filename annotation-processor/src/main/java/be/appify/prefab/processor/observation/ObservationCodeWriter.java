@@ -2,6 +2,7 @@ package be.appify.prefab.processor.observation;
 
 import be.appify.prefab.processor.PrefabContext;
 import com.palantir.javapoet.MethodSpec;
+import com.palantir.javapoet.TypeName;
 import io.micrometer.observation.Observation;
 
 /**
@@ -10,6 +11,12 @@ import io.micrometer.observation.Observation;
 public final class ObservationCodeWriter {
     private static final String SERVICE_OBSERVATION_NAME = "prefab.service.operation";
     private static final String CONSUMER_OBSERVATION_NAME = "prefab.event.consume";
+
+    /**
+     * Key under which the aggregate ID is stored on the observation context. It is not a tag: only the logging
+     * context reads it, and only when the application opts in to aggregate IDs in the MDC.
+     */
+    static final String AGGREGATE_ID_CONTEXT_KEY = "prefab.aggregateId";
 
     /**
      * Tags that identify a generated consumer observation.
@@ -77,6 +84,10 @@ public final class ObservationCodeWriter {
             builder.addStatement("$N.lowCardinalityKeyValue($S, topic)", observationVariable, "topic");
         }
 
+        if (targetsAggregate(method)) {
+            builder.addStatement("$N.getContext().put($S, id)", observationVariable, AGGREGATE_ID_CONTEXT_KEY);
+        }
+
         builder.addStatement("$N.lowCardinalityKeyValue($S, $S)", observationVariable, "outcome", "success")
                 .addStatement("$N.start()", observationVariable)
                 .beginControlFlow("try")
@@ -92,6 +103,12 @@ public final class ObservationCodeWriter {
                 .endControlFlow();
 
         return builder.build();
+    }
+
+    private static boolean targetsAggregate(MethodSpec method) {
+        return method.parameters().stream()
+                .anyMatch(parameter -> parameter.name().equals("id")
+                        && parameter.type().equals(TypeName.get(String.class)));
     }
 
     private static String uniqueVariableName(MethodSpec method) {

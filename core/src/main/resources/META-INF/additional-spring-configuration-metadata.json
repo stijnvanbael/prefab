@@ -93,6 +93,24 @@
       "defaultValue": 256
     },
     {
+      "name": "prefab.logging.context.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether generated service operations and event consumers put the aggregate, operation, event type and topic in the logging MDC (prefab.aggregate, prefab.operation, prefab.event, prefab.topic) for the duration of the call.",
+      "defaultValue": true
+    },
+    {
+      "name": "prefab.logging.context.aggregate-id",
+      "type": "java.lang.Boolean",
+      "description": "Whether to also put the ID of the aggregate that an operation targets in the logging MDC (prefab.aggregateId). Off by default because an ID can be personal data.",
+      "defaultValue": false
+    },
+    {
+      "name": "prefab.logging.context.tenant",
+      "type": "java.lang.Boolean",
+      "description": "Whether to also put the current tenant, as resolved by the TenantContextProvider, in the logging MDC (prefab.tenant). Off by default because a tenant ID can be personal data.",
+      "defaultValue": false
+    },
+    {
       "name": "prefab.lineage.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether to record message lineage (message ID, correlation IDs and causation) for requests and events.",

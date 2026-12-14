@@ -10,6 +10,9 @@
 |-----------------------------------------|---------|----------------------------------------------------------------|
 | `prefab.configuration.warn-unknown`      | `true`  | `prefab-core`: logs one warning at startup that lists the `prefab.*` properties that no Prefab module on the class path reads, each with the closest known property ("did you mean …?") or, for a renamed property, its replacement. Set `false` to switch the check off ([unknown properties](#unknown-properties-and-ide-support)) |
 | `prefab.lineage.enabled`                | `false` | Enables [message lineage](feature-guides.md#message-lineage) for requests and events |
+| `prefab.logging.context.enabled`        | `true`  | Puts the aggregate, operation, event type and topic of a generated service operation or event consumer in the logging MDC for the duration of the call ([logging context](feature-guides.md#logging-context)); `false` leaves the MDC alone |
+| `prefab.logging.context.aggregate-id`   | `false` | Also puts the ID of the aggregate that an operation targets in the MDC (`prefab.aggregateId`). Off because an ID can be personal data |
+| `prefab.logging.context.tenant`         | `false` | Also puts the tenant that the `TenantContextProvider` resolves in the MDC (`prefab.tenant`). Off because a tenant ID can be personal data |
 | `prefab.dlt.topic.name`                 | `<spring.application.name>.dlt` | Dead-letter topic (queue on SNS/SQS) for all event handlers; `@EventHandlerConfig(deadLetterTopic = ...)` overrides it per handler. Read by Kafka, Pub/Sub and SNS/SQS alike |
 | `prefab.dlt.retries.limit`              | `5`     | Default max retries before dead-lettering                      |
 | `prefab.dlt.retries.minimum-backoff-ms` | `1000`  | Default minimum retry backoff (ms)                             |
@@ -231,6 +234,7 @@ classpath, off otherwise), `true` (always on) and `false` (always off). Generate
 `ObservationRegistry`; `prefab-core` registers an empty one when the application has none (an application without
 Actuator). Spring's regular `ObservationHandler` and `ObservationFilter` beans are applied without a Prefab-specific
 SPI. Observation names and tags are listed in the [extension-point guide](extension-points.md#89-generated-operation-observations).
+The [logging context](feature-guides.md#logging-context) is carried by these observations, so it needs them too.
 With the option off, generated sources do not reference Micrometer's observation API. A generated service takes the
 `ObservationRegistry` as a constructor argument when observations are on, so a test that builds one by hand passes
 `ObservationRegistry.NOOP`.

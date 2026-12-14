@@ -50,7 +50,9 @@ class ConfigurationReferenceTest {
     /** String literals that start with {@code prefab.} but are not application properties. */
     private static final Set<String> NOT_PROPERTIES = Set.of(
             "prefab.boolean.true", "prefab.boolean.false", "prefab.event.consume",
-            "prefab.security.events", "prefab.test.container-name");
+            "prefab.security.events", "prefab.test.container-name",
+            "prefab.aggregate", "prefab.operation", "prefab.event", "prefab.topic", "prefab.tenant",
+            "prefab.service.operation");
 
     @Test
     void everyPropertyReadByARuntimeArtifactIsDocumented() {

@@ -86,6 +86,23 @@ class RestWriterTest {
         source.contains("prefabObservation.stop()");
     }
 
+    @Test
+    void observedOperationsOnOneAggregateHandItsIdToTheLoggingContextWithoutMakingItATag() {
+        var compilation = javac()
+                .withProcessors(new PrefabProcessor())
+                .withOptions("-Aprefab.observations.enabled=true")
+                .compile(sourceOf("rest/aggregate/source/Product.java"),
+                        sourceOf("rest/aggregate/source/Order.java"));
+
+        assertThat(compilation).succeeded();
+        var source = assertThat(compilation)
+                .generatedSourceFile("rest.aggregate.application.OrderService")
+                .contentsAsUtf8String();
+        source.contains("getContext().put(\"prefab.aggregateId\", id)");
+        source.doesNotContain("lowCardinalityKeyValue(\"aggregateId\"");
+        source.doesNotContain("highCardinalityKeyValue");
+    }
+
     private static Map<String, String> generatedSources(
             com.google.testing.compile.Compilation compilation
     ) throws IOException {

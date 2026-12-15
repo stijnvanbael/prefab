@@ -94,7 +94,7 @@ public final class BenchmarkCli {
         var agent = switch (agentName) {
             case "claude" -> new ClaudeCodeAgent(profile, claude,
                     ClaudeCodeAgent.forbiddenMarkers(paths.repository()), isolation);
-            case "reference" -> new ReferenceAgent();
+            case "reference" -> new ReferenceAgent(ProjectVersions.read(paths.repository()));
             case "noop" -> new NoopAgent();
             default -> throw new IllegalArgumentException("Unknown agent " + agentName);
         };
@@ -179,7 +179,7 @@ public final class BenchmarkCli {
         var options = new BenchmarkRunner.Options(1, arguments.intOption("parallel", 2), null, false);
         var startedAt = Instant.now();
         var problems = new ArrayList<String>();
-        for (Agent agent : List.of(new ReferenceAgent(), new NoopAgent())) {
+        for (Agent agent : List.of(new ReferenceAgent(ProjectVersions.read(paths.repository())), new NoopAgent())) {
             var runId = "validate-" + RUN_ID_TIME.format(startedAt) + "-" + agent.name();
             var work = workDirectory(arguments, runId);
             var report = runner(paths, options).run(tasks, agent, context,

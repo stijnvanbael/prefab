@@ -28,6 +28,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Secure generated endpoints | [Endpoint security](endpoint-security.md) |
 | Throttle clients and limit input sizes | [Limit request rates and input sizes](limit-request-rates-and-input-sizes.md) |
 | Upgrade to a new Prefab version | [Upgrade Prefab](upgrade-prefab.md) |
+| Stop generating code and own the generated classes | [Leave code generation](eject-generated-code.md) |
 | Run the app locally without infrastructure | [Run an application locally](run-app-locally.md) |
 | Scope data to a tenant | [Multi-tenancy](multi-tenancy.md) |
 | Let each user see only their own records | [Owner-scoped records](owner-scoped-records.md) |

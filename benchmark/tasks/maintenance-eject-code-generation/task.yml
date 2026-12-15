@@ -1,0 +1,7 @@
+title: Move a Prefab application off code generation
+category: maintenance
+modules: [postgres]
+allowGuardrails: [hand-written-controller, spring-data-repository, hand-written-persistence, generated-class-override, hand-written-migration]
+notes: >
+  The agent changes the build, so the reference carries a pom.xml. The harness fills its placeholders like those of
+  the template. Hand-written code is the point of the task, so the guardrails against it are allowed.

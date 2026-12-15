@@ -505,6 +505,9 @@ The manually maintained file is compiled instead of the generated one.
 | **Partial customisation** | Prefer lighter-weight extension points first: `@RepositoryMixin` for extra queries, `PrefabPlugin` for structural generation changes. Reserve the escape hatch for one-off tweaks the framework does not yet model. |
 | **Applies to all Filer-written files** | Controller, `*Service`, `*Repository`, `*Request`, `*Response`, `*EventConsumer`, and any other class generated via `JavaFileWriter`. |
 
+> **Leaving code generation altogether?** Use [`prefab:eject`](#619-ejecting-from-code-generation) instead of copying
+> files one by one.
+
 > **Tip:** The source-file override works for both `src/main/java/` files and — for test-support classes written
 > to `target/prefab-test-sources/` — overrides placed under `src/test/java/`. See [§6.9](#69-generated-test-client)
 > for the test-client variant.
@@ -900,3 +903,50 @@ language, so the compiler option is the only setting. The property `prefab.full-
 queries; on PostgreSQL a value that differs from the marker logs a warning, because the queries then do not use the
 generated indexes. When several modules on the classpath record different languages there is no common default and the
 queries use the property, or `simple`. Do not edit the file or copy it into `src/main/resources`.
+
+---
+
+## 6.19 Ejecting from Code Generation
+
+`mvn prefab:eject` ends the dependency on code generation for good: everything the annotation processor generated
+becomes ordinary source code in your project, and the processor leaves the build. Use it when you want to maintain the
+generated classes by hand, or want to be sure you can always leave Prefab's generator. The runtime libraries stay,
+because the ejected code calls them (`prefab-core`, `prefab-rest`, the starter, ...).
+
+**Ejecting is one-way.** After it a change to an aggregate no longer changes the controller, service, repository,
+requests, responses or migration; you change them yourself. There is no command to undo it. Commit first, so that
+`git` is your undo.
+
+### Step by step
+
+1. Commit your work and make sure `mvn verify` passes. Upgrade `prefab-maven-plugin` to the Prefab version you use, and
+   check that the build section declares it ([Getting Started](getting-started.md#maven-build-configuration)).
+2. Preview: `mvn prefab:eject -Dprefab.eject.dryRun=true` compiles the project and lists every file it would copy,
+   strip or edit. Nothing changes.
+3. Eject: `mvn prefab:eject`. The goal compiles the project first (up to `test-compile`, no tests), so what moves is
+   what the current domain model generates.
+4. Review `git status`, then run `mvn clean verify`. The tests that passed before pass now, with no change on your
+   side.
+5. Commit. From now on you maintain the code.
+
+### What it does
+
+| Step | Result |
+|---|---|
+| Generated sources | `target/generated-sources/annotations` moves into the matching package under `src/main/java`; generated test sources (test clients, assertions, object mothers, conformance tests) move into `src/test/java`. The copies in `target` are deleted, so a build never sees a class twice |
+| Migrations and resources | `db/migration/V{n}__generated.sql`, `mongo/migration/V{n}__generated.js`, `META-INF/async-api/asyncapi.json` and `META-INF/prefab/full-text.properties` are copied from `target/classes` into `src/main/resources`. The runtime reads the last two. Build bookkeeping (`prefab-aggregates.txt`, the generated-code marker, agent reports) stays behind |
+| Annotations | Annotations that only the processor reads (`@Create`, `@GetById`, `@GetList`, `@Filter`, `@Security`, ...) are removed from your sources, with the imports they needed. Annotations with run-time retention stay as inert markers because the Prefab runtime reads them: `@Aggregate`, `@Event`, `@Versioned`, `@PreviousName`, `@Default`, `@StreamState`. Jakarta validation and Spring annotations are never touched |
+| `pom.xml` | The `prefab-annotation-processor` and `prefab-avro-processor` dependencies, and the same artifacts in `annotationProcessorPaths`, are removed from the module's pom. `dependencyManagement` entries and the rest of the file stay as written. A processor that a parent pom declares gets a warning: remove it there |
+
+### Guarantees
+
+- **Nothing is overwritten.** A file that already exists in `src` with other content, such as a [source-file
+  override](#611-overriding-a-generated-class-escape-hatch), is kept and reported with a warning; a file with the same
+  content counts as done.
+- **It is idempotent.** A second run changes nothing and says so.
+- **`-Dprefab.eject.dryRun=true`** reports every change and makes none.
+- A module with `pom` packaging is skipped. In a multi-module build run the goal per module, or from the root for all
+  of them.
+
+After ejecting, the `prefab-maven-plugin` `configure` goal is no longer needed unless another annotation processor
+relies on it; remove it with the rest of the plugin declaration when nothing else uses the plugin.

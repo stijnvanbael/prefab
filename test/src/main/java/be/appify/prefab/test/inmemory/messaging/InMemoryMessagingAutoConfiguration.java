@@ -68,12 +68,12 @@ public class InMemoryMessagingAutoConfiguration {
             ObjectProvider<MessageCodec> codecs,
             ObjectProvider<PlatformTransactionManager> transactionManager,
             MessageLineage messageLineage,
-            MessageTracing messageTracing
+            ObjectProvider<MessageTracing> messageTracing
     ) {
         var outsideTransaction = transactionManager.getIfAvailable() instanceof PlatformTransactionManager manager
                 ? notSupported(manager) : TransactionOperations.withoutTransaction();
         return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction, messageLineage,
-                messageTracing);
+                messageTracing.getIfAvailable(MessageTracing::disabled));
     }
 
     @Bean

@@ -157,6 +157,34 @@ public record OrderCreated(
 To assert that the correct events are published in a **unit test** (without a Spring context), see
 [7.12 Unit Testing Domain Events](#712-unit-testing-domain-events).
 
+### Logging context
+
+A log line written inside a generated service operation or event consumer says which aggregate, operation or event it
+belongs to, without any code in the handler. For the duration of the call Prefab puts these keys in the SLF4J MDC:
+
+| MDC key | Value | Set for |
+|---|---|---|
+| `prefab.aggregate` | Aggregate name, as the `aggregate` tag of the observation | Operations and consumers |
+| `prefab.operation` | Generated service method, such as `create` or `cancel` | Operations |
+| `prefab.event` | Fully qualified event type | Consumers |
+| `prefab.topic` | Topic the event was delivered on | Consumers |
+| `prefab.aggregateId` | ID of the aggregate the operation targets (`getById`, `update`, `delete`, custom actions) | Opt-in, operations with an ID |
+| `prefab.tenant` | Tenant from the `TenantContextProvider` | Opt-in |
+
+Add the keys to the log pattern (`%X{prefab.aggregate}`) or use a JSON encoder, which prints the whole MDC. The values
+that were in the MDC before the call are restored when it ends, also when it throws, so a nested call (a consumer that
+calls a service operation) shows its own aggregate and operation inside and the outer ones again afterwards.
+
+The names are not personal data, so the logging context is on by default; `prefab.logging.context.enabled=false` turns
+it off. An aggregate ID or a tenant ID can be personal data in some applications (a customer ID, a user ID), so
+`prefab.logging.context.aggregate-id=true` and `prefab.logging.context.tenant=true` add them only when you opt in.
+The ID is never an observation tag, so it does not reach metrics or traces.
+
+The keys share the values of the observation tags (`aggregate`, `operation`, `event.type`, `topic`), because a
+`LoggingContextObservationHandler` bean mirrors them while the observation runs. They therefore need the generated
+observations: with `-Aprefab.observations.enabled=false` nothing is added ([configuration](configuration.md#annotation-processor-options)).
+Message lineage keys (`prefab.messageId`, `prefab.correlationIds`) are independent and follow `prefab.lineage.enabled`.
+
 ### Message lineage
 
 Set `prefab.lineage.enabled=true` to attach message lineage to HTTP requests and published events. It is

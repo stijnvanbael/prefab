@@ -392,7 +392,14 @@ subscriptions whose topic is resolved at runtime. `outcome` is `success` or `err
 are recorded on the observation and rethrown unchanged. Every tag takes its value from the code (aggregate, method,
 event type, topic), so the number of tag combinations is bounded by the application's model; ids are never tags.
 
-Generated beans use Spring Boot's `ObservationRegistry`. Applications customize observations through ordinary Spring
+Generated beans use Spring Boot's `ObservationRegistry`. A `LoggingContextObservationHandler` bean (`prefab-core`)
+is one of its handlers: it mirrors `aggregate`, `operation`, `event.type` and `topic` in the SLF4J MDC as
+`prefab.aggregate`, `prefab.operation`, `prefab.event` and `prefab.topic` while the observation runs, and restores the
+previous values when it stops. Operations that take an `id` also put it on the observation context (not as a tag), and
+the handler adds it as `prefab.aggregateId` when `prefab.logging.context.aggregate-id=true`; `prefab.tenant` follows
+`prefab.logging.context.tenant=true`. See [logging context](feature-guides.md#logging-context).
+
+Applications customize observations through ordinary Spring
 `ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are
 observed per invocation, so broker retries produce distinct observations.
 

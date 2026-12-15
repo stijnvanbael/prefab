@@ -3,7 +3,10 @@ package be.appify.prefab.example.showcase;
 import be.appify.prefab.example.showcase.catalog.CategoryClient;
 import be.appify.prefab.example.showcase.catalog.ProductClient;
 import be.appify.prefab.test.IntegrationTest;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -75,5 +78,15 @@ class ShowcaseSecurityAndDocumentationIntegrationTest {
         mockMvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(401));
+    }
+
+    @Test
+    void securityReportListsOnlyEndpointsDeclaredPublic() throws IOException {
+        var report = Files.readString(Path.of("target", "prefab", "security-report.md"));
+
+        var anonymousRows = report.lines()
+                .filter(line -> line.startsWith("|") && line.contains("ANONYMOUS"))
+                .toList();
+        assertThat(anonymousRows).isNotEmpty().allMatch(row -> row.contains("ANONYMOUS (declared public)"));
     }
 }

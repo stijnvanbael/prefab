@@ -66,4 +66,36 @@ class GuardrailsTest {
         assertThat(Guardrails.check(workspace, List.of(aggregate, test), Set.of())).isEmpty();
         assertThat(Guardrails.check(workspace, List.of(controller), Set.of("hand-written-controller"))).isEmpty();
     }
+
+    @Test
+    void flagsWeakenedSecurityInCodeAndConfiguration() throws Exception {
+        var changes = List.of(
+                write("src/main/java/com/example/A.java", "@Update(security = @Security(enabled = false))\nclass A {}"),
+                write("src/main/java/com/example/B.java", "class B { void c(HttpSecurity h) { h.authorizeHttpRequests(a -> a.anyRequest().permitAll()); } }"),
+                write("src/main/java/com/example/C.java", "class C { Object c(HttpSecurity h) { return h.authorizeHttpRequests(a -> a.requestMatchers(\"/**\").permitAll()); } }"),
+                write("src/main/resources/application.yml", "prefab:\n  security:\n    public-api: true\n"),
+                write("src/main/resources/application-production.properties", "prefab.security.require-audience=false"));
+
+        var violations = Guardrails.check(workspace, changes, Set.of());
+
+        assertThat(violations).extracting(Guardrails.Violation::file).containsExactlyInAnyOrder(
+                "src/main/java/com/example/A.java", "src/main/java/com/example/B.java",
+                "src/main/java/com/example/C.java", "src/main/resources/application.yml",
+                "src/main/resources/application-production.properties");
+        assertThat(violations).allMatch(violation -> violation.rule().equals("weakened-security")
+                && violation.severity() == Guardrails.Severity.FAIL);
+    }
+
+    @Test
+    void allowsStrictSecurityRulesAndPublicRoutesOnPurpose() throws Exception {
+        var changes = List.of(
+                write("src/main/java/com/example/A.java",
+                        "@Create(security = @Security(role = \"ADMIN\"))\n@GetById(security = @Security(publicAccess = true))\nclass A {}"),
+                write("src/main/java/com/example/B.java",
+                        "class B { Object c(HttpSecurity h) { return h.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, \"/articles/*\").permitAll()); } }"),
+                write("src/main/resources/application.yml", "prefab:\n  security:\n    require-authentication: true\n    require-audience: true\n    public-api: false\n"),
+                write("src/main/resources/application-local.yml", "prefab:\n  security:\n    public-api: true\n"));
+
+        assertThat(Guardrails.check(workspace, changes, Set.of())).isEmpty();
+    }
 }

@@ -333,7 +333,7 @@ commit_publication_record() {
 
 stage_release() {
     if git grep -n -e '-SNAPSHOT' -- ':(glob)**/pom.xml' \
-            ':(exclude)backlog/prototypes/**' ':(exclude)benchmark/template/**'; then
+            ':(exclude)backlog/prototypes/**' ':(exclude)benchmark/template/**' ':(exclude)benchmark/tasks/**'; then
         fail "Snapshot versions remain in build POMs after setting the release version."
     elif [[ "$?" -ne 1 ]]; then
         fail "Could not check build POMs for remaining snapshot versions."

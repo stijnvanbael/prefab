@@ -50,13 +50,26 @@ final class WorkspaceFactory {
     }
 
     private void render(Path file, BenchmarkTask task) {
+        FileTrees.writeString(file, render(FileTrees.readString(file), task, versions));
+    }
+
+    /**
+     * Fills the placeholders of a template file ({@code pom.xml}, {@code application.yml}) with the versions and the
+     * modules of a task.
+     *
+     * @param content  the template text
+     * @param task     the task whose modules decide the dependencies
+     * @param versions the versions to build against
+     * @return the text with every placeholder replaced
+     */
+    static String render(String content, BenchmarkTask task, ProjectVersions versions) {
         var hasStarter = task.modules().contains(PrefabModule.POSTGRES) || task.modules().contains(PrefabModule.MONGODB);
         var dependencies = task.modules().stream()
                 .sorted()
                 .map(PrefabModule::dependencyXml)
                 .collect(Collectors.joining())
                 .stripTrailing();
-        var content = FileTrees.readString(file)
+        return content
                 .replace("@@SPRING_BOOT_VERSION@@", versions.springBoot())
                 .replace("@@PREFAB_VERSION@@", versions.prefab())
                 .replace("@@JAVA_VERSION@@", versions.java())
@@ -65,6 +78,5 @@ final class WorkspaceFactory {
                 .replace("@@NAME@@", task.title())
                 .replace("@@STARTER_DEPENDENCIES@@", hasStarter ? "" : PrefabModule.coreDependenciesXml())
                 .replace("@@MODULE_DEPENDENCIES@@", dependencies);
-        FileTrees.writeString(file, content);
     }
 }

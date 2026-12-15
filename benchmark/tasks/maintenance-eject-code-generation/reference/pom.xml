@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>@@SPRING_BOOT_VERSION@@</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>@@ARTIFACT_ID@@</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>@@NAME@@</name>
+
+    <properties>
+        <java.version>@@JAVA_VERSION@@</java.version>
+        <prefab.version>@@PREFAB_VERSION@@</prefab.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-bom</artifactId>
+                <version>${prefab.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+@@STARTER_DEPENDENCIES@@
+@@MODULE_DEPENDENCIES@@
+        <dependency>
+            <groupId>be.appify.prefab</groupId>
+            <artifactId>prefab-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>be.appify.prefab</groupId>
+                <artifactId>prefab-maven-plugin</artifactId>
+                <version>${prefab.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>configure</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

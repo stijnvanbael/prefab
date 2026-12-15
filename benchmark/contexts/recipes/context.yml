@@ -89,3 +89,5 @@ copy:
     to: examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast
   - from: rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java
     to: rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java
+  - from: maven-plugin/src/test/java/be/appify/prefab/maven/eject/EjectorTest.java
+    to: maven-plugin/src/test/java/be/appify/prefab/maven/eject/EjectorTest.java

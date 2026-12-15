@@ -294,6 +294,8 @@ but not overrides like this one or other documented extension points; see
 
 For full details, worked examples, and a decision matrix on when to use this approach, see
 [Generated Artefacts — §6.11 Overriding a Generated Class](generated-artefacts.md#611-overriding-a-generated-class-escape-hatch).
+To take ownership of every generated class at once and remove the annotation processor from the build, run
+`mvn prefab:eject` ([§6.19](generated-artefacts.md#619-ejecting-from-code-generation)); it is a one-way operation.
 
 ## 8.7 Application-Service Composition
 

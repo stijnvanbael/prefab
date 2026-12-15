@@ -121,6 +121,7 @@
                         <include>examples/theme-high-contrast/src/main/resources/META-INF/prefab/themes/high-contrast/**</include>
                         <include>rewrite/src/test/java/be/appify/prefab/rewrite/MigrateEventSerializationTest.java</include>
                         <include>thymeleaf/src/test/java/be/appify/prefab/thymeleaf/TemplateOverridesTest.java</include>
+                        <include>maven-plugin/src/test/java/be/appify/prefab/maven/eject/EjectorTest.java</include>
                 </includes>
             </resource>
         </resources>

@@ -364,6 +364,9 @@ Guidelines:
   `benchmark.support.Api` from `benchmark/acceptance-support` (create, get, put, multipart, read JSON paths, and
   `eventually` for asynchronous event handling). Reference generated types only when the prompt names them, such as an
   event record or `OrderRepository`.
+- **A task that changes the build** may carry a `pom.xml` in `reference/`. The harness fills its `@@...@@`
+  placeholders like those of the template (copy `benchmark/template/pom.xml` and make the change). Allow the guardrails
+  the task needs, for example `maintenance-eject-code-generation` allows the ones against hand-written code.
 - **Make the reference idiomatic.** It shows how Prefab is meant to be used, and it is the obvious source for
   recipes. If the reference has to work around a Prefab bug, explain it in `notes` and create a backlog task.
 - **Mutants must keep the API.** A mutant changes behaviour only. If generated signatures change, the agent's tests

@@ -116,8 +116,10 @@ The generated test sources follow `project.build.directory`, so a project that b
 test helpers. [Generated Artefacts](generated-artefacts.md#69-generated-test-client) describes where the processor
 writes them and how to override that.
 
-`prefab-maven-plugin` has other goals: `sbom` and `install-agent-guidance` (below). One `<plugin>` declaration holds as
-many `<goal>`s as you want, for example both `configure` and `sbom`.
+`prefab-maven-plugin` has other goals: `sbom`, `install-agent-guidance` (below) and `eject`, which turns the generated
+code into your own source code and removes the processor from the build ([Ejecting from code
+generation](generated-artefacts.md#619-ejecting-from-code-generation)). One `<plugin>` declaration holds as many
+`<goal>`s as you want, for example both `configure` and `sbom`.
 
 The older setup keeps working: a `maven-compiler-plugin` with `annotationProcessors` naming
 `be.appify.prefab.processor.PrefabProcessor` and a `build-helper-maven-plugin` that adds the test source root.

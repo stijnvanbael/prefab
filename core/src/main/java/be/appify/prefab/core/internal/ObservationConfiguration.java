@@ -1,5 +1,6 @@
 package be.appify.prefab.core.internal;
 
+import be.appify.prefab.core.messaging.MessageTracing;
 import be.appify.prefab.core.tenant.TenantContextProvider;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
@@ -24,6 +25,9 @@ import org.springframework.context.annotation.Bean;
  * the observed call in the logging MDC. {@code prefab.logging.context.enabled=false} turns that off, and
  * {@code prefab.logging.context.aggregate-id} and {@code prefab.logging.context.tenant} add the identifiers that can
  * be personal data.</p>
+ *
+ * <p>Finally it registers the {@link MessageTracing} that publishers use to carry the trace context of the
+ * application's tracing bridge over a message broker.</p>
  */
 @AutoConfiguration(
         afterName = "org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration")
@@ -45,6 +49,19 @@ public class ObservationConfiguration {
         var registry = ObservationRegistry.create();
         handlers.orderedStream().forEach(registry.observationConfig()::observationHandler);
         return registry;
+    }
+
+    /**
+     * Registers the support publishers use to continue a trace across a message broker.
+     *
+     * @param registry
+     *         the registry the publish observations are recorded in
+     * @return the tracing support
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public MessageTracing messageTracing(ObservationRegistry registry) {
+        return new MessageTracing(registry);
     }
 
     /**

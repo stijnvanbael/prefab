@@ -4,6 +4,8 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.messaging.MessageTracing;
+import be.appify.prefab.core.messaging.MessageTracing.Destination;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import com.google.cloud.spring.pubsub.PubSubAdmin;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
@@ -34,18 +36,32 @@ public class GenericPubSubPublisher implements DomainEventDispatcher {
     private final PubSubTemplate pubSubTemplate;
     private final PubSubUtil pubSubUtil;
     private final PubSubMessageEncoder encoder;
+    private final MessageTracing messageTracing;
     private final ConcurrentMap<String, String> fullyQualifiedTopicCache = new ConcurrentHashMap<>();
 
+    /** Creates a publisher with lineage support and trace propagation. */
     @Autowired
+    public GenericPubSubPublisher(
+            PubSubTemplate pubSubTemplate,
+            PubSubUtil pubSubUtil,
+            PubSubSerializer serializer,
+            MessageLineage messageLineage,
+            MessageTracing messageTracing
+    ) {
+        this.pubSubTemplate = pubSubTemplate;
+        this.pubSubUtil = pubSubUtil;
+        this.encoder = new PubSubMessageEncoder(serializer, event -> pubSubUtil.keyFor(event), messageLineage);
+        this.messageTracing = messageTracing;
+    }
+
+    /** Creates a publisher with lineage support and without trace propagation. */
     public GenericPubSubPublisher(
             PubSubTemplate pubSubTemplate,
             PubSubUtil pubSubUtil,
             PubSubSerializer serializer,
             MessageLineage messageLineage
     ) {
-        this.pubSubTemplate = pubSubTemplate;
-        this.pubSubUtil = pubSubUtil;
-        this.encoder = new PubSubMessageEncoder(serializer, event -> pubSubUtil.keyFor(event), messageLineage);
+        this(pubSubTemplate, pubSubUtil, serializer, messageLineage, MessageTracing.disabled());
     }
 
     /** Creates a publisher with lineage disabled for direct construction and legacy integrations. */
@@ -74,8 +90,9 @@ public class GenericPubSubPublisher implements DomainEventDispatcher {
         for (var resolvedTopic : topics) {
             var qualifiedTopic = fullyQualifiedTopicCache.computeIfAbsent(resolvedTopic, pubSubUtil::ensureTopicExists);
             log.debug("Publishing event {} on topic {}", event, qualifiedTopic);
-            var message = encoder.encode(PubSubUtil.simpleTopicName(qualifiedTopic), event);
-            publish(qualifiedTopic, message);
+            var simpleTopic = PubSubUtil.simpleTopicName(qualifiedTopic);
+            messageTracing.publish(Destination.of("pubsub", simpleTopic, event), traceHeaders -> publish(
+                    qualifiedTopic, encoder.encode(simpleTopic, event).toBuilder().putAllAttributes(traceHeaders).build()));
         }
     }
 

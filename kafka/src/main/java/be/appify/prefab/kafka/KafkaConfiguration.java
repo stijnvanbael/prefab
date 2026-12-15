@@ -8,6 +8,7 @@ import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.util.Classes;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.messaging.FailureSummary;
+import be.appify.prefab.core.messaging.MessageTracing;
 import be.appify.prefab.core.messaging.PayloadLimit;
 import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
@@ -138,9 +139,11 @@ public class KafkaConfiguration {
     GenericKafkaProducer genericKafkaProducer(
             KafkaTemplate<?, ?> kafkaTemplate,
             EventRegistry eventRegistry,
-            MessageLineage messageLineage
+            MessageLineage messageLineage,
+            MessageTracing messageTracing
     ) {
-        return new GenericKafkaProducer((KafkaTemplate<String, Object>) kafkaTemplate, eventRegistry, messageLineage);
+        return new GenericKafkaProducer(
+                (KafkaTemplate<String, Object>) kafkaTemplate, eventRegistry, messageLineage, messageTracing);
     }
 
     @Bean

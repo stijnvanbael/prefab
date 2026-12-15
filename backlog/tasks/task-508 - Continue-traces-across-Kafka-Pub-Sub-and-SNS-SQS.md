@@ -1,7 +1,7 @@
 ---
 id: TASK-508
 title: Continue traces across Kafka, Pub/Sub and SNS/SQS
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-07 15:00'
 labels:
@@ -37,6 +37,36 @@ traces, which is exactly where debugging an event chain gets hard.
 
 Suggested by an external review (2026-12-07).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Analysis
+
+- **Spring's own observation support is not enough.** `KafkaTemplate`/listener observations only cover Kafka, and a
+  dead-letter publish through an observed template starts a new trace (the observation has no parent in the error
+  handler, and the template overwrites the copied `traceparent`). Spring Cloud GCP and Spring Cloud AWS offer nothing
+  comparable. One Prefab-owned mechanism for all three platforms and the in-memory bus is simpler to explain and test.
+- **Only `micrometer-observation` is available in `prefab-core`** (decision-032: no tracer bundled). The tracer-neutral
+  way to propagate context is a `SenderContext`/`ReceiverContext` observation: the application's tracing bridge
+  (`PropagatingSenderTracingObservationHandler` / `PropagatingReceiverTracingObservationHandler`) injects into and
+  extracts from the carrier with whatever propagator it is configured with (W3C, B3). Without a bridge nothing is
+  written and nothing is read.
+- **Producer:** a `prefab.event.publish` observation (`SenderContext`, kind producer) around encoding and sending in
+  `GenericKafkaProducer`, `GenericPubSubPublisher`, `GenericSnsPublisher` and `InMemoryEventBus`. The injected headers
+  are added to the Kafka record headers, Pub/Sub attributes and SNS message attributes next to the lineage headers.
+- **Consumer:** every generated consumer already runs inside `MessageLineage.runWithIncoming(headers, ...)` with the
+  Kafka headers, Pub/Sub attributes or SQS/SNS attributes. That call now also binds the raw headers to the thread
+  (`IncomingMessage`), also when lineage is off, and the generated `prefab.event.consume` observation is created with a
+  `ReceiverContext` whose carrier is those headers. No generated signature changes. A consumer without headers (a
+  direct call, a message without trace context) gets an empty carrier and starts a new trace.
+- **Scopes:** generated observations only `start()`ed, so nested work never saw them as the current observation. They
+  now open a scope, which makes `HTTP request -> service operation -> publish` and `consume -> handler -> publish`
+  nest.
+- **Retries and dead-lettering:** each delivery attempt runs the generated consumer again, so each is its own
+  `prefab.event.consume` observation (with `outcome=error`) under the producer span. Kafka's dead-letter recoverer, the
+  Pub/Sub dead-letter policy and the SQS redrive policy keep the original headers, so the dead-letter consumer joins
+  the same trace.
+- **Lineage versus tracing:** lineage (decision-018) stays the business correlation (message ids that survive across
+  sampling and without a tracer); tracing is the technical one (timing, parentage). They use different headers and
+  can be enabled independently.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

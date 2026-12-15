@@ -12,6 +12,7 @@ import be.appify.prefab.core.versioning.EventMigrator;
 import be.appify.prefab.core.versioning.EventVersions;
 import be.appify.prefab.core.versioning.Migration;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.MessageTracing;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import java.nio.charset.StandardCharsets;
@@ -86,7 +87,8 @@ class KafkaConfigurationTest {
 
     @Test
     void genericKafkaProducerBeanIsCreated() {
-        var producer = configuration.genericKafkaProducer(null, new EventRegistry(), new MessageLineage(false));
+        var producer = configuration.genericKafkaProducer(
+                null, new EventRegistry(), new MessageLineage(false), MessageTracing.disabled());
 
         assertNotNull(producer);
     }

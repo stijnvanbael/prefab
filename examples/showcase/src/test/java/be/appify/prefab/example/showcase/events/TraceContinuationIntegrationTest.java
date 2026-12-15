@@ -6,18 +6,15 @@ import be.appify.prefab.example.showcase.ordering.OrderClient;
 import be.appify.prefab.example.showcase.support.Shop;
 import be.appify.prefab.test.IntegrationTest;
 import io.micrometer.observation.Observation;
-import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.math.BigDecimal;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +26,6 @@ import static org.awaitility.Awaitility.await;
  * Pub/Sub, SNS/SQS or the in-memory bus), also through the broker (TASK-508).
  */
 @IntegrationTest
-@Import(TraceContinuationIntegrationTest.Tracing.class)
 class TraceContinuationIntegrationTest {
     private static final String SERVICE = "prefab.service.operation";
     private static final String PUBLISH = "prefab.event.publish";
@@ -39,8 +35,18 @@ class TraceContinuationIntegrationTest {
     @Autowired CustomerClient customers;
     @Autowired OrderClient orders;
     @Autowired Shop shop;
-    @Autowired TestTracing tracing;
     @Autowired ObservationRegistry registry;
+
+    private final TestTracing tracing = new TestTracing();
+
+    /**
+     * Attaches the tracing handlers to the application's own registry rather than importing a configuration: an extra
+     * configuration would start a second application context next to the shared one of the other tests.
+     */
+    @BeforeEach
+    void traceTheApplication() {
+        registry.observationConfig().observationHandler(tracing.handler());
+    }
 
     @Test
     void traceOfARequestContinuesThroughThePublishedEventIntoTheGeneratedConsumer() throws Exception {
@@ -75,18 +81,5 @@ class TraceContinuationIntegrationTest {
                 .toList();
         assertThat(spans).as("%s spans of %s in the trace of the request", name, value).hasSize(1);
         return spans.getFirst();
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class Tracing {
-        @Bean
-        TestTracing testTracing() {
-            return new TestTracing();
-        }
-
-        @Bean
-        ObservationHandler<Observation.Context> tracingHandler(TestTracing tracing) {
-            return tracing.handler();
-        }
     }
 }

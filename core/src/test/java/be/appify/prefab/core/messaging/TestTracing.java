@@ -1,6 +1,7 @@
 package be.appify.prefab.core.messaging;
 
 import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationHandler.FirstMatchingCompositeObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.tracing.handler.DefaultTracingObservationHandler;
@@ -35,6 +36,7 @@ public final class TestTracing {
 
     private final InMemorySpanExporter exporter = InMemorySpanExporter.create();
     private final ObservationRegistry registry = ObservationRegistry.create();
+    private final ObservationHandler<Observation.Context> handler;
 
     /** Creates a registry with the sender, receiver and default tracing handlers. */
     public TestTracing() {
@@ -47,10 +49,20 @@ public final class TestTracing {
         var otelTracer = openTelemetry.getTracer("prefab-test");
         var tracer = new OtelTracer(otelTracer, new OtelCurrentTraceContext(), event -> { });
         var propagator = new OtelPropagator(openTelemetry.getPropagators(), otelTracer);
-        registry.observationConfig().observationHandler(new FirstMatchingCompositeObservationHandler(
+        handler = new FirstMatchingCompositeObservationHandler(
                 new PropagatingReceiverTracingObservationHandler<>(tracer, propagator),
                 new PropagatingSenderTracingObservationHandler<>(tracer, propagator),
-                new DefaultTracingObservationHandler(tracer)));
+                new DefaultTracingObservationHandler(tracer));
+        registry.observationConfig().observationHandler(handler);
+    }
+
+    /**
+     * Returns the tracing handlers, to register as a bean in an application that has its own registry.
+     *
+     * @return the handler that creates the spans and propagates their context
+     */
+    public ObservationHandler<Observation.Context> handler() {
+        return handler;
     }
 
     /**

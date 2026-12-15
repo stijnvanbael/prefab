@@ -5,10 +5,12 @@ import be.appify.prefab.processor.format.EventFormats;
 import be.appify.prefab.processor.format.StreamStateFormats;
 import be.appify.prefab.core.annotations.Aggregate;
 import be.appify.prefab.core.annotations.AsyncCommit;
+import be.appify.prefab.core.annotations.ByReference;
 import be.appify.prefab.core.annotations.EventHandler;
 import be.appify.prefab.core.annotations.EventSnapshot;
 import be.appify.prefab.core.annotations.Frontend;
 import be.appify.prefab.core.annotations.Computed;
+import be.appify.prefab.core.annotations.Multicast;
 import be.appify.prefab.core.annotations.OutputTarget;
 import be.appify.prefab.core.annotations.operation.Autocomplete;
 import be.appify.prefab.core.annotations.operation.Create;
@@ -167,7 +169,8 @@ public class PrefabProcessor extends AbstractProcessor {
         var validHandlers = environment.getElementsAnnotatedWith(EventHandler.class).stream()
                 .filter(ExecutableElement.class::isInstance)
                 .map(ExecutableElement.class::cast)
-                .map(handler -> EventBindings.validateHandler(handler, context))
+                .map(handler -> validateEventHandlerFactory(handler, context)
+                        && EventBindings.validateHandler(handler, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
         var validState = context.streamStateElementsFromCurrentCompilation()
                 .map(element -> StreamStateFormats.validate(element, context))
@@ -225,6 +228,23 @@ public class PrefabProcessor extends AbstractProcessor {
                 incrementalState.finish();
             }
         }
+    }
+
+    private boolean validateEventHandlerFactory(ExecutableElement handler, PrefabContext context) {
+        if (handler.getModifiers().contains(Modifier.STATIC)
+                || handler.getAnnotation(ByReference.class) != null
+                || handler.getAnnotation(Multicast.class) != null
+                || handler.getEnclosingElement().getAnnotation(Aggregate.class) == null) {
+            return true;
+        }
+        context.logError(
+                ("[@EventHandler] %s: an event-driven factory on aggregate %s must be static. "
+                        + "Suggested fix: add 'static' to %s to create a new aggregate from the event; "
+                        + "to update existing aggregates, use @ByReference or @Multicast on the instance handler.")
+                        .formatted(handler.getSimpleName(), handler.getEnclosingElement().getSimpleName(),
+                                handler.getSimpleName()),
+                handler);
+        return false;
     }
 
     private void validateFrontends(PrefabContext context, RoundEnvironment environment) {

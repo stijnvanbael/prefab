@@ -10,6 +10,6 @@ To create an aggregate from an event, declare a `static` factory-like method on 
 - Ensure the event is delivered only once or make creation idempotent using the event's business identity.
 - Set `prefab.kafka.max-payload-size` (`prefab.pubsub.…`, `prefab.sns-sqs.…`) to the largest event expected when others can write to the topic; larger messages are dead-lettered undecoded. Do not size-check in the handler.
 
-**Common mistake:** using an instance method for creation or returning `void`. A create handler is static and returns the aggregate it creates.
+**Common mistake:** using an instance method for creation or returning `void`. A create handler is `public static` and returns the aggregate it creates (or `Optional<Aggregate>`). Missing `static` raises an error on the handwritten handler: add `static` for creation, or use `@ByReference` / `@Multicast` on an instance handler to update existing aggregates.
 
 Details: [event handling](../feature-guides.md#73-event-handling), [`@EventHandler`](../annotation-reference.md#eventhandler).

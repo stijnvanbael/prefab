@@ -4,6 +4,18 @@
 
 ---
 
+## Compile error: event-driven factory must be static
+
+**Cause:** An aggregate's `@EventHandler` is an instance method without `@ByReference` or `@Multicast`.
+Prefab cannot call a creation handler on an aggregate that does not exist yet. The processor reports the
+error on the handwritten method before generating the service or event consumer.
+
+**Fix:** Add `static` to the factory, for example `public static User createFrom(UserEvent event)`, and
+return the new aggregate (or `Optional<User>`). If the method updates existing aggregates instead, keep it
+as an instance method and configure `@ByReference` or `@Multicast` to select them.
+
+---
+
 ## Startup failure reports
 
 When a Prefab application is misconfigured, startup fails with a short report instead of a bare Spring stack trace:

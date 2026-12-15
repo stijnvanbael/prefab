@@ -127,7 +127,7 @@ modules you need (`prefab-annotation-processor`, `prefab-kafka`, `prefab-pubsub`
 | Trace event causes | Enable `prefab.lineage.enabled=true`; inject `MessageLineage` to inspect the current message and correlation IDs. See [message lineage](feature-guides.md#message-lineage). |
 | Compare or round-trip an `Instant` in an Avro event | Avro stores `Instant` as `timestamp-millis`: decoding returns the value truncated to milliseconds. Compare at that precision (`truncatedTo(ChronoUnit.MILLIS)`); the generated Mother and conformance tests already do, so never hand-write a Mother override for it |
 | Set a code-first Avro namespace | Defaults to the Java package; use `@AvroSchema(namespace = "…")` to override |
-| React to an event: create an aggregate | `@EventHandler public static Agg on(Event e)` |
+| React to an event: create an aggregate | `@EventHandler public static Agg on(Event e)`; missing `static` is a compile error (instance updates need `@ByReference` or `@Multicast`) |
 | React to an event: update one aggregate | `@EventHandler @ByReference(property = "ref")` instance method |
 | React to an event: update many aggregates | `@EventHandler @Multicast(queryMethod = "findByX", parameters = "x")` + `@RepositoryMixin` with `findByX`; set `failWhenEmpty = false` when no matches is normal (default fails/retries) |
 | Run a periodic stream-processor callback | `StreamProcessorContext.schedule(interval, task)`; on Pub/Sub/SNS-SQS it runs once across live replicas, over shared state (not once per key partition) |

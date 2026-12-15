@@ -1466,6 +1466,11 @@ supertype.
 | **Instance method** on aggregate    | Instance method                                                  | Updates existing aggregate (combine with `@ByReference` or `@Multicast`) |
 | **Instance method** on `@Component` | Class must have `@Component`                                     | Injected as service dependency; called directly                          |
 
+An aggregate instance handler must use `@ByReference` or `@Multicast` to select existing aggregates.
+Without either annotation, Prefab reports an error on the handler before generation: an event-driven factory
+must be `static`. Add `static` when creating a new aggregate, returning the aggregate or `Optional<Aggregate>`;
+for updates, add the appropriate selection annotation instead.
+
 ```java
 public sealed interface MessageEvent permits MessageSent {
     Reference<ChannelSummary> summary();

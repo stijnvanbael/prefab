@@ -98,7 +98,8 @@ public final class InMemoryEventBus {
     }
 
     /**
-     * Constructs a bus that carries the trace context of the publisher, as a real broker integration does.
+     * Constructs a bus that carries the trace context of the publisher, as a real broker integration does. The auto
+     * configuration of this package supplies the tracing support; it is not part of the API.
      *
      * @param eventRegistry the registry that resolves topics for events
      * @param codecs the codecs of the supported messaging platforms
@@ -106,7 +107,7 @@ public final class InMemoryEventBus {
      * @param messageLineage lineage service
      * @param messageTracing publishes inside an observation that writes the trace context into the message headers
      */
-    public InMemoryEventBus(
+    InMemoryEventBus(
             EventRegistry eventRegistry,
             List<MessageCodec> codecs,
             TransactionOperations outsideTransaction,

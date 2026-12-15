@@ -20,17 +20,6 @@
     </properties>
 
     <dependencies>
-        <!-- The trace continuation test follows a trace with the OpenTelemetry bridge (TASK-508). -->
-        <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.opentelemetry</groupId>
-            <artifactId>opentelemetry-sdk-testing</artifactId>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>be.appify.prefab</groupId>
             <artifactId>prefab-postgres</artifactId>

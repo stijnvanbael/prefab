@@ -185,6 +185,53 @@ The keys share the values of the observation tags (`aggregate`, `operation`, `ev
 observations: with `-Aprefab.observations.enabled=false` nothing is added ([configuration](configuration.md#annotation-processor-options)).
 Message lineage keys (`prefab.messageId`, `prefab.correlationIds`) are independent and follow `prefab.lineage.enabled`.
 
+### Distributed tracing across brokers
+
+An HTTP request that publishes an event and the handler that consumes it are one trace, on Kafka, Pub/Sub and SNS/SQS
+and on the in-memory bus of `prefab-test`. Prefab writes nothing itself: add a Micrometer tracing bridge and Prefab
+carries its trace context over the broker.
+
+```xml
+<dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-tracing-bridge-otel</artifactId> <!-- or micrometer-tracing-bridge-brave -->
+</dependency>
+```
+
+With Spring Boot's tracing auto-configuration (and a `management.tracing.sampling.probability` that samples), the trace
+of a request now reads `HTTP request` -> `prefab.service.operation` -> `prefab.event.publish` ->
+`prefab.event.consume`, and goes on through every event the consumer publishes.
+
+| Side | What happens |
+|---|---|
+| Publisher | The event is encoded and sent inside a `prefab.event.publish` observation (a producer span; tags `platform`, `topic`, `event.type`, `outcome`). The bridge writes the trace context of that span, with its configured propagator (W3C `traceparent`, B3, ...), into the Kafka record headers, Pub/Sub attributes or SNS message attributes, next to the lineage headers. |
+| Consumer | The generated `prefab.event.consume` observation reads the trace context from the headers of the message and becomes a child of the publisher span. What the handler does (service operations, events it publishes) nests inside it. |
+
+A message without trace context (a producer that does not trace, a message that was published before tracing was
+enabled) is consumed as before and starts a new trace. Without a tracing bridge nothing is written to the messages and
+nothing is read; the observations cost next to nothing. A publisher outside Prefab can take part by writing the same
+headers (for example `traceparent`).
+
+**Retries and dead-lettering stay visible.** Every delivery attempt runs the generated consumer again, so each retry is
+its own `prefab.event.consume` span (`outcome=error` for the failed ones) under the same publisher span. Kafka's
+dead-letter recoverer, a Pub/Sub dead-letter policy and an SQS redrive policy keep the original headers, so the
+consumer of the dead-letter topic joins the trace of the publisher too.
+
+**Tracing versus lineage.** They answer different questions and are enabled separately. [Message lineage](#message-lineage)
+(`prefab.lineage.enabled`) is the *business* correlation: stable message IDs and the IDs of the messages that caused
+a message, which survive without a tracing backend, sampling and retention limits, and which you can log, store and
+query. Tracing is the *technical* one: which call took how long and what ran inside what, kept only for the sampled
+requests. Enable both for the best debugging: lineage tells you *which* messages belong together, the trace shows *where
+the time went*. Neither generates the other's headers.
+
+To keep the spans out of your traces (or metrics), register a Micrometer `ObservationPredicate` for
+`prefab.event.publish`; `-Aprefab.observations.enabled=false` turns the generated consumer and service observations
+off, and with them the consumer side of the propagation.
+
+Constraints: SNS allows ten message attributes per message, and Prefab already writes version, type and lineage
+attributes, so a propagator that adds many fields (a large `baggage`) can exceed it; keep the propagated fields to
+`traceparent` and `tracestate`. Prefab Streams (`prefab-streams-*`) does not propagate trace context yet.
+
 ### Message lineage
 
 Set `prefab.lineage.enabled=true` to attach message lineage to HTTP requests and published events. It is
@@ -212,7 +259,8 @@ dead-letter handling.
 
 Spring-managed `RestTemplate` beans and `RestClient.Builder` beans receive an interceptor. Clients created
 outside Spring, already-built `RestClient` beans, JDK clients and other HTTP libraries are not intercepted.
-Lineage does not generate or modify W3C `traceparent`; distributed tracing is configured separately.
+Lineage does not generate or modify W3C `traceparent`; it is independent of the trace context that
+[distributed tracing](#distributed-tracing-across-brokers) carries in separate headers.
 
 For JSON events with a sealed interface or other polymorphic supertype, add Jackson's name-based type metadata
 to the contract:

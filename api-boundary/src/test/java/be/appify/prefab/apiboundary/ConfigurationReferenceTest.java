@@ -52,7 +52,7 @@ class ConfigurationReferenceTest {
             "prefab.boolean.true", "prefab.boolean.false", "prefab.event.consume",
             "prefab.security.events", "prefab.test.container-name",
             "prefab.aggregate", "prefab.operation", "prefab.event", "prefab.topic", "prefab.tenant",
-            "prefab.service.operation");
+            "prefab.service.operation", "prefab.event.publish");
 
     @Test
     void everyPropertyReadByARuntimeArtifactIsDocumented() {

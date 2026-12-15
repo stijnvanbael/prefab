@@ -10,3 +10,4 @@ be.appify.prefab.core.ratelimit.RateLimitConfiguration
 be.appify.prefab.core.internal.ObservationConfiguration
 be.appify.prefab.core.security.SecurityEventsConfiguration
 be.appify.prefab.core.diagnostics.UnknownPropertiesConfiguration
+be.appify.prefab.core.spring.MessageTracingConfiguration

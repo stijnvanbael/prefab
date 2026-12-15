@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.MDC;
 import be.appify.prefab.core.api.Implementable;
+import be.appify.prefab.core.messaging.IncomingMessage;
 
 /**
  * Provides the current message lineage and scopes it around request or event handling.
@@ -141,7 +142,9 @@ public final class MessageLineage {
     }
 
     /**
-     * Runs an operation with context from incoming transport headers.
+     * Runs an operation with context from incoming transport headers. The headers are also bound to the thread for
+     * tracing, whether or not lineage is enabled, so that the observation of a consumer can continue the trace of the
+     * publisher (see {@link IncomingMessage}).
      *
      * @param headers incoming transport headers
      * @param operation operation to run
@@ -149,11 +152,13 @@ public final class MessageLineage {
      * @throws E if the operation fails
      */
     public <E extends Exception> void runWithIncoming(Map<String, ?> headers, CheckedRunnable<E> operation) throws E {
-        if (enabled) {
-            runWith(contextFromHeaders(headers), operation);
-        } else {
-            operation.run();
-        }
+        IncomingMessage.runWith(headers, () -> {
+            if (enabled) {
+                runWith(contextFromHeaders(headers), operation);
+            } else {
+                operation.run();
+            }
+        });
     }
 
     /**

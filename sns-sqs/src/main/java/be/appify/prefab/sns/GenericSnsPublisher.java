@@ -4,9 +4,12 @@ import be.appify.prefab.core.annotations.Event;
 import be.appify.prefab.core.domain.DomainEventDispatcher;
 import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
+import be.appify.prefab.core.messaging.MessageTracing;
+import be.appify.prefab.core.messaging.MessageTracing.Destination;
 import be.appify.prefab.core.serialization.ConcreteEventSupport;
 import io.awspring.cloud.sns.core.SnsNotification;
 import io.awspring.cloud.sns.core.SnsTemplate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,18 +40,32 @@ public class GenericSnsPublisher implements DomainEventDispatcher {
     private final SnsTemplate snsTemplate;
     private final SqsUtil sqsUtil;
     private final SnsMessageEncoder encoder;
+    private final MessageTracing messageTracing;
     private final ConcurrentMap<String, String> topicArnCache = new ConcurrentHashMap<>();
 
+    /** Creates a publisher with lineage support and trace propagation. */
     @Autowired
+    public GenericSnsPublisher(
+            SnsTemplate snsTemplate,
+            SqsUtil sqsUtil,
+            SnsSerializer snsSerializer,
+            MessageLineage messageLineage,
+            MessageTracing messageTracing
+    ) {
+        this.snsTemplate = snsTemplate;
+        this.sqsUtil = sqsUtil;
+        this.encoder = new SnsMessageEncoder(snsSerializer, messageLineage);
+        this.messageTracing = messageTracing;
+    }
+
+    /** Creates a publisher with lineage support and without trace propagation. */
     public GenericSnsPublisher(
             SnsTemplate snsTemplate,
             SqsUtil sqsUtil,
             SnsSerializer snsSerializer,
             MessageLineage messageLineage
     ) {
-        this.snsTemplate = snsTemplate;
-        this.sqsUtil = sqsUtil;
-        this.encoder = new SnsMessageEncoder(snsSerializer, messageLineage);
+        this(snsTemplate, sqsUtil, snsSerializer, messageLineage, MessageTracing.disabled());
     }
 
     /** Creates a publisher with lineage disabled for direct construction and legacy integrations. */
@@ -92,25 +109,36 @@ public class GenericSnsPublisher implements DomainEventDispatcher {
                             ? sqsUtil.ensureTopicExists(resolvedTopic, true)
                             : sqsUtil.ensureTopicExists(resolvedTopic));
             log.debug("Publishing event {} on topic {}", event, topicArn);
-            var message = encoder.encode(resolvedTopic, event);
-            var payload = message.payload();
-            var versionHeaders = message.headers();
-            var subject = message.subject();
-            CompletableFuture.runAsync(() -> {
-                if (!fifo && versionHeaders.isEmpty()) {
-                    snsTemplate.sendNotification(topicArn, payload, subject);
-                } else {
-                    var notification = SnsNotification.builder(payload).subject(subject);
-                    if (!versionHeaders.isEmpty()) {
-                        notification.headers(Map.copyOf(versionHeaders));
-                    }
-                    if (fifo) {
-                        notification.groupId(partitioningKey.orElse(DEFAULT_FIFO_MESSAGE_GROUP_ID))
-                                .deduplicationId(UUID.randomUUID().toString());
-                    }
-                    snsTemplate.sendNotification(topicArn, notification.build());
-                }
-            }).join();
+            messageTracing.publish(Destination.of("sns", resolvedTopic, event), traceHeaders ->
+                    send(topicArn, fifo, partitioningKey, encoder.encode(resolvedTopic, event), traceHeaders));
         }
+    }
+
+    private void send(
+            String topicArn,
+            boolean fifo,
+            Optional<String> partitioningKey,
+            SnsMessageEncoder.SnsMessage message,
+            Map<String, String> traceHeaders
+    ) {
+        var payload = message.payload();
+        var headers = new HashMap<>(message.headers());
+        headers.putAll(traceHeaders);
+        var subject = message.subject();
+        CompletableFuture.runAsync(() -> {
+            if (!fifo && headers.isEmpty()) {
+                snsTemplate.sendNotification(topicArn, payload, subject);
+            } else {
+                var notification = SnsNotification.builder(payload).subject(subject);
+                if (!headers.isEmpty()) {
+                    notification.headers(Map.copyOf(headers));
+                }
+                if (fifo) {
+                    notification.groupId(partitioningKey.orElse(DEFAULT_FIFO_MESSAGE_GROUP_ID))
+                            .deduplicationId(UUID.randomUUID().toString());
+                }
+                snsTemplate.sendNotification(topicArn, notification.build());
+            }
+        }).join();
     }
 }

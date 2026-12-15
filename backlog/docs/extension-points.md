@@ -35,7 +35,7 @@ defined conflict behaviour, regeneration safety). Everything not listed there, s
 | Security | `@Security(enabled, authority, role)` | `HttpSecurityCustomizer`; an application bean named `rootSecurityFilterChain` to replace the default API chain | Field and row policies are planned (TASK-322) |
 | Tenancy, ownership and audit | `@TenantId`, `@Owner`, audit fields | `TenantContextProvider` (§8.4), `OwnerContextProvider` (§8.4), `AuditContextProvider` (§8.3) | — |
 | Tests | `@Generate(plugin = ..., target = OutputTarget.TEST)` | `PrefabPlugin.writeTestClient`; `prefab.test.*` container properties | Override `{Aggregate}Client` under `src/test/java` ([§6.9](generated-artefacts.md#69-generated-test-client)) |
-| Observability | `prefab.streams.tracing.*` for streams, `prefab.security.events.*` | Spring Boot HTTP and Kafka container observations via the beans above; a `SecurityEvents` bean (§8.9) | Generated services and consumers only log; TASK-366 |
+| Observability | `prefab.streams.tracing.*` for streams, `prefab.security.events.*` | Spring Boot HTTP and Kafka container observations via the beans above; a `SecurityEvents` bean (§8.9); a Micrometer tracing bridge continues traces across brokers ([feature guide](feature-guides.md#distributed-tracing-across-brokers)) | Generated services and consumers are observed (§8.9); Prefab Streams does not propagate trace context yet |
 
 ---
 
@@ -385,6 +385,7 @@ Observation API references. Without a handler or meter registry an observation r
 |------------------|----------------------|
 | `prefab.service.operation` | `aggregate`, `operation`, `outcome` |
 | `prefab.event.consume` | `aggregate`, `event.type`, `topic`, `outcome` |
+| `prefab.event.publish` (publishers of `prefab-kafka`, `prefab-pubsub`, `prefab-sns-sqs` and the in-memory bus) | `platform`, `topic`, `event.type`, `outcome` |
 
 `aggregate` is the generated aggregate/service name, `operation` is the generated service method name, and
 `event.type` is the fully qualified event type. Consumer `topic` is the actual delivered topic, including for
@@ -398,6 +399,12 @@ is one of its handlers: it mirrors `aggregate`, `operation`, `event.type` and `t
 previous values when it stops. Operations that take an `id` also put it on the observation context (not as a tag), and
 the handler adds it as `prefab.aggregateId` when `prefab.logging.context.aggregate-id=true`; `prefab.tenant` follows
 `prefab.logging.context.tenant=true`. See [logging context](feature-guides.md#logging-context).
+
+Generated observations are opened as the current scope, so what runs inside them, such as an event the operation
+publishes, is their child. `prefab.event.publish` uses a `SenderContext` and `prefab.event.consume` a `ReceiverContext`
+whose carrier is the headers of the message, so a tracing bridge continues the trace of the publisher in the consumer
+(see [distributed tracing across brokers](feature-guides.md#distributed-tracing-across-brokers)). A consumer
+that is invoked without a message, or for a message without trace context, starts a new trace.
 
 Applications customize observations through ordinary Spring
 `ObservationHandler` and `ObservationFilter` beans; Prefab adds no handler/filter SPI. Message-consumer attempts are

@@ -83,6 +83,8 @@ class RestWriterTest {
         source.contains("lowCardinalityKeyValue(\"outcome\", \"success\")");
         source.contains("prefabObservation.error(error)");
         source.contains("lowCardinalityKeyValue(\"outcome\", \"error\")");
+        source.contains("prefabObservation.openScope()");
+        source.contains("prefabObservationScope.close()");
         source.contains("prefabObservation.stop()");
     }
 

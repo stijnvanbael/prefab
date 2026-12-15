@@ -77,7 +77,10 @@ class KafkaConsumerWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "kafka.multiple.infrastructure.kafka.UserExporterKafkaConsumer");
         assertThat(source).contains("@Header(KafkaHeaders.RECEIVED_TOPIC) String topic");
-        assertThat(source).contains("Observation.createNotStarted(\"prefab.event.consume\", observationRegistry)");
+        assertThat(source).contains(
+                "Observation.createNotStarted(\"prefab.event.consume\", IncomingMessage::receiverContext, observationRegistry)");
+        assertThat(source).contains("prefabObservation.openScope()");
+        assertThat(source).contains("prefabObservationScope.close()");
         assertThat(source).contains("lowCardinalityKeyValue(\"aggregate\", \"UserExporter\")");
         assertThat(source).contains("lowCardinalityKeyValue(\"event.type\", \"kafka.multiple.UserEvent\")");
         assertThat(source).contains("lowCardinalityKeyValue(\"topic\", topic)");

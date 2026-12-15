@@ -61,7 +61,10 @@ class SqsSubscriberWriterTest {
         assertThat(compilation).succeeded();
         var source = generatedSourceOf(compilation, "sns.multiple.infrastructure.sns.UserExporterSqsSubscriber");
         assertThat(source).contains("event -> this.onUserEvent(event, topic)");
-        assertThat(source).contains("Observation.createNotStarted(\"prefab.event.consume\", observationRegistry)");
+        assertThat(source).contains(
+                "Observation.createNotStarted(\"prefab.event.consume\", IncomingMessage::receiverContext, observationRegistry)");
+        assertThat(source).contains("prefabObservation.openScope()");
+        assertThat(source).contains("prefabObservationScope.close()");
         assertThat(source).contains("lowCardinalityKeyValue(\"aggregate\", \"UserExporter\")");
         assertThat(source).contains("lowCardinalityKeyValue(\"event.type\", \"sns.multiple.UserEvent\")");
         assertThat(source).contains("lowCardinalityKeyValue(\"topic\", topic)");

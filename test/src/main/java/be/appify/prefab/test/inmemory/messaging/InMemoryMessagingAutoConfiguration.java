@@ -6,6 +6,7 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.MessageTracing;
 import be.appify.prefab.core.messaging.PayloadLimit;
 import be.appify.prefab.core.messaging.PrefabRegistryConfiguration;
 import be.appify.prefab.core.spring.MessageLineageConfiguration;
@@ -66,11 +67,13 @@ public class InMemoryMessagingAutoConfiguration {
             EventRegistry eventRegistry,
             ObjectProvider<MessageCodec> codecs,
             ObjectProvider<PlatformTransactionManager> transactionManager,
-            MessageLineage messageLineage
+            MessageLineage messageLineage,
+            ObjectProvider<MessageTracing> messageTracing
     ) {
         var outsideTransaction = transactionManager.getIfAvailable() instanceof PlatformTransactionManager manager
                 ? notSupported(manager) : TransactionOperations.withoutTransaction();
-        return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction, messageLineage);
+        return new InMemoryEventBus(eventRegistry, codecs.orderedStream().toList(), outsideTransaction, messageLineage,
+                messageTracing.getIfAvailable(MessageTracing::disabled));
     }
 
     @Bean

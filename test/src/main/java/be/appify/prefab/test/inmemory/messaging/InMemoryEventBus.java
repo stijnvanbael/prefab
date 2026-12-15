@@ -6,6 +6,8 @@ import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.domain.MessageLineage;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.messaging.EventRegistry;
+import be.appify.prefab.core.messaging.MessageTracing;
+import be.appify.prefab.core.messaging.MessageTracing.Destination;
 import be.appify.prefab.core.messaging.UnknownEventTypeException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionOperations;
@@ -37,6 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @PrefabApi
 public final class InMemoryEventBus {
     private static final Logger log = LoggerFactory.getLogger(InMemoryEventBus.class);
+    private static final String PLATFORM = "in-memory";
     // ScopedValue is unavailable because the project compiles for release 21; the queue is removed again when the
     // outermost delivery ends.
     private static final ThreadLocal<Deque<EncodedMessage>> DELIVERY_QUEUE = new ThreadLocal<>();
@@ -47,6 +51,7 @@ public final class InMemoryEventBus {
     private final List<HandlerFailure> failures = new CopyOnWriteArrayList<>();
     private final TransactionOperations outsideTransaction;
     private final MessageLineage messageLineage;
+    private final MessageTracing messageTracing;
 
     /**
      * Constructs a bus.
@@ -89,10 +94,31 @@ public final class InMemoryEventBus {
             TransactionOperations outsideTransaction,
             MessageLineage messageLineage
     ) {
+        this(eventRegistry, codecs, outsideTransaction, messageLineage, MessageTracing.disabled());
+    }
+
+    /**
+     * Constructs a bus that carries the trace context of the publisher, as a real broker integration does. The auto
+     * configuration of this package supplies the tracing support; it is not part of the API.
+     *
+     * @param eventRegistry the registry that resolves topics for events
+     * @param codecs the codecs of the supported messaging platforms
+     * @param outsideTransaction transaction boundary for delivery
+     * @param messageLineage lineage service
+     * @param messageTracing publishes inside an observation that writes the trace context into the message headers
+     */
+    InMemoryEventBus(
+            EventRegistry eventRegistry,
+            List<MessageCodec> codecs,
+            TransactionOperations outsideTransaction,
+            MessageLineage messageLineage,
+            MessageTracing messageTracing
+    ) {
         this.eventRegistry = eventRegistry;
         this.codecs = List.copyOf(codecs);
         this.outsideTransaction = outsideTransaction;
         this.messageLineage = messageLineage;
+        this.messageTracing = messageTracing;
     }
 
     /**
@@ -120,8 +146,7 @@ public final class InMemoryEventBus {
     public void dispatch(Object event, String... topicOverrides) {
         var topics = topicOverrides.length > 0 ? List.of(topicOverrides) : eventRegistry.topicsForDispatch(event);
         var codec = codecFor(event);
-        var messages = topics.stream().map(topic -> withLineage(codec.encode(topic, event),
-                messageLineage.outgoingHeaders())).toList();
+        var messages = topics.stream().map(topic -> encode(codec, topic, event, Map.of())).toList();
         deliverAfterCommit(messages);
     }
 
@@ -134,17 +159,20 @@ public final class InMemoryEventBus {
      * @param headers additional transport headers; the headers of the codec take precedence
      */
     public void publish(Object event, String topic, Map<String, String> headers) {
-        var encoded = codecFor(event).encode(topic, event);
-        var merged = new HashMap<>(messageLineage.outgoingHeaders());
-        merged.putAll(headers);
-        merged.putAll(encoded.headers());
-        deliverAfterCommit(List.of(encoded.codec().withHeaders(encoded, merged)));
+        deliverAfterCommit(List.of(encode(codecFor(event), topic, event, headers)));
     }
 
-    private static EncodedMessage withLineage(EncodedMessage message, Map<String, String> lineageHeaders) {
-        var merged = new HashMap<>(lineageHeaders);
-        merged.putAll(message.headers());
-        return message.codec().withHeaders(message, merged);
+    private EncodedMessage encode(MessageCodec codec, String topic, Object event, Map<String, String> publisherHeaders) {
+        var message = new AtomicReference<EncodedMessage>();
+        messageTracing.publish(Destination.of(PLATFORM, topic, event), traceHeaders -> {
+            var encoded = codec.encode(topic, event);
+            var merged = new HashMap<>(messageLineage.outgoingHeaders());
+            merged.putAll(traceHeaders);
+            merged.putAll(publisherHeaders);
+            merged.putAll(encoded.headers());
+            message.set(encoded.codec().withHeaders(encoded, merged));
+        });
+        return message.get();
     }
 
     /**

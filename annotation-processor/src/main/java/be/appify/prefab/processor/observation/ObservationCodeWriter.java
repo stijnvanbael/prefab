@@ -1,12 +1,13 @@
 package be.appify.prefab.processor.observation;
 
+import be.appify.prefab.core.messaging.IncomingMessage;
 import be.appify.prefab.processor.PrefabContext;
 import com.palantir.javapoet.MethodSpec;
 import com.palantir.javapoet.TypeName;
 import io.micrometer.observation.Observation;
 
 /**
- * Adds opt-in Micrometer observations to generated service and event-consumer methods.
+ * Adds Micrometer observations to generated service and event-consumer methods.
  */
 public final class ObservationCodeWriter {
     private static final String SERVICE_OBSERVATION_NAME = "prefab.service.operation";
@@ -57,7 +58,8 @@ public final class ObservationCodeWriter {
             return method;
         }
 
-        var observationVariable = uniqueVariableName(method);
+        var observationVariable = uniqueVariableName(method, "prefabObservation");
+        var scopeVariable = uniqueVariableName(method, "prefabObservationScope");
         var builder = MethodSpec.methodBuilder(method.name())
                 .addJavadoc(method.javadoc())
                 .addAnnotations(method.annotations())
@@ -66,11 +68,17 @@ public final class ObservationCodeWriter {
                 .returns(method.returnType())
                 .addParameters(method.parameters())
                 .varargs(method.varargs())
-                .addExceptions(method.exceptions())
-                .addStatement("var $N = $T.createNotStarted($S, observationRegistry)",
-                        observationVariable, Observation.class, metadata.name())
-                .addStatement("$N.lowCardinalityKeyValue($S, $S)",
-                        observationVariable, "aggregate", metadata.aggregate());
+                .addExceptions(method.exceptions());
+        if (metadata.includeTopic()) {
+            // A consumer continues the trace of the publisher: the context carries the headers of the message.
+            builder.addStatement("var $N = $T.createNotStarted($S, $T::receiverContext, observationRegistry)",
+                    observationVariable, Observation.class, metadata.name(), IncomingMessage.class);
+        } else {
+            builder.addStatement("var $N = $T.createNotStarted($S, observationRegistry)",
+                    observationVariable, Observation.class, metadata.name());
+        }
+        builder.addStatement("$N.lowCardinalityKeyValue($S, $S)",
+                observationVariable, "aggregate", metadata.aggregate());
 
         if (metadata.operation() != null) {
             builder.addStatement("$N.lowCardinalityKeyValue($S, $S)",
@@ -90,6 +98,8 @@ public final class ObservationCodeWriter {
 
         builder.addStatement("$N.lowCardinalityKeyValue($S, $S)", observationVariable, "outcome", "success")
                 .addStatement("$N.start()", observationVariable)
+                // The scope makes what runs inside, such as a published event, a child of this observation.
+                .addStatement("var $N = $N.openScope()", scopeVariable, observationVariable)
                 .beginControlFlow("try")
                 .addCode(method.code())
                 .endControlFlow()
@@ -99,6 +109,7 @@ public final class ObservationCodeWriter {
                 .addStatement("throw error")
                 .endControlFlow()
                 .beginControlFlow("finally")
+                .addStatement("$N.close()", scopeVariable)
                 .addStatement("$N.stop()", observationVariable)
                 .endControlFlow();
 
@@ -111,10 +122,10 @@ public final class ObservationCodeWriter {
                         && parameter.type().equals(TypeName.get(String.class)));
     }
 
-    private static String uniqueVariableName(MethodSpec method) {
+    private static String uniqueVariableName(MethodSpec method, String base) {
         var methodCode = method.code().toString();
         var parameterNames = method.parameters().stream().map(parameter -> parameter.name()).toList();
-        var variable = "prefabObservation";
+        var variable = base;
         while (parameterNames.contains(variable) || methodCode.contains(variable)) {
             variable += "_";
         }

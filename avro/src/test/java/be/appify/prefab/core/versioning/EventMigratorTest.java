@@ -111,6 +111,37 @@ class EventMigratorTest {
     }
 
     @Test
+    void sharesOneDirectPlanForEveryMessageOfTheCurrentVersions() {
+        var migrator = migrator();
+        var components = Address.class.getName() + "=2.1.0";
+
+        var first = migrator.plan(OrderPlaced.class, versions("1.0.0", components));
+        var second = migrator.plan(OrderPlaced.class, versions("1.3.0", components));
+
+        assertThat(first.isRequired()).isFalse();
+        assertThat(second).isSameAs(first);
+    }
+
+    @Test
+    void bindsTheTreeDirectlyWhenADirectPlanIsApplied() {
+        var plan = migrator().plan(UserCreated.class, versions("3.0.0", null));
+
+        var result = plan.apply(mapper.readTree("{\"fullName\":\"Ada Lovelace\",\"country\":\"BE\"}"), mapper);
+
+        assertThat(result).isEqualTo(new UserCreated("Ada Lovelace", "BE"));
+    }
+
+    @Test
+    void stillMigratesComponentsOfTheCurrentEventVersionAfterADirectPlan() {
+        var migrator = migrator();
+        migrator.plan(OrderPlaced.class, versions("1.0.0", Address.class.getName() + "=2.0.0"));
+
+        var plan = migrator.plan(OrderPlaced.class, versions("1.0.0", Address.class.getName() + "=1.0.0"));
+
+        assertThat(plan.isRequired()).isTrue();
+    }
+
+    @Test
     void readsMessagesWithoutVersionAsInitialVersion() {
         assertThat(EventMigrator.none().plan(OrderPlaced.class, MessageVersions.initial()).isRequired()).isFalse();
         assertThat(MessageVersions.initial().event()).isEqualTo(new EventVersion(1, 0, 0));

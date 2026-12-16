@@ -5,6 +5,7 @@ import be.appify.prefab.core.annotations.EventMigration;
 import be.appify.prefab.core.annotations.Versioned;
 import be.appify.prefab.core.domain.EventType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -90,5 +91,19 @@ class GenericEventMigrationTest {
         assertThatThrownBy(() -> EventMigrator.none().plan(type, MessageVersions.initial())
                 .apply(mapper.readTree("{\"payload\":[{\"line\":\"Main\"}]}"), mapper))
                 .hasMessageContaining("no migration");
+    }
+
+    @Test
+    void sharesOneDirectPlanPerBindingForMessagesOfTheCurrentVersions() {
+        var migrator = new EventMigrator(List.of(new Strings(), new Integers()));
+        var current = new MessageVersions(new EventVersion(2, 0, 0), Map.of());
+
+        var first = migrator.plan(new EventType<Changed<String>>() {}, current);
+        var second = migrator.plan(new EventType<Changed<String>>() {}, current);
+
+        assertThat(first.isRequired()).isFalse();
+        assertThat(second).isSameAs(first);
+        assertThat(migrator.plan(new EventType<Changed<Integer>>() {}, MessageVersions.initial()).isRequired())
+                .isTrue();
     }
 }

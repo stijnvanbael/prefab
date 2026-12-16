@@ -4,7 +4,6 @@ import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.example.showcase.payment.infrastructure.http.ReceiptResponse;
 import be.appify.prefab.example.showcase.support.OlderPaymentEvents;
-import be.appify.prefab.sns.SqsUtil;
 import be.appify.prefab.test.IntegrationTest;
 import io.awspring.cloud.sns.core.SnsNotification;
 import io.awspring.cloud.sns.core.SnsTemplate;
@@ -16,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.data.domain.Pageable;
+import software.amazon.awssdk.services.sns.SnsClient;
+import software.amazon.awssdk.services.sns.model.CreateTopicRequest;
 
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +41,7 @@ class OlderPaymentVersionSnsSqsIntegrationTest {
     @Autowired
     SnsTemplate snsTemplate;
     @Autowired
-    SqsUtil sqsUtil;
+    SnsClient snsClient;
 
     @Test
     void refundWrittenWithAnOlderSchemaVoidsTheReceipt() throws Exception {
@@ -48,8 +49,12 @@ class OlderPaymentVersionSnsSqsIntegrationTest {
         await().atMost(ofSeconds(30)).until(() -> receiptOf(paymentId) != null);
         var encoded = OlderPaymentEvents.refunded(avro, conversion, Wire.snsSqs(), paymentId);
 
-        // The payment events are partitioned by payment, so their topic is a FIFO topic
-        var topicArn = sqsUtil.ensureTopicExists(OlderPaymentEvents.TOPIC, true);
+        // The payment events are partitioned by payment, so their topic is a FIFO topic; SNS names allow no dots.
+        // Creating a topic that exists with the same attributes returns it.
+        var topicArn = snsClient.createTopic(CreateTopicRequest.builder()
+                .name(OlderPaymentEvents.TOPIC.replace('.', '-') + ".fifo")
+                .attributes(Map.of("FifoTopic", "true", "ContentBasedDeduplication", "false"))
+                .build()).topicArn();
         snsTemplate.sendNotification(topicArn, SnsNotification.builder(Base64.getEncoder().encodeToString(encoded.payload()))
                 .subject(PaymentEvent.Refunded.class.getName())
                 .headers(Map.<String, Object>copyOf(encoded.metadata()))

@@ -4,8 +4,6 @@ import be.appify.prefab.avro.format.AvroFormat;
 import be.appify.prefab.core.format.Wire;
 import be.appify.prefab.example.showcase.support.OlderPaymentEvents;
 import be.appify.prefab.example.showcase.payment.infrastructure.http.ReceiptResponse;
-import be.appify.prefab.pubsub.PubSubMessageEncoder;
-import be.appify.prefab.pubsub.PubSubUtil;
 import be.appify.prefab.test.IntegrationTest;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
 import com.google.protobuf.ByteString;
@@ -39,8 +37,6 @@ class OlderPaymentVersionPubSubIntegrationTest {
     ConversionService conversion;
     @Autowired
     PubSubTemplate pubSubTemplate;
-    @Autowired
-    PubSubUtil pubSubUtil;
 
     @Test
     void refundWrittenWithAnOlderSchemaVoidsTheReceipt() throws Exception {
@@ -48,9 +44,10 @@ class OlderPaymentVersionPubSubIntegrationTest {
         await().atMost(ofSeconds(30)).until(() -> receiptOf(paymentId) != null);
         var encoded = OlderPaymentEvents.refunded(avro, conversion, Wire.pubSub(), paymentId);
 
-        pubSubTemplate.publish(pubSubUtil.ensureTopicExists(OlderPaymentEvents.TOPIC), PubsubMessage.newBuilder()
+        // The topic exists: the payment above was published on it
+        pubSubTemplate.publish(OlderPaymentEvents.TOPIC, PubsubMessage.newBuilder()
                 .setData(ByteString.copyFrom(encoded.payload()))
-                .putAttributes(PubSubMessageEncoder.TYPE_ATTRIBUTE, PaymentEvent.Refunded.class.getName())
+                .putAttributes("type", PaymentEvent.Refunded.class.getName())
                 .putAllAttributes(encoded.metadata())
                 .build()).get();
 

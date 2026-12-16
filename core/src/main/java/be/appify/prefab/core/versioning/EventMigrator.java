@@ -8,11 +8,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.util.ClassUtils;
@@ -37,6 +40,8 @@ public final class EventMigrator {
     private final Map<String, Chain> chains;
     private final Map<String, ResolvableType> chainTypes;
     private final Map<String, Class<?>> typeAliases;
+    private final Map<Step, List<ComponentVersion>> startComponents;
+    private final Map<Object, ReadContract> contracts = new ConcurrentHashMap<>();
 
     /**
      * Creates a migrator for the given migrations.
@@ -53,6 +58,8 @@ public final class EventMigrator {
                 .filter(step -> !step.fromType().isBlank())
                 .filter(step -> !step.newType().hasGenerics())
                 .collect(LinkedHashMap::new, (map, step) -> map.put(step.fromType(), tipOf(step).resolve()), Map::putAll);
+        this.startComponents = steps.stream().collect(IdentityHashMap::new,
+                (map, step) -> map.put(step, versionedComponents(step.oldType())), Map::putAll);
     }
 
     /**
@@ -82,16 +89,7 @@ public final class EventMigrator {
      * @throws UnsupportedEventVersionException if the message cannot be read by this consumer
      */
     public Plan plan(Class<?> eventType, MessageVersions versions) {
-        var current = EventVersions.current(eventType);
-        var produced = versions.event();
-        EventVersions.minSupported(eventType).filter(minimum -> produced.major() < minimum.major()).ifPresent(minimum -> {
-            throw new UnsupportedEventVersionException(
-                    "Event %s version %s is older than the minimum supported version %s"
-                            .formatted(eventType.getName(), produced, minimum));
-        });
-        var steps = stepsFor(eventType, produced, current);
-        var structure = steps.isEmpty() ? ResolvableType.forClass(eventType) : steps.getFirst().oldType();
-        return new Plan(structure, steps, versions, requiresComponentMigration(structure, versions));
+        return contracts.computeIfAbsent(eventType, key -> contractFor(eventType)).plan(versions);
     }
 
     /**
@@ -101,33 +99,49 @@ public final class EventMigrator {
      * @return the binding-specific read plan
      */
     public Plan plan(EventType<?> eventType, MessageVersions versions) {
-        var declaration = EventVersions.declarationFor(eventType);
-        var produced = versions.event();
-        if (!declaration.minSupportedVersion().isBlank()
-                && produced.compareTo(EventVersion.parse(declaration.minSupportedVersion())) < 0) {
-            throw new UnsupportedEventVersionException("Event " + eventType + " version " + produced
-                    + " is older than minSupportedVersion " + declaration.minSupportedVersion());
-        }
-        var type = ResolvableType.forType(eventType.type());
-        var steps = stepsFor(type, produced, EventVersion.parse(declaration.version()));
-        var start = steps.isEmpty() ? type : steps.getFirst().oldType();
-        return new Plan(start, steps, versions, requiresComponentMigration(start, versions));
+        return contracts.computeIfAbsent(eventType, key -> contractFor(eventType)).plan(versions);
     }
 
-    private List<Step> stepsFor(Class<?> type, EventVersion produced, EventVersion current) {
-        return stepsFor(ResolvableType.forClass(type), produced, current);
+    private ReadContract contractFor(Class<?> eventType) {
+        var minimum = EventVersions.minSupported(eventType);
+        MinimumCheck check = produced -> minimum.filter(min -> produced.major() < min.major()).ifPresent(min -> {
+            throw new UnsupportedEventVersionException(
+                    "Event %s version %s is older than the minimum supported version %s"
+                            .formatted(eventType.getName(), produced, min));
+        });
+        return contract(ResolvableType.forClass(eventType), EventVersions.current(eventType), check);
+    }
+
+    private ReadContract contractFor(EventType<?> eventType) {
+        var declaration = EventVersions.declarationFor(eventType);
+        var minimum = declaration.minSupportedVersion().isBlank()
+                ? Optional.<EventVersion>empty()
+                : Optional.of(EventVersion.parse(declaration.minSupportedVersion()));
+        MinimumCheck check = produced -> minimum.filter(min -> produced.compareTo(min) < 0).ifPresent(min -> {
+            throw new UnsupportedEventVersionException("Event " + eventType + " version " + produced
+                    + " is older than minSupportedVersion " + declaration.minSupportedVersion());
+        });
+        return contract(ResolvableType.forType(eventType.type()), EventVersion.parse(declaration.version()), check);
+    }
+
+    private ReadContract contract(ResolvableType type, EventVersion current, MinimumCheck minimumCheck) {
+        return new ReadContract(type, current.major(), minimumCheck, chains.get(type.toString()),
+                versionedComponents(type));
     }
 
     private List<Step> stepsFor(ResolvableType type, EventVersion produced, EventVersion current) {
-        if (produced.major() > current.major()) {
+        return stepsFor(type, chains.get(type.toString()), produced, current.major());
+    }
+
+    private static List<Step> stepsFor(ResolvableType type, Chain chain, EventVersion produced, int currentMajor) {
+        if (produced.major() > currentMajor) {
             throw new UnsupportedEventVersionException(
                     "%s was written with version %s, which is newer than the supported major version %d of the consumer"
-                            .formatted(type, produced, current.major()));
+                            .formatted(type, produced, currentMajor));
         }
-        if (produced.major() == current.major()) {
+        if (produced.major() == currentMajor) {
             return List.of();
         }
-        var chain = chains.get(type.toString());
         var index = chain == null ? -1 : chain.indexOfFrom(produced.major());
         if (index < 0) {
             throw new UnsupportedEventVersionException(
@@ -137,12 +151,26 @@ public final class EventMigrator {
         return chain.steps().subList(index, chain.steps().size());
     }
 
-    private boolean requiresComponentMigration(ResolvableType startType, MessageVersions versions) {
-        var components = referencedRecords(startType, new HashSet<>());
-        return components.stream().filter(type -> !type.toString().equals(startType.toString()))
+    /**
+     * The nested record types of a start structure whose major version decides whether the message needs component
+     * migration: every nested record of a generic structure, otherwise those with a migration chain.
+     */
+    private List<ComponentVersion> versionedComponents(ResolvableType startType) {
+        return referencedRecords(startType, new HashSet<>()).stream()
+                .filter(type -> !type.toString().equals(startType.toString()))
                 .filter(type -> startType.hasGenerics() || chains.containsKey(type.toString()))
-                .anyMatch(type -> versions.component(type.resolve(Object.class).getName()).major()
-                        != EventVersions.current(type.resolve(Object.class)).major());
+                .map(type -> type.resolve(Object.class))
+                .map(raw -> new ComponentVersion(raw.getName(), EventVersions.current(raw).major()))
+                .toList();
+    }
+
+    private static boolean requiresComponentMigration(List<ComponentVersion> components, MessageVersions versions) {
+        for (var component : components) {
+            if (versions.component(component.typeName()).major() != component.currentMajor()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Set<ResolvableType> referencedRecords(ResolvableType type, Set<Class<?>> visited) {
@@ -167,7 +195,7 @@ public final class EventMigrator {
             return node;
         }
         var raw = type.resolve(Object.class);
-        if (java.util.Optional.class.isAssignableFrom(raw)) {
+        if (Optional.class.isAssignableFrom(raw)) {
             return migrateComponents(node, type.getGeneric(0), versions, mapper);
         }
         var element = TypeStructure.elementType(type);
@@ -307,6 +335,48 @@ public final class EventMigrator {
     ) {
     }
 
+    private record ComponentVersion(String typeName, int currentMajor) {
+    }
+
+    @FunctionalInterface
+    private interface MinimumCheck {
+        void require(EventVersion produced);
+    }
+
+    /** What reading a type depends on that does not change between messages, resolved once per type or binding. */
+    private final class ReadContract {
+        private final ResolvableType type;
+        private final int currentMajor;
+        private final MinimumCheck minimumCheck;
+        private final Chain chain;
+        private final List<ComponentVersion> components;
+        private final Plan direct;
+
+        ReadContract(ResolvableType type, int currentMajor, MinimumCheck minimumCheck, Chain chain,
+                List<ComponentVersion> components) {
+            this.type = type;
+            this.currentMajor = currentMajor;
+            this.minimumCheck = minimumCheck;
+            this.chain = chain;
+            this.components = components;
+            this.direct = new Plan(type, List.of(), MessageVersions.initial(), false);
+        }
+
+        Plan plan(MessageVersions versions) {
+            var produced = versions.event();
+            minimumCheck.require(produced);
+            var steps = stepsFor(type, chain, produced, currentMajor);
+            if (steps.isEmpty()) {
+                return requiresComponentMigration(components, versions)
+                        ? new Plan(type, steps, versions, true)
+                        : direct;
+            }
+            var start = steps.getFirst();
+            return new Plan(start.oldType(), steps, versions,
+                    requiresComponentMigration(startComponents.get(start), versions));
+        }
+    }
+
     private record Chain(List<Step> steps) {
         int indexOfFrom(int major) {
             for (var i = 0; i < steps.size(); i++) {
@@ -349,9 +419,12 @@ public final class EventMigrator {
          * @return the event in its current shape
          */
         public Object apply(JsonNode payload, JsonMapper mapper) {
+            var type = mapper.getTypeFactory().constructType(startType.getType());
+            if (!isRequired()) {
+                return mapper.treeToValue(payload, type);
+            }
             var migrated = migrateComponents(payload, startType, versions, mapper);
-            return migrate(mapper.readValue(migrated.toString(),
-                    mapper.getTypeFactory().constructType(startType.getType())), steps);
+            return migrate(mapper.readValue(migrated.toString(), type), steps);
         }
     }
 }

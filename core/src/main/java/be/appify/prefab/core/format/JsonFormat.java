@@ -3,7 +3,6 @@ package be.appify.prefab.core.format;
 import be.appify.prefab.core.api.PrefabApi;
 import be.appify.prefab.core.domain.TypedEvent;
 import be.appify.prefab.core.evolution.EventEvolutionModule;
-import java.nio.charset.StandardCharsets;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.MapperFeature;
@@ -118,7 +117,7 @@ public final class JsonFormat implements SerializationFormat {
 
         @Override
         public JsonNode tree() {
-            return mapper.readTree(new String(context.payload(), StandardCharsets.UTF_8));
+            return mapper.readTree(context.payload());
         }
     }
 }

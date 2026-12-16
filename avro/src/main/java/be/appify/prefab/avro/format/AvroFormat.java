@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -146,11 +147,48 @@ public final class AvroFormat implements SerializationFormat {
      * still read, for example the AVSC file of the previous version. The schema is found by its CRC-64-AVRO
      * fingerprint, which ignores defaults, aliases and documentation.
      *
+     * <p>The fingerprint also ignores logical types, so two versions that differ only in a logical type (a decimal
+     * with another scale, for example) cannot be told apart on the wire. Registering the second one fails instead of
+     * silently decoding values with the wrong scale.
+     *
      * @param schema a record schema that an event was published with
+     * @throws IllegalArgumentException if another registered schema has the same fingerprint but other logical types
      */
     public void registerWriterSchema(Schema schema) {
-        if (schema.getType() == Schema.Type.RECORD) {
-            writerSchemas.putIfAbsent(SchemaNormalization.parsingFingerprint64(schema), schema);
+        if (schema.getType() != Schema.Type.RECORD) {
+            return;
+        }
+        var fingerprint = SchemaNormalization.parsingFingerprint64(schema);
+        var known = writerSchemas.putIfAbsent(fingerprint, schema);
+        if (known != null && !logicalTypes(known).equals(logicalTypes(schema))) {
+            throw new IllegalArgumentException(("Avro schema %s is ambiguous: it has the fingerprint %d of another "
+                    + "registered version and differs from it only in logical types, which the fingerprint does not "
+                    + "cover, so a consumer could not tell the versions apart on Pub/Sub and SNS/SQS")
+                    .formatted(schema.getFullName(), fingerprint));
+        }
+    }
+
+    private static String logicalTypes(Schema schema) {
+        var identity = new StringBuilder();
+        collectLogicalTypes(schema, identity, new HashSet<>());
+        return identity.toString();
+    }
+
+    private static void collectLogicalTypes(Schema schema, StringBuilder identity, Set<String> visited) {
+        for (var property : List.of("logicalType", "precision", "scale")) {
+            identity.append(schema.getObjectProp(property)).append('|');
+        }
+        switch (schema.getType()) {
+            case RECORD -> {
+                if (visited.add(schema.getFullName())) {
+                    schema.getFields().forEach(field -> collectLogicalTypes(field.schema(), identity, visited));
+                }
+            }
+            case ARRAY -> collectLogicalTypes(schema.getElementType(), identity, visited);
+            case MAP -> collectLogicalTypes(schema.getValueType(), identity, visited);
+            case UNION -> schema.getTypes().forEach(type -> collectLogicalTypes(type, identity, visited));
+            default -> {
+            }
         }
     }
 
@@ -259,10 +297,13 @@ public final class AvroFormat implements SerializationFormat {
         if (onKafka(context.wire())) {
             return readKafka(context);
         }
-        if (isSingleObject(context)) {
-            return readRecord(context, readSingleObject(context));
+        if (singleObject(context.wire())) {
+            if (isSingleObject(context)) {
+                return readRecord(context, readSingleObject(context));
+            }
+            return new BareBinaryPayload(context, hasMarker(context.payload()));
         }
-        return new BareBinaryPayload(context);
+        return new BareBinaryPayload(context, false);
     }
 
     @Override
@@ -357,9 +398,9 @@ public final class AvroFormat implements SerializationFormat {
 
     private Payload readRecord(DecodeContext context, GenericRecord record) {
         return switch (context.target()) {
-            case Target.ForBinding binding -> new BoundRecord(binding, record, bindingValue(binding, record));
+            case Target.ForBinding binding -> new BoundRecord(binding, record);
             case Target.ForClass forClass -> {
-                var resolved = typeNameMatchesSchema(forClass.type(), record.getSchema().getName())
+                var resolved = isSchemaOf(forClass.type(), record.getSchema())
                         ? forClass.type()
                         : resolveTargetClass(context.topic(), record.getSchema().getName(),
                         record.getSchema().getFullName());
@@ -411,6 +452,12 @@ public final class AvroFormat implements SerializationFormat {
         encoder.flush();
         var decoder = DecoderFactory.get().binaryDecoder(output.toByteArray(), null);
         return new GenericDatumReader<GenericRecord>(record.getSchema(), reader).read(null, decoder);
+    }
+
+    /** Whether the writer schema is the schema of the class: by its simple name, or by the name of its reader schema. */
+    private boolean isSchemaOf(Class<?> type, Schema writer) {
+        return typeNameMatchesSchema(type, writer.getName())
+                || readerSchemaFor(type).map(reader -> reader.getFullName().equals(writer.getFullName())).orElse(false);
     }
 
     private Class<?> resolveTargetClass(String topic, String schemaName, String schemaFullName) {
@@ -599,12 +646,10 @@ public final class AvroFormat implements SerializationFormat {
     private final class BoundRecord implements Payload {
         private final Target.ForBinding target;
         private final GenericRecord record;
-        private final Object value;
 
-        BoundRecord(Target.ForBinding target, GenericRecord record, Object value) {
+        BoundRecord(Target.ForBinding target, GenericRecord record) {
             this.target = target;
             this.record = record;
-            this.value = value;
         }
 
         @Override
@@ -612,9 +657,10 @@ public final class AvroFormat implements SerializationFormat {
             return target;
         }
 
+        /** Bound on demand: an event migration reads {@link #tree()} instead, which the reader schema may not fit. */
         @Override
         public Object value() {
-            return value;
+            return bindingValue(target, record);
         }
 
         @Override
@@ -629,9 +675,17 @@ public final class AvroFormat implements SerializationFormat {
      */
     private final class BareBinaryPayload implements Payload {
         private final DecodeContext context;
+        private final boolean markerSeen;
 
-        BareBinaryPayload(DecodeContext context) {
+        /**
+         * @param context    the payload
+         * @param markerSeen whether the bytes start with the single-object marker although nothing says the payload
+         *                   is one and its fingerprint is unknown; a bare datum is then only accepted when it
+         *                   consumes every byte, and a failure names the likelier cause
+         */
+        BareBinaryPayload(DecodeContext context, boolean markerSeen) {
             this.context = context;
+            this.markerSeen = markerSeen;
         }
 
         @Override
@@ -641,11 +695,25 @@ public final class AvroFormat implements SerializationFormat {
 
         @Override
         public Object value() {
-            return switch (context.target()) {
-                case Target.ForBinding binding -> readConcrete(binding.binding());
-                case Target.ForClass forClass -> conversionService.convert(readBinary(forClass.type()),
-                        forClass.type());
-            };
+            try {
+                return switch (context.target()) {
+                    case Target.ForBinding binding -> readConcrete(binding.binding());
+                    case Target.ForClass forClass -> conversionService.convert(readBinary(forClass.type()),
+                            forClass.type());
+                };
+            } catch (RuntimeException e) {
+                throw unknownWriterSchema(e);
+            }
+        }
+
+        private RuntimeException unknownWriterSchema(RuntimeException cause) {
+            if (!markerSeen) {
+                return cause;
+            }
+            return new IllegalArgumentException(("The Avro payload on %s starts with the single-object marker but its "
+                    + "writer schema with fingerprint %d is unknown, and it is not a bare datum either. Register the "
+                    + "schema of the version that published it with AvroFormat.registerWriterSchema.")
+                    .formatted(context.wire().transport(), fingerprintOf(context.payload())), cause);
         }
 
         @Override
@@ -655,7 +723,11 @@ public final class AvroFormat implements SerializationFormat {
                         "Avro migration of a bare payload on %s requires a writer schema: %s"
                                 .formatted(context.wire().transport(), binding.binding()));
             }
-            return AvroTrees.toTree(readBinary(context.target().type()), treeMapper);
+            try {
+                return AvroTrees.toTree(readBinary(context.target().type()), treeMapper);
+            } catch (RuntimeException e) {
+                throw unknownWriterSchema(e);
+            }
         }
 
         /**
@@ -668,7 +740,11 @@ public final class AvroFormat implements SerializationFormat {
                             .formatted(type.getName(), context.wire().transport())));
             var decoder = DecoderFactory.get().binaryDecoder(context.payload(), null);
             try {
-                return new GenericDatumReader<GenericRecord>(schema).read(null, decoder);
+                var record = new GenericDatumReader<GenericRecord>(schema).read(null, decoder);
+                if (markerSeen && !decoder.isEnd()) {
+                    throw new IllegalStateException("The bare Avro datum does not consume the whole payload");
+                }
+                return record;
             } catch (IOException e) {
                 throw new IllegalStateException("Failed to deserialize data from Avro", e);
             }
@@ -680,6 +756,9 @@ public final class AvroFormat implements SerializationFormat {
             try {
                 var decoder = DecoderFactory.get().binaryDecoder(context.payload(), null);
                 var record = new GenericDatumReader<GenericRecord>(schema).read(null, decoder);
+                if (markerSeen && !decoder.isEnd()) {
+                    throw new IllegalStateException("The bare Avro datum does not consume the whole payload");
+                }
                 return fromAvro(type, record);
             } catch (IOException e) {
                 throw new IllegalArgumentException("Failed to read concrete Avro payload for " + type, e);

@@ -547,7 +547,8 @@ Binary Avro cannot be decoded without the schema it was written with, so a paylo
 [single-object](https://avro.apache.org/docs/current/specification/#single-object-encoding) message: the marker `C3 01`,
 the 8-byte CRC-64-AVRO fingerprint of the writer schema (little-endian) and the binary datum. Prefab also stamps the
 attribute `prefab-avro-encoding: single-object` on the message (a Pub/Sub attribute, an SNS message attribute); a
-consumer that has no attribute still recognises the marker followed by a fingerprint it knows. SNS bodies are
+consumer that has no attribute (raw SQS delivery drops the SNS attributes) still recognises the marker followed by a
+fingerprint it knows, and reports a marker with an unknown fingerprint instead of decoding it as bare data. SNS bodies are
 base64-encoded, as for every binary format. Nothing needs configuring: there is no registry on these transports.
 Kafka keeps the Confluent framing and its schema registry.
 
@@ -564,14 +565,19 @@ event, so field defaults, aliases and type promotion behave as they do on Kafka.
 class PreviousSchemas implements AvroFormatCustomizer {
     @Override
     public void customize(AvroFormat format) {
-        format.registerWriterSchema(new Schema.Parser().parse(
-                getClass().getResourceAsStream("/avro/previous/order-created-v1.avsc")));
+        try (var schema = getClass().getResourceAsStream("/avro/previous/order-created-v1.avsc")) {
+            format.registerWriterSchema(new Schema.Parser().parse(schema));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the previous order schema", e);
+        }
     }
 }
 ```
 
 The fingerprint ignores defaults, aliases and documentation, so a version that only changed those needs no
-registration. A message whose fingerprint is unknown fails with an error that names the fingerprint and
+registration. It also ignores logical types: registering a version that differs from a known one only in a logical type
+(a `@Decimal` with another scale) fails with an `ambiguous` error, because the two cannot be told apart on the wire.
+Publish such a change as a new event type. A message whose fingerprint is unknown fails with an error that names the fingerprint and
 `AvroFormat.registerWriterSchema`; it is retried, dead-lettered or redriven like any other failing message.
 
 **Migrating a deployment that already publishes the old format.** Earlier versions wrote the bare binary datum, with no

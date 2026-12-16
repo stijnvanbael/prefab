@@ -1,6 +1,6 @@
 package be.appify.prefab.avro.format;
 
-import be.appify.prefab.core.format.SerializationFormat;
+import be.appify.prefab.core.domain.EventType;
 import be.appify.prefab.core.format.SerializationFormat.DecodeContext;
 import be.appify.prefab.core.format.SerializationFormat.EncodeContext;
 import be.appify.prefab.core.format.SerializationFormat.Target;
@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -57,6 +58,39 @@ class AvroFormatSingleObjectTest {
                        {"name":"currency","type":"string","default":"EUR"}]}
             """);
 
+    record Probe(long marker, double fingerprint) {
+    }
+
+    record Single(int value) {
+    }
+
+    record Renamed(String id) {
+    }
+
+    record Changed<T>(T payload) {
+    }
+
+    private static final Schema PROBE = new Schema.Parser().parse("""
+            {"type":"record","name":"AvroFormatSingleObjectTest_Probe","namespace":"be.appify.prefab.avro.format",
+             "fields":[{"name":"marker","type":"long"},{"name":"fingerprint","type":"double"}]}
+            """);
+    private static final Schema SINGLE = new Schema.Parser().parse("""
+            {"type":"record","name":"AvroFormatSingleObjectTest_Single","namespace":"be.appify.prefab.avro.format",
+             "fields":[{"name":"value","type":"int"}]}
+            """);
+    private static final Schema RENAMED = new Schema.Parser().parse("""
+            {"type":"record","name":"RenamedV1","namespace":"be.appify.prefab.avro.format",
+             "fields":[{"name":"id","type":"string"}]}
+            """);
+    private static final Schema CHANGED_V1 = new Schema.Parser().parse("""
+            {"type":"record","name":"Changed","namespace":"be.appify.prefab.avro.format",
+             "fields":[{"name":"value","type":"string"}]}
+            """);
+    private static final Schema CHANGED_V2 = new Schema.Parser().parse("""
+            {"type":"record","name":"Changed","namespace":"be.appify.prefab.avro.format",
+             "fields":[{"name":"payload","type":"string"}]}
+            """);
+
     private final DefaultConversionService conversion = new DefaultConversionService();
     private final AvroFormat format = new AvroFormat(conversion, new EventRegistry());
 
@@ -71,6 +105,10 @@ class AvroFormatSingleObjectTest {
         conversion.addConverter(GenericRecord.class, Order.class, record -> new Order(
                 record.get("id").toString(), ((Number) record.get("amount")).longValue(),
                 record.get("currency").toString()));
+        conversion.addConverter(GenericRecord.class, Probe.class, record -> new Probe(
+                (Long) record.get("marker"), (Double) record.get("fingerprint")));
+        conversion.addConverter(GenericRecord.class, Single.class, record -> new Single((Integer) record.get("value")));
+        conversion.addConverter(GenericRecord.class, Renamed.class, record -> new Renamed(record.get("id").toString()));
     }
 
     static Stream<Wire> wires() {
@@ -196,5 +234,108 @@ class AvroFormatSingleObjectTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void readsAnEventWhoseAvroNameDiffersFromItsJavaName() {
+        format.registerReaderSchema(Renamed.class, RENAMED);
+
+        var decoded = format.decode(new DecodeContext("orders", singleObject(RENAMED, "a"), Map.of(), Optional.empty(),
+                Target.of(Renamed.class), Wire.pubSub()));
+
+        assertThat(decoded).isEqualTo(new Renamed("a"));
+    }
+
+    @Test
+    void bindsAGenericEventOnDemandSoThatAMigrationCanReadTheTree() {
+        var binding = new EventType<Changed<String>>() {
+        };
+        format.registerReaderSchema(binding, CHANGED_V2);
+        format.registerConverters(binding, event -> {
+            var record = new GenericData.Record(CHANGED_V2);
+            record.put("payload", event.payload());
+            return record;
+        }, record -> new Changed<>(record.get("payload").toString()));
+        format.registerWriterSchema(CHANGED_V1);
+        var payload = format.read(new DecodeContext("changes", singleObject(CHANGED_V1, "old"), Map.of(),
+                Optional.empty(), Target.of(binding), Wire.snsSqs()));
+
+        assertThat(payload.tree().get("value").asString()).isEqualTo("old");
+        assertThatThrownBy(payload::value).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsAMarkedPayloadWithoutTheMarker() {
+        format.registerReaderSchema(Order.class, CURRENT);
+        var metadata = Map.of(AvroFormat.ENCODING_HEADER, AvroFormat.SINGLE_OBJECT_ENCODING);
+
+        assertThatThrownBy(() -> decode(bareDatum(CURRENT, "a", 7L, "USD"), metadata, Wire.pubSub()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("single-object marker");
+    }
+
+    @Test
+    void rejectsATruncatedMessage() {
+        format.registerReaderSchema(Order.class, CURRENT);
+        var metadata = Map.of(AvroFormat.ENCODING_HEADER, AvroFormat.SINGLE_OBJECT_ENCODING);
+        var truncated = Arrays.copyOf(singleObject(CURRENT, "a", 7L, "USD"), 5);
+
+        assertThatThrownBy(() -> decode(truncated, metadata, Wire.snsSqs()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("single-object marker");
+    }
+
+    @Test
+    void rejectsACorruptDatum() {
+        format.registerReaderSchema(Order.class, CURRENT);
+        var corrupt = Arrays.copyOf(singleObject(CURRENT, "a", 7L, "USD"), 13);
+
+        assertThatThrownBy(() -> decode(corrupt, Map.of(), Wire.pubSub()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Failed to read Avro single-object payload");
+    }
+
+    @Test
+    void reportsAnUnknownWriterSchemaInsteadOfDecodingTheMarkerAsBareData() {
+        format.registerReaderSchema(Single.class, SINGLE);
+        var unknown = ByteBuffer.allocate(14).order(ByteOrder.LITTLE_ENDIAN)
+                .put((byte) 0xC3).put((byte) 0x01).putLong(42L).put(new byte[] {2, 4, 6, 8}).array();
+
+        assertThatThrownBy(() -> format.decode(new DecodeContext("orders", unknown, Map.of(), Optional.empty(),
+                Target.of(Single.class), Wire.snsSqs())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("fingerprint 42")
+                .hasMessageContaining("registerWriterSchema");
+    }
+
+    @Test
+    void readsABareDatumThatLooksLikeTheMarkerOnStateAndOtherWires() {
+        format.registerReaderSchema(Order.class, CURRENT);
+        format.registerReaderSchema(Probe.class, PROBE);
+        var lookalike = bareDatum(PROBE, -98L,
+                Double.longBitsToDouble(SchemaNormalization.parsingFingerprint64(CURRENT)));
+
+        assertThat(lookalike[0]).isEqualTo((byte) 0xC3);
+        assertThat(format.decode(new DecodeContext("probes", lookalike, Map.of(), Optional.empty(),
+                Target.of(Probe.class), Wire.state()))).isInstanceOf(Probe.class);
+    }
+
+    @Test
+    void refusesVersionsThatOnlyDifferInALogicalType() {
+        var scale2 = decimalSchema(2);
+        var scale3 = decimalSchema(3);
+        format.registerWriterSchema(scale2);
+
+        assertThatThrownBy(() -> format.registerWriterSchema(scale3))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ambiguous");
+        format.registerWriterSchema(scale2);
+    }
+
+    private static Schema decimalSchema(int scale) {
+        return new Schema.Parser().parse("""
+                {"type":"record","name":"Price","namespace":"be.appify.prefab.avro.format",
+                 "fields":[{"name":"amount","type":{"type":"bytes","logicalType":"decimal","precision":12,"scale":%d}}]}
+                """.formatted(scale));
     }
 }

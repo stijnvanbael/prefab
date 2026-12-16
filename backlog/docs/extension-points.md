@@ -322,7 +322,7 @@ called) and reported as a compiler diagnostic through `ErrorReporter`.
 
 | Category | Examples | Reported as |
 |----------|----------|-------------|
-| Expected input | unsupported field type, type without a database column mapping, invalid `@Computed` or `@Security` use, circular foreign keys, `@AvscInterface` type that cannot be resolved | One `ERROR` on the offending element: `[tag] Element: rule violated` + `Suggested fix: ...` |
+| Expected input | unsupported field type, type without a database column mapping, invalid `@Computed` or `@Security` use, circular foreign keys, `@AvscInterface` type that cannot be resolved, `@AvscInterface` name that several schema types share | One `ERROR` on the offending element: `[tag] Element: rule violated` + `Suggested fix: ...` |
 | Resource | malformed or unreadable AVSC file, existing `db/migration` SQL that Prefab cannot interpret | One `ERROR` that names the file, the cause and the fix |
 | Infrastructure | generated file cannot be written (disk full, read-only output directory), migration or `asyncapi.json` cannot be written | One `ERROR` with the I/O cause and a hint to check the output directory |
 | Programming / plugin bug | any other `RuntimeException` from Prefab or a plugin | One `ERROR` `[Prefab] Internal error in plugin <FQCN>` (or `the Prefab annotation processor`) with the full cause chain |

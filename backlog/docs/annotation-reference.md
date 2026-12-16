@@ -1321,21 +1321,21 @@ public interface SaleEvent {
 **Target:** `TYPE` (repeatable on the top-level `@Avsc` contract interface)
 **Retention:** `CLASS`
 
-Maps an Avro schema `namespace` + `name` pair to a Java interface that the matching generated AVSC
+Maps an Avro schema `name` (and optionally `namespace`) to a Java interface that the matching generated AVSC
 record or enum must implement.
 
 | Attribute   | Type       | Default | Description |
 |-------------|------------|---------|-------------|
 | `type`      | `Class<?>` | —       | Java interface to add to the generated type's `implements` clause |
-| `namespace` | `String`   | `""`    | Avro namespace to match |
+| `namespace` | `String`   | `""`    | Avro namespace to match exactly. Leave it out to match a type without namespace, or else the only type with `name` |
 | `name`      | `String`   | —       | Avro type name to match |
 
 ```java
 @Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
-@AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "saleCreated")
-@AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "salePaid")
-@AvscInterface(type = SaleStatus.class, namespace = "be.example.sale", name = "saleStatus")
+@AvscInterface(type = LifecycleEvent.class, name = "saleCreated")
+@AvscInterface(type = LifecycleEvent.class, name = "salePaid")
+@AvscInterface(type = SaleStatus.class, name = "saleStatus")
 public interface SaleEvent {
 }
 
@@ -1346,6 +1346,19 @@ interface LifecycleEvent {
 interface SaleStatus {
 }
 ```
+
+Resolution of a mapping against the named types (records, enums and nested types) of all schemas of the contract
+(types of other `@Avsc` contracts are not candidates):
+
+1. A non-blank `namespace` matches the type with that namespace and name exactly.
+2. A blank `namespace` matches a type that has no namespace.
+3. Otherwise the only type with that `name`, whatever its namespace, is used.
+4. When several types have that `name`, compilation fails on the contract and lists their full names; set
+   `namespace` to choose between them.
+5. A mapping that matches no type is reported as a compiler warning that names the annotation, `name` and
+   `namespace`, with the closest name when there is one; the interface is then not implemented by any type.
+
+Names are the Avro names (`saleCreated`), not the capitalised Java names.
 
 Multiple generated AVSC records or enums may target the same Java interface by repeating the
 annotation with different Avro `namespace`/`name` pairs.

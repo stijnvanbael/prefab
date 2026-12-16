@@ -34,9 +34,7 @@ class AvscRecordRegistry {
      * diverge.
      */
     void registerAll(String path, Schema rootSchema, Element element) {
-        var namedTypes = new LinkedHashMap<String, Schema>();
-        collectNamedTypesInto(rootSchema, namedTypes);
-        namedTypes.forEach((fqName, schema) -> register(fqName, path, schema, element));
+        AvscNamedTypes.of(rootSchema).forEach((fqName, schema) -> register(fqName, path, schema, element));
     }
 
     private void register(String fqName, String path, Schema candidate, Element element) {
@@ -117,21 +115,6 @@ class AvscRecordRegistry {
                     "Record " + fqName + ": sample on field " + fieldName
                             + " differs between " + pathA + " and " + pathB + ".",
                     element);
-        }
-    }
-
-    private void collectNamedTypesInto(Schema schema, Map<String, Schema> collected) {
-        if (schema == null) return;
-        switch (schema.getType()) {
-            case RECORD -> {
-                if (collected.containsKey(schema.getFullName())) return;
-                collected.put(schema.getFullName(), schema);
-                schema.getFields().forEach(field -> collectNamedTypesInto(field.schema(), collected));
-            }
-            case ENUM -> collected.putIfAbsent(schema.getFullName(), schema);
-            case ARRAY -> collectNamedTypesInto(schema.getElementType(), collected);
-            case UNION -> schema.getTypes().forEach(t -> collectNamedTypesInto(t, collected));
-            default -> { /* primitives and logical types need no traversal */ }
         }
     }
 

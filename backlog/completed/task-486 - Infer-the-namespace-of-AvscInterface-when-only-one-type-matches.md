@@ -1,7 +1,7 @@
 ---
 id: TASK-486
 title: Infer the namespace of @AvscInterface when only one type matches
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:00'
 updated_date: '2026-12-07 12:00'
@@ -61,19 +61,43 @@ Check the cheat sheet, recipes and the `benchmark/tasks/avro-avsc-contract` task
 simplify the examples and keep the benchmark task meaningful; if they do not, say so in the pull request.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+- `AvscPlugin` now parses all schemas of a contract first (`parseSchemas`), collects their named types
+  (`AvscNamedTypes`, shared with `AvscEventWriter` and `AvscRecordRegistry`, which had two copies) and resolves the
+  `@AvscInterface` declarations with the new `AvscInterfaceResolver` into full-name keys. `AvscEventWriter` is unchanged
+  in how it looks up (full name of the schema), so only the resolution moved.
+- Resolution order as analysed: explicit namespace exact; blank namespace first a type without namespace, then the only
+  type with that name; several candidates is an `ERROR` on the contract listing the full names; no candidate is a
+  `WARNING` naming the annotation, `name` and `namespace`, with a `NameSuggestions` hint (for a wrong namespace, the
+  types that share the name are suggested).
+- **No match is a warning**, not an error, so a contract that carries a stale mapping keeps compiling. TASK-555 turns it
+  into an error with suggestions. The warning is skipped when a schema file of the contract could not be read, because the
+  parse error is already reported and the missing schema would produce a misleading second message.
+- Same-named types in different namespaces would also generate two Java types with the same capitalised name in the
+  contract package, so such contracts cannot compile today anyway; the diagnostic still tells the user to set `namespace`.
+- Tests: `AvscInterfaceResolverTest` (order of the rules, warning/error texts) and `AvscInterfaceInferenceTest` with
+  fixtures under `event/avsc/interfaceinference` (inferred records, nested records and enums across two files, explicit
+  namespace, ambiguous, unmatched name and wrong namespace). The existing `interfaceimplementation` fixture still passes.
+- Docs: `AvscInterface` and `Avsc` Javadoc, `annotation-reference.md`, `feature-guides.md`, `extension-points.md`,
+  changelog. The cheat sheet, recipes and the `avro-avsc-contract` benchmark task do not mention `@AvscInterface`, so
+  they are unchanged.
+<!-- SECTION:NOTES:END -->
+
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `@AvscInterface(type = ..., name = "x")` without a namespace maps to the only named type called `x` in the contract's schemas, whatever its namespace
-- [ ] #2 A type that has no namespace is still matched by a blank namespace, and an explicit namespace still matches exactly; existing contracts compile unchanged
-- [ ] #3 When several named types share the simple name, compilation fails with a diagnostic on the contract that lists the candidate full names and tells the user to set `namespace`
-- [ ] #4 The behaviour when no type matches is decided and tested (error or warning naming the annotation, `name` and namespace), not left silent
-- [ ] #5 Records, enums and nested records across several AVSC files of one contract are all covered by processor tests (inferred, ambiguous, no match, explicit namespace)
-- [ ] #6 Annotation Javadoc, annotation reference, feature guide and extension points are updated; cheat sheet, recipe and benchmark are updated or the pull request says why not
+- [x] #1 `@AvscInterface(type = ..., name = "x")` without a namespace maps to the only named type called `x` in the contract's schemas, whatever its namespace
+- [x] #2 A type that has no namespace is still matched by a blank namespace, and an explicit namespace still matches exactly; existing contracts compile unchanged
+- [x] #3 When several named types share the simple name, compilation fails with a diagnostic on the contract that lists the candidate full names and tells the user to set `namespace`
+- [x] #4 The behaviour when no type matches is decided and tested (error or warning naming the annotation, `name` and namespace), not left silent
+- [x] #5 Records, enums and nested records across several AVSC files of one contract are all covered by processor tests (inferred, ambiguous, no match, explicit namespace)
+- [x] #6 Annotation Javadoc, annotation reference, feature guide and extension points are updated; cheat sheet, recipe and benchmark are updated or the pull request says why not
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria are tested
-- [ ] #2 The build is green
-- [ ] #3 Code is clean (refactored)
+- [x] #1 All acceptance criteria are tested
+- [x] #2 The build is green
+- [x] #3 Code is clean (refactored)
 <!-- DOD:END -->

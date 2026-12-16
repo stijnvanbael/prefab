@@ -568,14 +568,14 @@ serialisation.
 
 When individual generated AVSC records or enums should implement extra Java interfaces, declare
 repeatable `@AvscInterface` mappings on the top-level `@Avsc` contract and identify targets by the
-original Avro `namespace` + `name`:
+original Avro `name`. The `namespace` is optional and only needed to choose between types that share a name:
 
 ```java
 @Event(topic = "sale", format = AvroFormat.class)
 @Avsc({"avro/sale-created.avsc", "avro/sale-paid.avsc"})
-@AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "saleCreated")
-@AvscInterface(type = LifecycleEvent.class, namespace = "be.example.sale", name = "salePaid")
-@AvscInterface(type = SaleStatus.class, namespace = "be.example.sale", name = "saleStatus")
+@AvscInterface(type = LifecycleEvent.class, name = "saleCreated")
+@AvscInterface(type = LifecycleEvent.class, name = "salePaid")
+@AvscInterface(type = SaleStatus.class, name = "saleStatus")
 public sealed interface SaleEvent permits SaleCreated, SalePaid {}
 
 interface LifecycleEvent {
@@ -587,7 +587,12 @@ interface SaleStatus {}
 
 This keeps the mapping stable even when Prefab capitalises Java type names or when the AVSC namespace
 differs from the Java package. Multiple generated records or enums can share the same interface by
-repeating `@AvscInterface` with different Avro type identifiers.
+repeating `@AvscInterface` with different Avro type names.
+
+Without a `namespace`, a mapping uses the type that has no namespace, or else the only record, enum or nested type
+of the contract's schemas with that name. If several types share the name, compilation fails with the candidate full
+names; add `namespace = "be.example.sale"` to choose. A mapping that matches nothing (for example a typo in `name`)
+is reported as a compiler warning with the closest name, so check the build output.
 
 At runtime, generated schema factories validate their in-memory schema against the referenced AVSC
 files. If a generated schema is not compatible with the AVSC contract, schema factory initialization

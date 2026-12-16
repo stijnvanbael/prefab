@@ -1,0 +1,20 @@
+{
+  "type": "record",
+  "name": "started",
+  "namespace": "lifecycle.started.v1",
+  "fields": [
+    {"name": "id", "type": "string"},
+    {
+      "name": "detail",
+      "type": {
+        "type": "record",
+        "name": "startDetail",
+        "fields": [{"name": "note", "type": "string"}]
+      }
+    },
+    {
+      "name": "status",
+      "type": {"type": "enum", "name": "startStatus", "symbols": ["STARTED", "PAUSED"]}
+    }
+  ]
+}

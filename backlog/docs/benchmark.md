@@ -193,7 +193,9 @@ brownfield tasks take longer: they allow 40 to 45 minutes and 150 turns.
 3. **Acceptance.** When the agent stops (it says it is done, runs out of turns, or hits the task timeout):
    - **guardrails** scan the files the agent changed for plain Spring habits. Hand-written controllers, JPA,
      Spring Data repositories, JdbcTemplate/MongoTemplate, Lombok and source files that replace generated classes
-     fail the attempt. A new SQL migration is reported as a warning.
+     fail the attempt, and so does weakened security: `@Security(enabled = false)`, a permit-all rule for every request
+     or `/actuator/**`, `public-api=true` or `require-authentication=false` in a non-local configuration file
+     (`weakened-security`). A new SQL migration is reported as a warning.
    - for test-writing tasks, the agent's own tests must pass, `src/main` must be unchanged, and the tests must fail
      on every **mutant** (a copy of the code with a deliberate bug).
    - the **hidden tests** are copied in and run with Maven. They talk to the application over HTTP (MockMvc), so

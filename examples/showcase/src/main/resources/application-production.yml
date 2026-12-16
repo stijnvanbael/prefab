@@ -10,4 +10,6 @@ spring:
 
 prefab:
   security:
+    # Fail the startup, instead of serving anonymous endpoints, when no security filter chain protects the API.
+    require-authentication: true
     require-audience: true

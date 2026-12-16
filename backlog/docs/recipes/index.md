@@ -25,6 +25,7 @@ or exercised by the Maven build, so the recipe cannot silently drift from the te
 | Create, edit and delete aggregates in a browser | [Thymeleaf forms](thymeleaf-forms.md) |
 | Add an own page or navigation links to the browser screens | [Thymeleaf shell](thymeleaf-shell.md) |
 | Change colors, fonts or the whole look of the browser screens | [Thymeleaf theme](thymeleaf-theme.md) |
+| Start from, or keep, a secure baseline | [Secure default setup](secure-default-setup.md) |
 | Secure generated endpoints | [Endpoint security](endpoint-security.md) |
 | Throttle clients and limit input sizes | [Limit request rates and input sizes](limit-request-rates-and-input-sizes.md) |
 | Upgrade to a new Prefab version | [Upgrade Prefab](upgrade-prefab.md) |

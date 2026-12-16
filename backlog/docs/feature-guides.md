@@ -584,7 +584,7 @@ Publish such a change as a new event type. A message whose fingerprint is unknow
 marker and no attribute. A consumer reads both: a message without the attribute is decoded as a bare datum against the
 reader schema of the event, which is exact as long as the publisher and the consumer run the same version. Upgrade the
 consumers first, then the publishers; upgrading a publisher before its consumers makes the old consumers fail on the new
-messages. Messages already in a topic or queue keep working. State stores of Prefab Streams keep the bare encoding,
+messages. Messages already in a topic or queue keep working. (A bare datum whose first field is the integer `-98` followed by bytes that equal the fingerprint of a registered schema would be mistaken for a single-object message; this is practically impossible.) State stores of Prefab Streams keep the bare encoding,
 because a stored row carries no attribute.
 
 ### AVSC-first

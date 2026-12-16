@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "stopped",
+  "namespace": "lifecycle.stopped.v1",
+  "fields": [
+    {"name": "id", "type": "string"},
+    {
+      "name": "reason",
+      "type": {"type": "enum", "name": "stopReason", "symbols": ["DONE", "FAILED"]}
+    }
+  ]
+}

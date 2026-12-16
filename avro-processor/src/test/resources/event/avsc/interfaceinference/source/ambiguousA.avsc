@@ -1,0 +1,8 @@
+{
+  "type": "record",
+  "name": "ambiguousA",
+  "namespace": "ambiguous.a",
+  "fields": [
+    {"name": "status", "type": {"type": "enum", "name": "status", "symbols": ["ON", "OFF"]}}
+  ]
+}

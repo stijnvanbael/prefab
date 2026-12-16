@@ -68,7 +68,7 @@ class AvscEventWriter {
             Map<String, List<ClassName>> interfaceImplementations, TypeElement originatingElement
     ) {
         fileWriter.setOriginatingElements(originatingElement);
-        var namedTypes = collectNamedTypes(schema);
+        var namedTypes = AvscNamedTypes.of(schema);
         var pendingUnions = new ArrayList<UnionTypeGroup>();
         writeTopLevelRecord(schema, topics, platform, defaultPackage, contractInterface, generateAnnotations,
                 interfaceImplementations, fileWriter, pendingUnions);
@@ -126,27 +126,6 @@ class AvscEventWriter {
             for (var branch : group.branches()) {
                 fileWriter.writeFile(defaultPackage, branch.name(), branch.spec());
             }
-        }
-    }
-
-    private Map<String, Schema> collectNamedTypes(Schema schema) {
-        var collected = new LinkedHashMap<String, Schema>();
-        collectNamedTypesInto(schema, collected);
-        return collected;
-    }
-
-    private void collectNamedTypesInto(Schema schema, Map<String, Schema> collected) {
-        if (schema == null) return;
-        switch (schema.getType()) {
-            case RECORD -> {
-                if (collected.containsKey(schema.getFullName())) return;
-                collected.put(schema.getFullName(), schema);
-                schema.getFields().forEach(field -> collectNamedTypesInto(field.schema(), collected));
-            }
-            case ENUM -> collected.putIfAbsent(schema.getFullName(), schema);
-            case ARRAY -> collectNamedTypesInto(schema.getElementType(), collected);
-            case UNION -> schema.getTypes().forEach(t -> collectNamedTypesInto(t, collected));
-            default -> { /* primitives and logical types need no traversal */ }
         }
     }
 

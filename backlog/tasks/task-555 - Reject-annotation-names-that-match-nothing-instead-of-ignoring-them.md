@@ -20,7 +20,8 @@ TASK-506 adds "did you mean" suggestions to every processor diagnostic about an 
 processor never checks:
 
 - `@AvscInterface(name, namespace)` that matches no schema of the contract is silently ignored: the interface is simply
-  not implemented by the generated record (see also TASK-486).
+  not implemented by the generated record. TASK-486 reports it as a compiler warning (naming the annotation, `name` and
+  `namespace`, with a suggestion); this task makes it an error (`AvscInterfaceResolver`).
 - `@Multicast(queryMethod)` is not checked; javac reports `cannot find symbol` on the generated handler, away from the
   annotation.
 

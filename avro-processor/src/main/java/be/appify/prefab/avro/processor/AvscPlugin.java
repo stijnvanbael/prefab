@@ -17,6 +17,8 @@ import com.palantir.javapoet.AnnotationSpec;
 import com.palantir.javapoet.ClassName;
 import com.palantir.javapoet.TypeName;
 import java.io.IOException;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -73,7 +75,6 @@ public class AvscPlugin implements PrefabPlugin {
         var contractInterface = ClassName.get(contractPackage, typeElement.getSimpleName().toString());
         var eventManifest = TypeManifest.of(typeElement.asType(), context.processingEnvironment());
         var generateAnnotationSpecs = buildGenerateAnnotationSpecs(typeElement);
-        var interfaceImplementations = buildInterfaceImplementations(typeElement);
         var hasSharedPartitioningKey = PartitioningKeySupport.hasPartitioningKey(eventManifest);
         var sharedPartitioningKey = PartitioningKeySupport.partitioningKey(eventManifest, context);
         if (hasSharedPartitioningKey && sharedPartitioningKey.isEmpty()) {
@@ -82,9 +83,12 @@ public class AvscPlugin implements PrefabPlugin {
         var sharedPartitioningProperty = sharedPartitioningKey
                 .filter(key -> !key.synthetic())
                 .map(PartitioningKeySupport.PartitioningKeyMethod::propertyName);
+        var schemas = parseSchemas(avscFiles, element);
+        var interfaceImplementations = resolveInterfaceImplementations(
+                typeElement, schemas.values(), schemas.size() == avscFiles.definitions().size());
         var writer = new AvscEventWriter(context);
         for (var definition : avscFiles.definitions()) {
-            var schema = parseSchema(definition.path(), element);
+            var schema = schemas.get(definition);
             if (schema == null) continue;
             var effectivePartitioningProperty = definition.keyProperty().or(() -> sharedPartitioningProperty);
             if (effectivePartitioningProperty.isPresent() && schema.getField(effectivePartitioningProperty.orElseThrow()) == null) {
@@ -160,17 +164,35 @@ public class AvscPlugin implements PrefabPlugin {
                 .toList();
     }
 
-    private Map<String, List<ClassName>> buildInterfaceImplementations(TypeElement element) {
-        return Stream.of(element.getAnnotationsByType(AvscInterface.class))
-                .map(annotation -> toInterfaceImplementation(annotation, element))
-                .flatMap(Optional::stream)
-                .collect(java.util.stream.Collectors.groupingBy(
-                        InterfaceImplementation::avroTypeKey,
-                        java.util.LinkedHashMap::new,
-                        java.util.stream.Collectors.mapping(InterfaceImplementation::type, java.util.stream.Collectors.toList())));
+    private Map<AvscFiles.Definition, Schema> parseSchemas(AvscFiles.Resolution avscFiles, Element element) {
+        var schemas = new LinkedHashMap<AvscFiles.Definition, Schema>();
+        for (var definition : avscFiles.definitions()) {
+            var schema = parseSchema(definition.path(), element);
+            if (schema != null) {
+                schemas.put(definition, schema);
+            }
+        }
+        return schemas;
     }
 
-    private Optional<InterfaceImplementation> toInterfaceImplementation(AvscInterface annotation, TypeElement originatingElement) {
+    /**
+     * Resolves the {@link AvscInterface} declarations of the contract against the named types of all its schemas, so
+     * that a blank namespace can be inferred from the only type that has the name.
+     */
+    private Map<String, List<ClassName>> resolveInterfaceImplementations(
+            TypeElement element, Collection<Schema> schemas, boolean allSchemasParsed
+    ) {
+        var namedTypes = new LinkedHashMap<String, Schema>();
+        schemas.forEach(schema -> AvscNamedTypes.collectInto(schema, namedTypes));
+        var mappings = Stream.of(element.getAnnotationsByType(AvscInterface.class))
+                .map(annotation -> toMapping(annotation, element))
+                .flatMap(Optional::stream)
+                .toList();
+        return new AvscInterfaceResolver(namedTypes, context.processingEnvironment().getMessager(), element)
+                .resolve(mappings, allSchemasParsed);
+    }
+
+    private Optional<AvscInterfaceResolver.Mapping> toMapping(AvscInterface annotation, TypeElement originatingElement) {
         var typeMirror = interfaceTypeMirror(annotation);
         var resolvedElement = context.processingEnvironment().getTypeUtils().asElement(typeMirror);
         if (!(resolvedElement instanceof TypeElement typeElement) || typeElement.getKind() != ElementKind.INTERFACE) {
@@ -180,9 +202,7 @@ public class AvscPlugin implements PrefabPlugin {
                     originatingElement);
             return Optional.empty();
         }
-        return Optional.of(new InterfaceImplementation(
-                avroTypeKey(annotation.namespace(), annotation.name()),
-                ClassName.get(typeElement)));
+        return Optional.of(AvscInterfaceResolver.Mapping.of(annotation, ClassName.get(typeElement)));
     }
 
     private TypeMirror interfaceTypeMirror(AvscInterface annotation) {
@@ -244,10 +264,4 @@ public class AvscPlugin implements PrefabPlugin {
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
-    private static String avroTypeKey(String namespace, String name) {
-        return namespace == null || namespace.isBlank() ? name : namespace + "." + name;
-    }
-
-    private record InterfaceImplementation(String avroTypeKey, ClassName type) {
-    }
 }

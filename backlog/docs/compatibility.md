@@ -176,7 +176,8 @@ queue name longer than 80 characters (the SQS limit) becomes `prefab-` followed 
 name and the name; that digest is part of the rule too.
 
 **Payload format.** A format's encoding (`JsonFormat`, `AvroFormat`) does not change incompatibly. Fields added by a
-minor release are optional for consumers.
+minor release are optional for consumers. Avro on Pub/Sub and SNS/SQS is an Avro single-object message marked with the
+attribute `prefab-avro-encoding`; consumers also read the bare datum that earlier versions published.
 
 **Polymorphic discriminator.** The discriminator of a polymorphic aggregate or value is the simple class name of the
 subtype, in the `type` column of the table and in the `type` property of the JSON.

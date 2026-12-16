@@ -13,6 +13,8 @@ import io.confluent.kafka.streams.serdes.avro.GenericAvroDeserializer;
 import io.confluent.kafka.streams.serdes.avro.GenericAvroSerializer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Collection;
@@ -28,6 +30,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.apache.avro.AvroRuntimeException;
 import org.apache.avro.Schema;
+import org.apache.avro.SchemaNormalization;
 import org.apache.avro.generic.GenericDatumReader;
 import org.apache.avro.generic.GenericDatumWriter;
 import org.apache.avro.generic.GenericRecord;
@@ -44,8 +47,12 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>On Kafka a payload is a Confluent-framed Avro datum and its writer schema is resolved through a schema registry,
  * which must be configured with {@code schema.registry.url}; tests can opt into Confluent's in-memory registry with
- * {@value SchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}. On Pub/Sub and SNS/SQS a payload is a bare Avro
- * binary datum (TASK-275 makes it self-describing).
+ * {@value SchemaRegistrySupport#MOCK_SCHEMA_REGISTRY_ENABLED}. On Pub/Sub and SNS/SQS a payload is an Avro
+ * <a href="https://avro.apache.org/docs/current/specification/#single-object-encoding">single-object</a> message: the
+ * marker {@code C3 01}, the CRC-64-AVRO fingerprint of the writer schema and the binary datum. The consumer recovers
+ * the writer schema from the fingerprint and resolves it against the reader schema of the event, exactly as it does
+ * on Kafka. The writer schemas it knows are the reader schemas of the events it consumes, plus the ones registered
+ * with {@link #registerWriterSchema(Schema)}, which is how it reads messages written with an older version.
  *
  * <p>The format owns the reader schemas and the converters between events and Avro records. Generated
  * {@link AvroFormatCustomizer}s register them at startup.
@@ -63,12 +70,26 @@ public final class AvroFormat implements SerializationFormat {
      */
     public static final ChronoUnit TEMPORAL_PRECISION = ChronoUnit.MILLIS;
 
+    /**
+     * The format metadata entry (a Pub/Sub attribute or SNS message attribute) that marks a single-object payload.
+     * Payloads that were published before this encoding existed carry no such entry and are bare binary datums.
+     */
+    public static final String ENCODING_HEADER = "prefab-avro-encoding";
+
+    /** The value of {@link #ENCODING_HEADER} for Avro single-object encoding. */
+    public static final String SINGLE_OBJECT_ENCODING = "single-object";
+
+    private static final byte[] SINGLE_OBJECT_MARKER = {(byte) 0xC3, (byte) 0x01};
+    private static final int FINGERPRINT_LENGTH = Long.BYTES;
+    private static final int SINGLE_OBJECT_HEADER_LENGTH = SINGLE_OBJECT_MARKER.length + FINGERPRINT_LENGTH;
+
     private static final Logger log = LoggerFactory.getLogger(AvroFormat.class);
 
     private final ConversionService conversionService;
     private final Supplier<EventRegistry> eventRegistry;
     private final JsonMapper treeMapper = JsonMapper.builder().build();
     private final Map<Object, Schema> readerSchemas = new ConcurrentHashMap<>();
+    private final Map<Long, Schema> writerSchemas = new ConcurrentHashMap<>();
     private final Map<EventType<?>, Function<Object, GenericRecord>> writers = new ConcurrentHashMap<>();
     private final Map<EventType<?>, Function<GenericRecord, ?>> readers = new ConcurrentHashMap<>();
     private final Map<Wire, KafkaCodec> kafkaCodecs = new ConcurrentHashMap<>();
@@ -104,6 +125,7 @@ public final class AvroFormat implements SerializationFormat {
     public void registerReaderSchema(Class<?> type, Schema schema) {
         if (schema.getType() == Schema.Type.RECORD) {
             readerSchemas.put(type, schema);
+            registerWriterSchema(schema);
         }
     }
 
@@ -115,6 +137,21 @@ public final class AvroFormat implements SerializationFormat {
      */
     public void registerReaderSchema(EventType<?> type, Schema schema) {
         readerSchemas.put(type, schema);
+        registerWriterSchema(schema);
+    }
+
+    /**
+     * Registers a schema that messages on Pub/Sub and SNS/SQS may have been written with. The reader schemas of the
+     * events are registered automatically, so this is only needed for older versions of an event that consumers must
+     * still read, for example the AVSC file of the previous version. The schema is found by its CRC-64-AVRO
+     * fingerprint, which ignores defaults, aliases and documentation.
+     *
+     * @param schema a record schema that an event was published with
+     */
+    public void registerWriterSchema(Schema schema) {
+        if (schema.getType() == Schema.Type.RECORD) {
+            writerSchemas.putIfAbsent(SchemaNormalization.parsingFingerprint64(schema), schema);
+        }
     }
 
     /**
@@ -211,6 +248,9 @@ public final class AvroFormat implements SerializationFormat {
         if (onKafka(context.wire())) {
             return Encoded.of(kafkaCodec(context.wire()).serializer(false).serialize(context.topic(), record));
         }
+        if (singleObject(context.wire())) {
+            return new Encoded(writeSingleObject(record), Map.of(ENCODING_HEADER, SINGLE_OBJECT_ENCODING));
+        }
         return Encoded.of(writeBinary(record));
     }
 
@@ -218,6 +258,9 @@ public final class AvroFormat implements SerializationFormat {
     public Payload read(DecodeContext context) {
         if (onKafka(context.wire())) {
             return readKafka(context);
+        }
+        if (isSingleObject(context)) {
+            return readRecord(context, readSingleObject(context));
         }
         return new BareBinaryPayload(context);
     }
@@ -248,6 +291,33 @@ public final class AvroFormat implements SerializationFormat {
 
     private static boolean onKafka(Wire wire) {
         return Wire.Transport.KAFKA.equals(wire.transport());
+    }
+
+    private static boolean singleObject(Wire wire) {
+        return Wire.Transport.PUB_SUB.equals(wire.transport()) || Wire.Transport.SNS_SQS.equals(wire.transport());
+    }
+
+    /**
+     * A payload is single-object when its attribute says so, or when it carries the marker followed by the fingerprint
+     * of a schema this format knows. The second check keeps payloads readable when a transport drops the attribute;
+     * a bare datum that happens to match both is practically impossible.
+     */
+    private boolean isSingleObject(DecodeContext context) {
+        if (SINGLE_OBJECT_ENCODING.equals(context.metadata().get(ENCODING_HEADER))) {
+            return true;
+        }
+        var payload = context.payload();
+        return hasMarker(payload) && writerSchemas.containsKey(fingerprintOf(payload));
+    }
+
+    private static boolean hasMarker(byte[] payload) {
+        return payload.length >= SINGLE_OBJECT_HEADER_LENGTH && payload[0] == SINGLE_OBJECT_MARKER[0]
+                && payload[1] == SINGLE_OBJECT_MARKER[1];
+    }
+
+    private static long fingerprintOf(byte[] payload) {
+        return ByteBuffer.wrap(payload, SINGLE_OBJECT_MARKER.length, FINGERPRINT_LENGTH)
+                .order(ByteOrder.LITTLE_ENDIAN).getLong();
     }
 
     private static void requireKafka(Wire wire) {
@@ -282,6 +352,10 @@ public final class AvroFormat implements SerializationFormat {
 
     private Payload readKafka(DecodeContext context) {
         var record = kafkaCodec(context.wire()).deserializer(false).deserialize(context.topic(), context.payload());
+        return readRecord(context, record);
+    }
+
+    private Payload readRecord(DecodeContext context, GenericRecord record) {
         return switch (context.target()) {
             case Target.ForBinding binding -> new BoundRecord(binding, record, bindingValue(binding, record));
             case Target.ForClass forClass -> {
@@ -371,6 +445,42 @@ public final class AvroFormat implements SerializationFormat {
         var declaredAlias = eventRegistry.get().typeByClassName(schemaFullName).filter(type::equals).isPresent();
         return previousNames.stream().anyMatch(name -> name.equals(schemaFullName) || name.equals(schemaName))
                 || readerAliases.contains(schemaFullName) || declaredAlias;
+    }
+
+    private static byte[] writeSingleObject(GenericRecord record) {
+        var datum = writeBinary(record);
+        return ByteBuffer.allocate(SINGLE_OBJECT_HEADER_LENGTH + datum.length)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .put(SINGLE_OBJECT_MARKER)
+                .putLong(SchemaNormalization.parsingFingerprint64(record.getSchema()))
+                .put(datum)
+                .array();
+    }
+
+    /** Reads a datum as it was written, with the schema that its fingerprint identifies. */
+    private GenericRecord readSingleObject(DecodeContext context) {
+        var payload = context.payload();
+        if (!hasMarker(payload)) {
+            throw new IllegalArgumentException(
+                    "Avro payload on %s is marked %s=%s but does not start with the single-object marker"
+                            .formatted(context.wire().transport(), ENCODING_HEADER, SINGLE_OBJECT_ENCODING));
+        }
+        var fingerprint = fingerprintOf(payload);
+        var writer = writerSchemas.get(fingerprint);
+        if (writer == null) {
+            throw new IllegalArgumentException(("The writer schema with fingerprint %d of an Avro payload on %s is "
+                    + "unknown. Register the schema of the version that published it with "
+                    + "AvroFormat.registerWriterSchema (an AvroFormatCustomizer does this at startup).")
+                    .formatted(fingerprint, context.wire().transport()));
+        }
+        var decoder = DecoderFactory.get().binaryDecoder(payload, SINGLE_OBJECT_HEADER_LENGTH,
+                payload.length - SINGLE_OBJECT_HEADER_LENGTH, null);
+        try {
+            return new GenericDatumReader<GenericRecord>(writer).read(null, decoder);
+        } catch (IOException | AvroRuntimeException e) {
+            throw new IllegalArgumentException("Failed to read Avro single-object payload with schema "
+                    + writer.getFullName(), e);
+        }
     }
 
     private static byte[] writeBinary(GenericRecord record) {
@@ -513,7 +623,10 @@ public final class AvroFormat implements SerializationFormat {
         }
     }
 
-    /** A bare binary datum, as written on Pub/Sub and SNS/SQS. */
+    /**
+     * A bare binary datum, as Pub/Sub and SNS/SQS published before single-object encoding, and as state stores
+     * still keep it.
+     */
     private final class BareBinaryPayload implements Payload {
         private final DecodeContext context;
 
@@ -538,8 +651,9 @@ public final class AvroFormat implements SerializationFormat {
         @Override
         public JsonNode tree() {
             if (context.target() instanceof Target.ForBinding binding) {
-                throw new IllegalArgumentException("Avro migration on %s requires a writer schema (TASK-275): %s"
-                        .formatted(context.wire().transport(), binding.binding()));
+                throw new IllegalArgumentException(
+                        "Avro migration of a bare payload on %s requires a writer schema: %s"
+                                .formatted(context.wire().transport(), binding.binding()));
             }
             return AvroTrees.toTree(readBinary(context.target().type()), treeMapper);
         }
@@ -550,7 +664,7 @@ public final class AvroFormat implements SerializationFormat {
          */
         private GenericRecord readBinary(Class<?> type) {
             var schema = readerSchemaFor(type).orElseThrow(() -> new IllegalArgumentException(
-                    "Avro payload of %s on %s has no writer schema and no reader schema is registered (TASK-275)"
+                    "Avro payload of %s on %s has no writer schema and no reader schema is registered"
                             .formatted(type.getName(), context.wire().transport())));
             var decoder = DecoderFactory.get().binaryDecoder(context.payload(), null);
             try {

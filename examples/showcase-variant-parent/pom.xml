@@ -31,6 +31,7 @@
         <showcase.streams.skip>true</showcase.streams.skip>
         <showcase.kafka.streams.skip>true</showcase.kafka.streams.skip>
         <showcase.avro.skip>true</showcase.avro.skip>
+        <showcase.avro.kafka.skip>true</showcase.avro.kafka.skip>
     </properties>
 
     <dependencies>
@@ -272,6 +273,23 @@
                             </resources>
                         </configuration>
                     </execution>
+                    <!-- The schema registry only exists on Kafka -->
+                    <execution>
+                        <id>copy-showcase-avro-kafka-test-sources</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${showcase.avro.kafka.skip}</skip>
+                            <outputDirectory>${showcase.directory}/src/avro-kafka-test/java</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${showcase.source.directory}/avro-kafka-test/java</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
@@ -305,6 +323,7 @@
                                 <source>${showcase.directory}/src/streams-test/java</source>
                                 <source>${showcase.directory}/src/streams-kafka-test/java</source>
                                 <source>${showcase.directory}/src/avro-test/java</source>
+                                <source>${showcase.directory}/src/avro-kafka-test/java</source>
                                 <source>${project.build.directory}/prefab-test-sources</source>
                             </sources>
                         </configuration>

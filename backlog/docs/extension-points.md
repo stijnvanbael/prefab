@@ -457,7 +457,7 @@ format class, and `EventRegistry` holds one format class per topic.
 
 Every method takes a context record, so Prefab can pass a format more information in a minor release without breaking
 your implementation. `Wire` tells the format which transport the payload travels on and carries its client properties. Most formats ignore it;
-Avro uses it because Kafka uses the Confluent framing with a schema registry while Pub/Sub and SNS/SQS carry bare binary.
+Avro uses it because Kafka uses the Confluent framing with a schema registry while Pub/Sub and SNS/SQS carry an Avro single-object message (marker, writer schema fingerprint and datum) and mark it with the format metadata entry `prefab-avro-encoding`.
 
 ### Transports on the wire
 
@@ -483,7 +483,7 @@ cache its configured codecs per wire. Pick a name that no other transport uses, 
 
 A format compares transports with `equals`, never `==`, and treats a transport it does not know like one without
 transport-specific framing. `JsonFormat` and `AvroFormat` do exactly that: only Kafka gets the Kafka JSON mapper and the
-Confluent framing, every other transport, including yours, gets plain JSON or a bare Avro datum. Avro keys are only
+Confluent framing, every other transport, including yours, gets plain JSON or a bare Avro datum (Pub/Sub and SNS/SQS are the exceptions that Avro knows: they get the single-object message). Avro keys are only
 supported on Kafka.
 
 For external Confluent serializers or Kafka Streams serdes, use the stable

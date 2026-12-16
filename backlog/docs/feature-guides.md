@@ -336,9 +336,9 @@ Code-first generic Avro records have independent schema factories, converters an
 registrations. Their schema names append a full SHA-256 digest of the canonical binding;
 ordinary schema names are unchanged. Converter selection uses the binding registry, not
 Spring's erased class lookup. Generic Avro interfaces and `@Avsc` contracts are rejected.
-Kafka resolves the writer schema against the binding's reader schema. Pub/Sub and SNS/SQS
-support the current concrete Avro schema; migrations there require writer-schema metadata
-and remain limited by TASK-275.
+Every transport resolves the writer schema against the binding's reader schema: Kafka through the schema
+registry, Pub/Sub and SNS/SQS through the fingerprint in the payload (see
+[Avro on Pub/Sub and SNS/SQS](#avro-on-pubsub-and-snssqs)).
 
 Version baselines and migration chains are independent per binding. Declare migrations as
 `Migration<ChangedV1<Customer>, Changed<Customer>>`; another parameterisation needs its
@@ -537,8 +537,49 @@ public record Customer(
 }
 ```
 
-The shop showcase shows both styles on Kafka with a schema registry: `PaymentEvent` is code-first, `ShipmentEvent` is
-AVSC-first (`examples/showcase/src/avro/java`, tests in `examples/showcase/src/avro-test/java`).
+The shop showcase shows both styles on Kafka with a schema registry, on Pub/Sub and on SNS/SQS: `PaymentEvent` is
+code-first, `ShipmentEvent` is AVSC-first (`examples/showcase/src/avro/java`, tests in
+`examples/showcase/src/avro-test/java`; the schema registry tests are in `src/avro-kafka-test/java`).
+
+### Avro on Pub/Sub and SNS/SQS
+
+Binary Avro cannot be decoded without the schema it was written with, so a payload on Pub/Sub and SNS/SQS is an Avro
+[single-object](https://avro.apache.org/docs/current/specification/#single-object-encoding) message: the marker `C3 01`,
+the 8-byte CRC-64-AVRO fingerprint of the writer schema (little-endian) and the binary datum. Prefab also stamps the
+attribute `prefab-avro-encoding: single-object` on the message (a Pub/Sub attribute, an SNS message attribute); a
+consumer that has no attribute still recognises the marker followed by a fingerprint it knows. SNS bodies are
+base64-encoded, as for every binary format. Nothing needs configuring: there is no registry on these transports.
+Kafka keeps the Confluent framing and its schema registry.
+
+The consumer recovers the writer schema from the fingerprint and resolves it against the generated reader schema of the
+event, so field defaults, aliases and type promotion behave as they do on Kafka. It knows the writer schemas of:
+
+- the current version of every Avro event of the application (registered automatically), and
+- every older version that you register. A consumer cannot guess the schema of a version it has never seen, so keep the
+  schema of each version that can still be in flight (the AVSC file, or the schema printed by `Schema.toString()`) and
+  register it at startup:
+
+```java
+@Component
+class PreviousSchemas implements AvroFormatCustomizer {
+    @Override
+    public void customize(AvroFormat format) {
+        format.registerWriterSchema(new Schema.Parser().parse(
+                getClass().getResourceAsStream("/avro/previous/order-created-v1.avsc")));
+    }
+}
+```
+
+The fingerprint ignores defaults, aliases and documentation, so a version that only changed those needs no
+registration. A message whose fingerprint is unknown fails with an error that names the fingerprint and
+`AvroFormat.registerWriterSchema`; it is retried, dead-lettered or redriven like any other failing message.
+
+**Migrating a deployment that already publishes the old format.** Earlier versions wrote the bare binary datum, with no
+marker and no attribute. A consumer reads both: a message without the attribute is decoded as a bare datum against the
+reader schema of the event, which is exact as long as the publisher and the consumer run the same version. Upgrade the
+consumers first, then the publishers; upgrading a publisher before its consumers makes the old consumers fail on the new
+messages. Messages already in a topic or queue keep working. State stores of Prefab Streams keep the bare encoding,
+because a stored row carries no attribute.
 
 ### AVSC-first
 
@@ -1892,7 +1933,7 @@ public record RunningTotal(Reference<Customer> customer, BigDecimal total) imple
   returns `requiresMetadata()`; the format module must be on the annotation processor path, as for events. Avro
   generates its converters for `@StreamState` types like it does for events. Avro state on the in-process engine is
   written as bare binary and read with the reader schema of the state type, so it needs the same version of the type
-  that wrote it (TASK-275 makes Avro payloads self-describing).
+  that wrote it (unlike Avro events on Pub/Sub and SNS/SQS, state is not self-describing).
 - **Changing the format of an existing store needs a store reset.** Prefab does not convert stored values. On Kafka,
   delete the changelog topic and the local state directory (or use a new application id); on the engine, delete the
   rows of the store (`DELETE FROM prefab_stream_store` for Postgres, the collection for MongoDB).

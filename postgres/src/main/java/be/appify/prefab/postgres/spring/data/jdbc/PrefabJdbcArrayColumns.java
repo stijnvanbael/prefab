@@ -31,16 +31,18 @@ public class PrefabJdbcArrayColumns implements JdbcArrayColumns {
 
     @Override
     public Class<?> getArrayType(Class<?> userType) {
-        if (isSingleFieldRecord(userType) && !SingleValueRecordSimpleTypeHolder.wrapsMultiFieldRecord(userType)) {
-            return userType.getRecordComponents()[0].getType();
+        var shape = RecordShape.of(userType);
+        if (shape.isUnwrappable()) {
+            return shape.singleComponent().type();
         }
         return delegate.getArrayType(userType);
     }
 
     @Override
     public SQLType getSqlType(Class<?> componentType) {
-        if (isSingleFieldRecord(componentType) && !SingleValueRecordSimpleTypeHolder.wrapsMultiFieldRecord(componentType)) {
-            return PrefabMappingJdbcConverter.sqlTypeFor(componentType.getRecordComponents()[0].getType());
+        var shape = RecordShape.of(componentType);
+        if (shape.isUnwrappable()) {
+            return PrefabMappingJdbcConverter.sqlTypeFor(shape.singleComponent().type());
         }
         return delegate.getSqlType(componentType);
     }
@@ -48,9 +50,5 @@ public class PrefabJdbcArrayColumns implements JdbcArrayColumns {
     @Override
     public String getArrayTypeName(SQLType jdbcType) {
         return delegate.getArrayTypeName(jdbcType);
-    }
-
-    private static boolean isSingleFieldRecord(Class<?> clazz) {
-        return clazz.isRecord() && clazz.getRecordComponents().length == 1;
     }
 }

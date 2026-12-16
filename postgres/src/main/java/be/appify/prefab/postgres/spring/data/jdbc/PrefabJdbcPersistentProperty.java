@@ -100,10 +100,7 @@ public class PrefabJdbcPersistentProperty extends BasicJdbcPersistentProperty {
     }
 
     private boolean isOwnerSingleValueWrapper() {
-        Class<?> ownerType = getOwner().getType();
-        return ownerType.isRecord()
-                && ownerType.getRecordComponents().length == 1
-                && SingleValueRecordSimpleTypeHolder.wrapsMultiFieldRecord(ownerType);
+        return RecordShape.of(getOwner().getType()).wrapsMultiFieldRecord();
     }
 
     @Override

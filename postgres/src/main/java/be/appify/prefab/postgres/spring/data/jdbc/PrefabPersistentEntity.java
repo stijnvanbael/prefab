@@ -139,10 +139,7 @@ public class PrefabPersistentEntity<T> extends BasicPersistentEntity<T, Relation
 
     private Constructor<T> findCanonicalConstructor(Class<T> type) {
         try {
-            Class<?>[] paramTypes = Arrays.stream(type.getRecordComponents())
-                    .map(java.lang.reflect.RecordComponent::getType)
-                    .toArray(Class<?>[]::new);
-            return type.getDeclaredConstructor(paramTypes);
+            return type.getDeclaredConstructor(RecordShape.of(type).componentTypes());
         } catch (NoSuchMethodException e) {
             return null;
         }

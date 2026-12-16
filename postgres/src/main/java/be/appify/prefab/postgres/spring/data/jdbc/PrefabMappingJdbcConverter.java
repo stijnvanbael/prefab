@@ -27,7 +27,6 @@ import tools.jackson.databind.introspect.AnnotationIntrospectorPair;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.lang.reflect.Array;
-import java.lang.reflect.RecordComponent;
 import java.sql.JDBCType;
 import java.sql.SQLType;
 import java.util.*;
@@ -119,9 +118,9 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
             return PGobject.class;
         }
         if (!property.isCollectionLike()) {
-            Class<?> actualType = property.getActualType();
-            if (isUnwrappableSingleFieldRecord(actualType)) {
-                return actualType.getRecordComponents()[0].getType();
+            var shape = RecordShape.of(property.getActualType());
+            if (shape.isUnwrappable()) {
+                return shape.singleComponent().type();
             }
         }
         return super.getColumnType(property);
@@ -133,9 +132,9 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
             return JDBCType.OTHER;
         }
         if (!property.isCollectionLike()) {
-            Class<?> actualType = property.getActualType();
-            if (isUnwrappableSingleFieldRecord(actualType)) {
-                return sqlTypeFor(actualType.getRecordComponents()[0].getType());
+            var shape = RecordShape.of(property.getActualType());
+            if (shape.isUnwrappable()) {
+                return sqlTypeFor(shape.singleComponent().type());
             }
         }
         return super.getTargetSqlType(property);
@@ -150,7 +149,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         if (isJsonbValue(value)) {
             return readJsonbValue((PGobject) value, type);
         }
-        if (isUnwrappableSingleFieldRecord(type.getType())) {
+        if (RecordShape.of(type.getType()).isUnwrappable()) {
             return constructSingleFieldRecord(type.getType(), value);
         }
         if (value.getClass().isArray() && type.isCollectionLike()) {
@@ -184,7 +183,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         if (isJsonbFieldTarget(type, value)) {
             return serializeToJsonb(value);
         }
-        if (isUnwrappableSingleFieldRecord(value.getClass())) {
+        if (RecordShape.of(value.getClass()).isUnwrappable()) {
             return writeUnwrappedRecord(value);
         }
         return super.writeValue(value, type);
@@ -305,33 +304,17 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         if (!type.isRecord()) {
             return instance;
         }
-        RecordComponent[] components = type.getRecordComponents();
-        Object[] values = new Object[components.length];
+        var shape = RecordShape.of(type);
+        var components = shape.components();
+        Object[] values = new Object[components.size()];
 
-        for (int i = 0; i < components.length; i++) {
-            RecordComponent component = components[i];
-            if (loadedChildren.containsKey(component.getName())) {
-                values[i] = materializeCollection(loadedChildren.get(component.getName()), component.getType());
-            } else {
-                values[i] = invokeAccessor(instance, component);
-            }
+        for (int i = 0; i < values.length; i++) {
+            var component = components.get(i);
+            values[i] = loadedChildren.containsKey(component.name())
+                    ? materializeCollection(loadedChildren.get(component.name()), component.type())
+                    : component.read(instance);
         }
-
-        Class<?>[] paramTypes = Arrays.stream(components).map(RecordComponent::getType).toArray(Class[]::new);
-        try {
-            return type.getDeclaredConstructor(paramTypes).newInstance(values);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot reconstruct " + type.getName() + " with resolved children", e);
-        }
-    }
-
-    private static Object invokeAccessor(Object instance, RecordComponent component) {
-        try {
-            return component.getAccessor().invoke(instance);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(
-                    "Cannot read component " + component.getName() + " of " + instance.getClass().getName(), e);
-        }
+        return type.cast(shape.newInstance(values));
     }
 
     private static Object materializeCollection(Iterable<Object> items, Class<?> targetType) {
@@ -487,7 +470,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     @Nullable
     private List<Object> convertArrayToList(Object array, TypeInformation<?> type) {
         Class<?> elementTargetType = type.getRequiredComponentType().getType();
-        if (!isSingleFieldRecord(elementTargetType)) {
+        if (!RecordShape.of(elementTargetType).isSingleFieldRecord()) {
             return null;
         }
         Object[] elements = toObjectArray(array);
@@ -508,7 +491,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         if (firstElement == null || targetType.isInstance(firstElement)) {
             return null;
         }
-        if (isSingleFieldRecord(targetType)) {
+        if (RecordShape.of(targetType).isSingleFieldRecord()) {
             return convertToSingleFieldRecords(list, targetType);
         }
         if (getConversions().hasCustomReadTarget(firstElement.getClass(), targetType)) {
@@ -534,14 +517,8 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     }
 
     private Object writeUnwrappedRecord(Object value) {
-        try {
-            var component = value.getClass().getRecordComponents()[0];
-            Object fieldValue = component.getAccessor().invoke(value);
-            return super.writeValue(fieldValue, TypeInformation.of(component.getType()));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(
-                    "Cannot extract single-field value from record " + value.getClass() + " during write", e);
-        }
+        var component = RecordShape.of(value.getClass()).singleComponent();
+        return super.writeValue(component.read(value), TypeInformation.of(component.type()));
     }
 
     private boolean isSealedInterfaceConvertible(Class<?> type, RowDocument source) {
@@ -557,10 +534,9 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     }
 
     private Object constructSingleFieldRecord(Class<?> targetType, Object rawValue) {
-        var component = targetType.getRecordComponents()[0];
-        Class<?> componentType = component.getType();
-        Object coerced = coerceToComponentType(rawValue, componentType, targetType);
-        return instantiateRecord(targetType, componentType, coerced, rawValue);
+        var shape = RecordShape.of(targetType);
+        Object coerced = coerceToComponentType(rawValue, shape.singleComponent().type(), targetType);
+        return shape.newInstance(coerced);
     }
 
     private Object coerceToComponentType(Object rawValue, Class<?> componentType, Class<?> targetType) {
@@ -574,24 +550,6 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
                     "Cannot convert " + rawValue.getClass().getName() + " to " + componentType.getName()
                             + " for single-field record " + targetType, e);
         }
-    }
-
-    private static Object instantiateRecord(Class<?> targetType, Class<?> componentType, Object value, Object rawValue) {
-        try {
-            return targetType.getDeclaredConstructor(componentType).newInstance(value);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(
-                    "Cannot construct single-field record " + targetType
-                            + " from value of type " + rawValue.getClass().getName(), e);
-        }
-    }
-
-    private static boolean isUnwrappableSingleFieldRecord(Class<?> type) {
-        return isSingleFieldRecord(type) && !SingleValueRecordSimpleTypeHolder.wrapsMultiFieldRecord(type);
-    }
-
-    private static boolean isSingleFieldRecord(Class<?> type) {
-        return type.isRecord() && type.getRecordComponents().length == 1;
     }
 
     private static Object[] toObjectArray(Object array) {

@@ -17,7 +17,7 @@ NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 # share a daemon with another group. Groups are balanced by measured verify time (TASK-530), keep the modules that
 # share containers together, and a module that is in no group still lands in `other`, so it is never skipped.
 GROUPS = {
-    "processor": ["annotation-processor"],
+    "processor": ["annotation-processor", "processor-timings"],
     "messaging": [
         "kafka", "pubsub", "sns-sqs", "async-api", "avro", "avro-processor", "avro/integration-tests/event-only",
     ],

@@ -27,6 +27,7 @@ updates:
       - /mongodb
       - /openapi
       - /postgres
+      - /processor-timings
       - /pubsub
       - /rest
       - /rest/integration-tests/no-rest-application

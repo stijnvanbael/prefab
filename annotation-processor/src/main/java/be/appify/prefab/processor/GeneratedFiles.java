@@ -24,9 +24,10 @@ final class GeneratedFiles {
      * Runs an action and writes the files it generated only if it completed successfully.
      *
      * @param environment the processing environment
+     * @param timings     records the time spent writing the files
      * @param action      the generation action
      */
-    static void buffered(ProcessingEnvironment environment, Runnable action) {
+    static void buffered(ProcessingEnvironment environment, ProcessorTimings timings, Runnable action) {
         List<Runnable> pending = new ArrayList<>();
         synchronized (ACTIVE) {
             ACTIVE.put(environment, pending);
@@ -38,7 +39,7 @@ final class GeneratedFiles {
                 ACTIVE.remove(environment);
             }
         }
-        pending.forEach(Runnable::run);
+        timings.phase("file output", () -> pending.forEach(Runnable::run));
     }
 
     /**

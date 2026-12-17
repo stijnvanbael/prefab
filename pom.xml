@@ -77,6 +77,7 @@
         <module>rewrite</module>
         <module>benchmark</module>
         <module>api-boundary</module>
+        <module>processor-timings</module>
     </modules>
 
     <properties>

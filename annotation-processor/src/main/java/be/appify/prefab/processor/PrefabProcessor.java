@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.Processor;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
@@ -72,7 +73,7 @@ import javax.tools.Diagnostic;
 @SupportedOptions({"prefab.builder.setterPrefix", FullTextLanguages.OPTION, "prefab.events.baselineDir",
         "prefab.events.compatibility", EventFormats.OPTION, ErrorReporter.STACKTRACE_OPTION,
         HandWrittenFindings.SEVERITY_OPTION, PrefabConfiguration.OBSERVATIONS_ENABLED_OPTION,
-        InheritedConstraints.OPTION, BuildLayout.TEST_SOURCES_OPTION})
+        InheritedConstraints.OPTION, BuildLayout.TEST_SOURCES_OPTION, ProcessorTimings.OPTION})
 @PrefabInternal
 @AutoService(Processor.class)
 @SuppressWarnings("unused")
@@ -81,6 +82,12 @@ public class PrefabProcessor extends AbstractProcessor {
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
+    }
+
+    @Override
+    public synchronized void init(ProcessingEnvironment environment) {
+        super.init(environment);
+        timings = ProcessorTimings.of(environment.getOptions());
     }
 
     @Override
@@ -99,6 +106,9 @@ public class PrefabProcessor extends AbstractProcessor {
     private final Set<TypeElement> deferredAggregates = new LinkedHashSet<>();
     private final Set<TypeElement> deferredPolymorphicAggregates = new LinkedHashSet<>();
     private final Set<ExecutableElement> deferredEventHandlers = new LinkedHashSet<>();
+
+    // Off unless -Aprefab.timings.enabled=true; set in init, once the options are known.
+    private ProcessorTimings timings = ProcessorTimings.OFF;
 
     // All aggregate manifests resolved across all rounds, used for global file generation.
     private final List<AggregateManifest> allResolvedAggregates = new ArrayList<>();
@@ -146,23 +156,101 @@ public class PrefabProcessor extends AbstractProcessor {
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment environment) {
         var guard = new ProcessingGuard(new ErrorReporter(processingEnv));
-        guard.run("the Prefab generated-code marker", null, () -> generatedCodeMarker.writeOnce(processingEnv.getFiler()));
-        guard.run(PROCESSOR_COMPONENT, null, () -> processRound(environment));
+        timings.round(() -> {
+            guard.run("the Prefab generated-code marker", null,
+                    () -> generatedCodeMarker.writeOnce(processingEnv.getFiler()));
+            guard.run(PROCESSOR_COMPONENT, null, () -> processRound(environment));
+        });
+        if (environment.processingOver()) {
+            timings.report().ifPresent(report -> processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, report));
+        }
         return true;
     }
 
     private void processRound(RoundEnvironment environment) {
-        clearRoundCaches();
         var plugins = detectPlugins();
-        rememberCurrentCompilationTypeNames(environment);
-        var context = new PrefabContext(
-                processingEnv,
-                plugins,
-                environment,
-                deferredEventHandlers,
-                currentCompilationTypeNames,
-                incrementalState);
-        incrementalState.observe(context);
+        var context = timings.phase("setup", () -> {
+            clearRoundCaches();
+            rememberCurrentCompilationTypeNames(environment);
+            return new PrefabContext(
+                    processingEnv,
+                    plugins,
+                    environment,
+                    deferredEventHandlers,
+                    currentCompilationTypeNames,
+                    incrementalState);
+        });
+        timings.phase("incremental state", () -> incrementalState.observe(context));
+        if (!timings.phase("validation", () -> inputsAreValid(context, environment))) {
+            return;
+        }
+        plugins.forEach(plugin -> {
+            if (!runPlugin(context, plugin, hook("initContext", p -> p.initContext(context)))) {
+                failedPlugins.add(plugin);
+            }
+        });
+        if (hasAvscAnnotations(context) && !eventFilesWritten) {
+            eventFilesWritten = true;
+            timings.phase("event files", () -> plugins.stream()
+                    .filter(plugin -> context.configuration().isPluginEnabled(plugin.getClass()))
+                    .forEach(plugin -> runPlugin(context, plugin, hook("writeEventFiles", PrefabPlugin::writeEventFiles))));
+        }
+        var aggregates = timings.phase("manifests", () -> resolveAggregates(context, environment));
+        var polymorphicAggregates = timings.phase("manifests",
+                () -> resolvePolymorphicAggregates(context, environment));
+        timings.phase("validation", () -> validateModel(context, environment));
+        var writtenAggregates = timings.phase("aggregate writers", () -> writeAggregates(context, aggregates));
+        var writtenPolymorphicAggregates = timings.phase("aggregate writers",
+                () -> writePolymorphicAggregates(context, polymorphicAggregates));
+        timings.phase("views", () -> context.guard().run(PROCESSOR_COMPONENT, null,
+                () -> viewWriter.writeViews(context, environment)));
+        timings.phase("additional files",
+                () -> writeAdditionalFilesIfNeeded(context, plugins, writtenAggregates, writtenPolymorphicAggregates));
+        timings.phase("frontends", () -> writeFrontends(context, writtenAggregates, writtenPolymorphicAggregates));
+        allResolvedAggregates.addAll(writtenAggregates);
+        allResolvedPolymorphicAggregates.addAll(writtenPolymorphicAggregates);
+        if (!globalFilesWritten && deferredAggregates.isEmpty() && deferredPolymorphicAggregates.isEmpty()) {
+            globalFilesWritten = true;
+            timings.phase("global files", () -> {
+                writeGlobalFiles(context, plugins);
+                writeFullTextLanguage(context);
+            });
+        }
+        deferredEventHandlers.clear();
+        deferredEventHandlers.addAll(context.newlyDeferredEventHandlers());
+        if (environment.processingOver() && !environment.errorRaised()) {
+            finishProcessing(context, plugins);
+        }
+    }
+
+    private void finishProcessing(PrefabContext context, List<PrefabPlugin> plugins) {
+        var finished = timings.phase("finish", () -> {
+            var allFinished = true;
+            for (var plugin : plugins) {
+                // A globally disabled plugin may still have been enabled on a single aggregate.
+                if (!runPlugin(context, plugin, hook("finishProcessing", PrefabPlugin::finishProcessing))) {
+                    allFinished = false;
+                }
+            }
+            return allFinished;
+        });
+        if (finished && failedAggregateNames.isEmpty()) {
+            timings.phase("incremental state", incrementalState::finish);
+        }
+    }
+
+    /** Validations of the model that run after the aggregate manifests are resolved. */
+    private void validateModel(PrefabContext context, RoundEnvironment environment) {
+        // Validate @Generate annotations eagerly to emit compile errors early
+        validateGenerateAnnotationsEagerly(context, environment);
+        validateComputedMethods(environment);
+        new OmittedFields(processingEnv).validate(environment);
+        validateSecurityAnnotations(environment);
+        validateFrontends(context, environment);
+        validateNoTypeLevelCreateOnAggregates(environment);
+    }
+
+    private boolean inputsAreValid(PrefabContext context, RoundEnvironment environment) {
         var validEvents = context.eventElementsFromCurrentCompilation()
                 .map(element -> EventBindings.validate(element, context))
                 .toList().stream().allMatch(Boolean::booleanValue);
@@ -178,56 +266,8 @@ public class PrefabProcessor extends AbstractProcessor {
         var validServiceKeys = ServiceKeyValidator.validate(environment, processingEnv);
         var validCreateOrUpdateBindings = CreateOrUpdateValidator.validate(environment, processingEnv);
         var validRestEndpoints = RestEndpointValidator.validate(environment, processingEnv.getMessager());
-        if (!validEvents || !validHandlers || !validState || !validServiceKeys || !validCreateOrUpdateBindings
-                || !validRestEndpoints) {
-            return;
-        }
-        plugins.forEach(plugin -> {
-            if (!runPlugin(context, plugin, p -> p.initContext(context))) {
-                failedPlugins.add(plugin);
-            }
-        });
-        if (hasAvscAnnotations(context) && !eventFilesWritten) {
-            eventFilesWritten = true;
-            plugins.stream()
-                    .filter(plugin -> context.configuration().isPluginEnabled(plugin.getClass()))
-                    .forEach(plugin -> runPlugin(context, plugin, PrefabPlugin::writeEventFiles));
-        }
-        var aggregates = resolveAggregates(context, environment);
-        var polymorphicAggregates = resolvePolymorphicAggregates(context, environment);
-        // Validate @Generate annotations eagerly to emit compile errors early
-        validateGenerateAnnotationsEagerly(context, environment);
-        validateComputedMethods(environment);
-        new OmittedFields(processingEnv).validate(environment);
-        validateSecurityAnnotations(environment);
-        validateFrontends(context, environment);
-        validateNoTypeLevelCreateOnAggregates(environment);
-        var writtenAggregates = writeAggregates(context, aggregates);
-        var writtenPolymorphicAggregates = writePolymorphicAggregates(context, polymorphicAggregates);
-        context.guard().run(PROCESSOR_COMPONENT, null, () -> viewWriter.writeViews(context, environment));
-        writeAdditionalFilesIfNeeded(context, plugins, writtenAggregates, writtenPolymorphicAggregates);
-        writeFrontends(context, writtenAggregates, writtenPolymorphicAggregates);
-        allResolvedAggregates.addAll(writtenAggregates);
-        allResolvedPolymorphicAggregates.addAll(writtenPolymorphicAggregates);
-        if (!globalFilesWritten && deferredAggregates.isEmpty() && deferredPolymorphicAggregates.isEmpty()) {
-            globalFilesWritten = true;
-            writeGlobalFiles(context, plugins);
-            writeFullTextLanguage(context);
-        }
-        deferredEventHandlers.clear();
-        deferredEventHandlers.addAll(context.newlyDeferredEventHandlers());
-        if (environment.processingOver() && !environment.errorRaised()) {
-            var finished = true;
-            for (var plugin : plugins) {
-                // A globally disabled plugin may still have been enabled on a single aggregate.
-                if (!runPlugin(context, plugin, PrefabPlugin::finishProcessing)) {
-                    finished = false;
-                }
-            }
-            if (finished && failedAggregateNames.isEmpty()) {
-                incrementalState.finish();
-            }
-        }
+        return validEvents && validHandlers && validState && validServiceKeys && validCreateOrUpdateBindings
+                && validRestEndpoints;
     }
 
     private boolean validateEventHandlerFactory(ExecutableElement handler, PrefabContext context) {
@@ -287,24 +327,34 @@ public class PrefabProcessor extends AbstractProcessor {
             operations.forEach(aggregate -> {
                 var exposed = frontends.exposedBy(plugin, aggregate);
                 if (!exposed.isEmpty() && context.isPluginEnabledFor((TypeElement) aggregate.source(), plugin.getClass())) {
-                    runPlugin(context, plugin, ignored -> {
-                        plugin.writeFrontend(aggregate, exposed);
-                        plugin.writeTestSupport(aggregate, exposed);
-                    });
+                    timings.aggregate(((TypeElement) aggregate.source()).getQualifiedName().toString(), () ->
+                            runPlugin(context, plugin, hook("writeFrontend", ignored -> {
+                                plugin.writeFrontend(aggregate, exposed);
+                                plugin.writeTestSupport(aggregate, exposed);
+                            })));
                 }
             });
             views.forEach(view -> {
                 var exposed = frontends.exposedBy(plugin, view);
                 if (!exposed.isEmpty() && context.isPluginEnabledFor((TypeElement) view.source(), plugin.getClass())) {
-                    runPlugin(context, plugin, ignored -> plugin.writeFrontend(view, exposed));
+                    runPlugin(context, plugin, hook("writeFrontend", ignored -> plugin.writeFrontend(view, exposed)));
                 }
             });
         });
     }
 
-    private boolean runPlugin(PrefabContext context, PrefabPlugin plugin, Consumer<PrefabPlugin> hook) {
+    private boolean runPlugin(PrefabContext context, PrefabPlugin plugin, PluginHook hook) {
         return !failedPlugins.contains(plugin)
-                && context.guard().run("plugin " + plugin.getClass().getName(), null, () -> hook.accept(plugin));
+                && context.guard().run("plugin " + plugin.getClass().getName(), null,
+                () -> timings.plugin(plugin.getClass(), hook.name(), () -> hook.action().accept(plugin)));
+    }
+
+    private static PluginHook hook(String name, Consumer<PrefabPlugin> action) {
+        return new PluginHook(name, action);
+    }
+
+    /** A call of a plugin, named for the timings report. */
+    private record PluginHook(String name, Consumer<PrefabPlugin> action) {
     }
 
     private void clearRoundCaches() {
@@ -453,7 +503,8 @@ public class PrefabProcessor extends AbstractProcessor {
         var aggregates = aggregateElements.stream()
                 .filter(element -> !ClassManifest.hasUnresolvedFields(element))
                 .flatMap(element -> guarded(context, element,
-                        () -> AggregateManifest.from(element, processingEnv)))
+                        () -> timings.aggregate(element.getQualifiedName().toString(),
+                                () -> AggregateManifest.from(element, processingEnv))))
                 .toList();
 
         deferredAggregates.clear();
@@ -479,7 +530,9 @@ public class PrefabProcessor extends AbstractProcessor {
                         .filter(s -> s.getKind() == TypeKind.DECLARED)
                         .map(s -> (TypeElement) ((DeclaredType) s).asElement())
                         .noneMatch(ClassManifest::hasUnresolvedFields))
-                .flatMap(element -> guarded(context, element, () -> PolymorphicAggregateManifest.of(element, processingEnv)))
+                .flatMap(element -> guarded(context, element,
+                        () -> timings.aggregate(element.getQualifiedName().toString(),
+                                () -> PolymorphicAggregateManifest.of(element, processingEnv))))
                 .toList();
 
         deferredPolymorphicAggregates.clear();
@@ -513,10 +566,11 @@ public class PrefabProcessor extends AbstractProcessor {
                 return;
             }
             var succeeded = context.guard().run(PROCESSOR_COMPONENT, manifest.type().asElement(),
-                    () -> GeneratedFiles.buffered(processingEnv, () -> {
-                        new ApplicationWriter(context).writeApplicationLayer(manifest);
-                        new PersistenceWriter(context).writePersistenceLayer(manifest);
-                    }));
+                    () -> timings.aggregate(manifest.qualifiedName(),
+                            () -> GeneratedFiles.buffered(processingEnv, timings, () -> {
+                                new ApplicationWriter(context).writeApplicationLayer(manifest);
+                                new PersistenceWriter(context).writePersistenceLayer(manifest);
+                            })));
             if (succeeded) {
                 written.add(manifest);
             } else {
@@ -540,11 +594,12 @@ public class PrefabProcessor extends AbstractProcessor {
                 return;
             }
             var succeeded = context.guard().run(PROCESSOR_COMPONENT, manifest.type().asElement(),
-                    () -> GeneratedFiles.buffered(processingEnv, () -> {
-                        new PersistenceWriter(context).writePolymorphicPersistenceLayer(manifest);
-                        new PolymorphicJdbcConverterWriter(context).writeConverters(manifest);
-                        new ApplicationWriter(context).writePolymorphicApplicationLayer(manifest);
-                    }));
+                    () -> timings.aggregate(name,
+                            () -> GeneratedFiles.buffered(processingEnv, timings, () -> {
+                                new PersistenceWriter(context).writePolymorphicPersistenceLayer(manifest);
+                                new PolymorphicJdbcConverterWriter(context).writeConverters(manifest);
+                                new ApplicationWriter(context).writePolymorphicApplicationLayer(manifest);
+                            })));
             if (succeeded) {
                 written.add(manifest);
             } else {
@@ -631,19 +686,19 @@ public class PrefabProcessor extends AbstractProcessor {
                     }
                     if (defaultAggregates.isEmpty() && mainAggregates.isEmpty() && testAggregates.isEmpty()
                             && defaultPolymorphic.isEmpty() && mainPolymorphic.isEmpty() && testPolymorphic.isEmpty()) {
-                        runPlugin(context, plugin, p -> p.writeGlobalFiles(List.of(), List.of()));
+                        runPlugin(context, plugin, hook("writeGlobalFiles", p -> p.writeGlobalFiles(List.of(), List.of())));
                         return;
                     }
                     if (!defaultAggregates.isEmpty() || !defaultPolymorphic.isEmpty()) {
-                        runPlugin(context, plugin, p -> p.writeGlobalFiles(defaultAggregates, defaultPolymorphic));
+                        runPlugin(context, plugin, hook("writeGlobalFiles", p -> p.writeGlobalFiles(defaultAggregates, defaultPolymorphic)));
                     }
                     if (!mainAggregates.isEmpty() || !mainPolymorphic.isEmpty()) {
                         context.withOutputTarget(OutputTarget.MAIN,
-                                () -> runPlugin(context, plugin, p -> p.writeGlobalFiles(mainAggregates, mainPolymorphic)));
+                                () -> runPlugin(context, plugin, hook("writeGlobalFiles", p -> p.writeGlobalFiles(mainAggregates, mainPolymorphic))));
                     }
                     if (!testAggregates.isEmpty() || !testPolymorphic.isEmpty()) {
                         context.withOutputTarget(OutputTarget.TEST,
-                                () -> runPlugin(context, plugin, p -> p.writeGlobalFiles(testAggregates, testPolymorphic)));
+                                () -> runPlugin(context, plugin, hook("writeGlobalFiles", p -> p.writeGlobalFiles(testAggregates, testPolymorphic))));
                     }
                 });
     }
@@ -684,19 +739,19 @@ public class PrefabProcessor extends AbstractProcessor {
         }
         if (defaultAggregates.isEmpty() && mainAggregates.isEmpty() && testAggregates.isEmpty()
                 && defaultPolymorphic.isEmpty() && mainPolymorphic.isEmpty() && testPolymorphic.isEmpty()) {
-            runPlugin(context, plugin, p -> p.writeAdditionalFiles(List.of(), List.of()));
+            runPlugin(context, plugin, hook("writeAdditionalFiles", p -> p.writeAdditionalFiles(List.of(), List.of())));
             return;
         }
         if (!defaultAggregates.isEmpty() || !defaultPolymorphic.isEmpty()) {
-            runPlugin(context, plugin, p -> p.writeAdditionalFiles(defaultAggregates, defaultPolymorphic));
+            runPlugin(context, plugin, hook("writeAdditionalFiles", p -> p.writeAdditionalFiles(defaultAggregates, defaultPolymorphic)));
         }
         if (!mainAggregates.isEmpty() || !mainPolymorphic.isEmpty()) {
             context.withOutputTarget(OutputTarget.MAIN,
-                    () -> runPlugin(context, plugin, p -> p.writeAdditionalFiles(mainAggregates, mainPolymorphic)));
+                    () -> runPlugin(context, plugin, hook("writeAdditionalFiles", p -> p.writeAdditionalFiles(mainAggregates, mainPolymorphic))));
         }
         if (!testAggregates.isEmpty() || !testPolymorphic.isEmpty()) {
             context.withOutputTarget(OutputTarget.TEST,
-                    () -> runPlugin(context, plugin, p -> p.writeAdditionalFiles(testAggregates, testPolymorphic)));
+                    () -> runPlugin(context, plugin, hook("writeAdditionalFiles", p -> p.writeAdditionalFiles(testAggregates, testPolymorphic))));
         }
     }
 

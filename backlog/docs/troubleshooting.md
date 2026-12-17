@@ -424,6 +424,38 @@ and that the dead-letter configuration is correct so retries do not block indefi
 
 ---
 
+## Slow compilation: where does the time go?
+
+**Symptom:** the build spends a long time in `maven-compiler-plugin:compile`, and you want to know whether Prefab is
+the cause.
+
+Turn the timing report on for one compilation: add `<arg>-Aprefab.timings.enabled=true</arg>` to the `compilerArgs` of
+`maven-compiler-plugin` (as in [configuration](configuration.md#annotation-processor-options)) and rebuild. The
+processor then prints one note at the end of the compilation:
+
+```text
+Prefab timings: 9421.0 ms in 3 rounds (annotation processing only, javac itself excluded)
+    round 1: 8790.7 ms
+      frontends                  3177.7 ms
+      ...
+    plugins (inside the phases above), slowest first:
+      RestFrontendPlugin         1558.3 ms (writeFrontend 1558.2 ms)
+    slowest aggregates (manifest, writers and frontends):
+      shop.Order                 320.7 ms
+```
+
+- The total is the time **inside the processor**. Compare it with the compiler's own time: javac also compiles every
+  file Prefab generates, and that time is not in the report.
+- The phases of a round add up to the round. A plugin's time lies inside one of the phases and is not subtracted
+  from it.
+- The first aggregate (and the first round) pays for loading classes; compare aggregates of similar shape.
+- Without the option nothing is measured and nothing is printed.
+
+If the processor takes the larger share and the time grows faster than the number of aggregates, report the whole note
+in an issue.
+
+---
+
 ## Maven annotation processor not running (no generated sources)
 
 **Cause:** The annotation processor dependency is missing or not on the `provided` scope.

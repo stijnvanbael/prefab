@@ -42,6 +42,7 @@ prefab/
 ├── maven-plugin/       # prefab-maven-plugin: installs version-matched agent guidance into application projects
 ├── examples/           # Shop showcase and its technology variants (see examples/README.md)
 ├── benchmark/          # Agent benchmark: how well AI agents build Prefab apps (backlog/docs/benchmark.md)
+├── processor-timings/  # Compiles a synthetic model and records where the processor spends its time (backlog/docs/processor-timings.md)
 └── backlog/            # Project backlog, decisions, and developer guide
     └── docs/           # Developer Guide (index: backlog/docs/developer-guide.md)
 ```

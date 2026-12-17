@@ -9,7 +9,7 @@ import java.util.Objects;
  * The transport a payload travels on, with the client configuration of that transport.
  *
  * <p>A format may need to know the wire, because a transport can dictate the framing (Avro on Kafka uses the
- * Confluent framing with a schema registry, Avro on Pub/Sub and SNS/SQS is bare binary). Instances have identity
+ * Confluent framing with a schema registry, Avro on Pub/Sub and SNS/SQS is a single-object message). Instances have identity
  * semantics: a transport creates one when it is constructed and passes the same instance on every call, so that a
  * format can cache its configured codecs per wire.
  *

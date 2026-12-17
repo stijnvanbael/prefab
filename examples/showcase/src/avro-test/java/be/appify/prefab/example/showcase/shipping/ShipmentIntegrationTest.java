@@ -3,7 +3,6 @@ package be.appify.prefab.example.showcase.shipping;
 import be.appify.prefab.example.showcase.ordering.OrderClient;
 import be.appify.prefab.example.showcase.shipping.infrastructure.http.ShipmentResponse;
 import be.appify.prefab.example.showcase.support.Shop;
-import be.appify.prefab.example.showcase.support.SchemaRegistrySubjects;
 import be.appify.prefab.test.EventConsumer;
 import be.appify.prefab.test.IntegrationTest;
 import be.appify.prefab.test.TestEventConsumer;
@@ -11,7 +10,6 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.data.domain.Pageable;
 
 import static java.time.Duration.ofSeconds;
@@ -31,8 +29,6 @@ class ShipmentIntegrationTest {
     OrderClient orders;
     @Autowired
     Shop shop;
-    @Autowired
-    KafkaProperties kafkaProperties;
     @TestEventConsumer
     EventConsumer<ShipmentDispatched> dispatched;
 
@@ -59,19 +55,6 @@ class ShipmentIntegrationTest {
             assertThat(event.carrier()).isEqualTo("DHL");
             assertThat(event.trackingNumber()).isEqualTo("JD0001");
         }));
-    }
-
-    @Test
-    void dispatch_registersTheEventSchemaInTheSchemaRegistry() throws Exception {
-        var orderId = placeOrder();
-        var shipmentId = shipmentOf(orderId).id().id();
-
-        shipments.dispatch(shipmentId, "DHL", "JD0002");
-
-        await().atMost(ofSeconds(30)).untilAsserted(() ->
-                assertThat(SchemaRegistrySubjects.list(kafkaProperties))
-                        .as("schema registry subjects")
-                        .contains("showcase.shipment-value"));
     }
 
     private String placeOrder() throws Exception {

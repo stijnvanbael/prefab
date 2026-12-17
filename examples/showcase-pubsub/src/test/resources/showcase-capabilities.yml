@@ -8,6 +8,3 @@ unsupported:
   KAFKA_STREAMS_BREAKOUT:
     reason: breakout hands over the Kafka Streams API, which the Pub/Sub backend does not have
     task: TASK-341
-  AVRO:
-    reason: Pub/Sub payloads are bare Avro binary without a writer schema
-    task: TASK-275

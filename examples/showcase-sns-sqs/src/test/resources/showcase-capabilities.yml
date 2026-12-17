@@ -8,6 +8,3 @@ unsupported:
   KAFKA_STREAMS_BREAKOUT:
     reason: breakout hands over the Kafka Streams API, which the SNS/SQS backend does not have
     task: TASK-342
-  AVRO:
-    reason: SNS/SQS payloads are bare Avro binary without a writer schema
-    task: TASK-275

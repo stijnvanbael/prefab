@@ -1,13 +1,11 @@
 package be.appify.prefab.example.showcase.payment;
 
 import be.appify.prefab.example.showcase.payment.infrastructure.http.ReceiptResponse;
-import be.appify.prefab.example.showcase.support.SchemaRegistrySubjects;
 import be.appify.prefab.test.IntegrationTest;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.data.domain.Pageable;
 
 import static java.time.Duration.ofSeconds;
@@ -15,8 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * Code-first Avro events: published to Kafka with their schema in the schema registry, then read back and decoded by
- * the event handlers of {@link Receipt}.
+ * Code-first Avro events: published to the broker with their writer schema, then read back and decoded by the event
+ * handlers of {@link Receipt}. This runs on every messaging technology; {@code PaymentSchemaRegistryIntegrationTest}
+ * covers the Kafka schema registry.
  */
 @IntegrationTest
 class PaymentIntegrationTest {
@@ -25,8 +24,6 @@ class PaymentIntegrationTest {
     PaymentClient payments;
     @Autowired
     ReceiptClient receipts;
-    @Autowired
-    KafkaProperties kafkaProperties;
 
     @Test
     void createPayment_publishesAnAvroEventThatIsConsumedAndDecoded() throws Exception {
@@ -36,16 +33,6 @@ class PaymentIntegrationTest {
 
         assertThat(receipt.amount()).isEqualByComparingTo("42.50");
         assertThat(receipt.voided()).isFalse();
-    }
-
-    @Test
-    void createPayment_registersTheEventSchemaInTheSchemaRegistry() throws Exception {
-        var paymentId = payments.createPayment(invoiceId(), BigDecimal.TEN, PaymentMethod.CASH);
-        receiptOf(paymentId);
-
-        assertThat(SchemaRegistrySubjects.list(kafkaProperties))
-                .as("schema registry subjects")
-                .contains("showcase.payment-value");
     }
 
     @Test

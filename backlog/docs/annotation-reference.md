@@ -1451,9 +1451,10 @@ Declares a literal default for a field added later. It is applied when a message
 |---|---|---|
 | JSON (Kafka, Pub/Sub, SNS/SQS) | fields and types | yes |
 | Avro on Kafka | fields (aliases) and types | yes, plus type promotion |
-| Avro on Pub/Sub, SNS/SQS | not supported: no writer schema is carried (TASK-275) | not supported |
+| Avro on Pub/Sub, SNS/SQS | fields (aliases) and types | yes, plus type promotion; the writer schema of an older version must be registered with `AvroFormat.registerWriterSchema` |
 
-On Kafka, if a writer schema is incompatible with the reader schema, the record is converted as written and a warning is logged.
+On Pub/Sub and SNS/SQS the payload is a single-object message that carries the fingerprint of its writer schema; see [Avro on Pub/Sub and SNS/SQS](feature-guides.md#avro-on-pubsub-and-snssqs).
+If a writer schema is incompatible with the reader schema, the record is converted as written and a warning is logged.
 Build-time compatibility gating is tracked in TASK-301.
 ## 4.4 Event Handler Annotations
 
@@ -2241,7 +2242,7 @@ Producers stamp `prefab-event-version` and `prefab-component-versions` (`fqcn=ve
 | lower, chain available | migrate through the chain |
 | lower without chain, below `minSupportedVersion`, or higher | `UnsupportedEventVersionException` → DLT / nack / redrive |
 
-Avro on Pub/Sub and SNS/SQS is limited by TASK-275, but migrations run from the version header.
+Migrations run from the version header on every transport; Avro on Pub/Sub and SNS/SQS needs the writer schema of the old version registered (see the evolution guarantees above).
 
 ### Compatibility and baselines
 

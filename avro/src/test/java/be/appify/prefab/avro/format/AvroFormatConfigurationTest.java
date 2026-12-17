@@ -5,6 +5,7 @@ import be.appify.prefab.core.format.SerializationFormatProvider;
 import be.appify.prefab.core.format.SerializationFormats;
 import be.appify.prefab.core.messaging.EventRegistry;
 import be.appify.prefab.core.spring.PrefabCoreConfiguration;
+import java.util.List;
 import java.util.ServiceLoader;
 import org.apache.avro.Schema;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class AvroFormatConfigurationTest {
 
     @Test
     void registersAndCustomizesAvroWhenPrefabIsEnabled() {
-        var schema = Schema.createRecord("Event", null, "example", false);
+        var schema = Schema.createRecord("Event", null, "example", false, List.of());
         runner.withBean(PrefabCoreConfiguration.class, () -> mock(PrefabCoreConfiguration.class))
                 .withBean(AvroFormatCustomizer.class, () -> format -> format.registerReaderSchema(String.class, schema))
                 .run(context -> {

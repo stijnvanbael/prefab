@@ -193,3 +193,23 @@ TASK-410); Avro and `@Avsc` awareness in shared processor code is untouched here
 - `TracedValueSerde` was made unambiguous (plain payloads that start with the marker are wrapped in an envelope without origins)
   instead of rejecting formats.
 - Source and sink keys keep the shared key shape in every format; keys of stores follow the format.
+
+## Implementation notes (TASK-275)
+
+Avro on Pub/Sub and SNS/SQS uses **Avro single-object encoding** (`C3 01`, the CRC-64-AVRO fingerprint of the writer
+schema, the binary datum), implemented in `AvroFormat` and not in the transports. The format also returns the metadata
+entry `prefab-avro-encoding: single-object`, which transports pass through as an attribute.
+
+- **Why not the Confluent wire format**: it needs a schema registry on transports that have none, and Kafka already
+  uses it. Single-object encoding needs no infrastructure and the fingerprint is computed from the schema that the
+  generated `*SchemaFactory` beans already provide.
+- **Writer schemas**: the format maps fingerprints to schemas. Every registered reader schema (the current version of
+  each event) is in the map; `AvroFormat.registerWriterSchema` adds older versions, which an application keeps. The
+  fingerprint covers the parsing canonical form, so defaults, aliases and documentation do not change it.
+- **Decoding** reads the datum with its writer schema into a `GenericRecord` and then follows the path of Kafka: type
+  resolution by schema name and previous names, resolution against the reader schema (defaults, aliases, type
+  promotion) and `decodeTree` for event migrations.
+- **Migration**: a payload without the attribute and without a marker followed by a known fingerprint is a bare datum
+  and is read against the reader schema, as before. Consumers are upgraded before publishers.
+- **State stores** (`Wire.STATE`) keep the bare encoding: a stored row carries no attribute and Prefab does not convert
+  stored values.

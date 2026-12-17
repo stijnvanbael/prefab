@@ -153,6 +153,7 @@
                                 <source>${project.basedir}/src/streams-test/java</source>
                                 <source>${project.basedir}/src/streams-kafka-test/java</source>
                                 <source>${project.basedir}/src/avro-test/java</source>
+                                <source>${project.basedir}/src/avro-kafka-test/java</source>
                             </sources>
                         </configuration>
                     </execution>

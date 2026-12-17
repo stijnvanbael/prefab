@@ -137,9 +137,11 @@ slice sits next to the JSON events and is compiled only by variants that include
 
 The tests produce and consume the events on a real Kafka and schema registry (Testcontainers) and check that the
 schemas are registered (in memory, Confluent's mock registry is used and the registry check is skipped). Running the application locally needs a schema registry at `http://localhost:8081` next to
-Kafka. Variants that cannot decode Avro list `AVRO` as unsupported and leave the slice out: Pub/Sub and SNS/SQS write
-bare Avro binary without a writer schema (TASK-275), so `showcase-pubsub` and `showcase-sns-sqs` declare that gap and
-include the slice once it is fixed.
+Kafka. The registry tests live in `avro-kafka-test` and only run on the variants with Kafka. `showcase-pubsub` and
+`showcase-sns-sqs` run the rest of the slice too: Avro payloads there are single-object messages that name their writer
+schema, and `OlderPaymentVersionPubSubIntegrationTest` and `OlderPaymentVersionSnsSqsIntegrationTest` publish a refund
+written with an older schema on the Pub/Sub emulator and on LocalStack. A variant that cannot decode Avro lists `AVRO` as
+unsupported and leaves the slice out.
 
 ## Theme example
 
@@ -156,14 +158,14 @@ Not every feature works on every stack. A variant lists what it lacks in
 ```yaml
 variant: showcase-pubsub
 unsupported:
-  AVRO:
-    reason: Pub/Sub payloads are bare Avro binary without a writer schema
-    task: TASK-275
+  KAFKA_STREAMS_BREAKOUT:
+    reason: breakout hands over the Kafka Streams API, which the Pub/Sub backend does not have
+    task: TASK-341
 ```
 
 - A test that needs a capability declares `@RequiresCapability(Capability.STREAMS)`. On a variant without it, the test
   is skipped with a message like
-  `showcase-pubsub: AVRO not supported — Pub/Sub payloads are bare Avro binary without a writer schema (TASK-275)`.
+  `showcase-pubsub: KAFKA_STREAMS_BREAKOUT not supported — breakout hands over the Kafka Streams API, which the Pub/Sub backend does not have (TASK-341)`.
 - Kafka-only native breakout tests declare `@RequiresCapability(Capability.KAFKA_STREAMS_BREAKOUT)` independently of
   the broader `STREAMS` capability.
 - Capabilities whose code lives in optional source folders (streams, Avro) have no compiled tests on variants that lack
@@ -188,7 +190,7 @@ table, so after changing a capability file, paste that between the markers.
 | ORDERED_DELIVERY | ✅ | ✅ | ✅ | ✅ | ✅ |
 | STREAMS | ✅ | ✅ | ✅ | ✅ | ✅ |
 | KAFKA_STREAMS_BREAKOUT | ✅ | ❌ [TASK-374](../backlog/completed/task-374%20-%20Prefab-Streams-on-the-in-memory-test-bus.md) | ✅ | ❌ [TASK-341](../backlog/completed/task-341%20-%20Prefab-Streams-backend-for-Google-Pub-Sub.md) | ❌ [TASK-342](../backlog/completed/task-342%20-%20Prefab-Streams-backend-for-AWS-SNS-SQS.md) |
-| AVRO | ✅ | ✅ | ✅ | ❌ [TASK-275](../backlog/tasks/task-275%20-%20Make-Avro-payloads-self-describing-on-Pub-Sub-and-SNS-SQS.md) | ❌ [TASK-275](../backlog/tasks/task-275%20-%20Make-Avro-payloads-self-describing-on-Pub-Sub-and-SNS-SQS.md) |
+| AVRO | ✅ | ✅ | ✅ | ✅ | ✅ |
 | SECURITY | ✅ | ✅ | ✅ | ✅ | ✅ |
 | OPENAPI | ✅ | ✅ | ✅ | ✅ | ✅ |
 | ASYNCAPI | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -257,8 +259,9 @@ The reference showcase and `showcase-inmemory` cover the same sources on real an
    dependencies), `application.yml`, `application-test.yml` and `showcase-capabilities.yml`. If the variant provides
    Prefab Streams, add its backend dependency and set `showcase.streams.skip` to `false`; set
    `showcase.kafka.streams.skip` to `false` only when it also provides `prefab-streams-kafka`. If it can decode Avro
-   events, add `prefab-avro` and `prefab-avro-processor` (provided), set `showcase.avro.skip` to `false` and
-   configure `schema.registry.url`. `prefab-test` starts the schema registry for tests when Avro and Kafka are present.
+   events, add `prefab-avro` and `prefab-avro-processor` (provided), set `showcase.avro.skip` to `false`;
+   on Kafka also set `showcase.avro.kafka.skip` to `false` and configure `schema.registry.url` (`prefab-test` starts the
+   schema registry for tests when Avro and Kafka are present).
 2. Leave those source-copy properties at their default `true` for variants without Streams or Avro, and list
    `STREAMS` or `AVRO` as an unsupported capability with the relevant backlog task ID.
 3. Register the module in the root `pom.xml` and add a `Showcase tests (<technology>)` run configuration in `.run/`.

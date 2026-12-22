@@ -174,6 +174,9 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         if (value == null) {
             return super.writeValue(null, type);
         }
+        if (value instanceof JsonbList<?> list) {
+            return serializeListToJsonb(list, list.declaredType());
+        }
         if (isDbDocumentValue(value)) {
             return serializeToJsonb(value);
         }
@@ -338,7 +341,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
         return JDBCType.OTHER;
     }
 
-    private boolean isJsonbProperty(RelationalPersistentProperty property) {
+    static boolean isJsonbProperty(RelationalPersistentProperty property) {
         if (property.findAnnotation(DbDocument.class) != null) {
             return true;
         }
@@ -385,12 +388,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     }
 
     private JavaType resolveJavaType(TypeInformation<?> type) {
-        var componentType = type.getComponentType();
-        if (componentType != null) {
-            return jsonMapper.getTypeFactory()
-                    .constructCollectionType(List.class, componentType.getType());
-        }
-        return jsonMapper.getTypeFactory().constructType(type.getType());
+        return jsonMapper.getTypeFactory().constructType(type.toTypeDescriptor().getResolvableType().getType());
     }
 
     private PGobject serializeToJsonb(Object value) {
@@ -424,7 +422,10 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     }
 
     private String serializeListAsString(List<?> list, TypeInformation<?> type) {
-        Class<?> elementType = resolveListElementType(list, type);
+        if (type.getComponentType() != null) {
+            return jsonMapper.writerFor(resolveJavaType(type)).writeValueAsString(list);
+        }
+        Class<?> elementType = inferListElementType(list);
         if (elementType == null) {
             return jsonMapper.writeValueAsString(list);
         }
@@ -433,11 +434,7 @@ public class PrefabMappingJdbcConverter extends MappingJdbcConverter {
     }
 
     @Nullable
-    private Class<?> resolveListElementType(List<?> list, TypeInformation<?> type) {
-        var componentType = type.getComponentType();
-        if (componentType != null) {
-            return componentType.getType();
-        }
+    private Class<?> inferListElementType(List<?> list) {
         if (list.isEmpty()) {
             return null;
         }

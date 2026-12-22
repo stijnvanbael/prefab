@@ -7,7 +7,7 @@ created_date: '2026-12-05 16:30'
 updated_date: '2026-12-07 12:00'
 labels:
   - configuration
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-476
 priority: low

@@ -7,7 +7,7 @@ created_date: '2026-12-17 10:00'
 labels:
   - performance
   - annotation-processor
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-496
 priority: low

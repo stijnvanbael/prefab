@@ -10,7 +10,7 @@ labels:
   - thymeleaf
   - testing
   - documentation
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-415
   - TASK-416

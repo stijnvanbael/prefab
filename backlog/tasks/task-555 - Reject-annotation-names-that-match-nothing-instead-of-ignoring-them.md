@@ -7,7 +7,7 @@ created_date: '2026-12-14 12:00'
 labels:
   - annotation-processor
   - developer-experience
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-506
 priority: low

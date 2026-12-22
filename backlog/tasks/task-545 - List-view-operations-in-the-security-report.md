@@ -7,7 +7,7 @@ created_date: '2026-12-11 08:00'
 labels:
   - security
   - annotation-processor
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-518
 priority: medium

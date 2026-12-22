@@ -7,7 +7,7 @@ created_date: '2026-12-10 18:00'
 labels:
   - thymeleaf
   - validation
-milestone: m-14
+milestone: m-15
 dependencies: []
 references:
   - backlog/tasks/task-535 - Silence-expected-errors-and-configuration-dumps-in-test-logs.md

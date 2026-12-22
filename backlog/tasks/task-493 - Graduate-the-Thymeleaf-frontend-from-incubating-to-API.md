@@ -8,7 +8,7 @@ labels:
   - thymeleaf
   - api
   - release
-milestone: m-14
+milestone: m-15
 dependencies:
   - TASK-489
   - TASK-490

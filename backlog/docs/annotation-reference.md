@@ -1648,6 +1648,12 @@ A GIN index and expression indexes are automatically generated.
 - Column type: `JSONB`
 - Index: `GIN` index on the column + expression indexes for searched fields
 
+JSONB lists are serialized using the property's declared generic type. For a polymorphic
+`List<HistoryEntry>`, register all names on `HistoryEntry` with Jackson `@JsonTypeInfo(use = Id.NAME)`
+and `@JsonSubTypes`. Mixed concrete subtypes retain those registered IDs in either list order,
+even when their version-specific subinterfaces register only their own subtypes; concrete records
+do not need `@JsonTypeName`. Keep the declared base interface, rather than a raw `List`.
+
 ```java
 
 @DbDocument

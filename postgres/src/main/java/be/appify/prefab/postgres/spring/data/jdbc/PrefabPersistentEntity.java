@@ -5,6 +5,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Parameter;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -19,6 +20,8 @@ import org.springframework.data.expression.ValueExpressionParser;
 import org.springframework.data.mapping.InstanceCreatorMetadata;
 import org.springframework.data.mapping.PreferredConstructor;
 import org.springframework.data.mapping.PropertyHandler;
+import org.springframework.data.mapping.PersistentProperty;
+import org.springframework.data.mapping.PersistentPropertyAccessor;
 import org.springframework.data.mapping.model.BasicPersistentEntity;
 import org.springframework.data.relational.core.mapping.NamingStrategy;
 import org.springframework.data.relational.core.mapping.RelationalPersistentEntity;
@@ -101,6 +104,33 @@ public class PrefabPersistentEntity<T> extends BasicPersistentEntity<T, Relation
             this.schemaName = defaultSchema;
             this.schemaNameExpression = null;
         }
+    }
+
+    @Override
+    public <B> PersistentPropertyAccessor<B> getPropertyAccessor(B bean) {
+        var delegate = super.getPropertyAccessor(bean);
+        return new PersistentPropertyAccessor<>() {
+            @Override
+            public void setProperty(PersistentProperty<?> property, @Nullable Object value) {
+                delegate.setProperty(property, value);
+            }
+
+            @Override
+            public @Nullable Object getProperty(PersistentProperty<?> property) {
+                var value = delegate.getProperty(property);
+                if (value instanceof List<?> list
+                        && property instanceof RelationalPersistentProperty relationalProperty
+                        && PrefabMappingJdbcConverter.isJsonbProperty(relationalProperty)) {
+                    return new JsonbList<>(list, property.getTypeInformation());
+                }
+                return value;
+            }
+
+            @Override
+            public B getBean() {
+                return delegate.getBean();
+            }
+        };
     }
 
     @Override
